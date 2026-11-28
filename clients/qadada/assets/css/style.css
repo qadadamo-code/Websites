@@ -694,3 +694,16 @@ strong,b{font-weight:600}
 @media (prefers-reduced-motion:reduce){.vb.is-new .vb__c,.vb.is-new .vb__h{animation:none}}
 .ft__views .ft__view{white-space:nowrap}
 @media (max-width:700px){.ft__views{display:flex}.ft__views .ft__view{flex:1;padding:0 8px;font-size:14px}}
+
+/* Ajami house */
+.ajami{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(220px,.8fr) 1.6fr;gap:44px;padding:52px 52px 96px;border-radius:28px;background:radial-gradient(120% 90% at 85% 0%,var(--g700) 0%,var(--g900) 55%,var(--g950) 100%);color:var(--cream);box-shadow:0 40px 80px -50px rgba(8,29,16,.9);border:1px solid rgba(201,164,60,.35)}
+.ajami__head h3{font-family:var(--f-display);font-size:clamp(26px,3vw,38px);line-height:1.35;color:var(--gold-l);margin:16px 0 0}
+.ajami__body p{color:rgba(247,240,220,.86);line-height:2;margin-bottom:16px}
+.ajami__lead{font-family:var(--f-classic);font-size:clamp(19px,1.8vw,23px);color:var(--cream)!important;border-inline-start:3px solid var(--gold);padding-inline-start:18px}
+.ajami__sign{margin-top:22px;font-family:var(--f-display);color:var(--gold)!important;font-size:15px;letter-spacing:.3px}
+.ajami__sign::before{content:"";display:inline-block;width:34px;height:1px;background:var(--gold);vertical-align:middle;margin-inline-end:10px}
+.ajami__sea{position:absolute;inset-inline:0;bottom:0;width:100%;height:90px;pointer-events:none}
+.ajami__sea path:first-child{fill:rgba(201,164,60,.10)}
+.ajami__sea path:last-child{fill:rgba(201,164,60,.16)}
+@media (max-width:860px){.ajami{grid-template-columns:1fr;gap:20px;padding:30px 20px 80px;border-radius:22px}}
+.ajami .badge--gold{color:var(--gold-l);background:rgba(201,164,60,.14)}

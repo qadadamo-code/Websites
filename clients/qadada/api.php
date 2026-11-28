@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 37;
+const DATA_VERSION = 38;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -836,6 +836,53 @@ function migrate(array &$t): void {
             if (empty($M[$i]['note'])) $M[$i]['note'] = 'الحاج سعيد أحمد علي قدادة، رحمه الله، من يافا.'; }
         if (($h = $cid('m3', 'حسن')) && ($sb = $cid($h, 'صبحي')) && ($mh = $cid($sb, 'محمد')) && ($mu = $cid($mh, 'مهند')) && !$cid($mu, 'يامن'))
             $add(['id' => 'y37y', 'parent' => $mu, 'name' => 'يامن', 'branch' => 'يافا']);
+    }
+    if ($v < 38) {
+        // 2026-11-28: two handwritten sheets: محمود بن أحمد بن علي's grandsons; محمد و حسن بن علي (Jaffa root)
+        $norm = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى'], ['ا', 'ا', 'ا', 'ه', 'ي'], trim((string)$x));
+        $cid = function (string $parent, string $name) use (&$M, $norm) {
+            foreach ($M as $x) if (($x['parent'] ?? '') === $parent && $norm($x['name']) === $norm($name)) return $x['id'];
+            return null;
+        };
+        $seq = 0;
+        $order = function (string $parent, array $names) use (&$M, $norm) {
+            $slots = []; $byName = [];
+            foreach ($M as $i => $x) if (($x['parent'] ?? '') === $parent) { $slots[] = $i; $byName[$norm($x['name'])][] = $x; }
+            $out = [];
+            foreach ($names as $n) if (!empty($byName[$norm($n)])) $out[] = array_shift($byName[$norm($n)]);
+            foreach ($byName as $rows) foreach ($rows as $x) $out[] = $x;
+            foreach ($slots as $k => $i) $M[$i] = $out[$k];
+        };
+        $build = function (string $parent, array $spec) use (&$build, &$M, &$seq, $add, $cid, $order) {
+            $names = [];
+            foreach ($spec as $k => $v) {
+                $name = is_int($k) ? $v : $k;
+                $names[] = $name;
+                $id = $cid($parent, $name);
+                if (!$id) { $id = 'y38_' . (++$seq); $add(['id' => $id, 'parent' => $parent, 'name' => $name, 'branch' => 'يافا']); }
+                if (!is_int($k) && is_array($v)) $build($id, $v);
+            }
+            $order($parent, $names);
+        };
+        if (find_index($M, 'mm1') >= 0) {
+            $build('mm1', [
+                'أحمد', 'محمد',
+                'مصطفى' => ['محمود' => ['مصطفى', 'معين', 'معتصم', 'معتز'], 'أحمد' => ['إلياس']],
+                'فوزي',
+                'فؤاد' => ['محمد' => ['فؤاد', 'فارس'], 'فوزي' => ['وسيم'], 'أحمد', 'إلياس'],
+            ]);
+        }
+        if (find_index($M, 'm2') >= 0 && find_index($M, 'm3') >= 0) {
+            $build('m2', [
+                'محمد' => [
+                    'حسين',
+                    'علي' => ['داوود', 'مصطفى' => ['سليم', 'عماد' => ['مصطفى'], 'حسام' => ['سليم', 'محمد']], 'إبراهيم'],
+                    'صالح',
+                ],
+                'أحمد',
+                'حسن',
+            ]);
+        }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
