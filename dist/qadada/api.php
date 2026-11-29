@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 42;
+const DATA_VERSION = 43;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -869,7 +869,7 @@ function migrate(array &$t): void {
                 'أحمد', 'محمد',
                 'مصطفى' => ['محمود' => ['مصطفى', 'معين', 'معتصم', 'معتز'], 'أحمد' => ['إلياس']],
                 'فوزي',
-                'فؤاد' => ['محمد' => ['فؤاد', 'فارس'], 'فوزي' => ['وسيم'], 'أحمد', 'إلياس'],
+                'فؤاد' => ['محمد' => ['فؤاد', 'فارس'], 'فوزي' => ['وسيم'], 'أحمد', 'عباس'],
             ]);
         }
         if (find_index($M, 'm2') >= 0 && find_index($M, 'm3') >= 0) {
@@ -927,6 +927,15 @@ function migrate(array &$t): void {
         $i = find_index($M, 'g4');
         if ($i >= 0) { $M[$i]['photo'] = 'assets/img/hassan-ghattas.webp'; $M[$i]['title'] = 'الحاج'; $M[$i]['featured'] = true;
             if (empty($M[$i]['note'])) $M[$i]['note'] = 'الحاج حسن غطاس محمد قدادة، من فرع مصطفى في غزة.'; }
+    }
+    if ($v < 43) {
+        // 2026-11-29: ابن فؤاد بن محمود اسمه عباس وليس إلياس
+        $norm = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى'], ['ا', 'ا', 'ا', 'ه', 'ي'], trim((string)$x));
+        $cid = function (string $parent, string $name) use (&$M, $norm) {
+            foreach ($M as $x) if (($x['parent'] ?? '') === $parent && $norm($x['name']) === $norm($name)) return $x['id'];
+            return null;
+        };
+        if (($fu = $cid('mm1', 'فؤاد')) && ($il = $cid($fu, 'إلياس')) && !$cid($fu, 'عباس')) $M[find_index($M, $il)]['name'] = 'عباس';
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
