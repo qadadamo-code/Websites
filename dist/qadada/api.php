@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 46;
+const DATA_VERSION = 47;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -984,9 +984,16 @@ function migrate(array &$t): void {
                     'أحمد' => ['زيد', 'محمد'],
                     'معين' => ['نزار' => ['معين'], 'زياد', 'محمد'],
                 ],
-                'فرج',
+                'فراج',
                 'ياسين' => ['فيصل' => ['ياسين', 'محمد', 'آدم'], 'أمين' => ['إياد', 'محمد', 'ريان', 'ليو', 'ليام'], 'رائد' => ['جاد'], 'رامي'],
             ]]]);
+        }
+    }
+    if ($v < 47) {
+        // 2026-11-29: ابن عبدالله بن سالم اسمه فراج وليس فرج
+        foreach ($M as $i => $x) if (($x['parent'] ?? '') !== '' && trim($x['name']) === 'فرج') {
+            $p = find_index($M, $x['parent']);
+            if ($p >= 0 && trim($M[$p]['name']) === 'عبدالله' && ($g = find_index($M, $M[$p]['parent'] ?? '')) >= 0 && trim($M[$g]['name']) === 'سالم') $M[$i]['name'] = 'فراج';
         }
     }
     $t['members'] = $M;
