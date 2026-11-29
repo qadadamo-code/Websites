@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 48;
+const DATA_VERSION = 49;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1003,6 +1003,12 @@ function migrate(array &$t): void {
             if (empty($M[$i]['note'])) $M[$i]['note'] = 'سليم غطاس محمد قدادة، من فرع مصطفى في غزة.'; }
     }
     $t['members'] = $M;
+    if ($v < 49) {
+        $i = find_index($M, 'm30');
+        if ($i >= 0) $M[$i]['photo'] = 'assets/img/mustafa-ghattas-hd.webp';
+        $i = find_index($M, 'g3');
+        if ($i >= 0) { $M[$i]['photo'] = 'assets/img/salim-ghattas-2.webp'; $M[$i]['featured'] = true; }
+    }
     $t['v'] = DATA_VERSION;
 }
 
