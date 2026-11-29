@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 47;
+const DATA_VERSION = 48;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -995,6 +995,12 @@ function migrate(array &$t): void {
             $p = find_index($M, $x['parent']);
             if ($p >= 0 && trim($M[$p]['name']) === 'عبدالله' && ($g = find_index($M, $M[$p]['parent'] ?? '')) >= 0 && trim($M[$g]['name']) === 'سالم') $M[$i]['name'] = 'فراج';
         }
+    }
+    if ($v < 48) {
+        // 2026-11-29: photo of سليم بن غطاس (g3), sent by the family
+        $i = find_index($M, 'g3');
+        if ($i >= 0) { $M[$i]['photo'] = 'assets/img/salim-ghattas.webp'; $M[$i]['featured'] = true;
+            if (empty($M[$i]['note'])) $M[$i]['note'] = 'سليم غطاس محمد قدادة، من فرع مصطفى في غزة.'; }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
