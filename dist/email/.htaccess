@@ -1,0 +1,5 @@
+# Only email images are public here; block any page.
+<FilesMatch "\.(html?|txt|php)$">
+  Require all denied
+</FilesMatch>
+Options -Indexes
