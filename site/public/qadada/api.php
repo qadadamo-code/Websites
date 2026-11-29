@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 41;
+const DATA_VERSION = 42;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -921,6 +921,12 @@ function migrate(array &$t): void {
         $ph = function ($id, $img, $note) use (&$M) { if (!$id) return; $i = find_index($M, $id); $M[$i]['photo'] = $img; $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true; $M[$i]['featured'] = true; if (empty($M[$i]['note'])) $M[$i]['note'] = $note; };
         $ph($cid('m4', 'موسى'), 'assets/img/musa-ali.webp', 'المرحوم موسى علي أحمد قدادة، رحمه الله، من فرع يافا.');
         if ($sa = $cid('m3', 'سعيد')) $ph($cid($sa, 'رمضان'), 'assets/img/ramadan-saeed.webp', 'المرحوم رمضان سعيد أحمد قدادة، رحمه الله، من فرع يافا.');
+    }
+    if ($v < 42) {
+        // 2026-11-29: photo of الحاج حسن بن غطاس (g4)
+        $i = find_index($M, 'g4');
+        if ($i >= 0) { $M[$i]['photo'] = 'assets/img/hassan-ghattas.webp'; $M[$i]['title'] = 'الحاج'; $M[$i]['featured'] = true;
+            if (empty($M[$i]['note'])) $M[$i]['note'] = 'الحاج حسن غطاس محمد قدادة، من فرع مصطفى في غزة.'; }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
