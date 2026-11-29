@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 45;
+const DATA_VERSION = 46;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -958,6 +958,36 @@ function migrate(array &$t): void {
         $i = find_index($M, 'y44_3');
         if ($i >= 0) { $has = false; foreach ($M as $x) if (($x['parent'] ?? '') === 'y44_3' && trim($x['name']) === 'يوسف') $has = true;
             if (!$has) $add(['id' => 'y45_1', 'parent' => 'y44_3', 'name' => 'يوسف', 'branch' => 'يافا']); }
+    }
+    if ($v < 46) {
+        // 2026-11-29: فرع سالم بن محمد قدادة (أخو علي ومصطفى)، من صور الشجرة اللي بعتها الوالد
+        $norm = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى'], ['ا', 'ا', 'ا', 'ه', 'ي'], trim((string)$x));
+        $cid = function (string $parent, string $name) use (&$M, $norm) {
+            foreach ($M as $x) if (($x['parent'] ?? '') === $parent && $norm($x['name']) === $norm($name)) return $x['id'];
+            return null;
+        };
+        $seq = 0;
+        $build = function (string $parent, array $spec) use (&$build, &$seq, $cid, $add) {
+            foreach ($spec as $k => $v) {
+                $name = is_int($k) ? $v : $k;
+                $id = $cid($parent, $name);
+                if (!$id) { $id = 'y46_' . (++$seq); $add(['id' => $id, 'parent' => $parent, 'name' => $name, 'branch' => 'يافا']); }
+                if (!is_int($k) && is_array($v)) $build($id, $v);
+            }
+        };
+        if (find_index($M, 'm1') >= 0) {
+            $build('m1', ['سالم' => ['عبدالله' => [
+                'عبدالقادر' => ['هشام' => ['يزن'], 'بسام' => ['أحمد', 'ريان', 'كرم'], 'حسن' => ['حمزة', 'أسامة'], 'محمد' => ['زيد', 'هيثم']],
+                'محمد' => [
+                    'عبدالله' => ['محمد', 'فهد' => ['عبدالله'], 'مازن' => ['محمد'], 'محمد مصطفى'],
+                    'محمود' => ['محمد' => ['محمود', 'يوسف'], 'فارس' => ['كريم'], 'ماجد' => ['علي'], 'هاشم'],
+                    'أحمد' => ['زيد', 'محمد'],
+                    'معين' => ['نزار' => ['معين'], 'زياد', 'محمد'],
+                ],
+                'فرج',
+                'ياسين' => ['فيصل' => ['ياسين', 'محمد', 'آدم'], 'أمين' => ['إياد', 'محمد', 'ريان', 'ليو', 'ليام'], 'رائد' => ['جاد'], 'رامي'],
+            ]]]);
+        }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
