@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 44;
+const DATA_VERSION = 45;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -952,6 +952,12 @@ function migrate(array &$t): void {
                 foreach ($kids as $k) if (!$cid($sid, $k)) $add(['id' => 'y44_' . $seq . '_' . ($norm($k) === 'عمر' ? 'o' : count($M)), 'parent' => $sid, 'name' => $k, 'branch' => 'يافا']);
             }
         }
+    }
+    if ($v < 45) {
+        // 2026-11-29: يوسف، الابن الثاني لإيهاب بن عمر بن أحمد بن حسن
+        $i = find_index($M, 'y44_3');
+        if ($i >= 0) { $has = false; foreach ($M as $x) if (($x['parent'] ?? '') === 'y44_3' && trim($x['name']) === 'يوسف') $has = true;
+            if (!$has) $add(['id' => 'y45_1', 'parent' => 'y44_3', 'name' => 'يوسف', 'branch' => 'يافا']); }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
