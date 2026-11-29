@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 39;
+const DATA_VERSION = 40;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -895,6 +895,17 @@ function migrate(array &$t): void {
             if (!$cid($ah, 'هاشم')) $add(['id' => 'y39h', 'parent' => $ah, 'name' => 'هاشم', 'branch' => 'يافا']);
             if (!$cid($ah, 'حمزة')) $add(['id' => 'y39z', 'parent' => $ah, 'name' => 'حمزة', 'branch' => 'يافا']);
         }
+    }
+    if ($v < 40) {
+        // 2026-11-29: remove عمر بن أحمد بن إبراهيم بن إسماعيل بن سعيد (Jaffa)
+        $norm = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى'], ['ا', 'ا', 'ا', 'ه', 'ي'], trim((string)$x));
+        $cid = function (string $parent, string $name) use (&$M, $norm) {
+            foreach ($M as $x) if (($x['parent'] ?? '') === $parent && $norm($x['name']) === $norm($name)) return $x['id'];
+            return null;
+        };
+        $hasKids = function (string $id) use (&$M) { foreach ($M as $x) if (($x['parent'] ?? '') === $id) return true; return false; };
+        if (($sa = $cid('m3', 'سعيد')) && ($is = $cid($sa, 'إسماعيل')) && ($ib = $cid($is, 'إبراهيم')) && ($ah = $cid($ib, 'أحمد')) && ($o = $cid($ah, 'عمر')) && !$hasKids($o))
+            array_splice($M, find_index($M, $o), 1);
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
