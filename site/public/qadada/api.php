@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 40;
+const DATA_VERSION = 41;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -906,6 +906,21 @@ function migrate(array &$t): void {
         $hasKids = function (string $id) use (&$M) { foreach ($M as $x) if (($x['parent'] ?? '') === $id) return true; return false; };
         if (($sa = $cid('m3', 'سعيد')) && ($is = $cid($sa, 'إسماعيل')) && ($ib = $cid($is, 'إبراهيم')) && ($ah = $cid($ib, 'أحمد')) && ($o = $cid($ah, 'عمر')) && !$hasKids($o))
             array_splice($M, find_index($M, $o), 1);
+    }
+    if ($v < 41) {
+        // 2026-11-29: photo of المرحوم نايف بن علي بن أحمد بن علي (Jaffa)
+        $norm = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى'], ['ا', 'ا', 'ا', 'ه', 'ي'], trim((string)$x));
+        $cid = function (string $parent, string $name) use (&$M, $norm) {
+            foreach ($M as $x) if (($x['parent'] ?? '') === $parent && $norm($x['name']) === $norm($name)) return $x['id'];
+            return null;
+        };
+        if ($ny = $cid('m4', 'نايف')) { $i = find_index($M, $ny); $M[$i]['photo'] = 'assets/img/nayef-ali.webp'; $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true; $M[$i]['featured'] = true;
+            if (empty($M[$i]['note'])) $M[$i]['note'] = 'المرحوم نايف علي أحمد قدادة، رحمه الله، من فرع يافا.'; }
+        if ($jb = $cid('m4', 'جبريل')) { $i = find_index($M, $jb); $M[$i]['photo'] = 'assets/img/jibril-ali.webp'; $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true; $M[$i]['featured'] = true;
+            if (empty($M[$i]['note'])) $M[$i]['note'] = 'المرحوم جبريل علي أحمد قدادة، رحمه الله، من فرع يافا.'; }
+        $ph = function ($id, $img, $note) use (&$M) { if (!$id) return; $i = find_index($M, $id); $M[$i]['photo'] = $img; $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true; $M[$i]['featured'] = true; if (empty($M[$i]['note'])) $M[$i]['note'] = $note; };
+        $ph($cid('m4', 'موسى'), 'assets/img/musa-ali.webp', 'المرحوم موسى علي أحمد قدادة، رحمه الله، من فرع يافا.');
+        if ($sa = $cid('m3', 'سعيد')) $ph($cid($sa, 'رمضان'), 'assets/img/ramadan-saeed.webp', 'المرحوم رمضان سعيد أحمد قدادة، رحمه الله، من فرع يافا.');
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
