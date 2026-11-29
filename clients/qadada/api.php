@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 43;
+const DATA_VERSION = 44;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -936,6 +936,22 @@ function migrate(array &$t): void {
             return null;
         };
         if (($fu = $cid('mm1', 'فؤاد')) && ($il = $cid($fu, 'إلياس')) && !$cid($fu, 'عباس')) $M[find_index($M, $il)]['name'] = 'عباس';
+    }
+    if ($v < 44) {
+        // 2026-11-29: أبناء وأحفاد عمر بن أحمد بن حسن (Jaffa), sent by the user's father
+        $norm = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى'], ['ا', 'ا', 'ا', 'ه', 'ي'], trim((string)$x));
+        $cid = function (string $parent, string $name) use (&$M, $norm) {
+            foreach ($M as $x) if (($x['parent'] ?? '') === $parent && $norm($x['name']) === $norm($name)) return $x['id'];
+            return null;
+        };
+        if (find_index($M, 'y28_29') >= 0) {
+            $seq = 0;
+            foreach (['نهاد' => ['عمر', 'معتصم'], 'نائل' => ['وسام', 'وسيم'], 'إيهاب' => ['فارس']] as $son => $kids) {
+                $sid = $cid('y28_29', $son);
+                if (!$sid) { $sid = 'y44_' . (++$seq); $add(['id' => $sid, 'parent' => 'y28_29', 'name' => $son, 'branch' => 'يافا']); } else $seq++;
+                foreach ($kids as $k) if (!$cid($sid, $k)) $add(['id' => 'y44_' . $seq . '_' . ($norm($k) === 'عمر' ? 'o' : count($M)), 'parent' => $sid, 'name' => $k, 'branch' => 'يافا']);
+            }
+        }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
