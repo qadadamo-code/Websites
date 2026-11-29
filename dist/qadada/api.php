@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 53;
+const DATA_VERSION = 54;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1061,6 +1061,18 @@ function migrate(array &$t): void {
             foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) { $f = $x['id']; break; }
             if (!$f) { $ok = false; break; } $p = $f; }
         if ($ok && ($i = find_index($M, $p)) >= 0) $M[$i]['name'] = 'شهم';
+    }
+    if ($v < 54) {
+        // 2026-11-29: صورة المرحوم عبدالله بن محمد بن عبدالله بن سالم
+        $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
+        $p = 'm1'; $ok = true;
+        foreach (['سالم', 'عبدالله', 'محمد', 'عبدالله'] as $n) { $f = null;
+            foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) { $f = $x['id']; break; }
+            if (!$f) { $ok = false; break; } $p = $f; }
+        if ($ok && ($i = find_index($M, $p)) >= 0) {
+            $M[$i]['photo'] = 'assets/img/abdallah-mohammed-salem.webp'; $M[$i]['featured'] = true;
+            $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true;
+        }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
