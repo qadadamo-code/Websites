@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Builds the Planet cold-outreach emails (Swedish + US English).
 
-Outputs (hosted by the cron deploy at https://web.theplanetco.com/email/):
-  dist/email/sv.html  dist/email/sv.txt
-  dist/email/us.html  dist/email/us.txt
+Outputs (email-campaigns/out/, NOT published; only images are hosted at https://web.theplanetco.com/email/img/):
+  out/sv.html  out/sv.txt
+  out/us.html  out/us.txt
 Images live in dist/email/img/ (absolute URLs so they load in mail clients).
 """
 import html, os
 
 BASE = "https://web.theplanetco.com/email/img/"
-OUT = os.path.join(os.path.dirname(__file__), "..", "dist", "email")
+OUT = os.path.join(os.path.dirname(__file__), "out")
 NAVY, MINT, INK, MUTED, LINE, TINT = "#143659", "#92C5B4", "#1d2733", "#5f6b78", "#e3e8ec", "#eef6f3"
 FONT = "Arial,Helvetica,sans-serif"
 
