@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 51;
+const DATA_VERSION = 52;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1030,6 +1030,28 @@ function migrate(array &$t): void {
             [['محمد', 'عبدالله', 'فهد'], 'منذر'],
             [['محمد', 'عبدالله', 'محمد مصطفى'], 'مصطفى'],
         ] as [$p, $new]) if (($i = $path(array_merge($base, $p))) >= 0) $M[$i]['name'] = $new;
+    }
+    if ($v < 52) {
+        // 2026-11-29: فرع عبد السلام بن محمد قدادة (الابن الرابع)، من رسائل الوالد: خليل بن محمود بن عبدالسلام وأولاده
+        $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
+        $kid = function (string $parent, string $name) use (&$M, $nz) {
+            foreach ($M as $x) if (($x['parent'] ?? '') === $parent && $nz($x['name']) === $nz($name)) return $x['id'];
+            return null;
+        };
+        $seq = 0;
+        $grow = function (string $parent, array $spec) use (&$grow, &$seq, $kid, $add) {
+            foreach ($spec as $k => $v) {
+                $name = is_int($k) ? $v : $k;
+                $id = $kid($parent, $name);
+                if (!$id) { $id = 'y52_' . (++$seq); $add(['id' => $id, 'parent' => $parent, 'name' => $name]); }
+                if (!is_int($k) && is_array($v)) $grow($id, $v);
+            }
+        };
+        if (find_index($M, 'm1') >= 0) $grow('m1', ['عبدالسلام' => ['محمود' => ['خليل' => [
+            'إبراهيم' => ['خليل', 'سعد'],
+            'محمد' => ['أحمد', 'رأفت', 'علاء', 'خليل', 'محمود'],
+            'خضر' => ['محمد'],
+        ]]]]);
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
