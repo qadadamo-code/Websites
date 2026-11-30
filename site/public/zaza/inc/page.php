@@ -13,7 +13,7 @@ function page_head(string $titleAr, string $titleEn, string $subAr = '', string 
 <link rel="icon" href="assets/img/logo-navy.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/style.css?v=3"><link rel="stylesheet" href="assets/css/order.css?v=3"><link rel="stylesheet" href="assets/css/v3.css?v=3">
+<link rel="stylesheet" href="assets/css/style.css?v=31"><link rel="stylesheet" href="assets/css/order.css?v=31"><link rel="stylesheet" href="assets/css/v3.css?v=31">
 <script>(function(){try{var l=localStorage.getItem('zaza-lang')||'ar',t=localStorage.getItem('zaza-theme');var h=document.documentElement;h.lang=l;h.dir=l==='en'?'ltr':'rtl';if(t)h.dataset.theme=t;}catch(e){}})();</script>
 </head>
 <body class="zp">
@@ -29,8 +29,8 @@ function page_head(string $titleAr, string $titleEn, string $subAr = '', string 
 function page_foot(string $script): void {
     ?>
 </main>
-<script src="assets/js/order.js?v=3"></script>
-<script src="assets/js/account.js?v=3"></script>
+<script src="assets/js/order.js?v=31"></script>
+<script src="assets/js/account.js?v=31"></script>
 <script>
 (function(){
   var h=document.documentElement;
@@ -40,7 +40,7 @@ function page_foot(string $script): void {
   document.getElementById('themeBtn').addEventListener('click',function(){ h.dataset.theme=h.dataset.theme==='dark'?'light':'dark'; try{localStorage.setItem('zaza-theme',h.dataset.theme)}catch(e){} });
 })();
 </script>
-<script src="assets/js/pages.js?v=3"></script>
+<script src="assets/js/pages.js?v=31"></script>
 <script>ZPage.<?= $script ?>();</script>
 </body></html>
 <?php
