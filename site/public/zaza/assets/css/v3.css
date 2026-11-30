@@ -518,3 +518,27 @@ html[lang="ar"] .zacc-t small{font-family:var(--f-ar)}
 .za-view{min-width:0;width:100%}
 .za-view>*,.za-body>*{min-width:0;max-width:100%}
 .za-card{width:100%}
+
+/* ---------- v3.1 mobile fixes ---------- */
+.rv-pre{opacity:0;transform:translateY(34px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
+.rv-pre.rv-in{opacity:1;transform:none}
+.f-row>*{min-width:0}
+.book-form input[type=date],.book-form input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block;text-align:start;line-height:50px}
+.book-form input::-webkit-date-and-time-value{text-align:start}
+.gift-band>div{min-width:0}
+.gift-band p{overflow-wrap:anywhere}
+@media (max-width:1020px){
+  [data-theme="light"] .hdr.solid .hdr-nav,[data-theme="light"] .hdr .hdr-nav{color:#fff}
+  .hdr-nav{height:100vh;height:100dvh;overflow-y:auto}
+}
+@media (max-width:640px){
+  .wa-fab{width:50px;height:50px;bottom:16px;inset-inline-end:16px}
+  .wa-fab svg{width:26px;height:26px}
+  .gc-check{flex-direction:column}
+  .gc-check button{height:42px}
+}
+.circle-grid>*,.book-grid>*,.story>*{min-width:0}
+.circle-tiers>*{min-width:0}
+.lookup input{min-width:0}
+.lookup .btn{flex:none}
+@media (max-width:1020px){.gift-band .gc-mini{width:100%;max-width:260px;align-self:flex-start}}

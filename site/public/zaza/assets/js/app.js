@@ -24,6 +24,7 @@
     if (j.branches && j.branches.length) BR = j.branches;
     if (CFG.whatsapp) D.config.whatsapp = CFG.whatsapp;
     buildMenu(); buildBranches(); buildExtras(); paintCircle(); paintLive(); paintReviews();
+    revealScan(); requestAnimationFrame(() => ScrollTrigger.refresh());
   });
 
   /* ---------- i18n ---------- */
@@ -293,12 +294,21 @@
     reelST = ScrollTrigger.create({ trigger: '.reel-pin', start: 'top top', end: () => '+=' + dist(), pin: true, scrub: .6, animation: tw, invalidateOnRefresh: true, onUpdate: s => gsap.set('#reelBar', { scaleX: s.progress }) });
   }
 
-  /* ---------- reveals ---------- */
-  function reveals(){
-    $$('.h2, .lead, .kicker, .story-pills, .chap-price, .book-form, .soon, .morning-price, .rv-head, .circle-ctas').forEach(el => {
-      gsap.from(el, { y: 36, opacity: 0, duration: 1, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 90%', once: true } });
+  /* ---------- reveals (IntersectionObserver: never leaves content hidden, even when layout shifts on iOS) ---------- */
+  const RV_SEL = '.h2, .lead, .kicker, .story-pills, .chap-price, .book-form, .soon, .morning-price, .rv-head, .circle-ctas, .br';
+  const rvIO = ('IntersectionObserver' in window) ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('rv-in'); rvIO.unobserve(e.target); } }), { rootMargin: '0px 0px -6% 0px' }) : null;
+  function revealScan(){
+    $$(RV_SEL).forEach(el => {
+      if (el.dataset.rv) return; el.dataset.rv = '1';
+      if (!rvIO || reduce) return;
+      const r = el.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) return;
+      el.classList.add('rv-pre'); rvIO.observe(el);
     });
-    ScrollTrigger.batch('.br', { start: 'top 92%', once: true, onEnter: b => gsap.from(b, { y: 50, opacity: 0, stagger: .1, duration: .9, ease: 'power3.out' }) });
+  }
+  let rvT = 0;
+  addEventListener('scroll', () => { if (rvT) return; rvT = setTimeout(() => { rvT = 0; document.querySelectorAll('.rv-pre:not(.rv-in)').forEach(el => { if (el.getBoundingClientRect().top < innerHeight * .94) { el.classList.add('rv-in'); rvIO.unobserve(el); } }); }, 120); }, { passive: true });
+  function reveals(){
+    revealScan();
     gsap.to('.morning-img img', { yPercent: -14, ease: 'none', scrollTrigger: { trigger: '.morning', start: 'top bottom', end: 'bottom top', scrub: true } });
     gsap.to('.hero-in', { yPercent: -14, opacity: .15, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'center center', end: 'bottom top', scrub: true } });
     const ss = $$('.story-mark .z-strand');
@@ -324,10 +334,10 @@
       out.to('.intro-stage, .intro-line, .intro-skip', { opacity: 0, scale: 1.04, duration: .45, ease: 'power2.in' })
         .to('.intro-cur.l', { xPercent: -101, duration: .9, ease: 'power4.inOut' }, '-=.1')
         .to('.intro-cur.r', { xPercent: 101, duration: .9, ease: 'power4.inOut' }, '<')
-        .from('.hdr', { opacity: 0, y: -12, duration: .6 }, '-=.45')
+        .from('.hdr', { opacity: 0, y: -12, duration: .6, clearProps: 'transform,opacity' }, '-=.45')
         .from('.hero-poster img', { scale: 1.12, duration: 1.6, ease: 'power2.out' }, '-=.9')
         .from('.hero-title .ln > span', { yPercent: 110, duration: 1, ease: 'power4.out', stagger: .12 }, '-=1.4')
-        .from('.eyebrow, .hero-sub, .hero-ctas, .dock', { y: 26, opacity: 0, stagger: .07, duration: .8, ease: 'power3.out' }, '-=.8');
+        .from('.eyebrow, .hero-sub, .hero-ctas, .dock', { y: 26, opacity: 0, stagger: .07, duration: .8, ease: 'power3.out', clearProps: 'transform,opacity' }, '-=.8');
     }
     setTimeout(() => { if (!done) tl.progress(1); }, 6000);
   }
