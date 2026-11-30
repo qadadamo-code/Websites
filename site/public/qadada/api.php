@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 60;
+const DATA_VERSION = 61;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1134,6 +1134,18 @@ function migrate(array &$t): void {
         if (($ga = $find('m14', 'أحمد')) && ($hk = $find($ga, 'حكيم'))) {
             if (!$find($hk, 'مصطفى') && ($mid = $find($hk, 'محمد')) && ($i = find_index($M, $mid)) >= 0) $M[$i]['name'] = 'مصطفى';
             if (!$find($hk, 'أحمد')) $add(['id' => 'y60_1', 'parent' => $hk, 'name' => 'أحمد']);
+        }
+    }
+    if ($v < 61) {
+        // 2026-11-30: جمال بن أحمد بن جمال، وأحمد وعمرو أبناء سمير (أبناء أحمد بن غطاس)
+        $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
+        $find = function ($p, $n) use (&$M, $nz) { foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) return $x['id']; return null; };
+        if ($ga = $find('m14', 'أحمد')) {
+            if (($jm = $find($ga, 'جمال')) && ($ah = $find($jm, 'أحمد')) && !$find($ah, 'جمال')) $add(['id' => 'y61_1', 'parent' => $ah, 'name' => 'جمال']);
+            if ($sm = $find($ga, 'سمير')) {
+                if (!$find($sm, 'أحمد')) $add(['id' => 'y61_2', 'parent' => $sm, 'name' => 'أحمد']);
+                if (!$find($sm, 'عمرو')) $add(['id' => 'y61_3', 'parent' => $sm, 'name' => 'عمرو']);
+            }
         }
     }
     $t['members'] = $M;
