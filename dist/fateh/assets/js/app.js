@@ -4,6 +4,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const root = document.documentElement;
   const CFG = window.FT_CONFIG, T = window.FT_I18N, MENU = window.FT_MENU, B = window.FT_BUILDER, SOFRA = window.FT_SOFRA;
+  const waUrl = (txt) => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'whatsapp://send?phone=' + CFG.whatsapp + '&text=' + encodeURIComponent(txt) : 'https://wa.me/' + CFG.whatsapp + '?text=' + encodeURIComponent(txt);
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 
   let lang = root.lang === 'en' ? 'en' : 'ar';
@@ -41,7 +42,7 @@
     document.title = lang === 'en' ? 'Fateh El Shahia | Foul · Falafel · Koshari' : 'فاتح الشهية | فول · فلافل · كشري';
     if (typeof draw === 'function') { cur_f = -1; draw(); }
     renderTicker(); renderTrio(); renderBuilder(); renderSofra(); renderMenu(); renderCart();
-    $('#waBtn').href = 'https://wa.me/' + CFG.whatsapp + '?text=' + encodeURIComponent(t('waGeneral'));
+    $('#waBtn').href = waUrl(t('waGeneral'));
     $('#callBtn').href = 'tel:' + CFG.phone;
   }
   $('#langBtn').onclick = () => { lang = lang === 'en' ? 'ar' : 'en'; store.set('fth-lang', lang); applyLang(); };
@@ -202,7 +203,7 @@
     const name = $('#cName').value.trim(); if (name) lines.push(`${t('waName')}: ${name}`);
     lines.push(`${t('waType')}: ${t(otype)}`);
     const addr = $('#cAddr').value.trim(); if (otype === 'delivery' && addr) lines.push(`${t('waAddr')}: ${addr}`);
-    location.href = 'https://wa.me/' + CFG.whatsapp + '?text=' + encodeURIComponent(lines.join('\n'));
+    location.href = waUrl(lines.join('\n'));
   };
   let tt;
   function toast(msg) { const el = $('#toast'); el.textContent = msg || t('added'); el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 1600); }

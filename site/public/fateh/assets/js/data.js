@@ -1,4 +1,4 @@
-/* فاتح الشهية | بيانات الموقع (الأسعار مؤقتة بالريال السعودي لحين استلام المنيو الحقيقي) */
+/* فاتح الشهية | بيانات الموقع (المنيو والأسعار الحقيقية من المطعم 2026-11-30، بالريال) */
 window.FT_CONFIG = {
   whatsapp: '201203101104',   // مؤقت: رقم Planet (عينة)
   phone: '+201203101104'
@@ -79,62 +79,99 @@ const SZ = { s: L('صغير', 'Small'), m: L('وسط', 'Medium'), l: L('كبير
 const I = (n, d, opts, tag) => ({ n, d, tag, o: opts.map(([l, p]) => ({ l, p })) });
 
 window.FT_MENU = [
-  { id: 'koshari', t: L('الكشري', 'Koshari'), s: L('رز وعدس ومكرونة وحمص وصلصة وبصل مقرمش', 'Rice, lentils, pasta, chickpeas, sauce and crispy onions'), img: 'koshari', items: [
-    I(L('كشري مصري', 'Egyptian koshari'), L('الطبق الأصلي بطبقاته، الصلصة والدقة والشطة على جنب', 'The classic layered bowl, sauce, dakka and chilli on the side'), [[SZ.s, 10], [SZ.m, 14], [SZ.l, 18], [SZ.f, 32]], L('الأكثر طلباً', 'Best seller')),
-    I(L('كشري سبيشال', 'Koshari special'), L('بصل مقرمش وحمص زيادة وصلصة دبل', 'Extra crispy onions, extra chickpeas, double sauce'), [[SZ.m, 18], [SZ.l, 22]], L('مميز', 'Special')),
-    I(L('كشري بالكبدة', 'Koshari with liver'), L('طبق كشري وفوقه كبدة إسكندراني متشوحة', 'Koshari topped with sautéed Alexandrian liver'), [[SZ.m, 22], [SZ.l, 26]], L('جديد', 'New')),
-    I(L('مكرونة بالصلصة', 'Pasta in tomato sauce'), L('مكرونة كوع بالصلصة والبصل المقرمش', 'Elbow pasta with tomato sauce and crispy onions'), [[SZ.s, 9], [SZ.m, 13]])
+  { id: 'koshari', t: L('الكشري', 'Koshari'), s: L('أطباق الكشري، والكشري باللحوم: مفروم أو سجق أو فراخ أو كبدة', 'Koshari bowls, plain or with minced meat, sausage, chicken or liver'), img: 'koshari', items: [
+    I(L('طبق كشري', 'Koshari bowl'), L('رز وعدس ومكرونة وحمص بالصلصة والتقلية', 'Rice, lentils, pasta and chickpeas with sauce and crispy onions'), [[SZ.s, 12], [SZ.m, 15], [SZ.l, 19]], L('الأكثر طلباً', 'Best seller')),
+    I(L('كشري باللحوم', 'Koshari with meat'), L('مفروم أو سجق أو فراخ أو كبدة', 'Minced meat, sausage, chicken or liver'), [[SZ.s, 17], [SZ.m, 21], [SZ.l, 25]], L('مميز', 'Special')),
+    I(L('إضافات الكشري', 'Koshari extras'), L('صلصة + حمص + تقلية + عدس + عيش توست', 'Sauce + chickpeas + crispy onions + lentils + toast'), [[SZ.one, 3]]),
+    I(L('إضافة موتزريلا', 'Add mozzarella'), L('على أي طبق', 'On any dish'), [[SZ.one, 7]])
   ] },
-  { id: 'falafel', t: L('الفلافل', 'Falafel'), s: L('طعمية خضرا من الفول المدشوش', 'Green fava-bean falafel (taameya)'), img: 'falafel', items: [
-    I(L('سندوتش فلافل', 'Falafel sandwich'), L('عيش بلدي، فلافل، طحينة وسلطة', 'Baladi bread, falafel, tahini and salad'), [[SZ.one, 3]], L('الأكثر طلباً', 'Best seller')),
-    I(L('سندوتش فلافل سبيشال', 'Falafel sandwich special'), L('فلافل مع بيتنجان وبطاطس ومخلل', 'Falafel with eggplant, fries and pickles'), [[SZ.one, 5]]),
-    I(L('طبق فلافل (6 حبات)', 'Falafel plate (6 pcs)'), L('مع طحينة وطماطم ومخلل', 'With tahini, tomato and pickles'), [[SZ.one, 7]]),
-    I(L('فلافل محشية', 'Stuffed falafel'), L('محشية بصل وشطة وسماق', 'Stuffed with onion, chilli and sumac'), [[SZ.one, 9]], L('مميز', 'Special'))
+  { id: 'falafel', t: L('سندوتشات طعمية', 'Taameya sandwiches'), s: L('طعمية خضرا مقرمشة في العيش', 'Crispy green falafel in bread'), img: 'falafel-sand', items: [
+    I(L('طعمية سلطة طحينة', 'Taameya, salad & tahini'), L('', ''), [[SZ.one, 2.5]], L('الأكثر طلباً', 'Best seller')),
+    I(L('ديناميت فاتح الشهية', 'Fateh El Shahia Dynamite'), L('سندوتش البيت', 'Our signature sandwich'), [[SZ.one, 4]], L('مميز', 'Special')),
+    I(L('طعمية بالبيض المسلوق', 'Taameya with boiled egg'), L('', ''), [[SZ.one, 4]]),
+    I(L('طعمية بالبيض المقلي', 'Taameya with fried egg'), L('', ''), [[SZ.one, 4]]),
+    I(L('طعمية على بابا غنوج', 'Taameya with baba ghanoush'), L('', ''), [[SZ.one, 3.5]]),
+    I(L('طعمية على فول', 'Taameya with foul'), L('', ''), [[SZ.one, 3.5]]),
+    I(L('طعمية فول بيض', 'Taameya, foul & egg'), L('', ''), [[SZ.one, 4]])
   ] },
-  { id: 'foul', t: L('الفول', 'Foul'), s: L('فول مدمس على نار هادية', 'Fava beans slow-cooked on a gentle flame'), img: 'foul', items: [
-    I(L('سندوتش فول', 'Foul sandwich'), L('فول بالزيت والطحينة في عيش بلدي', 'Foul with oil and tahini in baladi bread'), [[SZ.one, 3]], L('الأكثر طلباً', 'Best seller')),
-    I(L('سندوتش فول بالبيض', 'Foul & egg sandwich'), L('فول وبيض مسلوق مفروم', 'Foul with chopped boiled egg'), [[SZ.one, 5]]),
-    I(L('طبق فول بالزيت', 'Foul with oil'), L('زيت زيتون أو زيت حار، كمون وليمون', 'Olive or hot oil, cumin and lemon'), [[SZ.s, 6], [SZ.l, 10]]),
-    I(L('فول بالطحينة', 'Foul with tahini'), L('فول مهروس بالطحينة والطماطم', 'Mashed foul with tahini and tomato'), [[SZ.s, 7], [SZ.l, 11]]),
-    I(L('فول إسكندراني', 'Alexandrian foul'), L('بالطماطم والفلفل والبصل والشطة', 'With tomato, peppers, onion and chilli'), [[SZ.s, 8], [SZ.l, 12]], L('مميز', 'Special'))
+  { id: 'foul', t: L('سندوتشات فول', 'Foul sandwiches'), s: L('فول مدمس بكل الطرق', 'Fava beans every way'), img: 'foul-sand', items: [
+    I(L('فول إسكندراني بالصلصة', 'Alexandrian foul with sauce'), L('', ''), [[SZ.one, 3]], L('الأكثر طلباً', 'Best seller')),
+    I(L('فول بيض مسلوق', 'Foul with boiled egg'), L('', ''), [[SZ.one, 4]]),
+    I(L('فول بيض مقلي', 'Foul with fried egg'), L('', ''), [[SZ.one, 4]]),
+    I(L('فول بالسجق', 'Foul with sausage'), L('', ''), [[SZ.one, 5]]),
+    I(L('فول كبدة إسكندراني', 'Foul with Alexandrian liver'), L('', ''), [[SZ.one, 4]]),
+    I(L('كبدة إسكندراني', 'Alexandrian liver'), L('', ''), [[SZ.one, 4]])
   ] },
-  { id: 'eggs', t: L('البيض', 'Eggs'), s: L('مكمّل الفطار', 'The breakfast companion'), img: 'eggs', items: [
-    I(L('بيض مسلوق (2)', 'Boiled eggs (2)'), L('بالكمون والملح', 'With cumin and salt'), [[SZ.one, 3]]),
-    I(L('شكشوكة', 'Shakshuka'), L('بيض في صلصة طماطم وفلفل', 'Eggs in tomato and pepper sauce'), [[SZ.one, 9]]),
-    I(L('عجة', 'Eggah omelette'), L('بيض بالبقدونس والبصل', 'Eggs with parsley and onion'), [[SZ.one, 8]]),
-    I(L('بيض بالبسطرمة', 'Eggs with basterma'), L('بيض مقلي مع بسطرمة', 'Fried eggs with basterma'), [[SZ.one, 12]])
+  { id: 'mixed', t: L('سندوتشات مشكلة', 'Mixed sandwiches'), s: L('بيض وسجق وكبدة ودجاج', 'Eggs, sausage, liver and chicken'), img: 'eggs', items: [
+    I(L('شكشوكة', 'Shakshuka'), L('', ''), [[SZ.one, 2.5]]),
+    I(L('بيض مسلوق', 'Boiled egg'), L('', ''), [[SZ.one, 2.5]]),
+    I(L('بيض مقلي', 'Fried egg'), L('', ''), [[SZ.one, 2.5]]),
+    I(L('بابا غنوج', 'Baba ghanoush'), L('', ''), [[SZ.one, 2]]),
+    I(L('عجة إسكندراني', 'Alexandrian omelette'), L('', ''), [[SZ.one, 2.5]]),
+    I(L('مسقعة', 'Mesaqaa'), L('', ''), [[SZ.one, 2.5]]),
+    I(L('دجاج', 'Chicken'), L('', ''), [[SZ.one, 3.5]]),
+    I(L('سجق', 'Sausage'), L('', ''), [[SZ.one, 5]]),
+    I(L('كبدة', 'Liver'), L('', ''), [[SZ.one, 4]])
   ] },
-  { id: 'sides', t: L('المقبلات', 'Sides'), s: L('اللي بيكمّل السفرة', 'Everything that completes the table'), img: 'sides', items: [
-    I(L('بطاطس مقلية', 'French fries'), L('مقرمشة وسخنة', 'Crispy and hot'), [[SZ.one, 5]]),
-    I(L('بيتنجان مقلي', 'Fried eggplant'), L('بالتومية والخل', 'With garlic and vinegar'), [[SZ.one, 5]]),
-    I(L('طحينة', 'Tahini'), L('طحينة بالليمون', 'Lemony tahini'), [[SZ.one, 3]]),
-    I(L('بابا غنوج', 'Baba ghanoush'), L('بيتنجان مشوي بالطحينة', 'Smoky eggplant with tahini'), [[SZ.one, 5]]),
-    I(L('سلطة خضرا', 'Green salad'), L('طماطم وخيار وبصل', 'Tomato, cucumber and onion'), [[SZ.one, 4]]),
-    I(L('مخلل مشكل', 'Mixed pickles'), L('لفت وخيار وجزر', 'Turnip, cucumber and carrot'), [[SZ.one, 2]]),
-    I(L('عيش بلدي', 'Baladi bread'), L('الرغيف', 'Per loaf'), [[SZ.one, 1]])
+  { id: 'boxes', t: L('العلب', 'Boxes'), s: L('فول وأطباق جانبية في علب', 'Foul and sides by the box'), img: 'foul', items: [
+    I(L('فول سادة', 'Plain foul'), L('', ''), [[SZ.s, 3], [SZ.l, 5]]),
+    I(L('فول إسكندراني بالصلصة', 'Alexandrian foul with sauce'), L('', ''), [[SZ.one, 4]]),
+    I(L('بابا غنوج', 'Baba ghanoush'), L('', ''), [[SZ.one, 4]]),
+    I(L('جبنة بالطماطم', 'Cheese with tomato'), L('', ''), [[SZ.one, 5]]),
+    I(L('مسقعة ومقلي', 'Mesaqaa & fried veg'), L('', ''), [[SZ.one, 4]]),
+    I(L('مخلل', 'Pickles'), L('', ''), [[SZ.one, 3]]),
+    I(L('طحينة', 'Tahini'), L('', ''), [[SZ.one, 2]]),
+    I(L('سلطة بلدي', 'Baladi salad'), L('', ''), [[SZ.one, 4]]),
+    I(L('قرص طعمية كبير (1 حبة)', 'Large taameya (1 pc)'), L('', ''), [[SZ.one, 0.5]]),
+    I(L('باكت بطاطس', 'Fries pack'), L('', ''), [[SZ.one, 5]])
   ] },
-  { id: 'drinks', t: L('المشروبات', 'Drinks'), s: L('شاي وكركديه وعصير', 'Tea, hibiscus and juice'), img: 'drinks', items: [
-    I(L('شاي', 'Tea'), L('شاي أحمر بالنعناع', 'Red tea with mint'), [[SZ.one, 2]]),
-    I(L('شاي بالحليب', 'Milk tea'), L('سخن ومظبوط', 'Hot and comforting'), [[SZ.one, 3]]),
-    I(L('كركديه ساقع', 'Iced hibiscus'), L('كركديه بالتلج', 'Karkade over ice'), [[SZ.one, 5]]),
-    I(L('ليمون بالنعناع', 'Lemon mint'), L('فريش', 'Fresh'), [[SZ.one, 7]])
+  { id: 'potato', t: L('البطاطس', 'Potatoes'), s: L('شيبس وصوابع ومهروسة', 'Chips, fingers and mashed'), img: 'sides', items: [
+    I(L('شيبس / صوابع / مهروسة', 'Chips / fingers / mashed'), L('', ''), [[SZ.one, 2.5]]),
+    I(L('صوابع كاتشب ومايونيز', 'Fingers with ketchup & mayo'), L('', ''), [[SZ.one, 3]]),
+    I(L('صوابع بادنجان', 'Eggplant fingers'), L('', ''), [[SZ.one, 2.5]]),
+    I(L('مهروسة بيض مقلي', 'Mashed with fried egg'), L('', ''), [[SZ.one, 4]]),
+    I(L('مهروسة بيض مسلوق', 'Mashed with boiled egg'), L('', ''), [[SZ.one, 4]]),
+    I(L('بطاطس جمبري', 'Shrimp-style fries'), L('', ''), [[SZ.one, 3]])
+  ] },
+  { id: 'tagines', t: L('الطواجن والبشامل', 'Tagines & béchamel'), s: L('مكرونة في الفرن وحواوشي', 'Oven pasta and hawawshi'), img: 'breakfast', items: [
+    I(L('مكرونة كبدة إسكندراني', 'Pasta with Alexandrian liver'), L('', ''), [[SZ.one, 13]]),
+    I(L('مكرونة مفروم', 'Pasta with minced meat'), L('', ''), [[SZ.one, 13]]),
+    I(L('مكرونة سجق', 'Pasta with sausage'), L('', ''), [[SZ.one, 15]]),
+    I(L('حواوشي', 'Hawawshi'), L('', ''), [[SZ.one, 10]]),
+    I(L('بشامل لحمة', 'Béchamel pasta with meat'), L('', ''), [[SZ.one, 15]]),
+    I(L('بشامل فراخ', 'Béchamel pasta with chicken'), L('', ''), [[SZ.one, 15]])
+  ] },
+  { id: 'offers', t: L('العروض', 'Offers'), s: L('وجبات كاملة بسعر واحد', 'Full meals, one price'), img: 'breakfast', items: [
+    I(L('فطور فاتح الشهية', 'Fateh El Shahia breakfast'), L('2 قرص فلافل + فول + سلطة + مسقعة + بطاطس + خبز + شاي', '2 falafel + foul + salad + mesaqaa + fries + bread + tea'), [[SZ.one, 12]], L('عرض', 'Offer')),
+    I(L('طلب كبدة', 'Liver meal'), L('طبق كبدة + طحينة + سلطة + خبز + مخلل', 'Liver plate + tahini + salad + bread + pickles'), [[SZ.one, 12]], L('عرض', 'Offer'))
   ] },
   { id: 'desserts', t: L('الحلو', 'Desserts'), s: L('ختامها مسك', 'A sweet ending'), img: 'desserts', items: [
-    I(L('رز بلبن', 'Rice pudding'), L('بالمكسرات والقرفة', 'With nuts and cinnamon'), [[SZ.one, 6]]),
-    I(L('أم علي', 'Om Ali'), L('سخنة من الفرن', 'Hot from the oven'), [[SZ.one, 10]], L('مميز', 'Special'))
+    I(L('أرز باللبن', 'Rice pudding'), L('', ''), [[SZ.one, 5]]),
+    I(L('إضافة عسل + مكسرات', 'Add honey + nuts'), L('', ''), [[SZ.one, 2]]),
+    I(L('كريمة', 'Cream pudding'), L('', ''), [[SZ.one, 5]]),
+    I(L('جيلي', 'Jelly'), L('', ''), [[SZ.one, 5]]),
+    I(L('كاستر', 'Custard'), L('', ''), [[SZ.one, 5]]),
+    I(L('أم علي', 'Om Ali'), L('', ''), [[SZ.one, 5]], L('مميز', 'Special'))
+  ] },
+  { id: 'drinks', t: L('المشروبات', 'Drinks'), s: L('شاي وبيبسي ومياه', 'Tea, Pepsi and water'), img: 'drinks', items: [
+    I(L('بيبسي', 'Pepsi'), L('', ''), [[SZ.one, 3]]),
+    I(L('مياه', 'Water'), L('', ''), [[SZ.one, 1]]),
+    I(L('شاي', 'Tea'), L('', ''), [[SZ.one, 1]]),
+    I(L('شاي حليب', 'Milk tea'), L('', ''), [[SZ.one, 2]])
   ] }
 ];
 
 /* استوديو الكشري */
 window.FT_BUILDER = {
-  sizes: [{ l: SZ.s, p: 10, h: 0.55 }, { l: SZ.m, p: 14, h: 0.7 }, { l: SZ.l, p: 18, h: 0.85 }, { l: SZ.f, p: 32, h: 1 }],
+  sizes: [{ l: SZ.s, p: 12, h: 0.6 }, { l: SZ.m, p: 15, h: 0.8 }, { l: SZ.l, p: 19, h: 1 }],
   extras: [
     { id: 'onion', l: L('بصل مقرمش زيادة', 'Extra crispy onions'), p: 2 },
     { id: 'chick', l: L('حمص زيادة', 'Extra chickpeas'), p: 2 },
     { id: 'sauce', l: L('صلصة دبل', 'Double sauce'), p: 1 },
     { id: 'dakka', l: L('دقة ثوم وخل', 'Garlic dakka'), p: 0 },
     { id: 'egg', l: L('بيضة مسلوقة', 'Boiled egg'), p: 2 },
-    { id: 'liver', l: L('كبدة', 'Liver'), p: 8 }
+    { id: 'liver', l: L('لحوم: مفروم أو سجق أو فراخ أو كبدة', 'Meat: minced, sausage, chicken or liver'), p: 5 },
+    { id: 'mozz', l: L('موتزريلا', 'Mozzarella'), p: 7 }
   ],
   layers: [
     { id: 'rice', l: L('رز', 'Rice'), c: 'rice' },
@@ -148,11 +185,11 @@ window.FT_BUILDER = {
 
 /* سفرة الفطار: كمية لكل صنف حسب عدد الأشخاص */
 window.FT_SOFRA = [
-  { k: 'foul', n: L('طبق فول بالزيت (كبير)', 'Foul with oil (large)'), p: 10, q: n => Math.ceil(n / 2), ic: '🫘' },
-  { k: 'fal', n: L('طبق فلافل (6 حبات)', 'Falafel plate (6 pcs)'), p: 7, q: n => Math.ceil(n / 2), ic: '🧆' },
-  { k: 'fries', n: L('بطاطس مقلية', 'French fries'), p: 5, q: n => Math.ceil(n / 3), ic: '🍟' },
-  { k: 'egg', n: L('بيتنجان مقلي', 'Fried eggplant'), p: 5, q: n => Math.ceil(n / 3), ic: '🍆' },
-  { k: 'tah', n: L('طحينة', 'Tahini'), p: 3, q: n => Math.ceil(n / 3), ic: '🥣' },
+  { k: 'foul', n: L('علبة فول سادة كبير', 'Plain foul (large box)'), p: 5, q: n => Math.ceil(n / 2), ic: '🫘' },
+  { k: 'fal', n: L('أقراص طعمية (6 حبات)', 'Taameya (6 pcs)'), p: 3, q: n => Math.ceil(n / 2), ic: '🧆' },
+  { k: 'fries', n: L('باكت بطاطس', 'Fries pack'), p: 5, q: n => Math.ceil(n / 3), ic: '🍟' },
+  { k: 'egg', n: L('مسقعة ومقلي', 'Mesaqaa & fried veg'), p: 4, q: n => Math.ceil(n / 3), ic: '🍆' },
+  { k: 'tah', n: L('طحينة', 'Tahini'), p: 2, q: n => Math.ceil(n / 3), ic: '🥣' },
   { k: 'bread', n: L('عيش بلدي', 'Baladi bread'), p: 1, q: n => n * 2, ic: '🫓' },
-  { k: 'tea', n: L('شاي', 'Tea'), p: 2, q: n => n, ic: '🍵' }
+  { k: 'tea', n: L('شاي', 'Tea'), p: 1, q: n => n, ic: '🍵' }
 ];
