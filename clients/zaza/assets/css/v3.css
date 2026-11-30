@@ -542,3 +542,22 @@ html[lang="ar"] .zacc-t small{font-family:var(--f-ar)}
 .lookup input{min-width:0}
 .lookup .btn{flex:none}
 @media (max-width:1020px){.gift-band .gc-mini{width:100%;max-width:260px;align-self:flex-start}}
+
+/* ---------- v3.2 mobile polish ---------- */
+.acc-btn{justify-content:center;align-items:center}
+.hdr.solid{background:rgb(15,24,45)}
+[data-theme="light"] .hdr.solid{background:rgb(246,241,231)}
+@media (max-width:760px){
+  .story,.menu,.book{padding-block:64px}
+  .reel{padding-top:64px;padding-bottom:24px}
+  .reviews{padding-block:60px}
+  .circle{padding-block:56px}
+  .places{padding-bottom:64px}
+  .zd{place-items:stretch;height:100vh;height:100dvh}
+  .zd-card{height:100%;max-height:none;border-radius:0;grid-template-rows:auto minmax(0,1fr) auto}
+  .zd-media{aspect-ratio:auto;height:min(46vh,380px)}
+  .zd-x{top:calc(12px + env(safe-area-inset-top));inset-inline-end:12px}
+}
+.zacc-top{grid-template-columns:minmax(0,1fr)}
+.zacc-top>*{min-width:0}
+@media (max-width:760px){.zacc-top{top:62px}.zacc-filters{margin-inline:-16px;padding-inline:16px}}
