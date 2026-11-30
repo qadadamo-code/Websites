@@ -1,0 +1,20 @@
+[
+    {
+        "id": "u1",
+        "user": "admin",
+        "name": "المدير العام",
+        "role": "owner",
+        "branch": "",
+        "hash": "$2y$10$Qvmre8qzWUmUlRL1DyV1p.NLVaJ7OT\/I1xIMnm2G2DQLtSAht\/X9S",
+        "active": true
+    },
+    {
+        "id": "u2",
+        "user": "zamalek",
+        "name": "مدير فرع الزمالك",
+        "role": "branch",
+        "branch": "zamalek",
+        "hash": "$2y$10$U2n\/oiGvg2VVNQA0t3XvgODQwwKy0kzSACsXBGwD87FWsC7GiG6WW",
+        "active": true
+    }
+]
