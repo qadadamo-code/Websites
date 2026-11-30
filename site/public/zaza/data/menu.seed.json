@@ -107,808 +107,2390 @@
    "cat": "tajin",
    "nameAr": "طاجن ملوخية مع نصف فرخة",
    "nameEn": "Molokhia with Half Chicken",
-   "descAr": "محمّرة أو مشوية",
-   "descEn": "Grilled or fried",
+   "descAr": "ملوخية ناعمة متقفلة بتقلية التوم والكزبرة، في طاجن نحاس مع نص فرخة مشوية أو محمّرة وأرز أبيض.",
+   "descEn": "Silky jute-leaf molokhia finished with a garlic and coriander tasha, served in copper with half a chicken, grilled or fried, and white rice.",
    "price": 390,
    "image": "assets/img/molokhia-s.webp",
    "available": true,
    "visible": true,
    "order": 10,
-   "signature": true
+   "signature": true,
+   "tags": [
+    "sig",
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ],
+   "choice": {
+    "nameAr": "الفرخة",
+    "nameEn": "The chicken",
+    "opts": [
+     {
+      "id": "grilled",
+      "nameAr": "مشوية",
+      "nameEn": "Grilled"
+     },
+     {
+      "id": "fried",
+      "nameAr": "محمّرة",
+      "nameEn": "Fried"
+     }
+    ]
+   }
   },
   {
    "id": "tajin-02",
    "cat": "tajin",
    "nameAr": "طاجن ملوخية باللحمة",
    "nameEn": "Molokhia with Meat",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "ملوخية بتقلية التوم مع قطع لحمة كندوز طرية مطبوخة على مهل، وبتتقدم مع أرز أبيض.",
+   "descEn": "Our molokhia slow-cooked with tender beef chunks and a crackling garlic tasha. Comes with white rice.",
    "price": 430,
-   "image": "",
+   "image": "assets/img/menu/tajin-02-s.webp",
    "available": true,
    "visible": true,
    "order": 20,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "tajin-03",
    "cat": "tajin",
    "nameAr": "طاجن بامية باللحمة",
    "nameEn": "Okra with Meat Tagine",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "بامية صغيرة ولحمة طرية في صلصة طماطم وتوم، بتستوى في الفرن لحد ما تغلي في الطاجن.",
+   "descEn": "Baby okra and tender beef baked in a rich tomato and garlic sauce until bubbling in the clay pot.",
    "price": 430,
-   "image": "",
+   "image": "assets/img/menu/tajin-03-s.webp",
    "available": true,
    "visible": true,
    "order": 30,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "tajin-04",
    "cat": "tajin",
    "nameAr": "طاجن كباب حلة",
    "nameEn": "Meat & Pearl Onion Tagine",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "كباب حلة: مكعبات لحمة متسبكة ساعات مع البصل الصغير في صوصها المكرمل.",
+   "descEn": "Kabab halla: beef cubes braised for hours with pearl onions in their own caramelised gravy.",
    "price": 430,
-   "image": "",
+   "image": "assets/img/menu/tajin-04-s.webp",
    "available": true,
    "visible": true,
    "order": 40,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "tajin-05",
    "cat": "tajin",
    "nameAr": "طاجن أرز معمّر",
    "nameEn": "Rice Muammar Tagine",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "أرز معمّر بالحليب والزبدة في الفرن، وشه دهبي مقرمش وجوه كريمي زي البيت.",
+   "descEn": "Creamy oven-baked rice with milk and butter, crisp golden crust on top, the Egyptian way.",
    "price": 185,
-   "image": "",
+   "image": "assets/img/menu/tajin-05-s.webp",
    "available": true,
    "visible": true,
    "order": 50,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "tajin-06",
    "cat": "tajin",
    "nameAr": "طاجن لسان عصفور باللحمة",
    "nameEn": "Lesan Asfour with Veal",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "لسان عصفور مطبوخ مع لحمة بتلو طرية في شوربة غنية لحد ما يشرب كل الطعم.",
+   "descEn": "Orzo pasta baked with tender veal in a rich broth until it soaks up every flavour.",
    "price": 450,
-   "image": "",
+   "image": "assets/img/menu/tajin-06-s.webp",
    "available": true,
    "visible": true,
    "order": 60,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "tajin-07",
    "cat": "tajin",
    "nameAr": "طاجن موزة بتلو بالشعرية",
    "nameEn": "Veal Shank with Shreya",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "موزة بتلو كاملة متسبكة لحد ما تسيب العضمة، فوق أرز بالشعرية.",
+   "descEn": "A whole veal shank slow-braised until it falls off the bone, served over vermicelli rice.",
    "price": 450,
-   "image": "",
+   "image": "assets/img/menu/tajin-07-s.webp",
    "available": true,
    "visible": true,
    "order": 70,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "sig"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "tajin-08",
    "cat": "tajin",
    "nameAr": "طاجن موزة بلسان عصفور",
    "nameEn": "Veal Shank with Lesan Asfour",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "موزة بتلو بتدوب، مطبوخة مع لسان عصفور في مرقتها الغنية بالسمنة.",
+   "descEn": "Fall-apart veal shank baked with orzo in its own deep, buttery broth.",
    "price": 450,
-   "image": "",
+   "image": "assets/img/menu/tajin-08-s.webp",
    "available": true,
    "visible": true,
    "order": 80,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "tajin-09",
    "cat": "tajin",
    "nameAr": "كفتة داوود باشا بالصلصة",
    "nameEn": "Kofta Dawood Basha",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "كفتة داوود باشا: كرات لحمة طرية في صلصة طماطم متبّلة، مع أرز أبيض.",
+   "descEn": "Kofta Dawood Basha: soft beef meatballs simmered in a spiced tomato sauce, served with rice.",
    "price": 370,
-   "image": "",
+   "image": "assets/img/menu/tajin-09-s.webp",
    "available": true,
    "visible": true,
    "order": 90,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "tajin-10",
    "cat": "tajin",
    "nameAr": "ورقة لحمة بالخضار",
    "nameEn": "Waraket Lahma with Vegetables",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "شرايح لحمة رقيقة في ورقة مع بطاطس وجزر وفلفل وبصل، بتستوى في عصارتها.",
+   "descEn": "Thin beef slices baked in paper with potatoes, carrots, peppers and onions, sealed in their own juices.",
    "price": 450,
-   "image": "",
+   "image": "assets/img/menu/tajin-10-s.webp",
    "available": true,
    "visible": true,
    "order": 100,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "tajin-11",
    "cat": "tajin",
    "nameAr": "ورقة فراخ بالخضار",
    "nameEn": "Waraket Ferakh with Vegetables",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فراخ في ورقة مع بطاطس وفلفل وجزر وأعشاب، طرية ومليانة ريحة.",
+   "descEn": "Chicken baked in paper with potatoes, peppers, carrots and herbs, juicy and aromatic.",
    "price": 420,
-   "image": "",
+   "image": "assets/img/menu/tajin-11-s.webp",
    "available": true,
    "visible": true,
    "order": 110,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "tajin-12",
    "cat": "tajin",
    "nameAr": "ورق عنب بالكوارع",
    "nameEn": "Vine Leaves with Knuckles",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "ورق عنب محشي أرز بالخضرة، مطبوخ على مهل فوق كوارع طرية في مرقة بالليمون.",
+   "descEn": "Vine leaves stuffed with herbed rice, slow-cooked over tender beef knuckles in a lemony broth.",
    "price": 515,
-   "image": "",
+   "image": "assets/img/menu/tajin-12-s.webp",
    "available": true,
    "visible": true,
    "order": 120,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "sig"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "tajin-13",
    "cat": "tajin",
    "nameAr": "طاجن أرز معمّر بالحمام",
    "nameEn": "Rice Muammar with Pigeon",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "أرز معمّر في الفرن وفوقه جوز حمام محمّر وشه مقرمش.",
+   "descEn": "Baked creamy rice crowned with a whole crisp-skinned stuffed pigeon.",
    "price": 370,
-   "image": "",
+   "image": "assets/img/menu/tajin-13-s.webp",
    "available": true,
    "visible": true,
    "order": 130,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "sig"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "tajin-14",
    "cat": "tajin",
    "nameAr": "طاجن أرز معمّر بالسمان",
    "nameEn": "Rice Muammar with Quails",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "أرز معمّر بالحليب والزبدة وفوقه سمان محمّر دهبي.",
+   "descEn": "Oven-baked creamy rice topped with golden roasted quails.",
    "price": 320,
-   "image": "",
+   "image": "assets/img/menu/tajin-14-s.webp",
    "available": true,
    "visible": true,
    "order": 140,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "tajin-15",
    "cat": "tajin",
    "nameAr": "طاجن أرز معمّر باللحمة",
    "nameEn": "Rice Muammar with Meat",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "أرز معمّر بطبقة لحمة طرية متسبكة ووش دهبي.",
+   "descEn": "Creamy baked rice layered with tender braised beef and a golden crust.",
    "price": 370,
-   "image": "",
+   "image": "assets/img/menu/tajin-15-s.webp",
    "available": true,
    "visible": true,
    "order": 150,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "tajin-16",
    "cat": "tajin",
    "nameAr": "طاجن أرز معمّر بالفراخ",
    "nameEn": "Rice Muammar with Chicken",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "أرز معمّر بقطع فراخ متبّلة، بيتحمّر في الفرن.",
+   "descEn": "Creamy baked rice with seasoned chicken pieces, finished golden in the oven.",
    "price": 320,
-   "image": "",
+   "image": "assets/img/menu/tajin-16-s.webp",
    "available": true,
    "visible": true,
    "order": 160,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "tajin-17",
    "cat": "tajin",
    "nameAr": "طاجن بطاطس باللحمة",
    "nameEn": "Potato Tagine with Meat",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "بطاطس ولحمة في صلصة طماطم بالتوم، طعم أكل البيت.",
+   "descEn": "Potato wedges and beef baked in a garlicky tomato sauce, home-style comfort.",
    "price": 430,
-   "image": "",
+   "image": "assets/img/menu/tajin-17-s.webp",
    "available": true,
    "visible": true,
    "order": 170,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز أبيض زيادة",
+     "nameEn": "Extra white rice",
+     "price": 45
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "grill-01",
    "cat": "grill",
    "nameAr": "ميكس جريل",
    "nameEn": "Mix Grill",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "طبق Zaza للمشاركة: كفتة وكباب وشيش طاووق وريش على الفحم، مع طحينة وسلطات وعيش.",
+   "descEn": "The Zaza platter for sharing: kofta, kabab, shish tawook and chops over real charcoal, with tahini, salads and bread.",
    "price": 570,
    "image": "assets/img/grill-s.webp",
    "available": true,
    "visible": true,
    "order": 10,
-   "signature": true
+   "signature": true,
+   "tags": [
+    "sig",
+    "pop",
+    "share"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "tahini",
+     "nameAr": "طحينة",
+     "nameEn": "Tahini",
+     "price": 30
+    },
+    {
+     "id": "baba",
+     "nameAr": "بابا غنوج",
+     "nameEn": "Baba ghanoug",
+     "price": 45
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ]
   },
   {
    "id": "grill-02",
    "cat": "grill",
    "nameAr": "كفتة مشوية",
    "nameEn": "Grilled Kofta",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "كفتة لحمة بالبصل والبقدونس على الفحم، مع طحينة وسلطة.",
+   "descEn": "Hand-minced beef kofta with onion and parsley, grilled over charcoal. Served with tahini and salad.",
    "price": 390,
-   "image": "",
+   "image": "assets/img/menu/grill-02-s.webp",
    "available": true,
    "visible": true,
    "order": 20,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "tahini",
+     "nameAr": "طحينة",
+     "nameEn": "Tahini",
+     "price": 30
+    },
+    {
+     "id": "baba",
+     "nameAr": "بابا غنوج",
+     "nameEn": "Baba ghanoug",
+     "price": 45
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ],
+   "choice": {
+    "nameAr": "اختار الطبق الجانبي",
+    "nameEn": "Choose your side",
+    "opts": [
+     {
+      "id": "rice",
+      "nameAr": "أرز",
+      "nameEn": "Rice"
+     },
+     {
+      "id": "veg",
+      "nameAr": "خضار سوتيه",
+      "nameEn": "Sautéed vegetables"
+     },
+     {
+      "id": "mash",
+      "nameAr": "بطاطس بيوريه",
+      "nameEn": "Mashed potato"
+     }
+    ]
+   }
   },
   {
    "id": "grill-03",
    "cat": "grill",
    "nameAr": "نصف فرخة مشوية",
    "nameEn": "½ Grilled Chicken",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "نص فرخة متتبلة بالليمون والتوم والبهارات، مشوية على الفحم على مهل.",
+   "descEn": "Half a chicken marinated in lemon, garlic and spices, grilled slowly over charcoal.",
    "price": 350,
-   "image": "",
+   "image": "assets/img/menu/grill-03-s.webp",
    "available": true,
    "visible": true,
    "order": 30,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "tahini",
+     "nameAr": "طحينة",
+     "nameEn": "Tahini",
+     "price": 30
+    },
+    {
+     "id": "baba",
+     "nameAr": "بابا غنوج",
+     "nameEn": "Baba ghanoug",
+     "price": 45
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ],
+   "choice": {
+    "nameAr": "اختار الطبق الجانبي",
+    "nameEn": "Choose your side",
+    "opts": [
+     {
+      "id": "rice",
+      "nameAr": "أرز",
+      "nameEn": "Rice"
+     },
+     {
+      "id": "veg",
+      "nameAr": "خضار سوتيه",
+      "nameEn": "Sautéed vegetables"
+     },
+     {
+      "id": "mash",
+      "nameAr": "بطاطس بيوريه",
+      "nameEn": "Mashed potato"
+     }
+    ]
+   }
   },
   {
    "id": "grill-04",
    "cat": "grill",
    "nameAr": "شيش طاووق",
    "nameEn": "Shish Tawook",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "مكعبات فراخ متتبلة بالزبادي والتوم والبابريكا على الفحم، مع صوص التومية.",
+   "descEn": "Chicken cubes in yogurt, garlic and paprika, charcoal grilled and served with toum.",
    "price": 340,
-   "image": "",
+   "image": "assets/img/menu/grill-04-s.webp",
    "available": true,
    "visible": true,
    "order": 40,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "tahini",
+     "nameAr": "طحينة",
+     "nameEn": "Tahini",
+     "price": 30
+    },
+    {
+     "id": "baba",
+     "nameAr": "بابا غنوج",
+     "nameEn": "Baba ghanoug",
+     "price": 45
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ],
+   "choice": {
+    "nameAr": "اختار الطبق الجانبي",
+    "nameEn": "Choose your side",
+    "opts": [
+     {
+      "id": "rice",
+      "nameAr": "أرز",
+      "nameEn": "Rice"
+     },
+     {
+      "id": "veg",
+      "nameAr": "خضار سوتيه",
+      "nameEn": "Sautéed vegetables"
+     },
+     {
+      "id": "mash",
+      "nameAr": "بطاطس بيوريه",
+      "nameEn": "Mashed potato"
+     }
+    ]
+   }
   },
   {
    "id": "grill-05",
    "cat": "grill",
    "nameAr": "شيش طاووق صدور",
    "nameEn": "Shish Tawook Breasts",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "شيش طاووق من صدور الفراخ بس، طري وبطعم فحم خفيف.",
+   "descEn": "Shish tawook made with tender chicken breast only, juicy and lightly smoky.",
    "price": 390,
-   "image": "",
+   "image": "assets/img/menu/grill-05-s.webp",
    "available": true,
    "visible": true,
    "order": 50,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "tahini",
+     "nameAr": "طحينة",
+     "nameEn": "Tahini",
+     "price": 30
+    },
+    {
+     "id": "baba",
+     "nameAr": "بابا غنوج",
+     "nameEn": "Baba ghanoug",
+     "price": 45
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ],
+   "choice": {
+    "nameAr": "اختار الطبق الجانبي",
+    "nameEn": "Choose your side",
+    "opts": [
+     {
+      "id": "rice",
+      "nameAr": "أرز",
+      "nameEn": "Rice"
+     },
+     {
+      "id": "veg",
+      "nameAr": "خضار سوتيه",
+      "nameEn": "Sautéed vegetables"
+     },
+     {
+      "id": "mash",
+      "nameAr": "بطاطس بيوريه",
+      "nameEn": "Mashed potato"
+     }
+    ]
+   }
   },
   {
    "id": "grill-06",
    "cat": "grill",
    "nameAr": "سمان مشوي",
    "nameEn": "Grilled Quails",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "سمان كامل متتبل بالأعشاب والليمون، مشوي لحد ما يدهّب.",
+   "descEn": "Whole quails marinated in herbs and lemon, grilled until golden and crisp.",
    "price": 390,
-   "image": "",
+   "image": "assets/img/menu/grill-06-s.webp",
    "available": true,
    "visible": true,
    "order": 60,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "tahini",
+     "nameAr": "طحينة",
+     "nameEn": "Tahini",
+     "price": 30
+    },
+    {
+     "id": "baba",
+     "nameAr": "بابا غنوج",
+     "nameEn": "Baba ghanoug",
+     "price": 45
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ],
+   "choice": {
+    "nameAr": "اختار الطبق الجانبي",
+    "nameEn": "Choose your side",
+    "opts": [
+     {
+      "id": "rice",
+      "nameAr": "أرز",
+      "nameEn": "Rice"
+     },
+     {
+      "id": "veg",
+      "nameAr": "خضار سوتيه",
+      "nameEn": "Sautéed vegetables"
+     },
+     {
+      "id": "mash",
+      "nameAr": "بطاطس بيوريه",
+      "nameEn": "Mashed potato"
+     }
+    ]
+   }
   },
   {
    "id": "grill-07",
    "cat": "grill",
    "nameAr": "حمام محشي",
    "nameEn": "Stuffed Pigeon",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "حمام محشي فريك أو أرز متبّل، متحمّر لحد ما جلده يطرقع.",
+   "descEn": "Pigeon stuffed with spiced freekeh or rice, roasted until the skin crackles.",
    "price": 330,
    "image": "assets/img/pigeon-s.webp",
    "available": true,
    "visible": true,
    "order": 70,
-   "signature": true
+   "signature": true,
+   "tags": [
+    "sig"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "tahini",
+     "nameAr": "طحينة",
+     "nameEn": "Tahini",
+     "price": 30
+    },
+    {
+     "id": "baba",
+     "nameAr": "بابا غنوج",
+     "nameEn": "Baba ghanoug",
+     "price": 45
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ],
+   "choice": {
+    "nameAr": "الحشو",
+    "nameEn": "Stuffing",
+    "opts": [
+     {
+      "id": "freekeh",
+      "nameAr": "فريك",
+      "nameEn": "Freekeh"
+     },
+     {
+      "id": "rice",
+      "nameAr": "أرز",
+      "nameEn": "Rice"
+     }
+    ]
+   }
   },
   {
    "id": "grill-08",
    "cat": "grill",
    "nameAr": "طرب",
    "nameEn": "Tarb",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "طرب: كفتة ملفوفة في الطرب ومشوية على الفحم، غنية وريحتها تفتح النفس.",
+   "descEn": "Tarb: minced kofta wrapped in lamb caul fat and grilled over coals, rich and aromatic.",
    "price": 440,
-   "image": "",
+   "image": "assets/img/menu/grill-08-s.webp",
    "available": true,
    "visible": true,
    "order": 80,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "tahini",
+     "nameAr": "طحينة",
+     "nameEn": "Tahini",
+     "price": 30
+    },
+    {
+     "id": "baba",
+     "nameAr": "بابا غنوج",
+     "nameEn": "Baba ghanoug",
+     "price": 45
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ],
+   "choice": {
+    "nameAr": "اختار الطبق الجانبي",
+    "nameEn": "Choose your side",
+    "opts": [
+     {
+      "id": "rice",
+      "nameAr": "أرز",
+      "nameEn": "Rice"
+     },
+     {
+      "id": "veg",
+      "nameAr": "خضار سوتيه",
+      "nameEn": "Sautéed vegetables"
+     },
+     {
+      "id": "mash",
+      "nameAr": "بطاطس بيوريه",
+      "nameEn": "Mashed potato"
+     }
+    ]
+   }
   },
   {
    "id": "grill-09",
    "cat": "grill",
    "nameAr": "ريش مشوية",
    "nameEn": "Grilled Chops",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "ريش ضاني متتبلة بالروزماري والبهارات، مشوية على الفحم.",
+   "descEn": "Lamb chops marinated with rosemary and spices, grilled pink and smoky.",
    "price": 620,
-   "image": "",
+   "image": "assets/img/menu/grill-09-s.webp",
    "available": true,
    "visible": true,
    "order": 90,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "tahini",
+     "nameAr": "طحينة",
+     "nameEn": "Tahini",
+     "price": 30
+    },
+    {
+     "id": "baba",
+     "nameAr": "بابا غنوج",
+     "nameEn": "Baba ghanoug",
+     "price": 45
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ],
+   "choice": {
+    "nameAr": "اختار الطبق الجانبي",
+    "nameEn": "Choose your side",
+    "opts": [
+     {
+      "id": "rice",
+      "nameAr": "أرز",
+      "nameEn": "Rice"
+     },
+     {
+      "id": "veg",
+      "nameAr": "خضار سوتيه",
+      "nameEn": "Sautéed vegetables"
+     },
+     {
+      "id": "mash",
+      "nameAr": "بطاطس بيوريه",
+      "nameEn": "Mashed potato"
+     }
+    ]
+   }
   },
   {
    "id": "grill-10",
    "cat": "grill",
    "nameAr": "كباب",
    "nameEn": "Kabab",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "قطع كباب لحمة بلدي مع بصل وطماطم، على فحم حقيقي.",
+   "descEn": "Prime beef kabab cubes with onion and tomato, charred over real charcoal.",
    "price": 440,
-   "image": "",
+   "image": "assets/img/menu/grill-10-s.webp",
    "available": true,
    "visible": true,
    "order": 100,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "tahini",
+     "nameAr": "طحينة",
+     "nameEn": "Tahini",
+     "price": 30
+    },
+    {
+     "id": "baba",
+     "nameAr": "بابا غنوج",
+     "nameEn": "Baba ghanoug",
+     "price": 45
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    },
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ],
+   "choice": {
+    "nameAr": "اختار الطبق الجانبي",
+    "nameEn": "Choose your side",
+    "opts": [
+     {
+      "id": "rice",
+      "nameAr": "أرز",
+      "nameEn": "Rice"
+     },
+     {
+      "id": "veg",
+      "nameAr": "خضار سوتيه",
+      "nameEn": "Sautéed vegetables"
+     },
+     {
+      "id": "mash",
+      "nameAr": "بطاطس بيوريه",
+      "nameEn": "Mashed potato"
+     }
+    ]
+   }
   },
   {
    "id": "fattah-01",
    "cat": "fattah",
    "nameAr": "فتة مصري بالموزة",
    "nameEn": "Egyptian Fattah with Veal Shank",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "طبقات عيش محمّص وأرز وصلصة بالخل والتوم، وفوقها موزة بتلو كاملة.",
+   "descEn": "Layers of crisp bread, rice, garlic-vinegar tomato sauce and a whole slow-cooked veal shank.",
    "price": 450,
    "image": "assets/img/fattah-s.webp",
    "available": true,
    "visible": true,
    "order": 10,
-   "signature": true
+   "signature": true,
+   "tags": [
+    "sig"
+   ],
+   "addons": [
+    {
+     "id": "meat",
+     "nameAr": "لحمة زيادة",
+     "nameEn": "Extra meat",
+     "price": 120
+    },
+    {
+     "id": "tasha",
+     "nameAr": "صلصة خل وتوم زيادة",
+     "nameEn": "Extra garlic-vinegar sauce",
+     "price": 20
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "fattah-02",
    "cat": "fattah",
    "nameAr": "فتة كوارع",
    "nameEn": "Knuckles Fattah",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فتة مصري على أصولها بالكوارع الطرية ومرقتها.",
+   "descEn": "Classic Egyptian fattah topped with tender beef knuckles and their rich broth.",
    "price": 530,
-   "image": "",
+   "image": "assets/img/menu/fattah-02-s.webp",
    "available": true,
    "visible": true,
    "order": 20,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "meat",
+     "nameAr": "لحمة زيادة",
+     "nameEn": "Extra meat",
+     "price": 120
+    },
+    {
+     "id": "tasha",
+     "nameAr": "صلصة خل وتوم زيادة",
+     "nameEn": "Extra garlic-vinegar sauce",
+     "price": 20
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "fattah-03",
    "cat": "fattah",
    "nameAr": "فتة باللحمة",
    "nameEn": "Fattah with Meat",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "عيش محمّص وأرز بصلصة التوم، وفوقها قطع لحمة طرية.",
+   "descEn": "Crisp bread and rice with garlicky tomato sauce, topped with tender beef cubes.",
    "price": 460,
-   "image": "",
+   "image": "assets/img/menu/fattah-03-s.webp",
    "available": true,
    "visible": true,
    "order": 30,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "meat",
+     "nameAr": "لحمة زيادة",
+     "nameEn": "Extra meat",
+     "price": 120
+    },
+    {
+     "id": "tasha",
+     "nameAr": "صلصة خل وتوم زيادة",
+     "nameEn": "Extra garlic-vinegar sauce",
+     "price": 20
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "fattah-04",
    "cat": "fattah",
    "nameAr": "فتة شاورما لحمة",
    "nameEn": "Fattah Shawarma Meat",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "شاورما لحمة على عيش محمّص وأرز، مع طحينة وتومية.",
+   "descEn": "Beef shawarma over crisp bread and rice, with tahini and garlic sauce.",
    "price": 340,
-   "image": "",
+   "image": "assets/img/menu/fattah-04-s.webp",
    "available": true,
    "visible": true,
    "order": 40,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "meat",
+     "nameAr": "لحمة زيادة",
+     "nameEn": "Extra meat",
+     "price": 120
+    },
+    {
+     "id": "tasha",
+     "nameAr": "صلصة خل وتوم زيادة",
+     "nameEn": "Extra garlic-vinegar sauce",
+     "price": 20
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "fattah-05",
    "cat": "fattah",
    "nameAr": "فتة شاورما فراخ",
    "nameEn": "Fattah Shawarma Chicken",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "شاورما فراخ على عيش محمّص وأرز، مع تومية ومخلل.",
+   "descEn": "Chicken shawarma over crisp bread and rice, finished with toum and pickles.",
    "price": 320,
-   "image": "",
+   "image": "assets/img/menu/fattah-05-s.webp",
    "available": true,
    "visible": true,
    "order": 50,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "meat",
+     "nameAr": "لحمة زيادة",
+     "nameEn": "Extra meat",
+     "price": 120
+    },
+    {
+     "id": "tasha",
+     "nameAr": "صلصة خل وتوم زيادة",
+     "nameEn": "Extra garlic-vinegar sauce",
+     "price": 20
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "fattah-06",
    "cat": "fattah",
    "nameAr": "كبسة لحمة",
    "nameEn": "Kabsa Meat",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "أرز كبسة بالبهارات مع لحمة طرية ومكسرات وزبيب.",
+   "descEn": "Fragrant spiced kabsa rice with tender lamb, nuts and raisins.",
    "price": 490,
-   "image": "",
+   "image": "assets/img/menu/fattah-06-s.webp",
    "available": true,
    "visible": true,
    "order": 60,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "meat",
+     "nameAr": "لحمة زيادة",
+     "nameEn": "Extra meat",
+     "price": 120
+    },
+    {
+     "id": "tasha",
+     "nameAr": "صلصة خل وتوم زيادة",
+     "nameEn": "Extra garlic-vinegar sauce",
+     "price": 20
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "fattah-07",
    "cat": "fattah",
    "nameAr": "كبسة فراخ",
    "nameEn": "Kabsa Chicken",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "أرز كبسة متبّل مع فراخ محمّرة ومكسرات وزبيب.",
+   "descEn": "Spiced kabsa rice with roasted chicken, toasted nuts and raisins.",
    "price": 440,
-   "image": "",
+   "image": "assets/img/menu/fattah-07-s.webp",
    "available": true,
    "visible": true,
    "order": 70,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "meat",
+     "nameAr": "لحمة زيادة",
+     "nameEn": "Extra meat",
+     "price": 120
+    },
+    {
+     "id": "tasha",
+     "nameAr": "صلصة خل وتوم زيادة",
+     "nameEn": "Extra garlic-vinegar sauce",
+     "price": 20
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "fattah-08",
    "cat": "fattah",
    "nameAr": "ملوخية سادة",
    "nameEn": "Plain Molokhia",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "طبق ملوخية Zaza بتقلية التوم، لوحدها.",
+   "descEn": "A bowl of our signature molokhia with garlic tasha, on its own.",
    "price": 95,
-   "image": "",
+   "image": "assets/img/menu/fattah-08-s.webp",
    "available": true,
    "visible": true,
    "order": 80,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "meat",
+     "nameAr": "لحمة زيادة",
+     "nameEn": "Extra meat",
+     "price": 120
+    },
+    {
+     "id": "tasha",
+     "nameAr": "صلصة خل وتوم زيادة",
+     "nameEn": "Extra garlic-vinegar sauce",
+     "price": 20
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "fattah-09",
    "cat": "fattah",
    "nameAr": "أرز سادة",
    "nameEn": "Plain Rice",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "أرز أبيض مصري بالشعرية المحمّرة والزبدة.",
+   "descEn": "Egyptian white rice with toasted vermicelli and butter.",
    "price": 75,
-   "image": "",
+   "image": "assets/img/menu/fattah-09-s.webp",
    "available": true,
    "visible": true,
    "order": 90,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "meat",
+     "nameAr": "لحمة زيادة",
+     "nameEn": "Extra meat",
+     "price": 120
+    },
+    {
+     "id": "tasha",
+     "nameAr": "صلصة خل وتوم زيادة",
+     "nameEn": "Extra garlic-vinegar sauce",
+     "price": 20
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "main-01",
    "cat": "main",
    "nameAr": "فيليه Zaza",
    "nameEn": "Zaza Fillet",
-   "descAr": "بصوص المشروم والكريمة",
-   "descEn": "With mushroom & cream sauce",
+   "descAr": "فيليه البيت: فيليه لحمة طري بصوص المشروم والكريمة، مع خضار سوتيه وأرز أو بطاطس.",
+   "descEn": "The house fillet: tender beef tenderloin in a creamy mushroom and cream sauce, with sautéed vegetables and rice or fries.",
    "price": 625,
-   "image": "",
+   "image": "assets/img/menu/main-01-s.webp",
    "available": true,
    "visible": true,
    "order": 10,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "sig"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "fries",
+     "nameAr": "بطاطس محمّرة",
+     "nameEn": "French fries",
+     "price": 55
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "main-02",
    "cat": "main",
    "nameAr": "فيليه بوافر",
    "nameEn": "Fillet Poivre",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فيليه لحمة بالفلفل الأسود المجروش وصوص بوافر كريمي.",
+   "descEn": "Beef fillet crusted with cracked black pepper in a creamy peppercorn sauce.",
    "price": 590,
-   "image": "",
+   "image": "assets/img/menu/main-02-s.webp",
    "available": true,
    "visible": true,
    "order": 20,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "fries",
+     "nameAr": "بطاطس محمّرة",
+     "nameEn": "French fries",
+     "price": 55
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "main-03",
    "cat": "main",
    "nameAr": "فيليه مشروم",
    "nameEn": "Fillet Mushroom",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فيليه لحمة بصوص المشروم الكريمي، مع خضار سوتيه.",
+   "descEn": "Beef fillet in a creamy mushroom sauce, with sautéed vegetables.",
    "price": 625,
-   "image": "",
+   "image": "assets/img/menu/main-03-s.webp",
    "available": true,
    "visible": true,
    "order": 30,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "fries",
+     "nameAr": "بطاطس محمّرة",
+     "nameEn": "French fries",
+     "price": 55
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "main-04",
    "cat": "main",
    "nameAr": "فيليه بلاك آند وايت",
    "nameEn": "Black & White Fillet",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "قطعتين فيليه، واحدة بصوص الفلفل وواحدة بكريمة المشروم.",
+   "descEn": "Two medallions of beef fillet, one with peppercorn sauce and one with mushroom cream.",
    "price": 625,
-   "image": "",
+   "image": "assets/img/menu/main-04-s.webp",
    "available": true,
    "visible": true,
    "order": 40,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "fries",
+     "nameAr": "بطاطس محمّرة",
+     "nameEn": "French fries",
+     "price": 55
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "main-05",
    "cat": "main",
    "nameAr": "فيليه كلاسيك",
    "nameEn": "Classic Fillet",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فيليه لحمة مشوي بزبدة الأعشاب، بسيط ومتتبل مظبوط.",
+   "descEn": "Grilled beef fillet with herb butter, simply done and perfectly seasoned.",
    "price": 590,
-   "image": "",
+   "image": "assets/img/menu/main-05-s.webp",
    "available": true,
    "visible": true,
    "order": 50,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "fries",
+     "nameAr": "بطاطس محمّرة",
+     "nameEn": "French fries",
+     "price": 55
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "main-06",
    "cat": "main",
    "nameAr": "فراخ وايت صوص",
    "nameEn": "Chicken White Sauce",
-   "descAr": "مشروم وجبنة سايحة",
-   "descEn": "Mushroom & melted cheese",
+   "descAr": "صدور فراخ بصوص أبيض كريمي بالمشروم والجبنة السايحة، مع أرز أو مكرونة.",
+   "descEn": "Chicken breast in a creamy white sauce with mushrooms and melted cheese, served with rice or pasta.",
    "price": 340,
-   "image": "",
+   "image": "assets/img/menu/main-06-s.webp",
    "available": true,
    "visible": true,
    "order": 60,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "fries",
+     "nameAr": "بطاطس محمّرة",
+     "nameEn": "French fries",
+     "price": 55
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "main-07",
    "cat": "main",
    "nameAr": "فراخ ليمون صوص",
    "nameEn": "Lemon Sauce Chicken",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "صدور فراخ في الطاسة بصوص الليمون والزبدة والأعشاب.",
+   "descEn": "Pan-seared chicken breast in a bright lemon and herb butter sauce.",
    "price": 340,
-   "image": "",
+   "image": "assets/img/menu/main-07-s.webp",
    "available": true,
    "visible": true,
    "order": 70,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "fries",
+     "nameAr": "بطاطس محمّرة",
+     "nameEn": "French fries",
+     "price": 55
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "main-08",
    "cat": "main",
    "nameAr": "فراخ بانيه",
    "nameEn": "Fried Chicken",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "بانيه فراخ دهبي، مقرمش من بره وطري من جوه، مع بطاطس.",
+   "descEn": "Golden breaded chicken escalope, crisp outside and juicy inside, with fries.",
    "price": 275,
-   "image": "",
+   "image": "assets/img/menu/main-08-s.webp",
    "available": true,
    "visible": true,
    "order": 80,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "fries",
+     "nameAr": "بطاطس محمّرة",
+     "nameEn": "French fries",
+     "price": 55
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "main-09",
    "cat": "main",
    "nameAr": "كبدة إسكندراني",
    "nameEn": "Alexandrian Veal Liver",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "كبدة إسكندراني شرايح متشوّحة بالتوم والشطة والفلفل.",
+   "descEn": "Alexandrian-style veal liver strips sautéed with garlic, chilli and peppers.",
    "price": 235,
-   "image": "",
+   "image": "assets/img/menu/main-09-s.webp",
    "available": true,
    "visible": true,
    "order": 90,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "spicy"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "fries",
+     "nameAr": "بطاطس محمّرة",
+     "nameEn": "French fries",
+     "price": 55
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "main-10",
    "cat": "main",
    "nameAr": "سجق إسكندراني",
    "nameEn": "Alexandrian Soujouk",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "سجق إسكندراني حراق متشوّح بالفلفل والبصل والطماطم.",
+   "descEn": "Spicy Alexandrian sausage sautéed with peppers, onions and tomato.",
    "price": 295,
-   "image": "",
+   "image": "assets/img/menu/main-10-s.webp",
    "available": true,
    "visible": true,
    "order": 100,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "spicy"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "fries",
+     "nameAr": "بطاطس محمّرة",
+     "nameEn": "French fries",
+     "price": 55
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "main-11",
    "cat": "main",
    "nameAr": "سجق مكسيكي",
    "nameEn": "Mexican Sausage",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "سجق بطعم مكسيكي: هالبينو وفلفل وصوص شطة مدخن.",
+   "descEn": "Sausage with a Mexican kick: jalapeños, peppers and a smoky chilli sauce.",
    "price": 235,
-   "image": "",
+   "image": "assets/img/menu/main-11-s.webp",
    "available": true,
    "visible": true,
    "order": 110,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "spicy"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "fries",
+     "nameAr": "بطاطس محمّرة",
+     "nameEn": "French fries",
+     "price": 55
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "main-12",
    "cat": "main",
    "nameAr": "طاسة فراخ",
    "nameEn": "Chicken Pan",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "طاسة فراخ بتطش مع الفلفل والبصل والمشروم.",
+   "descEn": "Sizzling chicken pan with peppers, onions and mushrooms, served bubbling.",
    "price": 345,
-   "image": "",
+   "image": "assets/img/menu/main-12-s.webp",
    "available": true,
    "visible": true,
    "order": 120,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "fries",
+     "nameAr": "بطاطس محمّرة",
+     "nameEn": "French fries",
+     "price": 55
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "main-13",
    "cat": "main",
    "nameAr": "شاورما لحمة",
    "nameEn": "Shawerma Meat",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "شاورما لحمة من السيخ، مع طحينة ومخلل وعيش.",
+   "descEn": "Beef shawarma sliced from the spit, with tahini, pickles and bread.",
    "price": 340,
-   "image": "",
+   "image": "assets/img/menu/main-13-s.webp",
    "available": true,
    "visible": true,
    "order": 130,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "fries",
+     "nameAr": "بطاطس محمّرة",
+     "nameEn": "French fries",
+     "price": 55
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "main-14",
    "cat": "main",
    "nameAr": "شاورما فراخ",
    "nameEn": "Shawerma Chicken",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "شاورما فراخ مع تومية ومخلل وبطاطس.",
+   "descEn": "Chicken shawarma with garlic toum, pickles and fries.",
    "price": 300,
-   "image": "",
+   "image": "assets/img/menu/main-14-s.webp",
    "available": true,
    "visible": true,
    "order": 140,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "fries",
+     "nameAr": "بطاطس محمّرة",
+     "nameEn": "French fries",
+     "price": 55
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "main-15",
    "cat": "main",
    "nameAr": "شاورما ميكس",
    "nameEn": "Shawerma Mix",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "شاورما لحمة وفراخ مع بعض، مع طحينة وتومية ومخلل.",
+   "descEn": "Beef and chicken shawarma together, with tahini, toum and pickles.",
    "price": 380,
-   "image": "",
+   "image": "assets/img/menu/main-15-s.webp",
    "available": true,
    "visible": true,
    "order": 150,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "share"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز زيادة",
+     "nameEn": "Extra rice",
+     "price": 45
+    },
+    {
+     "id": "fries",
+     "nameAr": "بطاطس محمّرة",
+     "nameEn": "French fries",
+     "price": 55
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "sea-01",
    "cat": "sea",
    "nameAr": "جريلد سالمون",
    "nameEn": "Grilled Salmon",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فيليه سالمون مشوي بزبدة الليمون والأعشاب، مع خضار وأرز.",
+   "descEn": "Salmon fillet grilled with lemon butter and herbs, with vegetables and rice.",
    "price": 625,
-   "image": "",
+   "image": "assets/img/menu/sea-01-s.webp",
    "available": true,
    "visible": true,
    "order": 10,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز صيادية زيادة",
+     "nameEn": "Extra sayadeya rice",
+     "price": 55
+    },
+    {
+     "id": "tahini",
+     "nameAr": "طحينة",
+     "nameEn": "Tahini",
+     "price": 30
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "sea-02",
    "cat": "sea",
    "nameAr": "جمبري مقلي",
    "nameEn": "Fried Shrimp",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "جمبري مقلي مقرمش ودهبي، مع صوص تارتار وليمون.",
+   "descEn": "Crispy golden fried shrimp with tartare sauce and lemon.",
    "price": 590,
-   "image": "",
+   "image": "assets/img/menu/sea-02-s.webp",
    "available": true,
    "visible": true,
    "order": 20,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز صيادية زيادة",
+     "nameEn": "Extra sayadeya rice",
+     "price": 55
+    },
+    {
+     "id": "tahini",
+     "nameAr": "طحينة",
+     "nameEn": "Tahini",
+     "price": 30
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "sea-03",
    "cat": "sea",
    "nameAr": "جمبري مشوي طاسة",
    "nameEn": "Pan Grilled Shrimp",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "جمبري جامبو على الطاسة الحديد مع فلفل وبصل وتوم.",
+   "descEn": "Jumbo shrimp seared in a cast-iron pan with peppers, onion and garlic.",
    "price": 590,
    "image": "assets/img/shrimp-s.webp",
    "available": true,
    "visible": true,
    "order": 30,
-   "signature": true
+   "signature": true,
+   "tags": [
+    "sig"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز صيادية زيادة",
+     "nameEn": "Extra sayadeya rice",
+     "price": 55
+    },
+    {
+     "id": "tahini",
+     "nameAr": "طحينة",
+     "nameEn": "Tahini",
+     "price": 30
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "sea-04",
    "cat": "sea",
    "nameAr": "ميكس سي فود",
    "nameEn": "Mix Seafood",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "جمبري وكاليماري وفيليه سمك مشوي ومقلي، مع أرز وطحينة.",
+   "descEn": "Shrimp, calamari and fish fillet, grilled and fried, with rice and tahini.",
    "price": 590,
-   "image": "",
+   "image": "assets/img/menu/sea-04-s.webp",
    "available": true,
    "visible": true,
    "order": 40,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "share"
+   ],
+   "addons": [
+    {
+     "id": "rice",
+     "nameAr": "أرز صيادية زيادة",
+     "nameEn": "Extra sayadeya rice",
+     "price": 55
+    },
+    {
+     "id": "tahini",
+     "nameAr": "طحينة",
+     "nameEn": "Tahini",
+     "price": 30
+    },
+    {
+     "id": "salad",
+     "nameAr": "سلطة خضرا",
+     "nameEn": "Green salad",
+     "price": 55
+    }
+   ]
   },
   {
    "id": "feteer-01",
    "cat": "feteer",
    "nameAr": "أطول فطيرة في مصر",
    "nameEn": "Zaza Longest Feteer in Egypt",
-   "descAr": "فطيرتنا القياسية… للسفرة كلها",
-   "descEn": "Our record-length feteer, for the whole table",
+   "descAr": "فطيرتنا القياسية: طبقات مشلتتة باليد بالزبدة، للسفرة كلها مع العسل والقشطة والجبنة القديمة.",
+   "descEn": "Our record-making feteer: hand-stretched buttery layers, made for the whole table with honey, cream and old cheese.",
    "price": 900,
    "image": "assets/img/feteer-s.webp",
    "available": true,
    "visible": true,
    "order": 10,
-   "signature": true
+   "signature": true,
+   "tags": [
+    "sig",
+    "share"
+   ],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "feteer-02",
    "cat": "feteer",
    "nameAr": "فطير مشلتت",
    "nameEn": "Feteer Meshaltet",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فطير مشلتت هش بالسمنة، مع عسل نحل وعسل أسود وقشطة وجبنة قديمة.",
+   "descEn": "Flaky, buttery layered meshaltet, served with honey, black honey, cream and old cheese.",
    "price": 320,
-   "image": "",
+   "image": "assets/img/menu/feteer-02-s.webp",
    "available": true,
    "visible": true,
    "order": 20,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "pop",
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "feteer-03",
    "cat": "feteer",
    "nameAr": "مكس جبن",
    "nameEn": "Mix Cheese",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فطيرة مقرمشة محشية موتزاريلا وجبنة بيضا ورومي وشيدر.",
+   "descEn": "Crisp feteer filled with mozzarella, white cheese, roumy and cheddar.",
    "price": 255,
-   "image": "",
+   "image": "assets/img/menu/feteer-03-s.webp",
    "available": true,
    "visible": true,
    "order": 30,
@@ -917,17 +2499,46 @@
    "price2Ar": "رول",
    "price2En": "Roll",
    "priceLabelAr": "فطيرة",
-   "priceLabelEn": "Feteer"
+   "priceLabelEn": "Feteer",
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "feteer-04",
    "cat": "feteer",
    "nameAr": "فراخ باربيكيو",
    "nameEn": "BBQ Chicken",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فطيرة فراخ باربيكيو مع فلفل وموتزاريلا.",
+   "descEn": "Feteer filled with smoky BBQ chicken, peppers and mozzarella.",
    "price": 255,
-   "image": "",
+   "image": "assets/img/menu/feteer-04-s.webp",
    "available": true,
    "visible": true,
    "order": 40,
@@ -936,17 +2547,44 @@
    "price2Ar": "رول",
    "price2En": "Roll",
    "priceLabelAr": "فطيرة",
-   "priceLabelEn": "Feteer"
+   "priceLabelEn": "Feteer",
+   "tags": [],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "feteer-05",
    "cat": "feteer",
    "nameAr": "فاهيتا فراخ",
    "nameEn": "Chicken Fajita",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فاهيتا فراخ متبّلة بالفلفل والبصل في فطيرة مقرمشة بالموتزاريلا.",
+   "descEn": "Spiced chicken fajita with peppers and onions, folded in a crisp feteer with mozzarella.",
    "price": 275,
-   "image": "",
+   "image": "assets/img/menu/feteer-05-s.webp",
    "available": true,
    "visible": true,
    "order": 50,
@@ -955,17 +2593,44 @@
    "price2Ar": "رول",
    "price2En": "Roll",
    "priceLabelAr": "فطيرة",
-   "priceLabelEn": "Feteer"
+   "priceLabelEn": "Feteer",
+   "tags": [],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "feteer-06",
    "cat": "feteer",
    "nameAr": "سجق",
    "nameEn": "Alex Soujouk",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "سجق إسكندراني وفلفل وموتزاريلا في فطيرة مقرمشة.",
+   "descEn": "Alexandrian sausage, peppers and mozzarella in crisp, buttery feteer.",
    "price": 275,
-   "image": "",
+   "image": "assets/img/menu/feteer-06-s.webp",
    "available": true,
    "visible": true,
    "order": 60,
@@ -974,17 +2639,46 @@
    "price2Ar": "رول",
    "price2En": "Roll",
    "priceLabelAr": "فطيرة",
-   "priceLabelEn": "Feteer"
+   "priceLabelEn": "Feteer",
+   "tags": [
+    "spicy"
+   ],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "feteer-07",
    "cat": "feteer",
    "nameAr": "بسطرمة",
    "nameEn": "Pastrami",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "شرايح بسطرمة مع موتزاريلا وفلفل، مقرمشة.",
+   "descEn": "Thin pastrami slices with mozzarella and peppers, baked crisp.",
    "price": 270,
-   "image": "",
+   "image": "assets/img/menu/feteer-07-s.webp",
    "available": true,
    "visible": true,
    "order": 70,
@@ -993,17 +2687,44 @@
    "price2Ar": "رول",
    "price2En": "Roll",
    "priceLabelAr": "فطيرة",
-   "priceLabelEn": "Feteer"
+   "priceLabelEn": "Feteer",
+   "tags": [],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "feteer-08",
    "cat": "feteer",
    "nameAr": "تونة",
    "nameEn": "Tuna",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "تونة مع بصل وفلفل وزيتون وموتزاريلا في فطيرة مقرمشة.",
+   "descEn": "Tuna with onion, peppers, olives and mozzarella in a crisp feteer.",
    "price": 270,
-   "image": "",
+   "image": "assets/img/menu/feteer-08-s.webp",
    "available": true,
    "visible": true,
    "order": 80,
@@ -1012,17 +2733,44 @@
    "price2Ar": "رول",
    "price2En": "Roll",
    "priceLabelAr": "فطيرة",
-   "priceLabelEn": "Feteer"
+   "priceLabelEn": "Feteer",
+   "tags": [],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "feteer-09",
    "cat": "feteer",
    "nameAr": "مشكل لحوم",
    "nameEn": "Meat Lovers",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "لحمة مفرومة وسجق وبسطرمة وموتزاريلا، لعشاق اللحوم.",
+   "descEn": "Minced beef, sausage, pastrami and mozzarella for the true meat lover.",
    "price": 325,
-   "image": "",
+   "image": "assets/img/menu/feteer-09-s.webp",
    "available": true,
    "visible": true,
    "order": 90,
@@ -1031,17 +2779,44 @@
    "price2Ar": "رول",
    "price2En": "Roll",
    "priceLabelAr": "فطيرة",
-   "priceLabelEn": "Feteer"
+   "priceLabelEn": "Feteer",
+   "tags": [],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "feteer-10",
    "cat": "feteer",
    "nameAr": "سي فود",
    "nameEn": "Seafood",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "جمبري وكاليماري وموتزاريلا بصوص التوم والأعشاب.",
+   "descEn": "Shrimp, calamari and mozzarella with a garlic herb sauce.",
    "price": 385,
-   "image": "",
+   "image": "assets/img/menu/feteer-10-s.webp",
    "available": true,
    "visible": true,
    "order": 100,
@@ -1050,17 +2825,44 @@
    "price2Ar": "رول",
    "price2En": "Roll",
    "priceLabelAr": "فطيرة",
-   "priceLabelEn": "Feteer"
+   "priceLabelEn": "Feteer",
+   "tags": [],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "feteer-11",
    "cat": "feteer",
    "nameAr": "تركي مدخن",
    "nameEn": "Turkey",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "شرايح تركي مدخن مع موتزاريلا وفلفل.",
+   "descEn": "Smoked turkey slices with mozzarella and peppers.",
    "price": 255,
-   "image": "",
+   "image": "assets/img/menu/feteer-11-s.webp",
    "available": true,
    "visible": true,
    "order": 110,
@@ -1069,17 +2871,44 @@
    "price2Ar": "رول",
    "price2En": "Roll",
    "priceLabelAr": "فطيرة",
-   "priceLabelEn": "Feteer"
+   "priceLabelEn": "Feteer",
+   "tags": [],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "feteer-12",
    "cat": "feteer",
    "nameAr": "جبنة رومي",
    "nameEn": "Roumy",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "جبنة رومي معتّقة سايحة بين طبقات الفطير المقرمشة.",
+   "descEn": "Aged roumy cheese melted between crisp buttery layers.",
    "price": 220,
-   "image": "",
+   "image": "assets/img/menu/feteer-12-s.webp",
    "available": true,
    "visible": true,
    "order": 120,
@@ -1088,17 +2917,46 @@
    "price2Ar": "رول",
    "price2En": "Roll",
    "priceLabelAr": "فطيرة",
-   "priceLabelEn": "Feteer"
+   "priceLabelEn": "Feteer",
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "feteer-13",
    "cat": "feteer",
    "nameAr": "عسل وقشطة",
    "nameEn": "Honey & Cream",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فطيرة حلوة سخنة بالقشطة الفريش وعسل النحل.",
+   "descEn": "Warm sweet feteer with fresh cream and bee honey.",
    "price": 170,
-   "image": "",
+   "image": "assets/img/menu/feteer-13-s.webp",
    "available": true,
    "visible": true,
    "order": 130,
@@ -1107,17 +2965,46 @@
    "price2Ar": "رول",
    "price2En": "Roll",
    "priceLabelAr": "فطيرة",
-   "priceLabelEn": "Feteer"
+   "priceLabelEn": "Feteer",
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "feteer-14",
    "cat": "feteer",
    "nameAr": "قشطة كاسترد",
    "nameEn": "Custard & Cream",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فطيرة حلوة محشية كاسترد بالفانيليا وقشطة.",
+   "descEn": "Sweet feteer filled with vanilla custard and cream.",
    "price": 170,
-   "image": "",
+   "image": "assets/img/menu/feteer-14-s.webp",
    "available": true,
    "visible": true,
    "order": 140,
@@ -1126,17 +3013,46 @@
    "price2Ar": "رول",
    "price2En": "Roll",
    "priceLabelAr": "فطيرة",
-   "priceLabelEn": "Feteer"
+   "priceLabelEn": "Feteer",
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "feteer-15",
    "cat": "feteer",
    "nameAr": "لوتس",
    "nameEn": "Lotus",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فطيرة حلوة بكريمة اللوتس وقطع البسكويت.",
+   "descEn": "Sweet feteer with Lotus biscuit spread and crumbs.",
    "price": 200,
-   "image": "",
+   "image": "assets/img/menu/feteer-15-s.webp",
    "available": true,
    "visible": true,
    "order": 150,
@@ -1145,17 +3061,46 @@
    "price2Ar": "رول",
    "price2En": "Roll",
    "priceLabelAr": "فطيرة",
-   "priceLabelEn": "Feteer"
+   "priceLabelEn": "Feteer",
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "feteer-16",
    "cat": "feteer",
    "nameAr": "حلاوة وقشطة",
    "nameEn": "Halawa & Cream",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فطيرة حلوة بالحلاوة الطحينية والقشطة.",
+   "descEn": "Sweet feteer with tahini halawa and fresh cream.",
    "price": 185,
-   "image": "",
+   "image": "assets/img/menu/feteer-16-s.webp",
    "available": true,
    "visible": true,
    "order": 160,
@@ -1164,17 +3109,46 @@
    "price2Ar": "رول",
    "price2En": "Roll",
    "priceLabelAr": "فطيرة",
-   "priceLabelEn": "Feteer"
+   "priceLabelEn": "Feteer",
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "feteer-17",
    "cat": "feteer",
    "nameAr": "نوتيلا وموز مع المكسرات",
    "nameEn": "Nutella & Bananas with Nuts",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "نوتيلا وموز ومكسرات محمّصة في فطيرة سخنة.",
+   "descEn": "Nutella, sliced bananas and toasted nuts in warm crisp feteer.",
    "price": 315,
-   "image": "",
+   "image": "assets/img/menu/feteer-17-s.webp",
    "available": true,
    "visible": true,
    "order": 170,
@@ -1183,581 +3157,1168 @@
    "price2Ar": "رول",
    "price2En": "Roll",
    "priceLabelAr": "فطيرة",
-   "priceLabelEn": "Feteer"
+   "priceLabelEn": "Feteer",
+   "tags": [
+    "veg",
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "honey",
+     "nameAr": "عسل نحل",
+     "nameEn": "Bee honey",
+     "price": 35
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "molasses",
+     "nameAr": "عسل أسود وطحينة",
+     "nameEn": "Molasses & tahini",
+     "price": 35
+    },
+    {
+     "id": "oldcheese",
+     "nameAr": "جبنة قديمة",
+     "nameEn": "Aged cheese",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "breakfast-01",
    "cat": "breakfast",
    "nameAr": "صينية فطار مصري لفردين",
    "nameEn": "Egyptian Tray for Two",
-   "descAr": "فول، طعمية، بيض، باذنجان، بصارة، جبنة، فطير مشلتت",
-   "descEn": "Foul, tameya, eggs, eggplant, bissara, cheese, meshaltet",
+   "descAr": "فطار مصري كامل لفردين: فول وطعمية وبيض وجبن وسلطات وبطاطس وعيش بلدي سخن.",
+   "descEn": "The full Egyptian spread for two: foul, tameya, eggs, cheese, salads, fries and warm baladi bread.",
    "price": 345,
    "image": "assets/img/breakfast-s.webp",
    "available": true,
    "visible": true,
    "order": 10,
-   "signature": true
+   "signature": true,
+   "tags": [
+    "sig",
+    "share"
+   ],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "tameya",
+     "nameAr": "طعمية زيادة",
+     "nameEn": "Extra tameya",
+     "price": 30
+    },
+    {
+     "id": "eggs",
+     "nameAr": "بيض زيادة",
+     "nameEn": "Extra eggs",
+     "price": 35
+    }
+   ]
   },
   {
    "id": "breakfast-02",
    "cat": "breakfast",
    "nameAr": "فطار كونتيننتال",
    "nameEn": "Continental Breakfast",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "بيض على مزاجك، أجبان وزبدة ومربى وعسل وكرواسون وعصير فريش.",
+   "descEn": "Eggs your way, cheeses, butter, jam, honey, croissant and fresh juice.",
    "price": 340,
-   "image": "",
+   "image": "assets/img/menu/breakfast-02-s.webp",
    "available": true,
    "visible": true,
    "order": 20,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "tameya",
+     "nameAr": "طعمية زيادة",
+     "nameEn": "Extra tameya",
+     "price": 30
+    },
+    {
+     "id": "eggs",
+     "nameAr": "بيض زيادة",
+     "nameEn": "Extra eggs",
+     "price": 35
+    }
+   ]
   },
   {
    "id": "breakfast-03",
    "cat": "breakfast",
    "nameAr": "إنجلش بريكفاست",
    "nameEn": "English Breakfast",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "بيض مقلي وسجق وتركي مدخن وفاصوليا وفطر وطماطم وتوست.",
+   "descEn": "Fried eggs, sausages, smoked turkey, baked beans, mushrooms, tomato and toast.",
    "price": 305,
-   "image": "",
+   "image": "assets/img/menu/breakfast-03-s.webp",
    "available": true,
    "visible": true,
    "order": 30,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "tameya",
+     "nameAr": "طعمية زيادة",
+     "nameEn": "Extra tameya",
+     "price": 30
+    },
+    {
+     "id": "eggs",
+     "nameAr": "بيض زيادة",
+     "nameEn": "Extra eggs",
+     "price": 35
+    }
+   ]
   },
   {
    "id": "breakfast-04",
    "cat": "breakfast",
    "nameAr": "أومليت إسباني",
    "nameEn": "Spanish Omelette",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "أومليت هش بالبطاطس والبصل والفلفل.",
+   "descEn": "Fluffy omelette with potatoes, onions and peppers.",
    "price": 90,
-   "image": "",
+   "image": "assets/img/menu/breakfast-04-s.webp",
    "available": true,
    "visible": true,
    "order": 40,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "tameya",
+     "nameAr": "طعمية زيادة",
+     "nameEn": "Extra tameya",
+     "price": 30
+    },
+    {
+     "id": "eggs",
+     "nameAr": "بيض زيادة",
+     "nameEn": "Extra eggs",
+     "price": 35
+    }
+   ]
   },
   {
    "id": "breakfast-05",
    "cat": "breakfast",
    "nameAr": "فرنش توست",
    "nameEn": "French Toast",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فرنش توست بريوش بالقرفة وشراب القيقب والتوت.",
+   "descEn": "Brioche French toast with cinnamon, maple syrup and fresh berries.",
    "price": 80,
-   "image": "",
+   "image": "assets/img/menu/breakfast-05-s.webp",
    "available": true,
    "visible": true,
    "order": 50,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "tameya",
+     "nameAr": "طعمية زيادة",
+     "nameEn": "Extra tameya",
+     "price": 30
+    },
+    {
+     "id": "eggs",
+     "nameAr": "بيض زيادة",
+     "nameEn": "Extra eggs",
+     "price": 35
+    }
+   ]
   },
   {
    "id": "breakfast-06",
    "cat": "breakfast",
    "nameAr": "طبق الفول",
    "nameEn": "Bean Plate",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فول مدمس مطبوخ على مهل بزيت الزيتون والكمون والليمون، مع عيش بلدي.",
+   "descEn": "Slow-cooked foul medames with olive oil, cumin, lemon and baladi bread.",
    "price": 75,
-   "image": "",
+   "image": "assets/img/menu/breakfast-06-s.webp",
    "available": true,
    "visible": true,
    "order": 60,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "tameya",
+     "nameAr": "طعمية زيادة",
+     "nameEn": "Extra tameya",
+     "price": 30
+    },
+    {
+     "id": "eggs",
+     "nameAr": "بيض زيادة",
+     "nameEn": "Extra eggs",
+     "price": 35
+    }
+   ]
   },
   {
    "id": "breakfast-07",
    "cat": "breakfast",
    "nameAr": "طبق طعمية",
    "nameEn": "Tameya Plate",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "طعمية خضرا مقرمشة بالفول والخضرة، مع طحينة.",
+   "descEn": "Crisp green tameya made with fava beans and herbs, with tahini.",
    "price": 75,
-   "image": "",
+   "image": "assets/img/menu/breakfast-07-s.webp",
    "available": true,
    "visible": true,
    "order": 70,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "tameya",
+     "nameAr": "طعمية زيادة",
+     "nameEn": "Extra tameya",
+     "price": 30
+    },
+    {
+     "id": "eggs",
+     "nameAr": "بيض زيادة",
+     "nameEn": "Extra eggs",
+     "price": 35
+    }
+   ]
   },
   {
    "id": "breakfast-08",
    "cat": "breakfast",
    "nameAr": "شطيرة كلوب",
    "nameEn": "Club Sandwich",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "توست تلت طبقات بالفراخ والتركي والجبنة والبيض، مع بطاطس.",
+   "descEn": "Triple-decker toast with chicken, turkey, cheese, egg and fries.",
    "price": 180,
-   "image": "",
+   "image": "assets/img/menu/breakfast-08-s.webp",
    "available": true,
    "visible": true,
    "order": 80,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    },
+    {
+     "id": "tameya",
+     "nameAr": "طعمية زيادة",
+     "nameEn": "Extra tameya",
+     "price": 30
+    },
+    {
+     "id": "eggs",
+     "nameAr": "بيض زيادة",
+     "nameEn": "Extra eggs",
+     "price": 35
+    }
+   ]
   },
   {
    "id": "starters-01",
    "cat": "starters",
    "nameAr": "شوربة حمام",
    "nameEn": "Pigeon Soup",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "شوربة حمام غنية بلسان العصفور والأعشاب، كلاسيك مصري.",
+   "descEn": "Rich pigeon broth with orzo and herbs, a comforting Egyptian classic.",
    "price": 180,
-   "image": "",
+   "image": "assets/img/menu/starters-01-s.webp",
    "available": true,
    "visible": true,
    "order": 10,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ]
   },
   {
    "id": "starters-02",
    "cat": "starters",
    "nameAr": "شوربة كوارع",
    "nameEn": "Knuckles Soup",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "شوربة كوارع دسمة بالتوم والليمون.",
+   "descEn": "Hearty knuckle soup with garlic and lemon.",
    "price": 220,
-   "image": "",
+   "image": "assets/img/menu/starters-02-s.webp",
    "available": true,
    "visible": true,
    "order": 20,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ]
   },
   {
    "id": "starters-03",
    "cat": "starters",
    "nameAr": "شوربة لسان عصفور",
    "nameEn": "Lesan Asfour Soup",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "لسان عصفور دهبي في شوربة فراخ أو لحمة خفيفة.",
+   "descEn": "Golden orzo in a light chicken or beef broth.",
    "price": 120,
-   "image": "",
+   "image": "assets/img/menu/starters-03-s.webp",
    "available": true,
    "visible": true,
    "order": 30,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ]
   },
   {
    "id": "starters-04",
    "cat": "starters",
    "nameAr": "شوربة سي فود",
    "nameEn": "Seafood Soup",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "شوربة سي فود كريمي بالجمبري والكاليماري والسمك.",
+   "descEn": "Creamy seafood soup with shrimp, calamari and fish.",
    "price": 190,
-   "image": "",
+   "image": "assets/img/menu/starters-04-s.webp",
    "available": true,
    "visible": true,
    "order": 40,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ]
   },
   {
    "id": "starters-05",
    "cat": "starters",
    "nameAr": "شوربة عدس",
    "nameEn": "Lentil Soup",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "شوربة عدس ناعمة بالكمون، مع عيش محمّص وليمون.",
+   "descEn": "Velvety red lentil soup with cumin, crispy bread and lemon.",
    "price": 145,
-   "image": "",
+   "image": "assets/img/menu/starters-05-s.webp",
    "available": true,
    "visible": true,
    "order": 50,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg",
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ]
   },
   {
    "id": "starters-06",
    "cat": "starters",
    "nameAr": "مقبلات مشكلة",
    "nameEn": "Mix Appetizers",
-   "descAr": "ورق عنب، سمبوسك، ممبار، كبيبة، حواوشي",
-   "descEn": "Vine leaves, sambousak, mombar, kobeba, hawawshi",
+   "descAr": "طبق سخن للسفرة: ورق عنب وسمبوسك وممبار وكبيبة وحواوشي.",
+   "descEn": "A hot platter for the table: vine leaves, sambousak, mombar, kobeba and hawawshi.",
    "price": 520,
-   "image": "",
+   "image": "assets/img/menu/starters-06-s.webp",
    "available": true,
    "visible": true,
    "order": 60,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "share",
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ]
   },
   {
    "id": "starters-07",
    "cat": "starters",
    "nameAr": "ورق عنب",
    "nameEn": "Vine Leaves",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "ورق عنب محشي أرز بالخضرة، مطبوخ بالليمون وزيت الزيتون.",
+   "descEn": "Vine leaves stuffed with herbed rice, cooked in lemon and olive oil.",
    "price": 170,
-   "image": "",
+   "image": "assets/img/menu/starters-07-s.webp",
    "available": true,
    "visible": true,
    "order": 70,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ]
   },
   {
    "id": "starters-08",
    "cat": "starters",
    "nameAr": "ممبار",
    "nameEn": "Mombar",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "ممبار محشي أرز متبّل ومحمّر لحد ما يقرمش.",
+   "descEn": "Mombar sausages stuffed with spiced rice, fried until crisp.",
    "price": 150,
-   "image": "",
+   "image": "assets/img/menu/starters-08-s.webp",
    "available": true,
    "visible": true,
    "order": 80,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ]
   },
   {
    "id": "starters-09",
    "cat": "starters",
    "nameAr": "رقاق باللحمة",
    "nameEn": "Rouqaq with Meat",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "رقاق مقرمش بطبقات اللحمة المفرومة المتبّلة.",
+   "descEn": "Crisp rouqaq pastry layered with spiced minced beef.",
    "price": 195,
-   "image": "",
+   "image": "assets/img/menu/starters-09-s.webp",
    "available": true,
    "visible": true,
    "order": 90,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ]
   },
   {
    "id": "starters-10",
    "cat": "starters",
    "nameAr": "كبيبة",
    "nameEn": "Kobeba",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "كبيبة برغل مقلية محشية لحمة متبّلة وصنوبر.",
+   "descEn": "Fried bulgur kobeba shells stuffed with spiced beef and pine nuts.",
    "price": 145,
-   "image": "",
+   "image": "assets/img/menu/starters-10-s.webp",
    "available": true,
    "visible": true,
    "order": 100,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ]
   },
   {
    "id": "starters-11",
    "cat": "starters",
    "nameAr": "بصارة",
    "nameEn": "Bissara",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "بصارة خضرا بالفول والخضرة، وفوقها بصل محمّر.",
+   "descEn": "Green fava and herb bissara topped with crispy fried onions.",
    "price": 120,
-   "image": "",
+   "image": "assets/img/menu/starters-11-s.webp",
    "available": true,
    "visible": true,
    "order": 110,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ]
   },
   {
    "id": "starters-12",
    "cat": "starters",
    "nameAr": "فتوش",
    "nameEn": "Fattoush",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "خضار فريش وطماطم وخيار وفجل وعيش محمّص بتتبيلة السماق.",
+   "descEn": "Crisp greens, tomato, cucumber, radish and toasted bread with sumac dressing.",
    "price": 150,
-   "image": "",
+   "image": "assets/img/menu/starters-12-s.webp",
    "available": true,
    "visible": true,
    "order": 120,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ]
   },
   {
    "id": "starters-13",
    "cat": "starters",
    "nameAr": "سلطة جرجير",
    "nameEn": "Rocca Salad",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "جرجير فريش مع طماطم وبصل وليمون وزيت زيتون.",
+   "descEn": "Fresh rocket leaves with tomato, onion, lemon and olive oil.",
    "price": 225,
-   "image": "",
+   "image": "assets/img/menu/starters-13-s.webp",
    "available": true,
    "visible": true,
    "order": 130,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ]
   },
   {
    "id": "starters-14",
    "cat": "starters",
    "nameAr": "أفوكادو سي فود",
    "nameEn": "Avocado Seafood",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "أفوكادو مع جمبري وكاليماري بتتبيلة حمضيات خفيفة.",
+   "descEn": "Avocado with shrimp and calamari in a light citrus dressing.",
    "price": 355,
-   "image": "",
+   "image": "assets/img/menu/starters-14-s.webp",
    "available": true,
    "visible": true,
    "order": 140,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "new"
+   ],
+   "addons": [
+    {
+     "id": "bread",
+     "nameAr": "عيش بلدي زيادة",
+     "nameEn": "Extra baladi bread",
+     "price": 15
+    }
+   ]
   },
   {
    "id": "dessert-01",
    "cat": "dessert",
    "nameAr": "كنافة على الفحم",
    "nameEn": "Konafa on Coal",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "كنافة بتستوى على الجمر لحد ما تدهّب، ومتسقية بشربات سخن.",
+   "descEn": "Konafa slow-baked over embers until golden, bathed in warm syrup.",
    "price": 150,
    "image": "assets/img/kunafa-s.webp",
    "available": true,
    "visible": true,
    "order": 10,
-   "signature": true
+   "signature": true,
+   "tags": [
+    "sig",
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "icecream",
+     "nameAr": "بولة آيس كريم فانيليا",
+     "nameEn": "Vanilla ice-cream scoop",
+     "price": 45
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "nuts",
+     "nameAr": "مكسرات زيادة",
+     "nameEn": "Extra nuts",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "dessert-02",
    "cat": "dessert",
    "nameAr": "أم علي",
    "nameEn": "Om Ali",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "أم علي سخنة بالحليب والقشطة والمكسرات والزبيب.",
+   "descEn": "Warm baked pastry pudding with milk, cream, nuts and raisins.",
    "price": 120,
-   "image": "",
+   "image": "assets/img/menu/dessert-02-s.webp",
    "available": true,
    "visible": true,
    "order": 20,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "icecream",
+     "nameAr": "بولة آيس كريم فانيليا",
+     "nameEn": "Vanilla ice-cream scoop",
+     "price": 45
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "nuts",
+     "nameAr": "مكسرات زيادة",
+     "nameEn": "Extra nuts",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "dessert-03",
    "cat": "dessert",
    "nameAr": "فطيرة كنافة بستاشيو",
    "nameEn": "Feteera Konafa Pistachio",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فطيرة كنافة مقرمشة محشية قشطة وفوقها فستق.",
+   "descEn": "Crisp konafa feteera filled with cream and topped with pistachio.",
    "price": 350,
-   "image": "",
+   "image": "assets/img/menu/dessert-03-s.webp",
    "available": true,
    "visible": true,
    "order": 30,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "new"
+   ],
+   "addons": [
+    {
+     "id": "icecream",
+     "nameAr": "بولة آيس كريم فانيليا",
+     "nameEn": "Vanilla ice-cream scoop",
+     "price": 45
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "nuts",
+     "nameAr": "مكسرات زيادة",
+     "nameEn": "Extra nuts",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "dessert-04",
    "cat": "dessert",
    "nameAr": "فطيرة بلح بالقرفة والقشطة",
    "nameEn": "Feteera Cinnamon",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فطيرة بالبلح والقرفة والقشطة.",
+   "descEn": "Feteera with dates, cinnamon and fresh cream.",
    "price": 185,
-   "image": "",
+   "image": "assets/img/menu/dessert-04-s.webp",
    "available": true,
    "visible": true,
    "order": 40,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "icecream",
+     "nameAr": "بولة آيس كريم فانيليا",
+     "nameEn": "Vanilla ice-cream scoop",
+     "price": 45
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "nuts",
+     "nameAr": "مكسرات زيادة",
+     "nameEn": "Extra nuts",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "dessert-05",
    "cat": "dessert",
    "nameAr": "مولتن لافا كيك",
    "nameEn": "Molten Lava Cake",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "كيكة شوكولاتة سخنة بقلب سايح، مع آيس كريم فانيليا.",
+   "descEn": "Warm chocolate cake with a molten centre and vanilla ice cream.",
    "price": 180,
-   "image": "",
+   "image": "assets/img/menu/dessert-05-s.webp",
    "available": true,
    "visible": true,
    "order": 50,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "icecream",
+     "nameAr": "بولة آيس كريم فانيليا",
+     "nameEn": "Vanilla ice-cream scoop",
+     "price": 45
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "nuts",
+     "nameAr": "مكسرات زيادة",
+     "nameEn": "Extra nuts",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "dessert-06",
    "cat": "dessert",
    "nameAr": "تشيز كيك",
    "nameEn": "Cheesecake",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "تشيز كيك كريمي بصوص التوت.",
+   "descEn": "Creamy baked cheesecake with a berry compote.",
    "price": 170,
-   "image": "",
+   "image": "assets/img/menu/dessert-06-s.webp",
    "available": true,
    "visible": true,
    "order": 60,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "icecream",
+     "nameAr": "بولة آيس كريم فانيليا",
+     "nameEn": "Vanilla ice-cream scoop",
+     "price": 45
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "nuts",
+     "nameAr": "مكسرات زيادة",
+     "nameEn": "Extra nuts",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "dessert-07",
    "cat": "dessert",
    "nameAr": "أوريو مادنيس",
    "nameEn": "Oreo Madness",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "طبقات كريمة أوريو وبسكويت وصوص شوكولاتة.",
+   "descEn": "Oreo cream, crumbs and chocolate sauce layered in a tall glass.",
    "price": 180,
-   "image": "",
+   "image": "assets/img/menu/dessert-07-s.webp",
    "available": true,
    "visible": true,
    "order": 70,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "icecream",
+     "nameAr": "بولة آيس كريم فانيليا",
+     "nameEn": "Vanilla ice-cream scoop",
+     "price": 45
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "nuts",
+     "nameAr": "مكسرات زيادة",
+     "nameEn": "Extra nuts",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "dessert-08",
    "cat": "dessert",
    "nameAr": "طبق فواكه",
    "nameEn": "Fruit Platter",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "طبق فواكه موسمية فريش متقطعة وساقعة.",
+   "descEn": "A platter of seasonal fresh fruit, cut and served chilled.",
    "price": 190,
-   "image": "",
+   "image": "assets/img/menu/dessert-08-s.webp",
    "available": true,
    "visible": true,
    "order": 80,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg",
+    "share"
+   ],
+   "addons": [
+    {
+     "id": "icecream",
+     "nameAr": "بولة آيس كريم فانيليا",
+     "nameEn": "Vanilla ice-cream scoop",
+     "price": 45
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "nuts",
+     "nameAr": "مكسرات زيادة",
+     "nameEn": "Extra nuts",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "dessert-09",
    "cat": "dessert",
    "nameAr": "غزل بيروت",
    "nameEn": "Gazal Beirut",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "غزل بيروت: غزل البنات فوق القشطة والفستق.",
+   "descEn": "Gazal Beirut: pashmak cotton candy over cream and pistachios.",
    "price": 155,
-   "image": "",
+   "image": "assets/img/menu/dessert-09-s.webp",
    "available": true,
    "visible": true,
    "order": 90,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "icecream",
+     "nameAr": "بولة آيس كريم فانيليا",
+     "nameEn": "Vanilla ice-cream scoop",
+     "price": 45
+    },
+    {
+     "id": "cream",
+     "nameAr": "قشطة",
+     "nameEn": "Clotted cream",
+     "price": 45
+    },
+    {
+     "id": "nuts",
+     "nameAr": "مكسرات زيادة",
+     "nameEn": "Extra nuts",
+     "price": 40
+    }
+   ]
   },
   {
    "id": "drinks-01",
    "cat": "drinks",
    "nameAr": "كوكتيل Zaza",
    "nameEn": "Cocktail Zaza",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "طبقات مانجا وفراولة وجوافة بالفواكه الفريش، على طريقة Zaza.",
+   "descEn": "Layers of mango, strawberry and guava with fresh fruit, the Zaza way.",
    "price": 155,
-   "image": "",
+   "image": "assets/img/menu/drinks-01-s.webp",
    "available": true,
    "visible": true,
    "order": 10,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "sig"
+   ],
+   "addons": []
   },
   {
    "id": "drinks-02",
    "cat": "drinks",
    "nameAr": "Zaza ليمون",
    "nameEn": "Zaza Lemon",
-   "descAr": "ليمون، برتقال، أناناس، كيوي سيرب",
-   "descEn": "Lemon, orange, pineapple, kiwi syrup",
+   "descAr": "مشروب البيت: ليمون وبرتقال وأناناس مع لمسة كيوي سيرب.",
+   "descEn": "Our house cooler: lemon, orange and pineapple with a splash of kiwi syrup.",
    "price": 125,
-   "image": "",
+   "image": "assets/img/menu/drinks-02-s.webp",
    "available": true,
    "visible": true,
    "order": 20,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": []
   },
   {
    "id": "drinks-03",
    "cat": "drinks",
    "nameAr": "جوافة Zaza",
    "nameEn": "Zaza Guava",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "عصير جوافة فريش، تقيل وحلو طبيعي.",
+   "descEn": "Fresh guava juice, thick and naturally sweet.",
    "price": 100,
-   "image": "",
+   "image": "assets/img/menu/drinks-03-s.webp",
    "available": true,
    "visible": true,
    "order": 30,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": []
   },
   {
    "id": "drinks-04",
    "cat": "drinks",
    "nameAr": "باشون فروت طبيعي",
    "nameEn": "Natural Passion Fruit",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "عصير باشون فروت فريش على تلج.",
+   "descEn": "Fresh passion fruit juice over ice.",
    "price": 160,
-   "image": "",
+   "image": "assets/img/menu/drinks-04-s.webp",
    "available": true,
    "visible": true,
    "order": 40,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": []
   },
   {
    "id": "drinks-05",
    "cat": "drinks",
    "nameAr": "ستروبيري باشن",
    "nameEn": "Strawberry Passion",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "فراولة وباشون فروت في مشروب منعش.",
+   "descEn": "Strawberry and passion fruit blended into a bright, fruity cooler.",
    "price": 160,
-   "image": "",
+   "image": "assets/img/menu/drinks-05-s.webp",
    "available": true,
    "visible": true,
    "order": 50,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": []
   },
   {
    "id": "drinks-06",
    "cat": "drinks",
    "nameAr": "إليكتريك موهيتو",
    "nameEn": "Electric Mojito",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "موهيتو أزرق بالنعناع والليمون والصودا.",
+   "descEn": "A blue mint and lime mocktail with soda.",
    "price": 100,
-   "image": "",
+   "image": "assets/img/menu/drinks-06-s.webp",
    "available": true,
    "visible": true,
    "order": 60,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "veg",
+    "new"
+   ],
+   "addons": []
   },
   {
    "id": "drinks-07",
    "cat": "drinks",
    "nameAr": "سيجنتشر شيك",
    "nameEn": "Signature Shake",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "ميلك شيك Zaza الخاص بالكريمة والكراميل.",
+   "descEn": "Our signature milkshake topped with cream and caramel.",
    "price": 135,
-   "image": "",
+   "image": "assets/img/menu/drinks-07-s.webp",
    "available": true,
    "visible": true,
    "order": 70,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": []
   },
   {
    "id": "drinks-08",
    "cat": "drinks",
    "nameAr": "قهوة تركي على الفحم",
    "nameEn": "Turkish Coffee on Coal",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "قهوة تركي بتتعمل على مهل على الرمل والفحم.",
+   "descEn": "Turkish coffee brewed slowly on hot sand and coal.",
    "price": 85,
-   "image": "",
+   "image": "assets/img/menu/drinks-08-s.webp",
    "available": true,
    "visible": true,
    "order": 80,
-   "signature": false
+   "signature": false,
+   "tags": [
+    "sig"
+   ],
+   "addons": []
   },
   {
    "id": "drinks-09",
    "cat": "drinks",
    "nameAr": "سحلب مكسرات",
    "nameEn": "Sahlab Nuts",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "سحلب سخن كريمي بجوز الهند والقرفة والمكسرات.",
+   "descEn": "Warm creamy sahlab with coconut, cinnamon and mixed nuts.",
    "price": 80,
-   "image": "",
+   "image": "assets/img/menu/drinks-09-s.webp",
    "available": true,
    "visible": true,
    "order": 90,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": []
   },
   {
    "id": "drinks-10",
    "cat": "drinks",
    "nameAr": "كوكتيل أعشاب",
    "nameEn": "Herbs Cocktail",
-   "descAr": "",
-   "descEn": "",
+   "descAr": "مزيج أعشاب: نعناع وميرمية وجنزبيل وليمون.",
+   "descEn": "A soothing blend of fresh mint, sage, ginger and lemon.",
    "price": 80,
-   "image": "",
+   "image": "assets/img/menu/drinks-10-s.webp",
    "available": true,
    "visible": true,
    "order": 100,
-   "signature": false
+   "signature": false,
+   "tags": [],
+   "addons": []
   }
  ],
  "branches": [
@@ -1773,7 +4334,7 @@
    "whatsapp": "",
    "email": "",
    "map": "30.060696689816,31.221206893773",
-   "img": "hero-s",
+   "img": "branch/zamalek-s",
    "tagAr": "الفرع الأول",
    "tagEn": "The original",
    "active": true,
@@ -1787,7 +4348,48 @@
    "prepMin": 35,
    "open": "08:00",
    "close": "04:00",
-   "order": 10
+   "order": 10,
+   "gallery": [
+    "branch/zamalek-1",
+    "branch/zamalek-2",
+    "branch/zamalek-3",
+    "branch/zamalek-4",
+    "branch/zamalek-5"
+   ],
+   "zones": [
+    {
+     "id": "z1",
+     "nameAr": "الزمالك",
+     "nameEn": "Zamalek",
+     "fee": 30,
+     "min": 300,
+     "eta": 30
+    },
+    {
+     "id": "z2",
+     "nameAr": "وسط البلد وجاردن سيتي",
+     "nameEn": "Downtown & Garden City",
+     "fee": 45,
+     "min": 300,
+     "eta": 40
+    },
+    {
+     "id": "z3",
+     "nameAr": "المهندسين والدقي والعجوزة",
+     "nameEn": "Mohandessin, Dokki & Agouza",
+     "fee": 45,
+     "min": 350,
+     "eta": 45
+    },
+    {
+     "id": "z4",
+     "nameAr": "مدينة نصر ومصر الجديدة والمعادي",
+     "nameEn": "Nasr City, Heliopolis & Maadi",
+     "fee": 80,
+     "min": 600,
+     "eta": 65
+    }
+   ]
   },
   {
    "id": "mamsha",
@@ -1801,7 +4403,7 @@
    "whatsapp": "",
    "email": "",
    "map": "30.073689917257,31.227285729934",
-   "img": "nile-s",
+   "img": "branch/mamsha-s",
    "tagAr": "إطلالة على النيل",
    "tagEn": "Nile view",
    "active": true,
@@ -1815,7 +4417,44 @@
    "prepMin": 35,
    "open": "08:00",
    "close": "04:00",
-   "order": 20
+   "order": 20,
+   "gallery": [
+    "branch/mamsha"
+   ],
+   "zones": [
+    {
+     "id": "m1",
+     "nameAr": "بولاق والزمالك وماسبيرو",
+     "nameEn": "Boulaq, Zamalek & Maspero",
+     "fee": 35,
+     "min": 300,
+     "eta": 30
+    },
+    {
+     "id": "m2",
+     "nameAr": "شبرا وروض الفرج",
+     "nameEn": "Shubra & Rod El Farag",
+     "fee": 45,
+     "min": 300,
+     "eta": 40
+    },
+    {
+     "id": "m3",
+     "nameAr": "وسط البلد وجاردن سيتي",
+     "nameEn": "Downtown & Garden City",
+     "fee": 45,
+     "min": 300,
+     "eta": 40
+    },
+    {
+     "id": "m4",
+     "nameAr": "مصر الجديدة ومدينة نصر",
+     "nameEn": "Heliopolis & Nasr City",
+     "fee": 75,
+     "min": 600,
+     "eta": 60
+    }
+   ]
   },
   {
    "id": "amwaj",
@@ -1828,8 +4467,8 @@
    "phone": "01200001585",
    "whatsapp": "",
    "email": "",
-   "map": "30.964652098635,28.759514829495",
-   "img": "sahel-s",
+   "map": "30.991304422024,28.682782850205",
+   "img": "branch/amwaj-s",
    "tagAr": "موسم الصيف",
    "tagEn": "Summer season",
    "active": true,
@@ -1843,7 +4482,11 @@
    "prepMin": 35,
    "open": "08:00",
    "close": "04:00",
-   "order": 30
+   "order": 30,
+   "gallery": [
+    "branch/amwaj"
+   ],
+   "zones": []
   },
   {
    "id": "marassi",
@@ -1856,8 +4499,8 @@
    "phone": "01200001585",
    "whatsapp": "",
    "email": "",
-   "map": "30.991304422024,28.682782850205",
-   "img": "shrimp-s",
+   "map": "30.964652098635,28.759514829495",
+   "img": "branch/marassi-s",
    "tagAr": "على المارينا",
    "tagEn": "Marina side",
    "active": true,
@@ -1871,7 +4514,11 @@
    "prepMin": 35,
    "open": "08:00",
    "close": "04:00",
-   "order": 40
+   "order": 40,
+   "gallery": [
+    "branch/marassi"
+   ],
+   "zones": []
   },
   {
    "id": "kuwait",

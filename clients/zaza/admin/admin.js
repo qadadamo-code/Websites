@@ -54,14 +54,17 @@
 
   /* ---------- nav ---------- */
   const NAV = { dash: ['📊', 'الرئيسية'], orders: ['🧾', 'الطلبات'], res: ['📅', 'الحجوزات'], tables: ['🪑', 'الترابيزات و QR'], menu: ['🍽', 'المنيو والأسعار'], branches: ['📍', 'الفروع'],
-    offers: ['🏷', 'العروض والكوبونات'], loyalty: ['💎', 'الولاء والعملاء'], messages: ['✉️', 'الرسائل'], reports: ['📈', 'التقارير'], users: ['👥', 'المستخدمين'], settings: ['⚙️', 'الإعدادات'] };
+    offers: ['🏷', 'العروض والكوبونات'], loyalty: ['💎', 'الولاء والعملاء'], messages: ['✉️', 'الرسائل'], reports: ['📈', 'التقارير'], users: ['👥', 'المستخدمين والصلاحيات'], settings: ['⚙️', 'الإعدادات'],
+    kitchen: ['👨‍🍳', 'شاشة المطبخ'], soldout: ['⚡', 'التشغيل السريع'], drivers: ['🛵', 'الدليفري'], members: ['🪪', 'الأعضاء والإحالات'], reviews: ['⭐', 'التقييمات'], gifts: ['🎁', 'كروت الهدايا'], campaigns: ['📣', 'الحملات'], payments: ['💳', 'الدفع والعربون'], receipt: ['🧾', 'تصميم الفاتورة'] };
+  const NAV_ORDER = ['dash', 'orders', 'kitchen', 'res', 'tables', 'soldout', 'drivers', 'menu', 'branches', 'offers', 'loyalty', 'members', 'reviews', 'gifts', 'campaigns', 'messages', 'reports', 'payments', 'receipt', 'users', 'settings'];
+  const SECS = () => NAV_ORDER.filter(s => ME.sections.includes(s));
   function nav() {
-    $('#nav').innerHTML = ME.sections.map(s => `<a href="#${s}" data-v="${s}" class="${s === view ? 'on' : ''}"><i>${NAV[s][0]}</i><span>${NAV[s][1]}</span><b class="pill" id="pill-${s}" hidden></b></a>`).join('');
+    $('#nav').innerHTML = SECS().map(s => `<a href="#${s}" data-v="${s}" class="${s === view ? 'on' : ''}"><i>${NAV[s][0]}</i><span>${NAV[s][1]}</span><b class="pill" id="pill-${s}" hidden></b></a>`).join('');
   }
   function route() {
     const h = location.hash.slice(1) || 'dash'; const [v, arg] = h.split('/');
     if (v === 'password') { passwordModal(); return; }
-    view = ME.sections.includes(v) ? v : 'dash'; viewArgs = { arg };
+    view = SECS().includes(v) ? v : (SECS()[0] || 'dash'); viewArgs = { arg };
     $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === view));
     $('#title').textContent = NAV[view][1]; document.body.classList.remove('nav');
     $('#view').innerHTML = '<div class="loading">جاري التحميل…</div>';
@@ -88,7 +91,7 @@
       fresh.forEach(([k, x]) => {
         if (k === 'order') { beep('order'); const t = `طلب جديد #${x.no}`; desk(t, `${BR(x.branch)} · ${TY(x.type)} · ${fmt(x.total)} EGP`);
           const el = toast(`${esc(BR(x.branch))} · ${esc(TY(x.type))}${x.table ? ' · ترابيزة ' + esc(x.table) : ''}<br>${esc(x.name)} · <b class="num" style="display:inline">${fmt(x.total)} EGP</b>`, 'alert', '🔔 ' + t); el.style.cursor = 'pointer'; el.onclick = e => { if (e.target.tagName !== 'BUTTON') { openOrder(x.id); el.remove(); } }; }
-        if (k === 'call') { beep('call'); const L = { waiter: 'بينادي الويتر', bill: 'طالب الحساب', water: 'طالب مياه', napkins: 'طالب مناديل', clean: 'طالب تنظيف', other: 'طلب خاص' }[x.kind] || 'نداء';
+        if (k === 'call') { beep('call'); const L = { waiter: 'بينادي الويتر', bill: 'طالب الحساب', water: 'طالب مياه', napkins: 'طالب مناديل', clean: 'طالب تنظيف', cutlery: 'طالب أدوات أكل', other: 'طلب خاص' }[x.kind] || 'نداء';
           desk(`ترابيزة ${x.table} ${L}`, BR(x.branch)); toast(`${esc(BR(x.branch))}${x.note ? ' · ' + esc(x.note) : ''}${x.pay ? ' · الدفع: ' + esc(x.pay) : ''}`, 'alert', `🙋 ترابيزة ${esc(x.table)} ${L}`); }
         if (k === 'res') { beep('order'); desk(`حجز جديد ${x.code}`, `${BR(x.branch)} · ${x.date} ${x.time}`); toast(`${esc(x.name)} · ${esc(BR(x.branch))} · ${x.date} ${x.time} · ${x.guests} أشخاص`, 'alert', '📅 حجز جديد ' + esc(x.code)); }
       });
@@ -97,6 +100,8 @@
       setPill('tables', j.calls.filter(c => c.status === 'open').length, true);
       setPill('res', j.res.length, j.res.length > 0);
       setPill('messages', j.pendingWA, false);
+      if (j.badges) { setPill('reviews', j.badges.reviews, true); setPill('gifts', j.badges.gifts, true); if (j.badges.deposits) setPill('res', j.res.length + j.badges.deposits, true); }
+      if (view === 'kitchen' && $('#modal').hidden && !first) VIEWS.kitchen(true).catch(() => {});
       $('#live').innerHTML = `<i class="dot"></i><span>مباشر · ${tm(j.now)} · ${j.active} طلب شغال</span>`;
       if (fresh.length && ['dash', 'orders', 'tables', 'res'].includes(view) && $('#modal').hidden) VIEWS[view](true).catch(() => {});
       else if (!fresh.length && view === 'tables' && $('#modal').hidden && !first) VIEWS.tables(true).catch(() => {});
@@ -193,28 +198,28 @@
     const f = FLOW(o.type), cur = f.indexOf(o.status);
     const m = modal(`<div id="odBox"><h2>طلب #${esc(o.no)} ${chip(o.status, SL(o.status, o.type))}</h2>
       <div class="flow no-print">${f.map((s, i) => `<button type="button" class="b ${i === cur ? 'cur' : i < cur ? 'past' : ''}" data-s="${s}">${i + 1}. ${SL(s, o.type)}</button>`).join('')}</div>
-      ${o.type === 'delivery' ? `<div class="row no-print" style="margin-top:10px"><input name="driver" placeholder="اسم الدليفري" value="${esc(o.driver || '')}" style="flex:1"><input name="driverPhone" placeholder="موبايل الدليفري" dir="ltr" value="${esc(o.driverPhone || '')}" style="flex:1"><button class="b b-sm" type="button" id="saveDriver">حفظ الدليفري</button></div>` : ''}
+      ${o.type === 'delivery' ? `<div class="row no-print" style="margin-top:10px" id="drvRow"></div>` : ''}
       <hr class="s">
       <div class="od">
-        <div><h3 style="margin-bottom:8px">الأصناف</h3><div class="od-lines">${o.items.map((l, i) => `<div class="od-line"><input type="number" min="0" max="50" value="${l.qty}" data-qi="${i}" class="no-print"><span><b>${esc(l.nameAr)}</b>${l.note ? `<br><small style="color:var(--acc)">📝 ${esc(l.note)}</small>` : ''}</span><span class="num">${fmt(l.price * l.qty)}</span></div>`).join('')}</div>
+        <div><h3 style="margin-bottom:8px">الأصناف</h3><div class="od-lines">${o.items.map((l, i) => `<div class="od-line"><input type="number" min="0" max="50" value="${l.qty}" data-qi="${i}" class="no-print"><span><b>${esc(l.nameAr)}</b>${l.ch ? `<br><small>↳ ${esc(l.ch.nameAr)}</small>` : ''}${(l.add || []).length ? `<br><small>+ ${l.add.map(a => esc(a.nameAr)).join('، ')}</small>` : ''}${l.note ? `<br><small style="color:var(--acc)">📝 ${esc(l.note)}</small>` : ''}</span><span class="num">${fmt(l.price * l.qty)}</span></div>`).join('')}</div>
           <div class="od-tot"><div><span>المجموع</span><b class="num">${fmt(o.subtotal)}</b></div>${(o.discounts || []).map(d => `<div style="color:var(--ok)"><span>${esc(d.labelAr)}</span><b class="num">− ${fmt(d.amount)}</b></div>`).join('')}
             ${o.service ? `<div><span>خدمة</span><b class="num">${fmt(o.service)}</b></div>` : ''}${o.vat ? `<div><span>ضريبة</span><b class="num">${fmt(o.vat)}</b></div>` : ''}${o.delivery ? `<div><span>توصيل</span><b class="num">${fmt(o.delivery)}</b></div>` : ''}
             <div class="t"><span>الإجمالي</span><b class="num">${fmt(o.total)} EGP</b></div></div>
-          <div class="card no-print" style="margin-top:12px"><h3>خصم من الإدارة / تعديل</h3><div class="row"><select name="mType" style="width:auto"><option value="fixed">مبلغ EGP</option><option value="percent">نسبة %</option></select><input name="mValue" type="number" min="0" placeholder="القيمة" style="width:110px"><input name="mReason" placeholder="السبب (اختياري)" style="flex:1;min-width:140px"></div>
+          <div class="card no-print" style="margin-top:12px"><h3>خصم من الإدارة / تعديل</h3><div class="row" ${ME.sections.includes('discount') ? '' : 'hidden'}><select name="mType" style="width:auto"><option value="fixed">مبلغ EGP</option><option value="percent">نسبة %</option></select><input name="mValue" type="number" min="0" placeholder="القيمة" style="width:110px"><input name="mReason" placeholder="السبب (اختياري)" style="flex:1;min-width:140px"></div>
             <div class="row" style="margin-top:8px"><button type="button" class="b b-main" id="saveOrder">حفظ التعديلات</button><span class="muted">تعديل الكميات بيعيد حساب الخدمة والضريبة تلقائيًا</span></div></div>
         </div>
         <div><div class="card"><dl class="kv"><dt>الفرع</dt><dd>${esc(BR(o.branch))}</dd><dt>النوع</dt><dd>${esc(TY(o.type))}${o.table ? ' · ترابيزة <b>' + esc(o.table) + '</b>' : ''}</dd><dt>الوقت</dt><dd class="num">${dt(o.at)}</dd>
             ${o.when ? `<dt>الميعاد</dt><dd>${o.when === 'arrival' ? 'على وصول العميل (ميعاد الحجز)' : esc(o.when)}</dd>` : ''}${o.guests ? `<dt>الأشخاص</dt><dd>${o.guests}</dd>` : ''}
             <dt>العميل</dt><dd>${esc(o.name)}</dd>${o.phone ? `<dt>الموبايل</dt><dd><a class="num" href="tel:${esc(o.phone)}">${esc(o.phone)}</a></dd>` : ''}${o.email ? `<dt>الإيميل</dt><dd class="num">${esc(o.email)}</dd>` : ''}
-            ${o.address ? `<dt>العنوان</dt><dd>${esc(o.area ? o.area + ' · ' : '')}${esc(o.address)}</dd>` : ''}<dt>الدفع</dt><dd>${{ cash: 'كاش', card: 'فيزا', instapay: 'InstaPay' }[o.payment] || '—'}</dd>
-            ${o.coupon ? `<dt>الكود</dt><dd class="num">${esc(o.coupon)}</dd>` : ''}${o.pointsUsed ? `<dt>نقاط</dt><dd>${o.pointsUsed}</dd>` : ''}${o.notes ? `<dt>ملاحظات</dt><dd style="color:var(--acc)">${esc(o.notes)}</dd>` : ''}</dl></div>
+            ${o.address ? `<dt>العنوان</dt><dd>${esc(o.area ? o.area + ' · ' : '')}${esc(o.address)}</dd>` : ''}<dt>الدفع</dt><dd>${{ cash: 'كاش', card: 'فيزا عند الاستلام', cardOnDelivery: 'فيزا عند الاستلام', instapay: 'InstaPay', vodafone: 'Vodafone Cash', online: 'أونلاين' }[o.payment] || '—'}</dd>${o.giftUsed ? `<dt>كارت هدية</dt><dd class="num">${esc(o.gift || '')} − ${fmt(o.giftUsed)}</dd><dt>المطلوب</dt><dd class="num"><b>${fmt(o.due)}</b></dd>` : ''}${o.zone ? `<dt>المنطقة</dt><dd>${esc(o.zone)}</dd>` : ''}
+            ${o.coupon ? `<dt>الكود</dt><dd class="num">${esc(o.coupon)}</dd>` : ''}${o.pointsUsed ? `<dt>نقاط</dt><dd>${o.pointsUsed}</dd>` : ''}${o.notes ? `<dt>ملاحظات</dt><dd style="color:var(--acc)">${esc(o.notes)}</dd>` : ''}</dl></div>${o.allergy ? `<div class="allergy-flag">⚠️ حساسية: ${esc(o.allergy)}</div>` : ''}<div id="v3Order"></div>
           <label class="f no-print" style="margin-top:10px">رسالة للعميل تظهر في صفحة التتبع<input name="staffNote" value="${esc(o.staffNote || '')}" placeholder="مثلاً: الطلب هيتأخر 10 دقايق"></label>
           <label class="f no-print" style="margin-top:8px">الوقت المتوقع (دقيقة)<input name="eta" type="number" min="0" value="${o.eta || ''}"></label>
-          <div class="row no-print" style="margin-top:10px">${o.phone ? `<a class="b b-wa" target="_blank" rel="noopener" href="https://wa.me/${esc(waNum(o.phone))}?text=${encodeURIComponent(`أهلاً ${o.name}، بخصوص طلبك من Zaza رقم #${o.no}: `)}">واتساب العميل</a>` : ''}<a class="b" href="../track.php?k=${esc(o.track)}" target="_blank" rel="noopener">صفحة التتبع</a><button class="b" type="button" onclick="window.print()">🖨 طباعة</button>${o.status !== 'cancelled' ? '<button class="b b-bad" type="button" id="cancelOrder">إلغاء الطلب</button>' : ''}</div>
+          <div class="row no-print" style="margin-top:10px">${o.phone ? `<a class="b b-wa" target="_blank" rel="noopener" href="https://wa.me/${esc(waNum(o.phone))}?text=${encodeURIComponent(`أهلاً ${o.name}، بخصوص طلبك من Zaza رقم #${o.no}: `)}">واتساب العميل</a>` : ''}<a class="b" href="../track.php?k=${esc(o.track)}" target="_blank" rel="noopener">صفحة التتبع</a><button class="b" type="button" data-print="receipt">🖨 فاتورة</button><button class="b" type="button" data-print="kitchen">🍳 تيكت المطبخ</button>${o.status !== 'cancelled' ? '<button class="b b-bad" type="button" id="cancelOrder">إلغاء الطلب</button>' : ''}</div>
           <ul class="hist">${(o.history || []).map(h => `<li>• ${SL(h.s, o.type)} <span class="num muted">${dt(h.at)}</span> <span class="muted">${esc(h.by || '')}</span></li>`).join('')}</ul>
         </div></div></div>`);
     $$('.flow [data-s]', m).forEach(b => b.onclick = () => setStatus(o.id, b.dataset.s));
-    const sd = $('#saveDriver', m); if (sd) sd.onclick = () => setStatus(o.id, o.status, { driver: $('[name=driver]', m).value, driverPhone: $('[name=driverPhone]', m).value });
+    if (window.ZA3) window.ZA3.orderExtras(o, m);
     const co = $('#cancelOrder', m); if (co) co.onclick = () => { if (co.dataset.sure) setStatus(o.id, 'cancelled'); else { co.dataset.sure = 1; co.textContent = 'اضغط تاني للتأكيد'; } };
     $('#saveOrder', m).onclick = async () => {
       try {
@@ -228,7 +233,7 @@
 
   /* ---------- reservations ---------- */
   let rFilter = { branch: '', status: 'upcoming', date: '', q: '' };
-  const RS = { pending: 'بانتظار التأكيد', confirmed: 'مؤكد', seated: 'في المطعم', done: 'تمت الزيارة', cancelled: 'ملغي', noshow: 'لم يحضر' };
+  const RS = { awaiting_deposit: 'مستني العربون', waitlist: 'قائمة انتظار', pending: 'بانتظار التأكيد', confirmed: 'مؤكد', seated: 'في المطعم', done: 'تمت الزيارة', cancelled: 'ملغي', noshow: 'لم يحضر' };
   VIEWS.res = async (silent) => {
     const j = await api('res', undefined, qs(rFilter));
     if (!silent || !$('#rTools')) $('#view').innerHTML = `<div class="toolbar" id="rTools">${brSelect(rFilter.branch)}
@@ -242,15 +247,16 @@
         <td class="num"><b>${esc(r.date)}</b><br>${esc(r.time)}</td><td>${esc(r.name)} ${r.seen ? '' : '<span class="chip s-new">جديد</span>'}<br><small class="muted num">${esc(r.phone)} · ${esc(r.code)}</small>${r.occasion ? `<br><small style="color:var(--acc)">🎉 ${esc(r.occasion)}</small>` : ''}${r.notes ? `<br><small class="muted">📝 ${esc(r.notes)}</small>` : ''}${r.seating ? `<br><small class="muted">🪑 ${esc({ indoor: 'داخلي', outdoor: 'خارجي', view: 'إطلالة', private: 'مكان هادي' }[r.seating] || r.seating)}</small>` : ''}</td>
         <td>${esc(BR(r.branch))}</td><td class="num">${r.guests}</td><td><input data-tbl="${r.id}" value="${esc(r.table || '')}" placeholder="—" style="width:70px;min-height:34px"></td>
         <td>${r.order ? `<a href="#orders/${r.order.id}" class="chip s-${r.order.status}">#${esc(r.order.no)} · ${fmt(r.order.total)}</a>` : '<span class="muted">—</span>'}</td>
-        <td>${chip(r.status, RS[r.status])}</td>
-        <td><div class="row">${r.status === 'pending' ? `<button class="b b-sm b-ok" data-rs="${r.id}" data-v="confirmed">تأكيد</button>` : ''}${r.status === 'confirmed' ? `<button class="b b-sm b-ok" data-rs="${r.id}" data-v="seated">وصل</button>` : ''}${r.status === 'seated' ? `<button class="b b-sm" data-rs="${r.id}" data-v="done">انتهت</button>` : ''}
-          ${['pending', 'confirmed'].includes(r.status) ? `<button class="b b-sm" data-rs="${r.id}" data-v="noshow">لم يحضر</button><button class="b b-sm b-bad" data-rs="${r.id}" data-v="cancelled">إلغاء</button>` : ''}
+        <td>${chip(r.status, RS[r.status])}${r.deposit ? `<br><small class="dep dep-${esc(r.deposit.status)}">عربون ${fmt(r.deposit.amount)} · ${{ awaiting: 'لسه ماتحوّلش', review: 'إيصال للمراجعة', verified: 'مؤكد ✔', rejected: 'مرفوض' }[r.deposit.status] || ''}</small>` : ''}${(r.extras || []).length ? `<br><small style="color:var(--acc)">✨ ${r.extras.map(e => esc(e.nameAr)).join('، ')}</small>` : ''}</td>
+        <td><div class="row">${r.deposit && r.deposit.status === 'review' ? `<button class="b b-sm b-main" data-dep="${r.id}">مراجعة العربون</button>` : ''}${r.status === 'waitlist' ? `<button class="b b-sm b-ok" data-promote="${r.id}">ترابيزة فضيت</button>` : ''}${r.status === 'pending' ? `<button class="b b-sm b-ok" data-rs="${r.id}" data-v="confirmed">تأكيد</button>` : ''}${r.status === 'confirmed' ? `<button class="b b-sm b-ok" data-rs="${r.id}" data-v="seated">وصل</button>` : ''}${r.status === 'seated' ? `<button class="b b-sm" data-rs="${r.id}" data-v="done">انتهت</button>` : ''}
+          ${['pending', 'confirmed', 'awaiting_deposit', 'waitlist'].includes(r.status) ? `<button class="b b-sm" data-rs="${r.id}" data-v="noshow">لم يحضر</button><button class="b b-sm b-bad" data-rs="${r.id}" data-v="cancelled">إلغاء</button>` : ''}
           <a class="b b-sm b-wa" target="_blank" rel="noopener" href="https://wa.me/${esc(waNum(r.phone))}?text=${encodeURIComponent(`أهلاً ${r.name}، بخصوص حجزك في Zaza يوم ${r.date} الساعة ${r.time}: `)}">واتساب</a></div></td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty">مفيش حجوزات بالفلتر ده</div>';
     $$('[data-rs]').forEach(b => b.onclick = async () => {
       try { const x = await api('res.update', { id: b.dataset.rs, status: b.dataset.v });
         const el = toast(`حجز ${esc(x.res.code)}: ${RS[x.res.status]}${x.res.status === 'confirmed' ? '<br>اتسجلت رسالة التأكيد + لينك الطلب المسبق للعميل' : ''}${x.res.status === 'confirmed' ? `<br><a class="b b-sm b-wa" style="margin-top:6px" target="_blank" rel="noopener" href="${esc(x.wa)}">ابعت التأكيد على واتساب</a>` : ''}`, '', '✔');
         VIEWS.res(true); } catch (e) { fail(e); }
     });
+    if (window.ZA3) window.ZA3.resExtras(j.rows);
     $$('[data-tbl]').forEach(i => i.onchange = () => api('res.update', { id: i.dataset.tbl, table: i.value }).then(() => ok('اتحفظ رقم الترابيزة')).catch(fail));
   };
   function newResModal() {
@@ -271,19 +277,19 @@
     if (!tBranch || !brs.includes(tBranch)) tBranch = brs[0] || (ME.branches[0] || {}).id;
     const calls = j.calls.filter(c => c.status !== 'done');
     const unseen = calls.filter(c => !c.seen).map(c => c.id); if (unseen.length) api('seen', { kind: 'calls', ids: unseen }).catch(() => {});
-    const KL = { waiter: ['🙋', 'نداء ويتر'], bill: ['🧾', 'طلب الحساب'], water: ['💧', 'مياه'], napkins: ['🧻', 'مناديل'], clean: ['🧹', 'تنظيف'], other: ['💬', 'طلب خاص'] };
+    const KL = { waiter: ['🙋', 'نداء ويتر'], bill: ['🧾', 'طلب الحساب'], water: ['💧', 'مياه'], napkins: ['🧻', 'مناديل'], clean: ['🧹', 'تنظيف'], cutlery: ['🍴', 'أدوات أكل'], other: ['💬', 'طلب خاص'] };
     const list = j.tables.filter(t => t.branch === tBranch);
     $('#view').innerHTML = `
       <div class="card" style="margin-bottom:14px"><h3><span class="grow">🔔 نداءات الويتر المفتوحة</span><span class="muted">بتتحدث تلقائيًا</span></h3>
         <div class="calls-list">${calls.length ? calls.map(c => `<div class="call ${c.status}"><span class="big">${KL[c.kind][0]}</span><div class="grow"><b>ترابيزة ${esc(c.table)} · ${KL[c.kind][1]}</b><br><small class="muted">${esc(BR(c.branch))} · ${ago(c.at)}${c.note ? ' · ' + esc(c.note) : ''}${c.pay ? ' · الدفع: ' + esc({ cash: 'كاش', card: 'فيزا', instapay: 'InstaPay' }[c.pay]) : ''}</small></div>
-          ${c.status === 'open' ? `<button class="b b-sm" data-call="${c.id}" data-v="ack">في الطريق</button>` : '<span class="chip s-confirmed">في الطريق</span>'}<button class="b b-sm b-ok" data-call="${c.id}" data-v="done">تم</button></div>`).join('') : '<p class="muted">مفيش نداءات دلوقتي ✔</p>'}</div></div>
+          ${c.status === 'open' ? `<button class="b b-sm b-main" data-call="${c.id}" data-v="ack">جاي حالًا ✋</button>` : `<span class="chip s-confirmed">العميل شايف: جاي حالًا · ${esc((c.by || '').split(' (')[0])}</span>`}<button class="b b-sm b-ok" data-call="${c.id}" data-v="done">تم</button></div>`).join('') : '<p class="muted">مفيش نداءات دلوقتي ✔</p>'}</div></div>
       <div class="toolbar">${ME.me.branch ? `<span class="chip">${esc(BR(tBranch))}</span>` : `<div class="seg">${brs.map(b => `<button type="button" data-tb="${b}" class="${b === tBranch ? 'on' : ''}">${esc(BR(b))}</button>`).join('')}</div>`}
         <span class="grow"></span><button class="b" id="addT">+ ترابيزة</button><button class="b" id="bulkT">+ مجموعة ترابيزات</button><button class="b b-main" id="printQR">🖨 طباعة كروت QR</button></div>
       <div class="tgrid">${list.map(t => { const act = j.active[t.id] || [], call = calls.find(c => c.tableId === t.id);
         return `<div class="tc ${act.length ? 'busy' : ''} ${call ? 'call' : ''} ${t.active ? '' : 'off'}"><div class="row"><b>${esc(t.name)}</b><span class="grow"></span><small class="muted">${t.seats} كراسي${t.zone ? ' · ' + esc({ indoor: 'داخلي', outdoor: 'خارجي' }[t.zone] || t.zone) : ''}</small></div>
           ${act.length ? act.map(o => `<a href="#orders/${o.id}" class="chip s-${o.status}">#${esc(o.no)} · ${ST(o.status)}</a>`).join('') : `<small class="muted">${t.active ? 'فاضية' : 'متوقفة'}</small>`}
           <div class="acts"><button class="b b-sm" data-qr="${t.id}">QR</button><button class="b b-sm" data-edit="${t.id}">تعديل</button></div></div>`; }).join('') || '<p class="muted">مفيش ترابيزات للفرع ده. اضغط "+ مجموعة ترابيزات".</p>'}</div>
-      <p class="hint" style="margin-top:12px">كل ترابيزة ليها QR بكود سري خاص بيها. الزبون يمسحه → يشوف المنيو ويطلب والطلب يوصل هنا وعلى لوحة المطبخ برقم الترابيزة، أو ينادي الويتر/يطلب الحساب بضغطة. لو كارت اتسرق أو اتصور، اعمل "كود جديد" والقديم يقف فورًا.</p>`;
+      <p class="hint" style="margin-top:12px">كل ترابيزة ليها QR بكود سري خاص بيها. الزبون يمسحه → يطلب خدمة بضغطة (ويتر، مياه، مناديل، أدوات أكل، تنظيف، الحساب). أول ما تضغط "جاي حالًا" العميل بيشوفها على موبايله فورًا. لو كارت اتسرق أو اتصور، اعمل "كود جديد" والقديم يقف فورًا.</p>`;
     $$('[data-tb]').forEach(b => b.onclick = () => { tBranch = b.dataset.tb; VIEWS.tables(); });
     $$('[data-call]').forEach(b => b.onclick = () => api('call.update', { id: b.dataset.call, status: b.dataset.v }).then(() => VIEWS.tables(true)).catch(fail));
     const tbl = id => j.tables.find(t => t.id === id);
@@ -353,6 +359,9 @@
       <div class="row"><label class="f" style="flex:1">العرض من<input type="date" name="saleFrom" value="${esc(it.saleFrom || '')}"></label><label class="f" style="flex:1">إلى<input type="date" name="saleTo" value="${esc(it.saleTo || '')}"></label></div>
       <div class="f" style="grid-column:1/-1">الصورة<div class="row"><img id="itImg" src="${it.image ? '../' + esc(it.image) : ''}" style="width:72px;height:72px;border-radius:12px;object-fit:cover;background:var(--bg2)" alt=""><input type="hidden" name="image" value="${esc(it.image || '')}"><input type="file" id="itFile" accept="image/jpeg,image/png,image/webp" style="flex:1"></div></div>
       <div class="row" style="grid-column:1/-1"><label class="chk"><input type="checkbox" name="available" ${it.available !== false ? 'checked' : ''}> متاح للطلب</label><label class="chk"><input type="checkbox" name="visible" ${it.visible !== false ? 'checked' : ''}> ظاهر في المنيو</label><label class="chk"><input type="checkbox" name="signature" ${it.signature ? 'checked' : ''}> طبق مميز</label><label class="chk"><input type="checkbox" name="chef" ${it.chef ? 'checked' : ''}> ترشيح الشيف</label></div>
+      <label class="f">تاجات (مفصولة بفاصلة)<input name="tags" value="${esc((it.tags || []).join(', '))}" placeholder="sig, pop, veg, spicy, new, share"></label><div class="hint" style="align-self:end">sig طبق Zaza المميز · pop الأكثر طلبًا · veg نباتي · spicy حار · new جديد · share للمشاركة</div>
+      <label class="f">الإضافات (كل سطر: عربي | English | السعر)<textarea name="addonsText" rows="4" dir="auto">${esc((it.addons || []).map(a => `${a.nameAr} | ${a.nameEn} | ${a.price}`).join('\n'))}</textarea></label>
+      <label class="f">اختيار إجباري (أول سطر: العنوان | Title، وبعده سطر لكل اختيار)<textarea name="choiceText" rows="4" dir="auto">${esc(it.choice ? [`${it.choice.nameAr} | ${it.choice.nameEn}`].concat(it.choice.opts.map(o => `${o.nameAr} | ${o.nameEn}`)).join('\n') : '')}</textarea></label>
       <div class="f" style="grid-column:1/-1">متوقف في الفروع دي فقط:<div class="row">${ME.branches.map(b => `<label class="chk"><input type="checkbox" name="offAt" data-multi="1" value="${b.id}" ${(it.offAt || []).includes(b.id) ? 'checked' : ''}> ${esc(b.nameAr)}</label>`).join('')}</div></div>
     </div><div class="row" style="margin-top:14px"><button class="b b-main" id="itSave">حفظ</button>${it.id ? '<button class="b b-bad" id="itDel">حذف الصنف</button>' : ''}</div>`);
     $('#itFile', m).onchange = async e => {
@@ -391,6 +400,8 @@
       <label class="f">إيميل إشعارات الفرع<input name="email" dir="ltr" value="${esc(b.email || '')}"></label><label class="f">إحداثيات الخريطة (lat,lng)<input name="map" dir="ltr" value="${esc(b.map || '')}"></label>
       <label class="f">رسوم التوصيل EGP<input type="number" name="deliveryFee" value="${b.deliveryFee || 0}"></label><label class="f">أقل طلب توصيل EGP<input type="number" name="minOrder" value="${b.minOrder || 0}"></label>
       <label class="f">وقت التجهيز (دقيقة)<input type="number" name="prepMin" value="${b.prepMin || 35}"></label><div class="row"><label class="f" style="flex:1">يفتح<input type="time" name="open" value="${esc(b.open || '08:00')}"></label><label class="f" style="flex:1">يقفل<input type="time" name="close" value="${esc(b.close || '04:00')}"></label></div>
+      <label class="f">وقت إضافي وقت الزحمة (دقيقة)<input type="number" name="extraPrep" value="${b.extraPrep || 0}" min="0"></label><div></div>
+      <label class="f" style="grid-column:1/-1">مناطق التوصيل (كل سطر: المنطقة | Area | الرسوم | أقل طلب | الوقت بالدقيقة)<textarea name="zonesText" rows="5" dir="auto">${esc((b.zones || []).map(z => `${z.nameAr} | ${z.nameEn} | ${z.fee} | ${z.min} | ${z.eta}`).join('\n'))}</textarea></label>
       <div class="row" style="grid-column:1/-1">${ck('active', 'الفرع نشط')}${ck('online', 'يستقبل طلبات أونلاين')}${ck('delivery', 'توصيل')}${ck('pickup', 'استلام')}${ck('reservations', 'حجز ترابيزات')}${ck('dinein', 'QR الترابيزات')}${ck('busy', 'مزدحم الآن (يظهر للعميل)')}</div></div>
       <button class="b b-main" id="bSave" style="margin-top:14px">حفظ</button>`);
     $('#bSave', m).onclick = () => api('branch.save', { row: Object.assign({ id: b.id }, formData($('#bf', m))) }).then(() => { closeModal(); ok('اتحفظ الفرع'); boot(true); VIEWS.branches(); }).catch(fail);
@@ -444,8 +455,9 @@
         <div class="tw" style="border:0"><table class="t"><thead><tr><th>العميل</th><th>المستوى</th><th>طلبات</th><th>إجمالي الصرف</th><th>النقاط</th><th>هدايا متاحة</th><th>آخر زيارة</th><th></th></tr></thead><tbody>${j.rows.map(c => `<tr><td><b>${esc(c.name || '—')}</b><br><small class="muted num">${esc(c.phone)}${c.email ? ' · ' + esc(c.email) : ''}</small></td>
           <td>${c.tier ? `<span class="chip">${esc(c.tier)}</span>` : '<span class="muted">جديد</span>'}</td><td class="num">${c.orders || 0}</td><td>${money(c.spent)}</td><td class="num"><b>${fmt(c.points)}</b></td>
           <td class="num"><small>${c.rewards.map(r => esc(r.code) + ' (' + (r.type === 'fixed' ? fmt(r.value) + ' EGP' : r.value + '%') + ')').join('<br>') || '—'}</small></td><td class="num"><small>${dt(c.last)}</small></td>
-          <td><div class="row"><button class="b b-sm" data-pts="${esc(c.phone)}">± نقاط</button><button class="b b-sm b-main" data-gift="${esc(c.phone)}">🎁 هدية</button></div></td></tr>`).join('') || '<tr><td colspan="8" class="empty">لسه مفيش عملاء</td></tr>'}</tbody></table></div></div>`;
+          <td><div class="row"><button class="b b-sm" data-prof="${esc(c.phone)}">الملف</button><button class="b b-sm" data-pts="${esc(c.phone)}">± نقاط</button><button class="b b-sm b-main" data-gift="${esc(c.phone)}">🎁 هدية</button></div></td></tr>`).join('') || '<tr><td colspan="8" class="empty">لسه مفيش عملاء</td></tr>'}</tbody></table></div></div>`;
     const q = $('#cQ'); q.oninput = () => { cQ = q.value; clearTimeout(q._t); q._t = setTimeout(async () => { await VIEWS.loyalty(); const n = $('#cQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 350); };
+    if (window.ZA3) window.ZA3.bindProfiles();
     $$('[data-pts]').forEach(b => b.onclick = () => { const m = modal(`<h2>تعديل نقاط ${esc(b.dataset.pts)}</h2><label class="f">عدد النقاط (+ إضافة / − خصم)<input type="number" id="pd" value="100"></label><label class="f" style="margin-top:8px">السبب<input id="pw" placeholder="تعويض، عيد ميلاد…"></label><button class="b b-main" id="pGo" style="margin-top:12px">حفظ</button>`, true);
       $('#pGo', m).onclick = () => api('customer.points', { phone: b.dataset.pts, delta: +$('#pd', m).value, why: $('#pw', m).value }).then(r => { closeModal(); ok('الرصيد الجديد ' + r.points); VIEWS.loyalty(); }).catch(fail); });
     $$('[data-gift]').forEach(b => b.onclick = () => { const m = modal(`<h2>هدية للعميل ${esc(b.dataset.gift)}</h2><div class="grid g2"><label class="f">النوع<select id="gt"><option value="percent">نسبة %</option><option value="fixed">مبلغ EGP</option></select></label><label class="f">القيمة<input type="number" id="gv" value="15"></label><label class="f">صالحة (يوم)<input type="number" id="gd" value="30"></label><label class="f">أقل طلب<input type="number" id="gm" value="0"></label></div><p class="hint">بيتعمل كود شخصي مربوط برقم العميل، ويتبعت له على الإيميل، ويتجهز له رسالة واتساب.</p><button class="b b-main" id="gGo" style="margin-top:12px">إنشاء الهدية</button>`, true);
@@ -512,7 +524,7 @@
   VIEWS.users = async () => {
     const j = await api('users');
     $('#view').innerHTML = `<div class="toolbar"><span class="grow hint">${Object.entries(ME.roles).map(([k, r]) => `<b>${r[0]}</b>: ${r[1]}`).join(' · ')}</span><button class="b b-main" id="uNew">+ مستخدم</button></div>
-      <div class="tw"><table class="t"><thead><tr><th>الاسم</th><th>اسم الدخول</th><th>الصلاحية</th><th>الفرع</th><th>الحالة</th><th></th></tr></thead><tbody>${j.rows.map(x => `<tr><td>${esc(x.name)}</td><td class="num">${esc(x.user)}</td><td>${esc((ME.roles[x.role] || [x.role])[0])}</td><td>${x.branch ? esc(BR(x.branch)) : 'كل الفروع'}</td><td>${x.active ? '<span class="chip s-done">نشط</span>' : '<span class="chip s-cancelled">موقوف</span>'}</td><td><button class="b b-sm" data-u="${x.id}">تعديل</button></td></tr>`).join('')}</tbody></table></div>`;
+      <div class="tw"><table class="t"><thead><tr><th>الاسم</th><th>اسم الدخول</th><th>الصلاحية</th><th>الفرع</th><th>الحالة</th><th></th></tr></thead><tbody>${j.rows.map(x => `<tr><td>${esc(x.name)}</td><td class="num">${esc(x.user)}</td><td>${esc((ME.roles[x.role] || [x.role])[0])}<br><small class="muted">${(x.perms || []).length} صلاحية</small></td><td>${x.branch ? esc(BR(x.branch)) : 'كل الفروع'}</td><td>${x.active ? '<span class="chip s-done">نشط</span>' : '<span class="chip s-cancelled">موقوف</span>'}</td><td><button class="b b-sm" data-u="${x.id}">تعديل</button></td></tr>`).join('')}</tbody></table></div>`;
     $$('[data-u]').forEach(b => b.onclick = () => userModal(j.rows.find(x => x.id === b.dataset.u)));
     $('#uNew').onclick = () => userModal({ role: 'staff', active: true });
   };
@@ -522,8 +534,13 @@
       <label class="f">الصلاحية<select name="role">${Object.entries(ME.roles).map(([k, r]) => `<option value="${k}" ${k === x.role ? 'selected' : ''}>${r[0]}</option>`).join('')}</select></label>
       <label class="f">الفرع (لمدير الفرع والموظف)<select name="branch"><option value="">—</option>${ME.branches.map(b => `<option value="${b.id}" ${b.id === x.branch ? 'selected' : ''}>${esc(b.nameAr)}</option>`).join('')}</select></label>
       <label class="f">${x.id ? 'كلمة مرور جديدة (اختياري)' : 'كلمة المرور'}<input name="pass" type="text" dir="ltr" autocomplete="new-password"></label><label class="chk"><input type="checkbox" name="active" ${x.active !== false ? 'checked' : ''}> نشط</label></div>
-      <div class="row" style="margin-top:14px"><button class="b b-main" id="uSave">حفظ</button>${x.id && x.id !== ME.me.id ? '<button class="b b-bad" id="uDel">حذف</button>' : ''}</div>`, true);
-    $('#uSave', m).onclick = () => api('user.save', { row: Object.assign({ id: x.id }, formData($('#uf', m))) }).then(() => { closeModal(); ok('اتحفظ'); VIEWS.users(); }).catch(fail);
+      <div class="perms"><div class="row"><b class="grow">الصلاحيات (اختار اللي يقدر يعمله بالظبط)</b>${Object.keys(ME.presets).map(k => `<button type="button" class="b b-sm" data-preset="${k}">${esc(ME.roles[k][0])}</button>`).join('')}<button type="button" class="b b-sm" data-preset="">مسح</button></div>
+        <div class="perm-grid">${Object.entries(ME.perms).map(([k, l]) => `<label class="chk"><input type="checkbox" name="perms" data-multi="1" value="${k}" ${(x.perms || ME.presets[x.role] || []).includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div></div>
+      <div class="row" style="margin-top:14px"><button class="b b-main" id="uSave">حفظ</button>${x.id && x.id !== ME.me.id ? '<button class="b b-bad" id="uDel">حذف</button>' : ''}</div>`);
+    const setP = list => $$('[name=perms]', m).forEach(c => c.checked = list.includes(c.value));
+    $$('[data-preset]', m).forEach(b => b.onclick = () => setP(b.dataset.preset ? ME.presets[b.dataset.preset] : []));
+    $('[name=role]', m).onchange = e => setP(ME.presets[e.target.value] || []);
+    $('#uSave', m).onclick = () => api('user.save', { row: Object.assign({ id: x.id, perms: $$('[name=perms]', m).filter(c => c.checked).map(c => c.value) }, formData($('#uf', m))) }).then(() => { closeModal(); ok('اتحفظ'); VIEWS.users(); }).catch(fail);
     const del = $('#uDel', m); if (del) del.onclick = () => { if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'تأكيد'; return; } api('user.delete', { id: x.id }).then(() => { closeModal(); VIEWS.users(); }).catch(fail); };
   }
   function passwordModal() {
@@ -567,6 +584,9 @@
     const dc = $('#demoClear'); if (dc) dc.onclick = () => { if (!dc.dataset.sure) { dc.dataset.sure = 1; dc.textContent = 'متأكد؟ اضغط تاني'; return; } api('demo.clear', {}).then(() => { ok('اتمسحت البيانات التجريبية'); VIEWS.settings(); }).catch(fail); };
   };
 
+  /* ---------- v3 bridge: admin-v3.js adds kitchen, deposits, drivers, reviews, gifts, campaigns, receipt designer… ---------- */
+  window.ZA = { $, $$, api, qs, esc, fmt, money, tm, dt, ago, today, toast, ok, fail, BR, ST, TY, chip, brSelect, modal, closeModal, formData, VIEWS, NAV, openOrder, waNum, CSRF,
+    get ME() { return ME; }, get view() { return view; }, refresh: () => VIEWS[view](true) };
   /* ---------- boot ---------- */
   async function boot(again) {
     const j = await api('me'); ME = j;

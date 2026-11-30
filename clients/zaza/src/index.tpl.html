@@ -11,16 +11,21 @@
 <link rel="icon" href="assets/img/logo-navy.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/style.css?v=2">
-<link rel="stylesheet" href="assets/css/order.css?v=2">
+<link rel="stylesheet" href="assets/css/style.css?v=3">
+<link rel="stylesheet" href="assets/css/order.css?v=3">
+<link rel="stylesheet" href="assets/css/v3.css?v=3">
 <meta name="zz-api" content="api/site.php">
 </head>
 <body class="is-loading">
 
-<!-- ========== INTRO: the rope ties itself ========== -->
+<!-- ========== INTRO: gold ring, the logo comes into focus, curtains open ========== -->
 <div class="intro" id="intro" aria-hidden="true">
-  <div class="intro-logo">{{LOGO}}</div>
-  <div class="intro-line"><span data-en="Cairo · North Coast · Kuwait">القاهرة · الساحل الشمالي · الكويت</span></div>
+  <div class="intro-cur l"></div><div class="intro-cur r"></div>
+  <div class="intro-stage">
+    <svg class="intro-ring" viewBox="0 0 200 200"><circle class="ir-a" cx="100" cy="100" r="96"/><circle class="ir-b" cx="100" cy="100" r="88"/></svg>
+    <div class="intro-logo">{{LOGO}}</div>
+  </div>
+  <div class="intro-line"><span class="il-a">We serve passion</span><span class="il-b" data-en="Cairo · North Coast · Kuwait">القاهرة · الساحل الشمالي · الكويت</span></div>
   <button class="intro-skip" type="button" data-en="Skip">تخطَّ</button>
 </div>
 
@@ -29,11 +34,10 @@
   <a href="#top" class="hdr-logo" aria-label="Zaza Cuisine"><img src="assets/img/logo.svg" alt="Zaza Cuisine" width="52" height="56"></a>
   <nav class="hdr-nav" id="nav">
     <a href="#reel" data-en="Signatures">الأطباق</a>
-    <a href="#copper" data-en="Tagines">الطواجن</a>
     <a href="#menu" data-en="Menu">المنيو</a>
     <a href="#places" data-en="Branches">الفروع</a>
+    <a href="#reviews" data-en="Reviews">آراء الضيوف</a>
     <a href="#circle" data-en="Zaza Circle">دائرة Zaza</a>
-    <a href="#order" data-order-open data-en="Order online">اطلب أونلاين</a>
     <a href="#book" data-en="Reserve">احجز</a>
   </nav>
   <div class="hdr-tools">
@@ -42,7 +46,8 @@
       <svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
       <svg class="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
     </button>
-    <a href="#book" class="btn btn-sm hdr-cta" data-en="Book a table">احجز طاولة</a>
+    <button class="pill acc-btn" type="button" data-acc-btn aria-label="Account"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4 20.5c1.4-4 4.4-6 8-6s6.6 2 8 6"/></svg><span>حسابي</span></button>
+    <a href="#menu" class="btn btn-sm hdr-cta" data-order-open data-en="Order online">اطلب أونلاين</a>
     <button class="burger" id="burger" type="button" aria-label="Menu"><i></i><i></i></button>
   </div>
 </header>
@@ -56,24 +61,33 @@
     <picture class="hero-poster"><source media="(max-width:760px)" srcset="assets/img/hero-m.webp"><img src="assets/img/hero.webp" alt="" fetchpriority="high"></picture>
     <div class="hero-shade"></div>
   </div>
-  <svg class="rope-ring hero-ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92"/></svg>
   <div class="hero-in wrap">
-    <p class="eyebrow"><span class="dot"></span><span data-en="Egyptian kitchen · since 2015">مطبخ مصري · منذ 2015</span></p>
+    <p class="eyebrow"><span class="live-chip" id="openChip"><i></i><span data-en="Open now">مفتوح الآن</span></span><span class="eb-sep"></span><span data-en="Egyptian kitchen · since 2015">مطبخ مصري · منذ 2015</span></p>
     <h1 class="hero-title">
       <span class="ln"><span data-en="The Egyptian table,">السفرة المصرية…</span></span>
       <span class="ln"><span class="accent" data-en="served with passion.">بشغف Zaza.</span></span>
     </h1>
-    <p class="hero-sub" data-en="Molokhia with its golden tasha, tagines from the copper pot, grills over real charcoal and the longest feteer in Egypt. Home recipes, presented the way they deserve.">ملوخية بتقليتها الذهبية، طواجن خارجة من النحاس، مشويات على فحم حقيقي، وأطول فطيرة في مصر. وصفات البيت… مقدَّمة بالشكل اللي تستحقه.</p>
+    <p class="hero-sub" data-en="Molokhia with its golden tasha, copper-pot tagines, charcoal grills and the longest feteer in Egypt. Order to your door, book your table, or come and discover.">ملوخية بتقليتها الذهبية، طواجن النحاس، مشويات على الفحم وأطول فطيرة في مصر. اطلب لحد باب بيتك، احجز ترابيزتك، أو تعالى اكتشف.</p>
     <div class="hero-ctas">
-      <a href="#book" class="btn" data-en="Reserve your table">احجز طاولتك</a>
-      <a href="#order" class="btn btn-ghost" data-order-open data-en="Order online">اطلب أونلاين</a>
+      <a href="#menu" class="cta-main" data-order-open>
+        <span class="cta-ic"><svg viewBox="0 0 24 24"><path d="M5 7h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/></svg></span>
+        <span class="cta-t"><b data-en="Order online">اطلب أونلاين</b><small data-en="Delivery or pickup">توصيل أو استلام من الفرع</small></span>
+        <span class="cta-arr" aria-hidden="true">←</span>
+      </a>
+      <a href="#book" class="cta-sec">
+        <span class="cta-ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>
+        <span class="cta-t"><b data-en="Book a table">احجز ترابيزة</b><small data-en="Confirmed in minutes">تأكيد خلال دقائق</small></span>
+      </a>
+      <a href="#story" class="cta-link"><span data-en="Discover Zaza">اكتشف Zaza</span><i aria-hidden="true"></i></a>
     </div>
   </div>
-  <div class="hero-foot wrap">
-    <div class="stat"><b>2015</b><span data-en="Since">البداية</span></div>
-    <div class="stat"><b>4</b><span data-en="Branches in Egypt">فروع في مصر</span></div>
-    <div class="stat"><b>KW</b><span data-en="Now in Kuwait">وصلنا الكويت</span></div>
-    <div class="stat"><b>4.3★</b><span data-en="Guest rating">تقييم الضيوف</span></div>
+  <div class="hero-dock wrap">
+    <div class="dock">
+      <div class="dock-i"><b id="dockEta">35–50</b><span data-en="min delivery">دقيقة توصيل</span></div>
+      <div class="dock-i"><b>4</b><span data-en="branches in Egypt">فروع في مصر</span></div>
+      <div class="dock-i"><b id="dockRate">4.3★</b><span data-en="guest rating">تقييم الضيوف</span></div>
+      <div class="dock-i"><b>08:00–04:00</b><span data-en="open daily">مفتوح يوميًا</span></div>
+    </div>
   </div>
   <a href="#story" class="scroll-cue" aria-label="Scroll"><span></span></a>
 </section>
@@ -157,43 +171,19 @@
   </div>
 </section>
 
-<!-- ========== COPPER: tagines spotlight ========== -->
-<section class="copper" id="copper">
-  <div class="wrap copper-grid">
-    <div class="copper-head">
-      <p class="kicker" data-en="From the copper pot">من قلب النحاس</p>
-      <h2 class="h2" data-en="Tagines that taste like Friday at home.">طواجن بطعم غدا الجمعة في البيت.</h2>
-      <p class="lead" data-en="Seventeen tagines, slow-cooked and served bubbling. Pick one and watch it arrive.">سبعتاشر طاجن، بتستوى على مهل وتوصلك بتغلي. اختار واحد… وشوفه وهو جاي.</p>
-      <div class="tj-list" id="tjList"></div>
-    </div>
-    <div class="copper-stage">
-      <div class="tj-plate" id="tjPlate">
-        <img id="tjImg" src="assets/img/pigeon.webp" alt="">
-        <div class="steam"><i></i><i></i><i></i></div>
-      </div>
-      <div class="tj-card" id="tjCard"><b id="tjName"></b><span id="tjPrice"></span></div>
-    </div>
-  </div>
-</section>
-
 <!-- ========== MENU ========== -->
 <section class="menu" id="menu">
-  <div class="wrap">
+  <div class="wrap menu-wrap">
     <div class="menu-head">
       <div>
         <p class="kicker" data-en="The menu">المنيو</p>
         <h2 class="h2" data-en="Everything we cook, in one place.">كل اللي بنطبخه… في مكان واحد.</h2>
+        <p class="lead" data-en="Tap any dish to see it up close, choose your add-ons and leave a note for the kitchen.">اضغط على أي طبق تشوفه بالتفصيل، تختار الإضافات وتكتب ملاحظتك للمطبخ.</p>
       </div>
-      <label class="search">
-        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="menuSearch" type="search" placeholder="ابحث: ملوخية، فطير، كنافة…" data-ph-en="Search: molokhia, feteer, konafa…">
-      </label>
     </div>
-    <div class="tabs" id="menuTabs" role="tablist"></div>
-    <p class="menu-note" id="menuNote"></p>
-    <div class="menu-grid" id="menuGrid"></div>
-    <div class="order-band"><a href="#order" class="btn" data-order-open data-en="Open your order">افتح سلة الطلب</a><a href="track.php" class="btn btn-ghost" style="color:var(--tx);border-color:var(--line)" data-en="Track an order">تابع طلبك</a></div>
-    <p class="fine" data-en="Prices in EGP from Zaza's published Egypt menu, excluding service and tax. Kuwait menu priced separately.">الأسعار بالجنيه المصري من منيو Zaza المنشور في مصر، غير شاملة الخدمة والضريبة. منيو الكويت بأسعار مختلفة.</p>
+    <div id="menuAcc" class="menu-acc"><div class="zacc-skel"><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div class="order-band"><a href="#order" class="btn" data-order-open data-en="Open your order">افتح سلة الطلب</a><a href="track.php" class="btn btn-ghost" data-en="Track an order">تابع طلبك</a></div>
+    <p class="fine" data-en="Prices in EGP, excluding service and tax. Kuwait menu priced separately.">الأسعار بالجنيه المصري، غير شاملة الخدمة والضريبة. منيو الكويت بأسعار مختلفة.</p>
   </div>
 </section>
 
@@ -208,24 +198,45 @@
   </div>
 </section>
 
-<!-- ========== ZAZA CIRCLE (loyalty) ========== -->
+<!-- ========== REVIEWS ========== -->
+<section class="reviews" id="reviews">
+  <div class="wrap">
+    <div class="rv-head">
+      <div>
+        <p class="kicker" data-en="Guest reviews">آراء الضيوف</p>
+        <h2 class="h2" data-en="Said at our table.">اتقال على سفرتنا.</h2>
+      </div>
+      <div class="rv-sum" data-rv-sum></div>
+    </div>
+    <div class="rv-track" data-rv-track></div>
+    <div class="rv-cta"><button type="button" class="btn btn-ghost" data-review-open data-en="Write a review">اكتب تقييمك</button><span class="fine" id="rvPts"></span></div>
+  </div>
+</section>
+
+<!-- ========== ZAZA CIRCLE (accounts + loyalty) ========== -->
 <section class="circle" id="circle">
   <div class="wrap circle-grid">
     <div>
-      <p class="kicker" data-en="Zaza Circle · loyalty">دائرة Zaza · برنامج الولاء</p>
+      <p class="kicker" data-en="Zaza Circle · membership">دائرة Zaza · العضوية</p>
       <h2 class="h2" data-en="Every visit brings you closer.">كل زيارة… بتقرّبك أكتر.</h2>
-      <p class="lead" data-en="Order online, at your table or with your booking and every pound earns points. Your first order unlocks a gift for the next one, and regular guests move up to Gold and Black with a permanent discount.">اطلب أونلاين أو من ترابيزتك أو مع حجزك، وكل جنيه بيكسبك نقاط. أول طلب بيفتح لك هدية للطلب اللي بعده، والضيوف الدايمين بيوصلوا للذهبي والبلاك بخصم دائم.</p>
+      <p class="lead" data-en="Create your account once: points on every order, one-tap reorder, a member card that moves from Silver to Gold and Black, and an invite link that gives your friends 10% off.">اعمل حسابك مرة واحدة: نقاط على كل طلب، تطلب تاني بضغطة، كارت عضوية بيطلع من الفضي للذهبي والبلاك، ولينك دعوة يدّي صحابك 10% خصم.</p>
       <p class="fine" id="circleRule" style="color:var(--acc)"></p>
       <div class="circle-tiers" id="circleTiers"></div>
+      <div class="circle-ctas"><button type="button" class="btn" data-acc-btn id="circleJoin"><span data-en="Join the Zaza Circle">انضم لدائرة Zaza</span></button><button type="button" class="btn btn-ghost" data-gift-open data-en="Gift cards">كروت الهدايا</button></div>
     </div>
     <div>
-      <div class="zcard">
+      <div class="zcard" id="zcard">
         <div class="zcard-top"><img src="assets/img/logo.svg" alt=""><span>ZAZA CIRCLE</span></div>
         <div class="zcard-pts"><span id="zcPts">0</span><small>PTS</small></div>
         <div class="zcard-row"><span id="zcName" data-en="Your name here">اسمك هنا</span><b id="zcTier" data-en="Member">عضو</b></div>
       </div>
-      <form class="lookup" id="lookupForm"><input name="phone" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx" required aria-label="Mobile"><button class="btn" type="submit" data-en="My card">كارتي</button></form>
-      <div class="lookup-msg" id="lookupMsg" data-en="Enter your mobile to see your points and gifts.">اكتب رقم موبايلك وشوف نقاطك وهداياك.</div>
+      <form class="lookup" id="lookupForm"><input name="phone" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx" required aria-label="Mobile"><button class="btn" type="submit" data-en="My points">نقاطي</button></form>
+      <div class="lookup-msg" id="lookupMsg" data-en="No account? Enter your mobile to see your points.">مش عامل حساب؟ اكتب رقمك وشوف نقاطك.</div>
+      <div class="gift-band">
+        <div class="gc-mini"><span>Zaza</span><b data-en="Gift card">كارت هدية</b></div>
+        <div><b data-en="Give a Zaza meal">هادي حد بعزومة من Zaza</b><p data-en="From 500 EGP, sent on WhatsApp, valid for a year at every branch.">من 500 جنيه، بيوصل على واتساب، صالح سنة في كل الفروع.</p>
+          <form class="gc-check" id="gcCheck"><input name="code" dir="ltr" placeholder="GC-XXXX-XXXX" aria-label="Gift code"><button type="submit" data-en="Balance">الرصيد</button></form><small id="gcOut"></small></div>
+      </div>
     </div>
   </div>
 </section>
@@ -280,8 +291,10 @@
         <label><span data-en="Occasion (optional)">المناسبة (اختياري)</span><input name="note" placeholder="عيد ميلاد، اجتماع عمل…" data-ph-en="Birthday, business lunch…"></label>
         <label><span data-en="Seating">مكان الجلوس</span><select name="seating"><option value="" data-en="No preference">بدون تفضيل</option><option value="indoor" data-en="Indoor">داخلي</option><option value="outdoor" data-en="Outdoor / terrace">خارجي / تراس</option><option value="view" data-en="Nile / sea view">إطلالة نيل / بحر</option><option value="private" data-en="Private area">مكان هادي / خاص</option></select></label>
       </div>
+      <div class="bk-extras" id="bkExtras"></div>
       <label><span data-en="Requests (optional)">طلبات خاصة (اختياري)</span><input name="notes" placeholder="كرسي أطفال، تورتة، ديكور…" data-ph-en="High chair, cake, decoration…"></label>
       <input name="website" tabindex="-1" autocomplete="off" class="zo-hp" aria-hidden="true">
+      <p class="bk-dep" id="bkDep" hidden></p>
       <button class="btn btn-full" type="submit"><span data-en="Confirm booking">تأكيد الحجز</span></button>
       <p class="f-msg" id="fMsg" role="status"></p>
     </form>
@@ -313,8 +326,9 @@
 <script src="assets/js/vendor/gsap.min.js"></script>
 <script src="assets/js/vendor/ScrollTrigger.min.js"></script>
 <script src="assets/js/vendor/lenis.min.js"></script>
-<script src="assets/js/data.js?v=2"></script>
-<script src="assets/js/order.js?v=2"></script>
-<script src="assets/js/app.js?v=2"></script>
+<script src="assets/js/data.js?v=3"></script>
+<script src="assets/js/order.js?v=3"></script>
+<script src="assets/js/account.js?v=3"></script>
+<script src="assets/js/app.js?v=3"></script>
 </body>
 </html>
