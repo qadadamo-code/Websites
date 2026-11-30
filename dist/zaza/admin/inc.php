@@ -35,7 +35,10 @@ function me(): ?array {
     foreach (users_all() as $u) if ($u['id'] === $uid && !empty($u['active'])) $me = $u;
     return $me;
 }
-function can(string $section): bool { $u = me(); return $u && in_array($section, SECTIONS[$u['role']] ?? [], true); }
+/** Each user has their own permission checklist (v3); older users fall back to their role preset. */
+function my_perms(): array { $u = me(); if (!$u) return []; $p = isset($u['perms']) && is_array($u['perms']) ? $u['perms'] : role_perms((string)$u['role']); if ($u['role'] === 'owner') $p = array_values(array_unique(array_merge($p, ['users']))); return array_values(array_intersect(array_keys(PERMS), $p)); }
+function can(string $section): bool { return in_array($section, my_perms(), true); }
+function can_any(string ...$s): bool { foreach ($s as $x) if (can($x)) return true; return false; }
 function my_branch(): string { $u = me(); return in_array($u['role'] ?? '', ['branch', 'staff'], true) ? (string)($u['branch'] ?? '') : ''; }
 function branch_ok(string $b): bool { $mb = my_branch(); return $mb === '' || $mb === $b; }
 function csrf(): string { if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16)); return $_SESSION['csrf']; }

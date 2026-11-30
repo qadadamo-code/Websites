@@ -62,6 +62,7 @@ $u = me();
   <div class="modal" id="modal" hidden><div class="modal-card" role="dialog" aria-modal="true"><button class="modal-x" type="button" data-mclose>✕</button><div id="modalBody"></div></div></div>
   <script src="qrcode.js"></script>
   <script src="admin.js?v=<?= ZZ_VERSION ?>"></script>
+  <script src="v3.js?v=<?= ZZ_VERSION ?>"></script>
 </body>
 <?php endif; ?>
 </html>

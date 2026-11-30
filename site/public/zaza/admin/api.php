@@ -12,13 +12,30 @@ function need(string $s): void { if (!can($s)) json_out(['ok' => false, 'msg' =>
 function only_branch(array $rows, string $key = 'branch'): array { $mb = my_branch(); return $mb === '' ? $rows : array_values(array_filter($rows, fn($r) => ($r[$key] ?? '') === $mb)); }
 function num($v, float $min = 0, float $max = 1e9): float { return max($min, min($max, (float)$v)); }
 function boolv($v): bool { return !empty($v) && $v !== 'false' && $v !== '0'; }
+/** "اسم عربي | English | السعر" per line → add-ons list. */
+function parse_addons(string $t): array {
+    $out = [];
+    foreach (preg_split('/\R/', $t) as $i => $line) { $p = array_map('trim', explode('|', $line)); if (($p[0] ?? '') === '') continue;
+        $out[] = ['id' => 'a' . substr(md5($p[0]), 0, 6), 'nameAr' => clean($p[0], 60), 'nameEn' => clean($p[1] ?? $p[0], 60), 'price' => num($p[2] ?? 0, 0, 100000)]; if (count($out) >= 12) break; }
+    return $out;
+}
+/** First line "عنوان | Title", then one option per line "عربي | English". Empty → no choice. */
+function parse_choice(string $t): ?array {
+    $lines = array_values(array_filter(array_map('trim', preg_split('/\R/', $t)), fn($l) => $l !== ''));
+    if (count($lines) < 3) return null;
+    $h = array_map('trim', explode('|', array_shift($lines))); $opts = [];
+    foreach (array_slice($lines, 0, 8) as $l) { $p = array_map('trim', explode('|', $l)); $opts[] = ['id' => 'o' . substr(md5($p[0]), 0, 6), 'nameAr' => clean($p[0], 40), 'nameEn' => clean($p[1] ?? $p[0], 40)]; }
+    return ['nameAr' => clean($h[0], 60), 'nameEn' => clean($h[1] ?? $h[0], 60), 'opts' => $opts];
+}
+
+require __DIR__ . '/api3.php';
 
 switch ($a) {
 
 /* ---------------- session / live poll ---------------- */
 case 'me':
     json_out(['ok' => true, 'me' => ['id' => $u['id'], 'user' => $u['user'], 'name' => $u['name'], 'role' => $u['role'], 'roleLabel' => ROLES[$u['role']][0] ?? '', 'branch' => my_branch()],
-        'sections' => SECTIONS[$u['role']] ?? [], 'roles' => ROLES, 'branches' => array_map(fn($b) => ['id' => $b['id'], 'nameAr' => $b['nameAr'], 'active' => !empty($b['active'])], branches()),
+        'sections' => my_perms(), 'perms' => PERMS, 'presets' => ['owner' => role_perms('owner'), 'manager' => role_perms('manager'), 'branch' => role_perms('branch'), 'staff' => role_perms('staff')], 'roles' => ROLES, 'branches' => array_map(fn($b) => ['id' => $b['id'], 'nameAr' => $b['nameAr'], 'active' => !empty($b['active'])], branches()),
         'statuses' => STATUS, 'types' => ORDER_TYPES, 'site' => site_url(), 'version' => ZZ_VERSION]);
 
 case 'poll':
@@ -113,7 +130,7 @@ case 'order.update':
                 foreach ($o['items'] as $i => $l) { $q = isset($in['qty'][$i]) ? (int)num($in['qty'][$i], 0, 50) : $l['qty']; if ($q > 0) { $l['qty'] = $q; $lines[] = $l; } }
                 if ($lines) $o['items'] = $lines;
             }
-            if (isset($in['manual'])) {
+            if (isset($in['manual']) && can('discount')) {
                 $o['discounts'] = array_values(array_filter($o['discounts'] ?? [], fn($x) => $x['kind'] !== 'manual'));
                 $m = $in['manual']; $sub = 0; foreach ($o['items'] as $l) $sub += $l['price'] * $l['qty'];
                 $amt = ($m['type'] ?? 'fixed') === 'percent' ? round($sub * num($m['value'] ?? 0, 0, 100) / 100) : num($m['value'] ?? 0, 0, $sub);
@@ -144,7 +161,7 @@ case 'res':
     $br = (string)($in['branch'] ?? ''); $st = (string)($in['status'] ?? ''); $date = (string)($in['date'] ?? ''); $q = mb_strtolower(trim((string)($in['q'] ?? '')));
     $rows = array_values(array_filter($rows, function ($r) use ($br, $st, $date, $q) {
         if ($br && $r['branch'] !== $br) return false;
-        if ($st === 'upcoming') { if (!in_array($r['status'], ['pending', 'confirmed', 'seated'], true) || $r['date'] < today()) return false; }
+        if ($st === 'upcoming') { if (!in_array($r['status'], ['pending', 'confirmed', 'seated', 'awaiting_deposit', 'waitlist'], true) || $r['date'] < today()) return false; }
         elseif ($st && $r['status'] !== $st) return false;
         if ($date && $r['date'] !== $date) return false;
         if ($q !== '' && mb_strpos(mb_strtolower($r['code'] . ' ' . $r['name'] . ' ' . $r['phone']), $q) === false) return false;
@@ -161,7 +178,7 @@ case 'res.update':
     zz_tx('reservations', function (&$d) use ($id, $in, &$before, &$after) {
         foreach ($d as &$r) if ($r['id'] === $id && branch_ok($r['branch'])) {
             $before = $r;
-            if (!empty($in['status']) && in_array($in['status'], ['pending', 'confirmed', 'seated', 'done', 'cancelled', 'noshow'], true) && $in['status'] !== $r['status']) {
+            if (!empty($in['status']) && in_array($in['status'], ['pending', 'confirmed', 'seated', 'done', 'cancelled', 'noshow', 'waitlist', 'awaiting_deposit'], true) && $in['status'] !== $r['status']) {
                 $r['status'] = $in['status']; $r['history'][] = ['s' => $in['status'], 'at' => now_iso(), 'by' => who()];
             }
             foreach (['table' => 20, 'staffNote' => 200] as $k => $max) if (isset($in[$k])) $r[$k] = clean($in[$k], $max);
@@ -188,7 +205,7 @@ case 'res.create':
     need('res');
     $in['lang'] = $in['lang'] ?? 'ar';
     if (!branch_ok((string)($in['branch'] ?? ''))) json_out(['ok' => false, 'msg' => 'فرع غير مسموح'], 403);
-    $r = create_reservation($in);
+    $in["_staff"] = 1; $r = create_reservation($in);
     if (!$r['ok']) json_out($r, 422);
     log_event(who(), 'حجز يدوي ' . $r['res']['code']);
     json_out(['ok' => true, 'res' => $r['res']]);
@@ -259,6 +276,9 @@ case 'item.save':
             foreach (['available', 'visible', 'signature', 'chef'] as $k) if (isset($row[$k])) $it[$k] = boolv($row[$k]);
             if (isset($row['offAt'])) $it['offAt'] = array_values(array_filter((array)$row['offAt'], fn($b) => branch((string)$b)));
             if (isset($row['order'])) $it['order'] = (int)$row['order'];
+            if (isset($row['tags'])) $it['tags'] = array_values(array_intersect(is_array($row['tags']) ? $row['tags'] : array_map('trim', explode(',', strtolower((string)$row['tags']))), ['sig', 'pop', 'veg', 'spicy', 'new', 'share']));
+            if (isset($row['addonsText'])) $it['addons'] = parse_addons((string)$row['addonsText']);
+            if (isset($row['choiceText'])) $it['choice'] = parse_choice((string)$row['choiceText']);
             return $it;
         }
         if ($branchOnly) return null;
@@ -318,7 +338,12 @@ case 'branch.save':
             if (isset($row['whatsapp'])) $b['whatsapp'] = norm_phone((string)$row['whatsapp']);
             if (isset($row['email'])) $b['email'] = valid_email(trim((string)$row['email'])) ? trim((string)$row['email']) : '';
             foreach (['active', 'online', 'delivery', 'pickup', 'dinein', 'reservations', 'busy'] as $k) if (isset($row[$k])) $b[$k] = boolv($row[$k]);
-            foreach (['deliveryFee' => 1000, 'minOrder' => 100000, 'prepMin' => 300] as $k => $m) if (isset($row[$k])) $b[$k] = num($row[$k], 0, $m);
+            foreach (['deliveryFee' => 1000, 'minOrder' => 100000, 'prepMin' => 300, 'extraPrep' => 180] as $k => $m) if (isset($row[$k])) $b[$k] = num($row[$k], 0, $m);
+            if (isset($row['zonesText'])) {
+                $z = []; foreach (preg_split('/\R/', (string)$row['zonesText']) as $line) { $p = array_map('trim', explode('|', $line)); if (($p[0] ?? '') === '') continue;
+                    $z[] = ['id' => 'z' . substr(md5($p[0]), 0, 6), 'nameAr' => clean($p[0], 80), 'nameEn' => clean($p[1] ?? $p[0], 80), 'fee' => num($p[2] ?? 0, 0, 5000), 'min' => num($p[3] ?? 0, 0, 100000), 'eta' => (int)num($p[4] ?? 45, 5, 300)]; if (count($z) >= 30) break; }
+                $b['zones'] = $z;
+            }
             return $b;
         }
         return null;
@@ -464,12 +489,13 @@ case 'user.save':
         foreach ($d as $x) if ($x['user'] === $user && $x['id'] !== ($row['id'] ?? '')) return null;
         foreach ($d as &$x) if ($x['id'] === ($row['id'] ?? '')) {
             $x['user'] = $user; $x['name'] = clean($row['name'] ?? $user, 60);
-            if ($x['id'] !== $u['id']) { $x['role'] = $role; $x['branch'] = $br; $x['active'] = boolv($row['active'] ?? true); }
+            if ($x['id'] !== $u['id']) { $x['role'] = $role; $x['branch'] = $br; $x['active'] = boolv($row['active'] ?? true); if (isset($row['perms'])) $x['perms'] = array_values(array_intersect(array_keys(PERMS), (array)$row['perms'])); }
             if ($pass !== '') $x['hash'] = password_hash($pass, PASSWORD_DEFAULT);
             return $x;
         }
         if ($pass === '') return false;
-        $x = ['id' => zz_id('u'), 'user' => $user, 'name' => clean($row['name'] ?? $user, 60), 'role' => $role, 'branch' => $br, 'hash' => password_hash($pass, PASSWORD_DEFAULT), 'active' => true];
+        $x = ['id' => zz_id('u'), 'user' => $user, 'name' => clean($row['name'] ?? $user, 60), 'role' => $role, 'branch' => $br, 'hash' => password_hash($pass, PASSWORD_DEFAULT), 'active' => true,
+            'perms' => isset($row['perms']) ? array_values(array_intersect(array_keys(PERMS), (array)$row['perms'])) : role_perms($role)];
         $d[] = $x; return $x;
     });
     if ($saved === null) json_out(['ok' => false, 'msg' => 'اسم المستخدم موجود قبل كده'], 422);

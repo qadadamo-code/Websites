@@ -6,7 +6,7 @@
  */
 declare(strict_types=1);
 
-const ZZ_VERSION = '2.0.0';
+const ZZ_VERSION = '3.0.0';
 define('ZZ_ROOT', dirname(__DIR__));
 define('ZZ_STORAGE', ZZ_ROOT . '/storage');
 define('ZZ_UPLOADS', ZZ_ROOT . '/uploads');
@@ -33,6 +33,7 @@ function zz_save(string $name, $data): void {
     $tmp = $f . '.' . bin2hex(random_bytes(4)) . '.tmp';
     file_put_contents($tmp, json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT), LOCK_EX);
     rename($tmp, $f);
+    zz_cache_bust($name);
 }
 /** Read-modify-write under an exclusive lock. */
 function zz_tx(string $name, callable $fn) {
@@ -68,7 +69,9 @@ function zz_boot(): void {
         if (is_file(ZZ_ROOT . '/data/users.seed.json')) @copy(ZZ_ROOT . '/data/users.seed.json', ZZ_STORAGE . '/users.json');
         if (is_file(ZZ_ROOT . '/data/demo.php')) { require ZZ_ROOT . '/data/demo.php'; if (function_exists('zz_demo_seed')) zz_demo_seed(); }
     }
+    zz_v3_migrate();
 }
+require_once __DIR__ . '/v3.php';
 zz_boot();
 
 /* ================= helpers ================= */
@@ -115,15 +118,17 @@ function site_url(): string {
 function money($n): string { return number_format((float)$n, 0) . ' EGP'; }
 function L(array $row, string $field, string $lang): string { $v = $row[$field . ($lang === 'en' ? 'En' : 'Ar')] ?? ''; return $v !== '' ? (string)$v : (string)($row[$field . 'Ar'] ?? $row[$field . 'En'] ?? ''); }
 
+/** Sliding-window rate limit, one small file per visitor+bucket (no global lock, so 2,000 visitors never wait on each other). */
 function rate_ok(string $bucket, int $max = 10, int $window = 600): bool {
-    $key = substr(hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '0') . $bucket), 0, 16);
-    return zz_tx('ratelimit', function (&$d) use ($key, $max, $window) {
-        $now = time();
-        foreach ($d as $k => $hits) { $d[$k] = array_values(array_filter($hits, fn($t) => $t > $now - $window)); if (!$d[$k]) unset($d[$k]); }
-        $h = $d[$key] ?? [];
-        if (count($h) >= $max) return false;
-        $h[] = $now; $d[$key] = $h; return true;
-    });
+    $dir = ZZ_STORAGE . '/rl'; if (!is_dir($dir)) @mkdir($dir, 0755, true);
+    $key = substr(hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '0') . '|' . $bucket), 0, 20);
+    $fh = @fopen("$dir/$key", 'c+'); if (!$fh) return true;
+    flock($fh, LOCK_EX);
+    $now = time(); $hits = array_values(array_filter(array_map('intval', explode(',', (string)stream_get_contents($fh))), fn($t) => $t > $now - $window));
+    $ok = count($hits) < $max; if ($ok) $hits[] = $now;
+    ftruncate($fh, 0); rewind($fh); fwrite($fh, implode(',', $hits)); flock($fh, LOCK_UN); fclose($fh);
+    if (random_int(1, 400) === 1) foreach ((array)glob("$dir/*") as $f) if (is_file($f) && filemtime($f) < $now - 86400) @unlink($f);
+    return $ok;
 }
 
 /* ================= branches, tables ================= */
@@ -156,6 +161,7 @@ function item_available(array $it, string $branch = ''): bool {
 function public_menu(string $branch = ''): array {
     $cats = array_values(array_filter(sort_by_order(zz_load('categories')), fn($c) => !empty($c['visible'])));
     $items = sort_by_order(zz_load('items'));
+    $rates = dish_ratings();
     $out = [];
     foreach ($cats as $c) {
         $list = [];
@@ -168,6 +174,10 @@ function public_menu(string $branch = ''): array {
             if (!empty($it['price2'])) { $row['price2'] = (float)$it['price2']; $row['l1Ar'] = $it['priceLabelAr'] ?? ''; $row['l1En'] = $it['priceLabelEn'] ?? ''; $row['l2Ar'] = $it['price2Ar'] ?? ''; $row['l2En'] = $it['price2En'] ?? ''; }
             if (!item_available($it, $branch)) $row['off'] = true;
             if (!empty($it['offAt'])) $row['offAt'] = array_values((array)$it['offAt']);
+            if (!empty($it['tags'])) $row['tags'] = array_values((array)$it['tags']);
+            if (!empty($it['addons'])) $row['addons'] = array_values(array_map(fn($a) => ['id' => $a['id'], 'nameAr' => $a['nameAr'], 'nameEn' => $a['nameEn'], 'price' => (float)$a['price']], (array)$it['addons']));
+            if (!empty($it['choice']['opts'])) $row['choice'] = $it['choice'];
+            if (isset($rates[$it['id']])) { $row['rating'] = $rates[$it['id']][0]; $row['ratingN'] = $rates[$it['id']][1]; }
             $list[] = $row;
         }
         if ($list) $out[] = ['id' => $c['id'], 'icon' => $c['icon'] ?? 'plate', 'nameAr' => $c['nameAr'], 'nameEn' => $c['nameEn'], 'noteAr' => $c['noteAr'] ?? '', 'noteEn' => $c['noteEn'] ?? '', 'items' => $list];
@@ -188,7 +198,9 @@ function public_branches(): array {
         'phone' => $b['phone'] ?? '', 'map' => $b['map'] ?? '', 'img' => $b['img'] ?? '', 'tagAr' => $b['tagAr'] ?? '', 'tagEn' => $b['tagEn'] ?? '',
         'active' => !empty($b['active']), 'online' => !empty($b['active']) && !empty($b['online']), 'delivery' => !empty($b['delivery']), 'pickup' => !empty($b['pickup']),
         'reservations' => !empty($b['active']) && !empty($b['reservations']), 'deliveryFee' => (float)($b['deliveryFee'] ?? 0), 'minOrder' => (float)($b['minOrder'] ?? 0),
-        'prepMin' => (int)($b['prepMin'] ?? 35), 'open' => $b['open'] ?? '', 'close' => $b['close'] ?? '', 'busy' => !empty($b['busy']),
+        'prepMin' => (int)($b['prepMin'] ?? 35) + (int)($b['extraPrep'] ?? 0), 'open' => $b['open'] ?? '', 'close' => $b['close'] ?? '', 'busy' => !empty($b['busy']),
+        'gallery' => array_values((array)($b['gallery'] ?? [])), 'dinein' => !empty($b['dinein']),
+        'zones' => array_values(array_map(fn($z) => ['id' => $z['id'], 'nameAr' => $z['nameAr'], 'nameEn' => $z['nameEn'], 'fee' => (float)$z['fee'], 'min' => (float)$z['min'], 'eta' => (int)$z['eta']], (array)($b['zones'] ?? []))),
     ], branches());
 }
 
@@ -301,9 +313,15 @@ function price_cart(array $in): array {
         if (!item_available($it, $branch['id'] ?? '')) { $unavailable[] = $it['nameAr']; continue; }
         if ($v === 2 && empty($it['price2'])) $v = 1;
         [$price] = item_price($it, $v);
+        // add-ons are priced from the item's own list; unknown ids are ignored
+        $adds = []; $addSum = 0; $want = array_slice(array_map('strval', (array)($row['add'] ?? [])), 0, 12);
+        foreach ((array)($it['addons'] ?? []) as $a) if (in_array((string)$a['id'], $want, true)) { $adds[] = ['id' => $a['id'], 'nameAr' => $a['nameAr'], 'nameEn' => $a['nameEn'], 'price' => (float)$a['price']]; $addSum += (float)$a['price']; }
+        $choice = null;
+        if (!empty($it['choice']['opts'])) { foreach ($it['choice']['opts'] as $op) if ($op['id'] === (string)($row['ch'] ?? '')) $choice = $op; if (!$choice) $choice = $it['choice']['opts'][0]; }
         $lines[] = ['id' => $id, 'nameAr' => $it['nameAr'] . ($v === 2 ? ' (' . ($it['price2Ar'] ?? '') . ')' : ''), 'nameEn' => $it['nameEn'] . ($v === 2 ? ' (' . ($it['price2En'] ?? '') . ')' : ''),
-            'v' => $v, 'qty' => $q, 'price' => $price, 'note' => clean($row['note'] ?? '', 120)];
-        $sub += $price * $q;
+            'v' => $v, 'qty' => $q, 'price' => $price + $addSum, 'base' => $price, 'add' => $adds, 'ch' => $choice ? ['id' => $choice['id'], 'nameAr' => $choice['nameAr'], 'nameEn' => $choice['nameEn']] : null,
+            'note' => clean($row['note'] ?? '', 160)];
+        $sub += ($price + $addSum) * $q;
     }
     $phone = norm_phone((string)($in['phone'] ?? ''));
     $cfg = loyalty_cfg(); $cust = $phone ? customer($phone) : null;
@@ -332,11 +350,21 @@ function price_cart(array $in): array {
     $ch = charges();
     $service = in_array($type, $ch['serviceTypes'], true) ? round($net * $ch['service'] / 100) : 0;
     $vat = round(($net + $service) * $ch['vat'] / 100);
-    $delivery = $type === 'delivery' ? (float)($branch['deliveryFee'] ?? 0) : 0;
+    $zone = null;
+    if ($type === 'delivery') foreach ((array)($branch['zones'] ?? []) as $z) if ($z['id'] === (string)($in['zone'] ?? '')) $zone = $z;
+    $delivery = $type === 'delivery' ? (float)($zone['fee'] ?? $branch['deliveryFee'] ?? 0) : 0;
+    $total = $net + $service + $vat + $delivery;
+    // gift card: paid like money after the bill is calculated
+    $gift = null; $giftUsed = 0; $giftMsg = '';
+    if (!empty($in['gift'])) {
+        $g = gift_find((string)$in['gift']);
+        if (gift_usable($g)) { $giftUsed = min((float)$g['balance'], $total); $gift = $g['code']; }
+        else $giftMsg = $g ? 'used' : 'invalid';
+    }
     return ['branch' => $branch, 'type' => $type, 'lines' => $lines, 'unavailable' => $unavailable, 'subtotal' => $sub, 'discounts' => $disc,
         'discount' => $sub - $net, 'coupon' => $coupon, 'couponMsg' => $couponMsg, 'pointsUsed' => $pointsUsed, 'net' => $net,
         'service' => $service, 'servicePct' => in_array($type, $ch['serviceTypes'], true) ? $ch['service'] : 0, 'vat' => $vat, 'vatPct' => $ch['vat'],
-        'delivery' => $delivery, 'total' => $net + $service + $vat + $delivery];
+        'delivery' => $delivery, 'zone' => $zone, 'total' => $total, 'gift' => $gift, 'giftUsed' => $giftUsed, 'giftMsg' => $giftMsg, 'due' => $total - $giftUsed];
 }
 
 /** Recalculate an order's totals after the dashboard changes its lines or adds a manual discount. */
@@ -350,6 +378,7 @@ function order_retotal(array &$o): void {
     $o['service'] = in_array($o['type'], $ch['serviceTypes'], true) ? round($net * $ch['service'] / 100) : 0;
     $o['vat'] = round(($net + $o['service']) * $ch['vat'] / 100);
     $o['total'] = $net + $o['service'] + $o['vat'] + (float)($o['delivery'] ?? 0);
+    $o['due'] = max(0, $o['total'] - (float)($o['giftUsed'] ?? 0));
 }
 
 /** Upsert the customer profile when an order or booking arrives. Returns [customer, isNew]. */
@@ -402,6 +431,7 @@ function order_completed(array $o): array {
     if ($cfg['enabled'] && !empty($w['enabled']) && $firstDone && (float)$w['value'] > 0) {
         $out['reward'] = issue_reward($p, (string)$w['type'], (float)$w['value'], (int)$w['days'], (float)$w['min'], 'هدية أول طلب: خصم على طلبك الجاي', 'First-order gift: off your next order', 'WELCOME');
     }
+    if ($firstDone) referral_on_first_order($p);
     $label = ($w['type'] ?? 'percent') === 'fixed' ? ((int)$w['value'] . ' EGP') : ((float)$w['value'] . '%');
     notify('order_thanks', order_vars($o) + ['points' => (string)$out['points'], 'reward' => $out['reward'], 'rewardValue' => $label, 'rewardDays' => (string)($w['days'] ?? 30),
         'balance' => (string)(int)(customer($p)['points'] ?? 0)], ['phone' => $p, 'email' => $o['email'] ?? '', 'lang' => $o['lang'] ?? 'ar', 'name' => $o['name'] ?? ''], ['order' => $o['id']]);
@@ -411,7 +441,9 @@ function order_completed(array $o): array {
 /* ================= messages (email + WhatsApp) ================= */
 function order_vars(array $o): array {
     $lang = $o['lang'] ?? 'ar'; $b = branch((string)$o['branch']);
-    $lines = array_map(fn($l) => $l['qty'] . '× ' . ($lang === 'en' ? $l['nameEn'] : $l['nameAr']), $o['items']);
+    $lines = array_map(fn($l) => $l['qty'] . '× ' . ($lang === 'en' ? $l['nameEn'] : $l['nameAr'])
+        . (!empty($l['ch']) ? ' · ' . ($lang === 'en' ? $l['ch']['nameEn'] : $l['ch']['nameAr']) : '')
+        . (!empty($l['add']) ? ' + ' . implode('، ', array_map(fn($a) => $lang === 'en' ? $a['nameEn'] : $a['nameAr'], $l['add'])) : ''), $o['items']);
     return ['name' => (string)$o['name'], 'no' => (string)$o['no'], 'branch' => $b ? L($b, 'name', $lang) : '', 'branchPhone' => (string)($b['phone'] ?? ''),
         'total' => money($o['total']), 'items' => implode("\n", $lines), 'type' => ORDER_TYPES[$o['type']][$lang === 'en' ? 1 : 0] ?? '',
         'track' => site_url() . 'track.php?k=' . $o['track'], 'status' => status_label((string)$o['status'], (string)$o['type'], $lang),
@@ -421,7 +453,8 @@ function res_vars(array $r): array {
     $lang = $r['lang'] ?? 'ar'; $b = branch((string)$r['branch']);
     return ['name' => (string)$r['name'], 'code' => (string)$r['code'], 'branch' => $b ? L($b, 'name', $lang) : '', 'branchPhone' => (string)($b['phone'] ?? ''),
         'date' => (string)$r['date'], 'time' => (string)$r['time'], 'guests' => (string)$r['guests'],
-        'preorder' => site_url() . 'preorder.php?k=' . $r['track'], 'manage' => site_url() . 'reservation.php?k=' . $r['track'], 'table' => (string)($r['table'] ?? '')];
+        'preorder' => site_url() . 'preorder.php?k=' . $r['track'], 'manage' => site_url() . 'reservation.php?k=' . $r['track'], 'table' => (string)($r['table'] ?? ''),
+        'deposit' => !empty($r['deposit']['amount']) ? money($r['deposit']['amount']) : ''];
 }
 function fill_tpl(string $s, array $vars): string {
     return preg_replace_callback('/\{(\w+)\}/', fn($m) => array_key_exists($m[1], $vars) ? (string)$vars[$m[1]] : $m[0], $s);

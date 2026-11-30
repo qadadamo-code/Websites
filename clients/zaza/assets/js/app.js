@@ -1,4 +1,4 @@
-/* Zaza Cuisine – interactions */
+/* Zaza Cuisine – home page v3 */
 (() => {
   const D = window.ZAZA, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const html = document.documentElement;
@@ -6,22 +6,24 @@
   const isMobile = matchMedia('(max-width:760px)').matches;
   const weak = isMobile || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
   const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const Z = window.ZOrder;
   let lang = store.get('zaza-lang') || 'ar';
   const T = o => (o && typeof o === 'object') ? o[lang] : o;
-  gsap.registerPlugin(ScrollTrigger);
-  // menu rows -> objects with the same ids the server uses (cat-01…); replaced by live data from the dashboard when it loads
-  D.menu = D.menu.map(c => ({ id: c.id, icon: c.icon, name: c.name, note: c.note, items: c.items.map((it, i) => Array.isArray(it) ? {
-    id: c.id + '-' + String(i + 1).padStart(2, '0'), nameEn: it[0], nameAr: it[1], price: Array.isArray(it[2]) ? it[2][0] : it[2], price2: Array.isArray(it[2]) ? it[2][1] : 0,
-    l1Ar: 'فطيرة', l1En: 'Feteer', l2Ar: 'رول', l2En: 'Roll', descEn: it[3] || '', descAr: it[4] || '', image: it[5] ? `assets/img/${it[5]}-s.webp` : '', sig: !!it[5] } : it) }));
+  const L = (ar, en) => lang === 'en' ? en : ar;
   const IN = (o, f) => o ? (lang === 'en' ? (o[f + 'En'] || o[f + 'Ar']) : (o[f + 'Ar'] || o[f + 'En'])) || '' : '';
+  const escH = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const fmt = n => Math.round(+n || 0).toLocaleString('en-US');
+  gsap.registerPlugin(ScrollTrigger);
+
+  // fallback branches from data.js until live data arrives
+  let BR = (D.branches || []).map(b => ({ id: b.id, cityAr: b.city && b.city.ar, cityEn: b.city && b.city.en, nameAr: b.name.ar, nameEn: b.name.en, addrAr: b.addr.ar, addrEn: b.addr.en, phone: b.phone, map: b.map, img: b.img, tagAr: b.tag && b.tag.ar, tagEn: b.tag && b.tag.en, active: true, reservations: true, open: '08:00', close: '04:00', gallery: [] }));
+  let CFG = null, acc = null;
+
   document.addEventListener('zaza:data', e => {
-    const j = e.detail;
-    if (j.menu && j.menu.length) D.menu = j.menu.map(c => ({ id: c.id, icon: c.icon, name: { ar: c.nameAr, en: c.nameEn }, note: c.noteAr || c.noteEn ? { ar: c.noteAr, en: c.noteEn } : null, items: c.items }));
-    if (j.branches && j.branches.length) D.branches = j.branches.map(b => ({ id: b.id, city: { ar: b.cityAr, en: b.cityEn }, name: { ar: b.nameAr, en: b.nameEn }, addr: { ar: b.addrAr, en: b.addrEn },
-      phone: b.phone, map: b.map, img: b.img || 'hero-s', tag: { ar: b.tagAr, en: b.tagEn }, active: b.active, reservations: b.reservations, online: b.online }));
-    if (j.config) Object.assign(D.config, { whatsapp: j.config.whatsapp || D.config.whatsapp, hotline: j.config.hotline || D.config.hotline, email: j.config.email || D.config.email });
-    if (!D.menu.some(c => c.id === curCat)) curCat = D.menu[0].id;
-    buildTagines(); buildTabs(); renderMenu(); buildBranches(); paintCircle();
+    const j = e.detail; CFG = j.config || {};
+    if (j.branches && j.branches.length) BR = j.branches;
+    if (CFG.whatsapp) D.config.whatsapp = CFG.whatsapp;
+    buildMenu(); buildBranches(); buildExtras(); paintCircle(); paintLive(); paintReviews();
   });
 
   /* ---------- i18n ---------- */
@@ -32,9 +34,9 @@
     $$('[data-en]').forEach(el => el.innerHTML = lang === 'ar' ? el.dataset.ar : el.dataset.en);
     $$('[data-ph-en]').forEach(el => el.placeholder = lang === 'ar' ? el.dataset.phAr : el.dataset.phEn);
     document.title = lang === 'ar' ? 'Zaza Cuisine | مطبخ مصري بروح Zaza – منذ 2015' : 'Zaza Cuisine | The Egyptian table, served with passion';
-    buildMarquee(); buildTagines(); buildTabs(); renderMenu(); buildBranches();
-    document.dispatchEvent(new CustomEvent('zaza:lang', { detail: lang })); paintCircle();
-    $('#waFab').href = waLink(lang === 'ar' ? 'أهلاً Zaza، حابب أستفسر عن الحجز' : 'Hello Zaza, I would like to ask about a reservation');
+    buildMarquee(); menuUI = null; buildMenu(); buildBranches(); buildExtras(); paintLive(); paintDep();
+    document.dispatchEvent(new CustomEvent('zaza:lang', { detail: lang })); paintCircle(); paintReviews();
+    $('#waFab').href = waLink(L('أهلاً Zaza، حابب أستفسر', 'Hello Zaza, I have a question'));
   }
   $('#langBtn').addEventListener('click', () => {
     lang = lang === 'ar' ? 'en' : 'ar'; store.set('zaza-lang', lang); applyLang();
@@ -43,9 +45,7 @@
 
   /* ---------- theme ---------- */
   const savedTheme = store.get('zaza-theme'); if (savedTheme) html.dataset.theme = savedTheme;
-  $('#themeBtn').addEventListener('click', () => {
-    html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark'; store.set('zaza-theme', html.dataset.theme);
-  });
+  $('#themeBtn').addEventListener('click', () => { html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark'; store.set('zaza-theme', html.dataset.theme); });
 
   const waLink = msg => `https://wa.me/${D.config.whatsapp}?text=${encodeURIComponent(msg)}`;
 
@@ -63,169 +63,187 @@
     marqueeTw = gsap.to(tr, { x: lang === 'ar' ? w : -w, duration: 38, ease: 'none', repeat: -1 });
   }
 
-  /* ---------- tagines ---------- */
-  const tjImgFor = en => /Molokhia/.test(en) ? 'molokhia' : /Pigeon|Quail|Muammar/.test(en) ? 'pigeon' : /Shank|Lesan|Kofta|Waraket|Knuckle/.test(en) ? 'fattah' : 'hero-m';
-  let tjIdx = 1;
-  function buildTagines(){
-    const cat = D.menu.find(c => c.id === 'tajin'); if (!cat) { $('#copper').hidden = true; return; } const items = cat.items; if (tjIdx >= items.length) tjIdx = 0;
-    const list = $('#tjList'); list.innerHTML = '';
-    items.forEach((it, i) => {
-      const b = document.createElement('button'); b.type = 'button';
-      b.textContent = IN(it, 'name');
-      if (i === tjIdx) b.classList.add('on');
-      b.addEventListener('click', () => pickTagine(i, true));
-      list.appendChild(b);
-    });
-    pickTagine(tjIdx, false);
-  }
-  function pickTagine(i, anim){
-    const it = D.menu.find(c => c.id === 'tajin').items[i]; tjIdx = i; if (!it) return;
-    $$('#tjList button').forEach((b, k) => b.classList.toggle('on', k === i));
-    const src = `assets/img/${tjImgFor(it.nameEn)}.webp`, img = $('#tjImg');
-    $('#tjName').textContent = IN(it, 'name');
-    $('#tjPrice').innerHTML = `${it.price} EGP <button type="button" class="mi-add" data-id="${it.id}" aria-label="Add">+</button>`;
-    if (window.ZOrder) ZOrder.bindAdd($('#tjCard'));
-    if (!anim) { img.src = src; return; }
-    gsap.timeline()
-      .to('#tjPlate', { rotate: lang === 'ar' ? 40 : -40, scale: .86, opacity: 0, duration: .35, ease: 'power2.in', onComplete: () => { img.src = src; } })
-      .set('#tjPlate', { rotate: lang === 'ar' ? -40 : 40 })
-      .to('#tjPlate', { rotate: 0, scale: 1, opacity: 1, duration: .7, ease: 'back.out(1.4)' })
-      .fromTo('#tjCard', { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: .45 }, '-=.45');
+  /* ---------- menu (accordion + dish sheet from order.js) ---------- */
+  let menuUI = null;
+  function buildMenu(){
+    if (!Z || !Z.data || menuUI) return;
+    menuUI = Z.menuAccordion($('#menuAcc'), { onOpen: c => { const top = c.getBoundingClientRect().top; if (top < 70 || top > innerHeight * .6) { if (lenis) lenis.scrollTo(c, { offset: -90 }); else c.scrollIntoView({ behavior: 'smooth', block: 'start' }); } ScrollTrigger.refresh(); } });
+    ScrollTrigger.refresh();
   }
 
-  /* ---------- menu ---------- */
-  const ICONS = {
-    pot:'<path d="M4 11h16M5 11v4a5 5 0 0 0 5 5h4a5 5 0 0 0 5-5v-4M2 11h2M20 11h2M9 7c0-1 1-1 1-2M13 7c0-1 1-1 1-2"/>',
-    fire:'<path d="M12 21c-4 0-6-3-6-6 0-4 4-6 4-10 3 2 4 4 4 6 1-1 1-2 1-3 2 2 3 4 3 7 0 3-2 6-6 6z"/>',
-    bowl:'<path d="M3 11h18a9 9 0 0 1-18 0zM8 7c0-1 1-1 1-2M12 7c0-1 1-1 1-2M16 7c0-1 1-1 1-2"/>',
-    plate:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/>',
-    wave:'<path d="M2 14c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2M2 19c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2M12 3l3 6H9z"/>',
-    layers:'<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',
-    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
-    leaf:'<path d="M5 19C5 9 11 5 20 4c-1 9-5 15-15 15zM5 19l7-7"/>',
-    star:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
-    cup:'<path d="M5 8h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM17 10h2a2 2 0 0 1 0 4h-2M8 3v2M12 3v2"/>'
-  };
-  let curCat = 'tajin', query = '';
-  function buildTabs(){
-    const tabs = $('#menuTabs'); tabs.innerHTML = '';
-    D.menu.forEach(c => {
-      const b = document.createElement('button'); b.type = 'button'; b.role = 'tab';
-      b.textContent = T(c.name); b.classList.toggle('on', c.id === curCat && !query);
-      b.addEventListener('click', () => { curCat = c.id; query = ''; $('#menuSearch').value = ''; buildTabs(); renderMenu(); });
-      tabs.appendChild(b);
-    });
+  /* ---------- live status (hero chip + dock) ---------- */
+  function paintLive(){
+    const chip = $('#openChip'); if (!chip || !Z) return;
+    const act = BR.filter(b => b.active !== false && b.id !== 'kuwait');
+    const anyOpen = act.some(b => Z.isOpen(b));
+    const b0 = act[0] || {};
+    chip.classList.toggle('closed', !anyOpen);
+    chip.querySelector('span').textContent = anyOpen ? L(`مفتوح الآن · لحد ${b0.close || '04:00'}`, `Open now · until ${b0.close || '04:00'}`) : L(`مقفول دلوقتي · نفتح ${b0.open || '08:00'}`, `Closed now · opens ${b0.open || '08:00'}`);
+    const etas = act.flatMap(b => (b.zones || []).map(z => z.eta)).filter(Boolean);
+    if (etas.length) $('#dockEta').textContent = `${Math.min(...etas)}–${Math.max(...etas)}`;
+    const R = Z.data && Z.data.reviews; if (R && R.count >= 5) $('#dockRate').textContent = R.avg.toFixed(1) + '★';
   }
-  const escH = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-  function itemHTML(it, cat, i){
-    const name = escH(IN(it, 'name')), alt = escH(lang === 'ar' ? it.nameEn : it.nameAr), desc = escH(IN(it, 'desc'));
-    const th = it.image ? `<img src="${escH(it.image)}" alt="" loading="lazy">` : `<svg viewBox="0 0 24 24">${ICONS[cat.icon] || ICONS.plate}</svg>`;
-    const priceCol = it.price2
-      ? `<div style="display:flex;gap:16px"><div class="mi-p">${it.price}<small>${escH(IN(it, 'l1'))}</small></div><div class="mi-p">${it.price2}<small>${escH(IN(it, 'l2'))}</small></div></div>`
-      : `<div class="mi-p">${it.was ? `<span class="mi-was">${it.was}</span>` : ''}${it.price}<small>EGP</small></div>`;
-    const acts = it.off ? `<div class="mi-acts"><span class="mi-alt">${lang === 'ar' ? 'غير متاح الآن' : 'Unavailable now'}</span></div>`
-      : it.price2 ? `<div class="mi-acts"><button type="button" class="mi-add v" data-id="${it.id}" data-v="1">+ ${escH(IN(it, 'l1'))}</button><button type="button" class="mi-add v" data-id="${it.id}" data-v="2">+ ${escH(IN(it, 'l2'))}</button></div>` : '';
-    const add = it.price2 || it.off ? '' : `<button type="button" class="mi-add" data-id="${it.id}" aria-label="${lang === 'ar' ? 'أضف للطلب' : 'Add to order'}">+</button>`;
-    return `<div class="mi${it.sig ? ' star' : ''}${it.off ? ' off' : ''}" style="animation-delay:${Math.min(i, 14) * 35}ms"><div class="mi-th">${th}</div><div><div class="mi-n">${name}</div>${desc ? `<div class="mi-d">${desc}</div>` : `<div class="mi-alt">${alt}</div>`}${acts}</div><div style="display:flex;align-items:center;gap:12px">${priceCol}${add}</div></div>`;
-  }
-  function renderMenu(){
-    const grid = $('#menuGrid'); let out = [], note = '';
-    if (query) {
-      const q = query.toLowerCase();
-      D.menu.forEach(c => c.items.forEach(it => { if ((it.nameEn + ' ' + it.nameAr).toLowerCase().includes(q)) out.push(itemHTML(it, c, out.length)); }));
-      note = lang === 'ar' ? `${out.length} نتيجة` : `${out.length} results`;
-    } else {
-      const c = D.menu.find(x => x.id === curCat);
-      out = c.items.map((it, i) => itemHTML(it, c, i)); note = c.note ? T(c.note) : '';
-    }
-    grid.innerHTML = out.join('') || `<p class="menu-empty">${lang === 'ar' ? 'مفيش نتائج… جرّب كلمة تانية' : 'No dishes found, try another word'}</p>`;
-    $('#menuNote').textContent = note;
-    if (window.ZOrder) ZOrder.bindAdd(grid);
-  }
-  $('#menuSearch').addEventListener('input', e => { query = e.target.value.trim(); buildTabs(); renderMenu(); });
 
   /* ---------- branches ---------- */
+  const img = (p, big) => `assets/img/${big ? String(p).replace(/-s$/, '') : p}.webp`;
   function buildBranches(){
-    $('#brGrid').innerHTML = D.branches.map(b => `
-      <article class="br${b.id === 'kuwait' ? ' kw' : ''}">
-        <div class="br-img"><img src="assets/img/${b.img}.webp" alt="" loading="lazy"><span class="br-tag">${T(b.tag)}</span></div>
-        <div class="br-b"><span class="br-city">${T(b.city)}</span><h3>${T(b.name)}</h3><p>${T(b.addr)}</p>
+    $('#brGrid').innerHTML = BR.map(b => {
+      const open = Z && b.active !== false ? Z.isOpen(b) : false, gal = (b.gallery || []).filter(Boolean);
+      const st = b.active === false ? `<span class="br-st soon">${L('قريبًا', 'Coming soon')}</span>` : b.busy ? `<span class="br-st busy">${L('زحمة دلوقتي', 'Busy now')}</span>` : `<span class="br-st ${open ? 'on' : 'off'}"><i></i>${open ? L('مفتوح الآن', 'Open now') : L('مقفول الآن', 'Closed now')}</span>`;
+      return `<article class="br${b.id === 'kuwait' ? ' kw' : ''}${b.active === false ? ' off' : ''}">
+        <div class="br-img"><img src="${img(b.img || 'hero-s')}" alt="${escH(IN(b, 'name'))}" loading="lazy" decoding="async">${IN(b, 'tag') ? `<span class="br-tag">${escH(IN(b, 'tag'))}</span>` : ''}${st}
+          ${gal.length > 1 ? `<button type="button" class="br-gal" data-gal="${escH(b.id)}" aria-label="Gallery"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/></svg>${gal.length}</button>` : ''}</div>
+        <div class="br-b"><span class="br-city">${escH(IN(b, 'city'))}</span><h3>${escH(IN(b, 'name'))}</h3><p>${escH(IN(b, 'addr'))}</p>
+          ${b.open && b.active !== false ? `<p class="br-h"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span dir="ltr">${escH(b.open)} – ${escH(b.close)}</span></p>` : ''}
           <div class="br-acts">
-            ${b.map ? `<a href="https://www.google.com/maps?q=${b.map}" target="_blank" rel="noopener">${lang === 'ar' ? 'الخريطة' : 'Map'}</a>` : ''}
-            ${b.phone ? `<a href="tel:${b.phone}">${lang === 'ar' ? 'اتصل' : 'Call'}</a>` : `<a href="#menu">${lang === 'ar' ? 'المنيو' : 'Menu'}</a>`}
-            ${b.reservations !== false && b.phone ? `<a href="#book" data-book="${b.id}">${lang === 'ar' ? 'احجز هنا' : 'Book here'}</a>` : ''}
+            ${b.map ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.map)}" target="_blank" rel="noopener">${L('الخريطة', 'Map')}</a>` : ''}
+            ${b.phone ? `<a href="tel:${escH(b.phone)}">${L('اتصل', 'Call')}</a>` : ''}
+            ${b.reservations ? `<a href="#book" data-book="${escH(b.id)}">${L('احجز هنا', 'Book here')}</a>` : ''}
+            ${b.online ? `<a href="#menu" data-order-open>${L('اطلب', 'Order')}</a>` : ''}
           </div></div>
-      </article>`).join('');
-    $('#soonList').innerHTML = D.soon.map(s => `<span>${T(s)}</span>`).join('');
+      </article>`;
+    }).join('');
+    $('#soonList').innerHTML = (D.soon || []).map(s => `<span>${T(s)}</span>`).join('');
     const sel = $('#brSelect'), keep = sel.value;
-    sel.innerHTML = D.branches.filter(b => b.reservations !== false && b.active !== false && (b.phone || b.reservations)).map(b => `<option value="${b.id}">${T(b.name)} – ${T(b.city)}</option>`).join('');
+    sel.innerHTML = BR.filter(b => b.reservations && b.active !== false).map(b => `<option value="${escH(b.id)}">${escH(IN(b, 'name'))} – ${escH(IN(b, 'city'))}</option>`).join('');
     if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
     $$('[data-book]').forEach(a => a.addEventListener('click', () => { sel.value = a.dataset.book; }));
+    $$('#brGrid [data-order-open]').forEach(bindOrder);
+    $$('[data-gal]').forEach(g => g.addEventListener('click', () => gallery(BR.find(b => b.id === g.dataset.gal))));
+  }
+  function gallery(b){
+    if (!b || !window.ZAcc) return; let i = 0; const g = b.gallery;
+    const m = ZAcc.modal(`<div class="gal"><img src="${img(g[0], true)}" alt=""><button type="button" class="gal-n p" aria-label="prev">‹</button><button type="button" class="gal-n n" aria-label="next">›</button><div class="gal-cap"><b>${escH(IN(b, 'name'))}</b><span>${escH(IN(b, 'addr'))}</span></div><div class="gal-dots">${g.map((_, k) => `<i class="${k ? '' : 'on'}"></i>`).join('')}</div></div>`, 'za-gal');
+    const show = d => { i = (i + d + g.length) % g.length; const im = $('.gal img', m); im.style.opacity = 0; setTimeout(() => { im.src = img(g[i], true); im.onload = () => im.style.opacity = 1; }, 160); $$('.gal-dots i', m).forEach((x, k) => x.classList.toggle('on', k === i)); };
+    $('.gal-n.p', m).onclick = () => show(-1); $('.gal-n.n', m).onclick = () => show(1);
+    let sx = 0; m.addEventListener('touchstart', e => sx = e.touches[0].clientX, { passive: true }); m.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 40) show(dx < 0 ? 1 : -1); });
   }
 
   /* ---------- booking ---------- */
-  let guests = 4;
-  $$('.stepper button').forEach(b => b.addEventListener('click', () => { guests = Math.max(1, Math.min(40, guests + +b.dataset.g)); $('#gOut').textContent = guests; }));
-  const dIn = $('#bookForm [name=date]'); const today = new Date(); dIn.min = today.toISOString().slice(0, 10); dIn.value = dIn.min;
-  const bookWA = (f, br) => lang === 'ar'
-    ? `حجز طاولة – Zaza\nالاسم: ${f.name.value}\nالموبايل: ${f.phone.value}\nالفرع: ${T(br.name)}\nالتاريخ: ${f.date.value}  الساعة: ${f.time.value}\nعدد الضيوف: ${guests}${f.note.value ? `\nالمناسبة: ${f.note.value}` : ''}`
-    : `Table reservation – Zaza\nName: ${f.name.value}\nPhone: ${f.phone.value}\nBranch: ${T(br.name)}\nDate: ${f.date.value}  Time: ${f.time.value}\nGuests: ${guests}${f.note.value ? `\nOccasion: ${f.note.value}` : ''}`;
-  $('#bookForm').addEventListener('submit', async e => {
-    e.preventDefault(); const f = e.target; let ok = true; const msg = $('#fMsg');
+  let guests = 4, wantWait = false;
+  $$('.stepper button').forEach(b => b.addEventListener('click', () => { guests = Math.max(1, Math.min(40, guests + +b.dataset.g)); $('#gOut').textContent = guests; paintDep(); }));
+  const dIn = $('#bookForm [name=date]'); const today = new Date(); const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; dIn.min = iso(today); dIn.value = dIn.min;
+  function buildExtras(){
+    const box = $('#bkExtras'); if (!box) return;
+    const ev = (CFG && CFG.events) || []; const on = $$('input:checked', box).map(x => x.value);
+    box.innerHTML = ev.length ? `<span class="bk-l">${L('عندك مناسبة؟ نجهزلك', 'Celebrating? We can prepare')}</span><div class="bk-chips">${ev.map(e => `<label class="bk-chip"><input type="checkbox" value="${escH(e.id)}" ${on.includes(e.id) ? 'checked' : ''}><span>${escH(IN(e, 'name'))}${e.price ? ` · ${fmt(e.price)} EGP` : ''}</span></label>`).join('')}</div>` : '';
+  }
+  const depFor = g => { const d = CFG && CFG.deposit; if (!d || !d.enabled || g < (d.minGuests || 1)) return 0; return d.mode === 'per_guest' ? d.amount * g : d.amount; };
+  function paintDep(){
+    const el = $('#bkDep'); if (!el) return; const a = depFor(guests);
+    el.hidden = !a; if (a) el.innerHTML = `<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg><span>${L(`لتأكيد الحجز بنطلب عربون ${fmt(a)} جنيه بيتخصم من الفاتورة (InstaPay أو فودافون كاش).`, `To confirm, we ask for a ${fmt(a)} EGP deposit, deducted from your bill (InstaPay or Vodafone Cash).`)}</span>`;
+  }
+  const bookWA = (f, br) => L(`حجز طاولة – Zaza\nالاسم: ${f.name.value}\nالموبايل: ${f.phone.value}\nالفرع: ${IN(br, 'name')}\nالتاريخ: ${f.date.value}  الساعة: ${f.time.value}\nعدد الضيوف: ${guests}`, `Table reservation – Zaza\nName: ${f.name.value}\nPhone: ${f.phone.value}\nBranch: ${IN(br, 'name')}\nDate: ${f.date.value}  Time: ${f.time.value}\nGuests: ${guests}`);
+  const bf = $('#bookForm');
+  bf.addEventListener('submit', async e => {
+    e.preventDefault(); const f = bf; let ok = true; const msg = $('#fMsg');
     ['name', 'phone', 'date', 'time'].forEach(n => { const el = f[n]; const bad = !el.value.trim() || (n === 'phone' && el.value.replace(/\D/g, '').length < 10); el.classList.toggle('err', bad); if (bad) ok = false; });
     if (f.email.value.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.value.trim())) { f.email.classList.add('err'); ok = false; } else f.email.classList.remove('err');
-    if (!ok) { msg.style.color = '#d0463b'; msg.textContent = lang === 'ar' ? 'من فضلك كمّل البيانات المطلوبة' : 'Please complete the required fields'; return; }
-    const br = D.branches.find(b => b.id === f.branch.value) || D.branches[0];
-    const btn = f.querySelector('button[type=submit]'); btn.disabled = true; msg.style.color = ''; msg.textContent = lang === 'ar' ? 'جاري إرسال الحجز…' : 'Sending your booking…';
+    if (!ok) { msg.className = 'f-msg bad'; msg.textContent = L('من فضلك كمّل البيانات المطلوبة', 'Please complete the required fields'); return; }
+    const br = BR.find(b => b.id === f.branch.value) || BR[0];
+    const btn = f.querySelector('button[type=submit]'); btn.disabled = true; msg.className = 'f-msg'; msg.textContent = L('جاري إرسال الحجز…', 'Sending your booking…');
     try {
-      const r = await fetch('api/site.php?a=reserve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang, branch: f.branch.value, name: f.name.value, phone: f.phone.value,
-        email: f.email.value, date: f.date.value, time: f.time.value, guests, occasion: f.note.value, seating: f.seating.value, notes: f.notes.value, website: f.website.value }) });
-      const j = await r.json();
+      const j = await Z.api('reserve', { branch: f.branch.value, name: f.name.value, phone: f.phone.value, email: f.email.value, date: f.date.value, time: f.time.value, guests,
+        occasion: f.note.value, seating: f.seating.value, notes: f.notes.value, website: f.website.value, extras: $$('#bkExtras input:checked').map(x => x.value), waitlist: wantWait ? 1 : 0 });
+      wantWait = false;
+      if (!j.ok && j.full) {
+        btn.disabled = false; msg.className = 'f-msg bad';
+        msg.innerHTML = `${escH(j.msg)}<span class="bk-alts">${(j.alts || []).map(a => `<button type="button" data-alt="${escH(a)}" dir="ltr">${escH(a)}</button>`).join('')}${j.waitlist ? `<button type="button" class="w" data-wait>${L('سجّلني في قائمة الانتظار', 'Join the waitlist')}</button>` : ''}</span>`;
+        $$('[data-alt]', msg).forEach(b => b.onclick = () => { f.time.value = b.dataset.alt; f.requestSubmit(); });
+        const w = $('[data-wait]', msg); if (w) w.onclick = () => { wantWait = true; f.requestSubmit(); };
+        return;
+      }
       if (!j.ok) throw new Error(j.msg || 'error');
-      f.dataset.done = '1';
-      const box = document.createElement('div'); box.className = 'bk-done';
-      box.innerHTML = `<div class="zo-done-ring"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div>
-        <h3>${lang === 'ar' ? 'استلمنا طلب حجزك' : 'Booking request received'}</h3><div class="code">${escH(j.code)}</div>
-        <p>${lang === 'ar' ? `${T(br.name)} · ${f.date.value} · ${f.time.value} · ${guests} أشخاص. هنأكد الحجز خلال دقائق، ووصلتك رسالة بالتفاصيل.` : `${T(br.name)} · ${f.date.value} · ${f.time.value} · ${guests} guests. We will confirm within minutes; a message with the details is on its way.`}</p>
-        <p><b>${lang === 'ar' ? 'تحب نجهّز أكلك قبل ما توصل؟' : 'Want your food ready when you arrive?'}</b></p>
-        <a class="zo-btn" href="${escH(j.preorder)}">${lang === 'ar' ? 'اطلب مسبقًا من المنيو' : 'Pre-order from the menu'}</a>
-        <a class="zo-btn ghost" href="${escH(j.manage)}">${lang === 'ar' ? 'تفاصيل الحجز' : 'Booking details'}</a>`;
-      f.replaceChildren(box);
+      bookingDone(f, br, j);
     } catch (err) {
-      btn.disabled = false;
-      msg.style.color = '#d0463b';
-      msg.innerHTML = (err.message && err.message !== 'error' && !/JSON|fetch|Failed/i.test(err.message) ? escH(err.message) : (lang === 'ar' ? 'تعذّر الإرسال أونلاين.' : 'Could not send online.'))
-        + ` <a href="${waLink(bookWA(f, br))}" target="_blank" rel="noopener" style="text-decoration:underline">${lang === 'ar' ? 'احجز على واتساب' : 'Book on WhatsApp'}</a>`;
+      btn.disabled = false; msg.className = 'f-msg bad';
+      msg.innerHTML = (err.message && err.message !== 'error' ? escH(err.message) : L('تعذّر الإرسال أونلاين.', 'Could not send online.')) + ` <a href="${waLink(bookWA(f, br))}" target="_blank" rel="noopener" style="text-decoration:underline">${L('احجز على واتساب', 'Book on WhatsApp')}</a>`;
     }
   });
+  function bookingDone(f, br, j){
+    const when = `${IN(br, 'name')} · <span dir="ltr">${escH(f.date.value)} · ${escH(f.time.value)}</span> · ${guests} ${L('أفراد', 'guests')}`;
+    const box = document.createElement('div'); box.className = 'bk-done';
+    const ring = `<div class="zo-done-ring"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div>`;
+    if (j.status === 'waitlist') {
+      box.innerHTML = `${ring}<h3>${L('اتسجلت في قائمة الانتظار', 'You are on the waitlist')}</h3><div class="code">${escH(j.code)}</div><p>${when}</p><p>${L('أول ما ترابيزة تفضى هنكلمك ونأكد معاك.', 'As soon as a table frees up we will call you to confirm.')}</p><a class="zo-btn ghost" href="${escH(j.manage)}">${L('تفاصيل الحجز', 'Booking details')}</a>`;
+    } else if (j.status === 'awaiting_deposit' && j.deposit) {
+      const pay = j.pay || (CFG && CFG.pay) || {};
+      box.innerHTML = `${ring}<h3>${L('فاضل خطوة: العربون', 'One last step: the deposit')}</h3><div class="code">${escH(j.code)}</div><p>${when}</p>
+        <div class="bk-pay"><p>${L(`حوّل ${fmt(j.deposit.amount)} جنيه (بيتخصم من الفاتورة) وارفع صورة التحويل، والكاشير هيأكد الحجز.`, `Transfer ${fmt(j.deposit.amount)} EGP (deducted from your bill) and upload the screenshot; the cashier will confirm.`)}</p>
+          <div class="zo-seg">${pay.instapay ? `<button type="button" data-m="instapay" class="on">InstaPay</button>` : ''}${pay.vodafone ? `<button type="button" data-m="vodafone" class="${pay.instapay ? '' : 'on'}">Vodafone Cash</button>` : ''}</div>
+          <div class="zo-paybox" data-pb></div>
+          <label class="zo-upload"><input type="file" accept="image/*,application/pdf"><span>📎 ${L('ارفع صورة التحويل', 'Upload the transfer screenshot')}</span></label>
+          <p class="f-msg" data-dm></p><button type="button" class="zo-btn" data-dep>${L('ابعت الإيصال', 'Send the receipt')}</button></div>
+        <a class="zo-btn ghost" href="${escH(j.manage)}">${L('تفاصيل الحجز', 'Booking details')}</a>`;
+      let method = pay.instapay ? 'instapay' : 'vodafone', token = '';
+      const pb = () => { const p = method === 'instapay' ? pay.instapay : pay.vodafone; $('[data-pb]', box).innerHTML = p ? `<b dir="ltr">${escH(p.handle || p.number)}</b><span>${escH(p.name || '')}</span>${p.link ? `<a href="${escH(p.link)}" target="_blank" rel="noopener">${L('افتح InstaPay', 'Open InstaPay')}</a>` : ''}<button type="button" class="za-copy" data-copy="${escH(p.handle || p.number)}">${L('نسخ', 'Copy')}</button>` : ''; };
+      setTimeout(() => {
+        pb();
+        box.addEventListener('click', ev => { const m = ev.target.closest('[data-m]'); if (m) { method = m.dataset.m; $$('[data-m]', box).forEach(x => x.classList.toggle('on', x === m)); pb(); } const c = ev.target.closest('[data-copy]'); if (c && window.ZAcc) ZAcc.copy(c.dataset.copy, c); });
+        $('.zo-upload input', box).addEventListener('change', async ev => { const file = ev.target.files[0], l = $('.zo-upload span', box); if (!file) return; l.textContent = L('جاري الرفع…', 'Uploading…'); try { token = await Z.upload(file); l.textContent = '✓ ' + file.name; l.parentElement.classList.add('ok'); } catch (er) { l.textContent = er.message; } });
+        $('[data-dep]', box).addEventListener('click', async ev => {
+          const dm = $('[data-dm]', box); if (!token) { dm.className = 'f-msg bad'; dm.textContent = L('ارفع صورة التحويل الأول', 'Upload the screenshot first'); return; }
+          ev.target.disabled = true;
+          try { const r = await Z.api('res.deposit', { k: j.track, receipt: token, method }); if (!r.ok) throw new Error(r.msg); $('.bk-pay', box).innerHTML = `<p class="bk-ok">✓ ${L('وصل الإيصال! هنراجعه ونأكد الحجز خلال دقائق.', 'Receipt received! We will verify and confirm within minutes.')}</p>`; }
+          catch (er) { dm.className = 'f-msg bad'; dm.textContent = er.message || 'Error'; ev.target.disabled = false; }
+        });
+      });
+    } else {
+      box.innerHTML = `${ring}<h3>${L('استلمنا طلب حجزك', 'Booking request received')}</h3><div class="code">${escH(j.code)}</div><p>${when}. ${j.status === 'confirmed' ? L('الحجز مؤكد ✓', 'Your booking is confirmed ✓') : L('هنأكد الحجز خلال دقائق، ووصلتك رسالة بالتفاصيل.', 'We will confirm within minutes; a message is on its way.')}</p>`;
+    }
+    box.insertAdjacentHTML('beforeend', `<p><b>${L('تحب نجهّز أكلك قبل ما توصل؟', 'Want your food ready when you arrive?')}</b></p><a class="zo-btn" href="${escH(j.preorder)}">${L('اطلب مسبقًا من المنيو', 'Pre-order from the menu')}</a>`);
+    f.replaceChildren(box);
+  }
 
-  /* ---------- Zaza Circle: loyalty card lookup ---------- */
+  /* ---------- Zaza Circle ---------- */
   function paintCircle(){
     const box = $('#circleTiers'); if (!box) return;
-    const L = window.ZOrder && ZOrder.data && ZOrder.data.loyalty;
-    const tiers = L ? L.tiers : [{ id:'silver', nameAr:'فضي', nameEn:'Silver', minOrders:1, pct:0 }, { id:'gold', nameAr:'ذهبي', nameEn:'Gold', minOrders:5, pct:5 }, { id:'black', nameAr:'بلاك', nameEn:'Black', minOrders:15, pct:10 }];
-    box.innerHTML = tiers.map(t => `<div class="ct ${escH(t.id)}"><b>${escH(IN(t, 'name'))}</b><span class="pct">${t.pct ? t.pct + '%' : '★'}</span><small>${t.pct ? (lang === 'ar' ? `خصم دائم ${t.pct}% على كل طلب` : `${t.pct}% off every order, always`) : (lang === 'ar' ? 'نقاط على كل طلب وهدايا' : 'Points on every order and gifts')}<br>${lang === 'ar' ? `من ${t.minOrders} طلب${t.minSpent ? ` أو ${Number(t.minSpent).toLocaleString('en-US')} EGP` : ''}` : `From ${t.minOrders} order${t.minOrders > 1 ? 's' : ''}${t.minSpent ? ` or ${Number(t.minSpent).toLocaleString('en-US')} EGP` : ''}`}</small></div>`).join('');
-    if (L) {
-      const w = L.welcome.type === 'fixed' ? L.welcome.value + ' EGP' : L.welcome.value + '%';
-      $('#circleRule').textContent = lang === 'ar'
-        ? `كل ${L.points.earnPer} جنيه = نقطة · كل ${L.points.redeemPoints} نقطة = ${L.points.redeemValue} جنيه خصم · هدية ${w} بعد أول طلب`
-        : `1 point per ${L.points.earnPer} EGP · ${L.points.redeemPoints} points = ${L.points.redeemValue} EGP off · ${w} gift after your first order`;
+    const LY = Z && Z.data && Z.data.loyalty;
+    const tiers = LY ? LY.tiers : [{ id:'silver', nameAr:'فضي', nameEn:'Silver', minOrders:1, pct:0 }, { id:'gold', nameAr:'ذهبي', nameEn:'Gold', minOrders:5, pct:5 }, { id:'black', nameAr:'بلاك', nameEn:'Black', minOrders:15, pct:10 }];
+    box.innerHTML = tiers.map(t => `<div class="ct ${escH(t.id)}"><b>${escH(IN(t, 'name'))}</b><span class="pct">${t.pct ? t.pct + '%' : '★'}</span><small>${(t.perks || []).slice(0, 2).map(p => escH(L(p.ar, p.en))).join('<br>') || (t.pct ? L(`خصم دائم ${t.pct}%`, `${t.pct}% off always`) : L('نقاط وهدايا', 'Points and gifts'))}<br><i>${L(`من ${t.minOrders} طلب`, `From ${t.minOrders} order${t.minOrders > 1 ? 's' : ''}`)}</i></small></div>`).join('');
+    if (LY) {
+      const w = LY.welcome.type === 'fixed' ? LY.welcome.value + ' EGP' : LY.welcome.value + '%';
+      $('#circleRule').textContent = L(`كل ${LY.points.earnPer} جنيه = نقطة · كل ${LY.points.redeemPoints} نقطة = ${LY.points.redeemValue} جنيه خصم · هدية ${w} بعد أول طلب`, `1 point per ${LY.points.earnPer} EGP · ${LY.points.redeemPoints} points = ${LY.points.redeemValue} EGP off · ${w} gift after your first order`);
     }
+    const j = $('#circleJoin span');
+    if (acc) {
+      const l = acc.loyalty || {};
+      $('#zcPts').textContent = fmt(l.points); $('#zcName').textContent = acc.name; $('#zcTier').textContent = l.tier ? IN(l.tier, 'name') : L('عضو', 'Member');
+      $('#zcard').className = 'zcard t-' + ((l.tier && l.tier.id) || 'silver');
+      if (j) j.textContent = L('افتح حسابي وكارت العضوية', 'Open my account & card');
+      $('#lookupForm').hidden = true; $('#lookupMsg').hidden = true;
+    } else {
+      if (j) j.textContent = L('انضم لدائرة Zaza', 'Join the Zaza Circle');
+      $('#lookupForm').hidden = false; $('#lookupMsg').hidden = false;
+    }
+    const gb = $('.gift-band'); if (gb) gb.hidden = !(CFG && CFG.gift && CFG.gift.enabled);
   }
-  const lk = $('#lookupForm');
-  if (lk) lk.addEventListener('submit', async e => {
-    e.preventDefault(); const m = $('#lookupMsg'); m.textContent = lang === 'ar' ? 'لحظة…' : 'One moment…';
-    try {
-      const r = await fetch('api/site.php?a=loyalty&lang=' + lang + '&phone=' + encodeURIComponent(lk.phone.value)); const j = await r.json();
-      if (!j.ok) throw new Error(j.msg);
-      $('#zcPts').textContent = Number(j.points).toLocaleString('en-US');
-      $('#zcTier').textContent = j.tier ? IN(j.tier, 'name') : (lang === 'ar' ? 'عضو جديد' : 'New member');
-      $('#zcName').textContent = j.name || (lang === 'ar' ? 'ضيف Zaza' : 'Zaza guest');
-      m.innerHTML = j.known ? (lang === 'ar' ? `${j.orders} طلب · رصيدك يساوي خصم ${Number(j.redeemable).toLocaleString('en-US')} EGP` : `${j.orders} orders · worth ${Number(j.redeemable).toLocaleString('en-US')} EGP off`)
-        + (j.rewards.length ? `<div class="lookup-gifts">${j.rewards.map(g => `<span>🎁 ${escH(g.code)} · ${g.type === 'fixed' ? g.value + ' EGP' : g.value + '%'}</span>`).join('')}</div>` : '')
-        : (lang === 'ar' ? 'الرقم ده لسه مش مسجل. أول طلب أونلاين أو حجز بيفتح لك الكارت تلقائيًا.' : 'Not registered yet. Your first online order or booking opens your card automatically.');
-    } catch (err) { m.textContent = err.message || (lang === 'ar' ? 'تعذّر البحث' : 'Lookup failed'); }
+  document.addEventListener('zaza:acc', e => {
+    acc = e.detail; paintCircle();
+    if (acc) { const f = $('#bookForm'); if (f && f.name && !f.name.value) { f.name.value = acc.name; f.phone.value = acc.phone; if (acc.email) f.email.value = acc.email; } }
   });
+  const lk = $('#lookupForm');
+  lk.addEventListener('submit', async e => {
+    e.preventDefault(); const m = $('#lookupMsg'); m.textContent = L('لحظة…', 'One moment…');
+    try {
+      const j = await Z.api('loyalty', null, '&phone=' + encodeURIComponent(lk.phone.value));
+      if (!j.ok) throw new Error(j.msg);
+      $('#zcPts').textContent = fmt(j.points);
+      $('#zcTier').textContent = j.tier ? IN(j.tier, 'name') : L('عضو جديد', 'New member');
+      $('#zcName').textContent = j.name || L('ضيف Zaza', 'Zaza guest');
+      m.innerHTML = j.known ? L(`${j.orders} طلب · رصيدك يساوي خصم ${fmt(j.redeemable)} EGP`, `${j.orders} orders · worth ${fmt(j.redeemable)} EGP off`)
+        + (j.rewards.length ? `<div class="lookup-gifts">${j.rewards.map(g => `<span>🎁 ${escH(g.code)} · ${g.type === 'fixed' ? g.value + ' EGP' : g.value + '%'}</span>`).join('')}</div>` : '')
+        : L('الرقم ده لسه مش مسجل. اعمل حساب أو اطلب أول طلب ويتفتح لك الكارت.', 'Not registered yet. Create an account or place your first order to open your card.');
+    } catch (err) { m.textContent = err.message || L('تعذّر البحث', 'Lookup failed'); }
+  });
+  $('#gcCheck').addEventListener('submit', e => { e.preventDefault(); const c = e.target.code.value.trim(); if (c && window.ZAcc) ZAcc.giftCheck(c, $('#gcOut')); });
+
+  /* ---------- reviews ---------- */
+  function paintReviews(){
+    if (!window.ZAcc || !Z || !Z.data) return;
+    ZAcc.renderReviews($('#reviews'));
+    const p = CFG && CFG.reviewPoints; $('#rvPts').textContent = p ? L(`🎁 ${p} نقطة هدية على كل تقييم بعد مراجعته`, `🎁 ${p} bonus points for every approved review`) : '';
+  }
 
   /* ---------- header / nav ---------- */
   const hdr = $('#hdr');
@@ -238,13 +256,21 @@
   /* ---------- smooth scroll ---------- */
   let lenis;
   if (!weak && !reduce && window.Lenis) {
-    lenis = new Lenis({ duration: 1.1, smoothWheel: true });
+    lenis = new Lenis({ duration: 1.1, smoothWheel: true, prevent: n => !!(n.closest && n.closest('.zo-panel, .zd, .za-modal-box')) });
     lenis.on('scroll', ScrollTrigger.update);
     gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0);
-    $$('a[href^="#"]').forEach(a => a.addEventListener('click', e => { const t = $(a.getAttribute('href')); if (t) { e.preventDefault(); lenis.scrollTo(t, { offset: -60 }); } }));
+    const obs = new MutationObserver(() => html.classList.contains('zo-lock') ? lenis.stop() : lenis.start()); obs.observe(html, { attributes: true, attributeFilter: ['class'] });
   }
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="#"]'); if (!a || a.hasAttribute('data-order-open')) return;
+    const t = a.getAttribute('href').length > 1 && $(a.getAttribute('href')); if (!t) return;
+    e.preventDefault(); if (lenis) lenis.scrollTo(t, { offset: -60 }); else t.scrollIntoView({ behavior: 'smooth' });
+  });
 
-  /* ---------- lazy videos: load near view, play only when visible ---------- */
+  /* ---------- order buttons ---------- */
+  function bindOrder(b){ if (b._zo) return; b._zo = 1; b.addEventListener('click', e => { e.preventDefault(); if (Z && Z.data && Z.cart && Z.cart.length) Z.open(); else { const m = $('#menu'); if (lenis) lenis.scrollTo(m, { offset: -60 }); else m.scrollIntoView({ behavior: 'smooth' }); } }); }
+
+  /* ---------- lazy videos ---------- */
   const vids = $$('video[data-src]');
   const io = new IntersectionObserver(es => es.forEach(en => {
     const v = en.target;
@@ -255,7 +281,7 @@
     } else if (v.src) v.pause();
   }), { rootMargin: '200px 200px' });
 
-  /* ---------- reel (pinned horizontal on desktop) ---------- */
+  /* ---------- reel ---------- */
   let reelST;
   function setupReel(){
     if (reelST) { reelST.kill(); reelST = null; gsap.set('#reelTrack', { x: 0 }); }
@@ -264,63 +290,56 @@
     const dist = () => Math.max(0, track.scrollWidth - innerWidth);
     const dir = lang === 'ar' ? 1 : -1;
     const tw = gsap.to(track, { x: () => dir * dist(), ease: 'none' });
-    reelST = ScrollTrigger.create({
-      trigger: '.reel-pin', start: 'top top', end: () => '+=' + dist(), pin: true, scrub: .6, animation: tw, invalidateOnRefresh: true,
-      onUpdate: s => gsap.set('#reelBar', { scaleX: s.progress })
-    });
+    reelST = ScrollTrigger.create({ trigger: '.reel-pin', start: 'top top', end: () => '+=' + dist(), pin: true, scrub: .6, animation: tw, invalidateOnRefresh: true, onUpdate: s => gsap.set('#reelBar', { scaleX: s.progress }) });
   }
 
   /* ---------- reveals ---------- */
   function reveals(){
-    $$('.h2, .lead, .kicker, .story-pills, .chap-price, .book-form, .soon, .morning-price').forEach(el => {
-      gsap.from(el, { y: 40, opacity: 0, duration: 1, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%', once: true } });
+    $$('.h2, .lead, .kicker, .story-pills, .chap-price, .book-form, .soon, .morning-price, .rv-head, .circle-ctas').forEach(el => {
+      gsap.from(el, { y: 36, opacity: 0, duration: 1, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 90%', once: true } });
     });
-    ScrollTrigger.batch('.br', { start: 'top 90%', once: true, onEnter: b => gsap.from(b, { y: 60, opacity: 0, stagger: .1, duration: 1, ease: 'power3.out' }) });
+    ScrollTrigger.batch('.br', { start: 'top 92%', once: true, onEnter: b => gsap.from(b, { y: 50, opacity: 0, stagger: .1, duration: .9, ease: 'power3.out' }) });
     gsap.to('.morning-img img', { yPercent: -14, ease: 'none', scrollTrigger: { trigger: '.morning', start: 'top bottom', end: 'bottom top', scrub: true } });
-    gsap.fromTo('.copper-stage', { rotate: -8 }, { rotate: 8, ease: 'none', scrollTrigger: { trigger: '.copper', start: 'top bottom', end: 'bottom top', scrub: true } });
-    gsap.to('.hero-ring', { rotate: 120, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
-    gsap.to('.hero-in', { yPercent: -18, opacity: .2, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'center center', end: 'bottom top', scrub: true } });
-    // story logo: the rope re-ties itself as you scroll
+    gsap.to('.hero-in', { yPercent: -14, opacity: .15, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'center center', end: 'bottom top', scrub: true } });
     const ss = $$('.story-mark .z-strand');
     gsap.from(ss, { scale: 0, opacity: 0, stagger: { each: .03 }, ease: 'back.out(2)', scrollTrigger: { trigger: '.story', start: 'top 75%', end: 'center center', scrub: 1 } });
     gsap.from('.story-mark .z-l, .story-mark .z-l2, .story-mark .z-est, .story-mark .z-k', { y: 40, opacity: 0, stagger: .05, scrollTrigger: { trigger: '.story', start: 'top 60%', end: 'center center', scrub: 1 } });
-    $$('.chap').forEach(c => gsap.from(c.querySelector('video'), { scale: 1.25, ease: 'none', scrollTrigger: { trigger: c, containerAnimation: undefined, start: 'top bottom', end: 'bottom top', scrub: true } }));
   }
 
-  /* ---------- intro: the rope ties itself ---------- */
+  /* ---------- intro: gold ring draws, logo comes into focus, curtains part ---------- */
   function intro(){
-    const I = $('#intro');
-    const strands = $$('.intro .z-strand'), knot = $$('.intro .z-k'), l1 = $$('.intro .z-l'), l2 = $$('.intro .z-l2');
-    gsap.set([strands, knot], { transformBox: 'fill-box', transformOrigin: '50% 50%' });
+    const I = $('#intro'); let done = false;
     const tl = gsap.timeline({ onComplete: finish });
-    tl.to(strands, { opacity: 1, scale: 1, rotate: 0, duration: .5, ease: 'back.out(2.2)', stagger: { each: .035 }, startAt: { scale: .2, rotate: -60 } })
-      .to(knot, { opacity: 1, scale: 1, duration: .6, ease: 'elastic.out(1,.55)', stagger: { each: .02, from: 'center' }, startAt: { scale: 1.8 } }, '-=.35')
-      .to(l1, { opacity: 1, y: 0, duration: .7, ease: 'power4.out', stagger: .08, startAt: { y: 140 } }, '-=.4')
-      .to(l2, { opacity: 1, y: 0, duration: .6, ease: 'power3.out', stagger: .045, startAt: { y: 60 } }, '-=.45')
-      .to('.intro .z-est', { opacity: 1, letterSpacing: 0, duration: .5 }, '-=.2')
-      .to('.intro-line', { opacity: 1, duration: .5 }, '-=.3')
-      .to({}, { duration: .55 });
+    tl.set('.intro-logo svg *', { opacity: 1 })
+      .fromTo('.ir-a', { strokeDashoffset: 604 }, { strokeDashoffset: 0, duration: 1.1, ease: 'power2.inOut' })
+      .fromTo('.ir-b', { strokeDashoffset: 553 }, { strokeDashoffset: 0, duration: 1, ease: 'power2.inOut' }, '-=.85')
+      .fromTo('.intro-logo', { opacity: 0, scale: .88, filter: 'blur(14px)' }, { opacity: 1, scale: 1, filter: 'blur(0px)', duration: 1, ease: 'power3.out' }, '-=.9')
+      .fromTo('.il-a', { opacity: 0, letterSpacing: '.6em' }, { opacity: 1, letterSpacing: '.32em', duration: .8, ease: 'power2.out' }, '-=.5')
+      .fromTo('.il-b', { opacity: 0, y: 8 }, { opacity: .7, y: 0, duration: .5 }, '-=.45')
+      .to({}, { duration: .35 });
     $('.intro-skip').addEventListener('click', () => tl.progress(1));
     function finish(){
-      const from = $('.intro-logo').getBoundingClientRect(), to = $('.hdr-logo img').getBoundingClientRect();
+      if (done) return; done = true;
       const out = gsap.timeline({ onComplete: () => { I.remove(); document.body.classList.remove('is-loading'); ScrollTrigger.refresh(); const hv = $('.hero-video'); if (hv.src) hv.play().then(() => hv.classList.add('on')).catch(() => {}); } });
-      out.to('.intro-line, .intro-skip', { opacity: 0, duration: .3 })
-        .to('.intro-logo', { x: to.left + to.width / 2 - (from.left + from.width / 2), y: to.top + to.height / 2 - (from.top + from.height / 2), scale: to.width / from.width, duration: .9, ease: 'power3.inOut' }, '<')
-        .to(I, { clipPath: 'circle(0% at 50% 50%)', duration: 1, ease: 'power3.inOut' }, '-=.55')
-        .from('.hdr', { opacity: 0, duration: .5 }, '-=.5')
-        .from('.hero-poster img', { scale: 1.15, duration: 1.6, ease: 'power2.out' }, '-=1')
-        .from('.hero-title .ln > span', { yPercent: 110, duration: 1, ease: 'power4.out', stagger: .12 }, '-=1.2')
-        .from('.eyebrow, .hero-sub, .hero-ctas, .hero-foot', { y: 30, opacity: 0, stagger: .08, duration: .8 }, '-=.8');
-      gsap.set(I, { clipPath: 'circle(150% at 50% 50%)' });
+      out.to('.intro-stage, .intro-line, .intro-skip', { opacity: 0, scale: 1.04, duration: .45, ease: 'power2.in' })
+        .to('.intro-cur.l', { xPercent: -101, duration: .9, ease: 'power4.inOut' }, '-=.1')
+        .to('.intro-cur.r', { xPercent: 101, duration: .9, ease: 'power4.inOut' }, '<')
+        .from('.hdr', { opacity: 0, y: -12, duration: .6 }, '-=.45')
+        .from('.hero-poster img', { scale: 1.12, duration: 1.6, ease: 'power2.out' }, '-=.9')
+        .from('.hero-title .ln > span', { yPercent: 110, duration: 1, ease: 'power4.out', stagger: .12 }, '-=1.4')
+        .from('.eyebrow, .hero-sub, .hero-ctas, .dock', { y: 26, opacity: 0, stagger: .07, duration: .8, ease: 'power3.out' }, '-=.8');
     }
+    setTimeout(() => { if (!done) tl.progress(1); }, 6000);
   }
 
   /* ---------- boot ---------- */
   applyLang();
-  if (window.ZOrder) ZOrder.init({ mode: 'web' }).catch(() => {});
-  $$('[data-order-open]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); if (window.ZOrder && ZOrder.data) ZOrder.open(); else location.hash = '#menu'; }));
+  if (Z) Z.init({ mode: 'web' }).catch(() => { $('#menuAcc').innerHTML = `<p class="zacc-empty">${L('تعذّر تحميل المنيو، حدّث الصفحة', 'Could not load the menu, please refresh')}</p>`; });
+  $$('[data-order-open]').forEach(bindOrder);
   vids.forEach(v => io.observe(v));
-  setupReel(); reveals();
-  if (reduce) { $('#intro').remove(); document.body.classList.remove('is-loading'); } else intro();
+  setupReel(); reveals(); paintDep();
+  setInterval(() => { paintLive(); }, 60000);
+  let seen = false; try { seen = !!sessionStorage.getItem('zaza-intro'); } catch (e) {}
+  if (reduce || seen) { $('#intro').remove(); document.body.classList.remove('is-loading'); } else { try { sessionStorage.setItem('zaza-intro', '1'); } catch (e) {} intro(); }
   addEventListener('load', () => ScrollTrigger.refresh());
 })();
