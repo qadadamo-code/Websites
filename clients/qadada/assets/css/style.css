@@ -707,3 +707,19 @@ strong,b{font-weight:600}
 .ajami__sea path:last-child{fill:rgba(201,164,60,.16)}
 @media (max-width:860px){.ajami{grid-template-columns:1fr;gap:20px;padding:30px 20px 80px;border-radius:22px}}
 .ajami .badge--gold{color:var(--gold-l);background:rgba(201,164,60,.14)}
+
+/* ====== Intro (family tree initiative) ====== */
+.intro{padding:110px 0 120px;background:radial-gradient(ellipse at 50% 0%,rgba(201,164,60,.14),transparent 60%),var(--paper);text-align:center;position:relative}
+.intro__in{display:flex;flex-direction:column;align-items:center;max-width:860px}
+.intro__logo{width:170px;height:auto;filter:drop-shadow(0 14px 30px rgba(13,42,24,.25));margin-bottom:22px}
+.intro__basmala{font-family:var(--f-classic);font-size:clamp(24px,2.6vw,32px);color:var(--g800);margin-bottom:10px}
+.intro .eyebrow{justify-content:center}
+.intro .h2{font-size:clamp(28px,3.8vw,46px)}
+.intro__text{display:grid;gap:18px;margin-top:10px;text-align:justify;text-align-last:center;font-size:clamp(17px,1.5vw,19px);color:var(--ink-2);line-height:2.05}
+.intro__dua{font-family:var(--f-classic);font-size:clamp(20px,2vw,24px);color:var(--g800);padding:18px 24px;border-block:1px solid rgba(201,164,60,.45)}
+.intro__credits{display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%;margin-top:44px}
+.intro__credits div{background:var(--g900);color:var(--cream);border-radius:var(--r);padding:22px 20px;display:flex;flex-direction:column;gap:6px;box-shadow:0 18px 40px -20px rgba(8,29,16,.6)}
+.intro__credits span{font-size:14px;color:var(--gold-l);font-family:var(--f-display)}
+.intro__credits b{font-family:var(--f-display);font-size:clamp(19px,1.8vw,23px);font-weight:600}
+.intro__tag{margin-top:36px;font-family:var(--f-classic);font-size:clamp(20px,2.2vw,27px);color:var(--gold-d)}
+@media (max-width:700px){.intro{padding:80px 0 90px}.intro__logo{width:130px}.intro__credits{grid-template-columns:1fr}.intro__text{text-align:right;text-align-last:auto}}
