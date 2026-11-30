@@ -9,6 +9,20 @@
   let lang = store.get('zaza-lang') || 'ar';
   const T = o => (o && typeof o === 'object') ? o[lang] : o;
   gsap.registerPlugin(ScrollTrigger);
+  // menu rows -> objects with the same ids the server uses (cat-01…); replaced by live data from the dashboard when it loads
+  D.menu = D.menu.map(c => ({ id: c.id, icon: c.icon, name: c.name, note: c.note, items: c.items.map((it, i) => Array.isArray(it) ? {
+    id: c.id + '-' + String(i + 1).padStart(2, '0'), nameEn: it[0], nameAr: it[1], price: Array.isArray(it[2]) ? it[2][0] : it[2], price2: Array.isArray(it[2]) ? it[2][1] : 0,
+    l1Ar: 'فطيرة', l1En: 'Feteer', l2Ar: 'رول', l2En: 'Roll', descEn: it[3] || '', descAr: it[4] || '', image: it[5] ? `assets/img/${it[5]}-s.webp` : '', sig: !!it[5] } : it) }));
+  const IN = (o, f) => o ? (lang === 'en' ? (o[f + 'En'] || o[f + 'Ar']) : (o[f + 'Ar'] || o[f + 'En'])) || '' : '';
+  document.addEventListener('zaza:data', e => {
+    const j = e.detail;
+    if (j.menu && j.menu.length) D.menu = j.menu.map(c => ({ id: c.id, icon: c.icon, name: { ar: c.nameAr, en: c.nameEn }, note: c.noteAr || c.noteEn ? { ar: c.noteAr, en: c.noteEn } : null, items: c.items }));
+    if (j.branches && j.branches.length) D.branches = j.branches.map(b => ({ id: b.id, city: { ar: b.cityAr, en: b.cityEn }, name: { ar: b.nameAr, en: b.nameEn }, addr: { ar: b.addrAr, en: b.addrEn },
+      phone: b.phone, map: b.map, img: b.img || 'hero-s', tag: { ar: b.tagAr, en: b.tagEn }, active: b.active, reservations: b.reservations, online: b.online }));
+    if (j.config) Object.assign(D.config, { whatsapp: j.config.whatsapp || D.config.whatsapp, hotline: j.config.hotline || D.config.hotline, email: j.config.email || D.config.email });
+    if (!D.menu.some(c => c.id === curCat)) curCat = D.menu[0].id;
+    buildTagines(); buildTabs(); renderMenu(); buildBranches(); paintCircle();
+  });
 
   /* ---------- i18n ---------- */
   $$('[data-en]').forEach(el => el.dataset.ar = el.innerHTML);
@@ -19,6 +33,7 @@
     $$('[data-ph-en]').forEach(el => el.placeholder = lang === 'ar' ? el.dataset.phAr : el.dataset.phEn);
     document.title = lang === 'ar' ? 'Zaza Cuisine | مطبخ مصري بروح Zaza – منذ 2015' : 'Zaza Cuisine | The Egyptian table, served with passion';
     buildMarquee(); buildTagines(); buildTabs(); renderMenu(); buildBranches();
+    document.dispatchEvent(new CustomEvent('zaza:lang', { detail: lang })); paintCircle();
     $('#waFab').href = waLink(lang === 'ar' ? 'أهلاً Zaza، حابب أستفسر عن الحجز' : 'Hello Zaza, I would like to ask about a reservation');
   }
   $('#langBtn').addEventListener('click', () => {
@@ -52,11 +67,11 @@
   const tjImgFor = en => /Molokhia/.test(en) ? 'molokhia' : /Pigeon|Quail|Muammar/.test(en) ? 'pigeon' : /Shank|Lesan|Kofta|Waraket|Knuckle/.test(en) ? 'fattah' : 'hero-m';
   let tjIdx = 1;
   function buildTagines(){
-    const items = D.menu.find(c => c.id === 'tajin').items;
+    const cat = D.menu.find(c => c.id === 'tajin'); if (!cat) { $('#copper').hidden = true; return; } const items = cat.items; if (tjIdx >= items.length) tjIdx = 0;
     const list = $('#tjList'); list.innerHTML = '';
     items.forEach((it, i) => {
       const b = document.createElement('button'); b.type = 'button';
-      b.textContent = lang === 'ar' ? it[1] : it[0];
+      b.textContent = IN(it, 'name');
       if (i === tjIdx) b.classList.add('on');
       b.addEventListener('click', () => pickTagine(i, true));
       list.appendChild(b);
@@ -64,11 +79,12 @@
     pickTagine(tjIdx, false);
   }
   function pickTagine(i, anim){
-    const it = D.menu.find(c => c.id === 'tajin').items[i]; tjIdx = i;
+    const it = D.menu.find(c => c.id === 'tajin').items[i]; tjIdx = i; if (!it) return;
     $$('#tjList button').forEach((b, k) => b.classList.toggle('on', k === i));
-    const src = `assets/img/${tjImgFor(it[0])}.webp`, img = $('#tjImg');
-    $('#tjName').textContent = lang === 'ar' ? it[1] : it[0];
-    $('#tjPrice').textContent = `${it[2]} EGP`;
+    const src = `assets/img/${tjImgFor(it.nameEn)}.webp`, img = $('#tjImg');
+    $('#tjName').textContent = IN(it, 'name');
+    $('#tjPrice').innerHTML = `${it.price} EGP <button type="button" class="mi-add" data-id="${it.id}" aria-label="Add">+</button>`;
+    if (window.ZOrder) ZOrder.bindAdd($('#tjCard'));
     if (!anim) { img.src = src; return; }
     gsap.timeline()
       .to('#tjPlate', { rotate: lang === 'ar' ? 40 : -40, scale: .86, opacity: 0, duration: .35, ease: 'power2.in', onComplete: () => { img.src = src; } })
@@ -100,21 +116,23 @@
       tabs.appendChild(b);
     });
   }
+  const escH = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   function itemHTML(it, cat, i){
-    const [en, ar, price, dEn, dAr, img] = it;
-    const name = lang === 'ar' ? ar : en, alt = lang === 'ar' ? en : ar, desc = lang === 'ar' ? dAr : dEn;
-    const p = Array.isArray(price)
-      ? `${price[0]}<small>${lang === 'ar' ? 'فطيرة' : 'Feteer'}</small></div><div class="mi-p">${price[1]}<small>${lang === 'ar' ? 'رول' : 'Roll'}</small>`
-      : `${price}<small>EGP</small>`;
-    const th = img ? `<img src="assets/img/${img}-s.webp" alt="" loading="lazy">` : `<svg viewBox="0 0 24 24">${ICONS[cat.icon]}</svg>`;
-    const priceCol = Array.isArray(price) ? `<div style="display:flex;gap:16px"><div class="mi-p">${p}</div></div>` : `<div class="mi-p">${p}</div>`;
-    return `<div class="mi${img ? ' star' : ''}" style="animation-delay:${Math.min(i, 14) * 35}ms"><div class="mi-th">${th}</div><div><div class="mi-n">${name}</div>${desc ? `<div class="mi-d">${desc}</div>` : `<div class="mi-alt">${alt}</div>`}</div>${priceCol}</div>`;
+    const name = escH(IN(it, 'name')), alt = escH(lang === 'ar' ? it.nameEn : it.nameAr), desc = escH(IN(it, 'desc'));
+    const th = it.image ? `<img src="${escH(it.image)}" alt="" loading="lazy">` : `<svg viewBox="0 0 24 24">${ICONS[cat.icon] || ICONS.plate}</svg>`;
+    const priceCol = it.price2
+      ? `<div style="display:flex;gap:16px"><div class="mi-p">${it.price}<small>${escH(IN(it, 'l1'))}</small></div><div class="mi-p">${it.price2}<small>${escH(IN(it, 'l2'))}</small></div></div>`
+      : `<div class="mi-p">${it.was ? `<span class="mi-was">${it.was}</span>` : ''}${it.price}<small>EGP</small></div>`;
+    const acts = it.off ? `<div class="mi-acts"><span class="mi-alt">${lang === 'ar' ? 'غير متاح الآن' : 'Unavailable now'}</span></div>`
+      : it.price2 ? `<div class="mi-acts"><button type="button" class="mi-add v" data-id="${it.id}" data-v="1">+ ${escH(IN(it, 'l1'))}</button><button type="button" class="mi-add v" data-id="${it.id}" data-v="2">+ ${escH(IN(it, 'l2'))}</button></div>` : '';
+    const add = it.price2 || it.off ? '' : `<button type="button" class="mi-add" data-id="${it.id}" aria-label="${lang === 'ar' ? 'أضف للطلب' : 'Add to order'}">+</button>`;
+    return `<div class="mi${it.sig ? ' star' : ''}${it.off ? ' off' : ''}" style="animation-delay:${Math.min(i, 14) * 35}ms"><div class="mi-th">${th}</div><div><div class="mi-n">${name}</div>${desc ? `<div class="mi-d">${desc}</div>` : `<div class="mi-alt">${alt}</div>`}${acts}</div><div style="display:flex;align-items:center;gap:12px">${priceCol}${add}</div></div>`;
   }
   function renderMenu(){
     const grid = $('#menuGrid'); let out = [], note = '';
     if (query) {
       const q = query.toLowerCase();
-      D.menu.forEach(c => c.items.forEach(it => { if ((it[0] + ' ' + it[1]).toLowerCase().includes(q)) out.push(itemHTML(it, c, out.length)); }));
+      D.menu.forEach(c => c.items.forEach(it => { if ((it.nameEn + ' ' + it.nameAr).toLowerCase().includes(q)) out.push(itemHTML(it, c, out.length)); }));
       note = lang === 'ar' ? `${out.length} نتيجة` : `${out.length} results`;
     } else {
       const c = D.menu.find(x => x.id === curCat);
@@ -122,6 +140,7 @@
     }
     grid.innerHTML = out.join('') || `<p class="menu-empty">${lang === 'ar' ? 'مفيش نتائج… جرّب كلمة تانية' : 'No dishes found, try another word'}</p>`;
     $('#menuNote').textContent = note;
+    if (window.ZOrder) ZOrder.bindAdd(grid);
   }
   $('#menuSearch').addEventListener('input', e => { query = e.target.value.trim(); buildTabs(); renderMenu(); });
 
@@ -134,26 +153,78 @@
           <div class="br-acts">
             ${b.map ? `<a href="https://www.google.com/maps?q=${b.map}" target="_blank" rel="noopener">${lang === 'ar' ? 'الخريطة' : 'Map'}</a>` : ''}
             ${b.phone ? `<a href="tel:${b.phone}">${lang === 'ar' ? 'اتصل' : 'Call'}</a>` : `<a href="#menu">${lang === 'ar' ? 'المنيو' : 'Menu'}</a>`}
+            ${b.reservations !== false && b.phone ? `<a href="#book" data-book="${b.id}">${lang === 'ar' ? 'احجز هنا' : 'Book here'}</a>` : ''}
           </div></div>
       </article>`).join('');
     $('#soonList').innerHTML = D.soon.map(s => `<span>${T(s)}</span>`).join('');
-    $('#brSelect').innerHTML = D.branches.filter(b => b.phone).map(b => `<option value="${b.id}">${T(b.name)} – ${T(b.city)}</option>`).join('');
+    const sel = $('#brSelect'), keep = sel.value;
+    sel.innerHTML = D.branches.filter(b => b.reservations !== false && b.active !== false && (b.phone || b.reservations)).map(b => `<option value="${b.id}">${T(b.name)} – ${T(b.city)}</option>`).join('');
+    if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
+    $$('[data-book]').forEach(a => a.addEventListener('click', () => { sel.value = a.dataset.book; }));
   }
 
   /* ---------- booking ---------- */
   let guests = 4;
   $$('.stepper button').forEach(b => b.addEventListener('click', () => { guests = Math.max(1, Math.min(40, guests + +b.dataset.g)); $('#gOut').textContent = guests; }));
   const dIn = $('#bookForm [name=date]'); const today = new Date(); dIn.min = today.toISOString().slice(0, 10); dIn.value = dIn.min;
-  $('#bookForm').addEventListener('submit', e => {
-    e.preventDefault(); const f = e.target; let ok = true;
-    ['name', 'phone', 'date', 'time'].forEach(n => { const el = f[n]; const bad = !el.value.trim() || (n === 'phone' && el.value.replace(/\D/g, '').length < 8); el.classList.toggle('err', bad); if (bad) ok = false; });
-    if (!ok) { $('#fMsg').style.color = '#d0463b'; $('#fMsg').textContent = lang === 'ar' ? 'من فضلك كمّل البيانات المطلوبة' : 'Please complete the required fields'; return; }
-    const br = D.branches.find(b => b.id === f.branch.value);
-    const msg = lang === 'ar'
-      ? `حجز طاولة – Zaza\nالاسم: ${f.name.value}\nالموبايل: ${f.phone.value}\nالفرع: ${T(br.name)}\nالتاريخ: ${f.date.value}  الساعة: ${f.time.value}\nعدد الضيوف: ${guests}${f.note.value ? `\nالمناسبة: ${f.note.value}` : ''}`
-      : `Table reservation – Zaza\nName: ${f.name.value}\nPhone: ${f.phone.value}\nBranch: ${T(br.name)}\nDate: ${f.date.value}  Time: ${f.time.value}\nGuests: ${guests}${f.note.value ? `\nOccasion: ${f.note.value}` : ''}`;
-    $('#fMsg').style.color = ''; $('#fMsg').textContent = lang === 'ar' ? 'بنفتح واتساب لتأكيد الحجز…' : 'Opening WhatsApp to confirm…';
-    window.open(waLink(msg), '_blank');
+  const bookWA = (f, br) => lang === 'ar'
+    ? `حجز طاولة – Zaza\nالاسم: ${f.name.value}\nالموبايل: ${f.phone.value}\nالفرع: ${T(br.name)}\nالتاريخ: ${f.date.value}  الساعة: ${f.time.value}\nعدد الضيوف: ${guests}${f.note.value ? `\nالمناسبة: ${f.note.value}` : ''}`
+    : `Table reservation – Zaza\nName: ${f.name.value}\nPhone: ${f.phone.value}\nBranch: ${T(br.name)}\nDate: ${f.date.value}  Time: ${f.time.value}\nGuests: ${guests}${f.note.value ? `\nOccasion: ${f.note.value}` : ''}`;
+  $('#bookForm').addEventListener('submit', async e => {
+    e.preventDefault(); const f = e.target; let ok = true; const msg = $('#fMsg');
+    ['name', 'phone', 'date', 'time'].forEach(n => { const el = f[n]; const bad = !el.value.trim() || (n === 'phone' && el.value.replace(/\D/g, '').length < 10); el.classList.toggle('err', bad); if (bad) ok = false; });
+    if (f.email.value.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.value.trim())) { f.email.classList.add('err'); ok = false; } else f.email.classList.remove('err');
+    if (!ok) { msg.style.color = '#d0463b'; msg.textContent = lang === 'ar' ? 'من فضلك كمّل البيانات المطلوبة' : 'Please complete the required fields'; return; }
+    const br = D.branches.find(b => b.id === f.branch.value) || D.branches[0];
+    const btn = f.querySelector('button[type=submit]'); btn.disabled = true; msg.style.color = ''; msg.textContent = lang === 'ar' ? 'جاري إرسال الحجز…' : 'Sending your booking…';
+    try {
+      const r = await fetch('api/site.php?a=reserve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang, branch: f.branch.value, name: f.name.value, phone: f.phone.value,
+        email: f.email.value, date: f.date.value, time: f.time.value, guests, occasion: f.note.value, seating: f.seating.value, notes: f.notes.value, website: f.website.value }) });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.msg || 'error');
+      f.dataset.done = '1';
+      const box = document.createElement('div'); box.className = 'bk-done';
+      box.innerHTML = `<div class="zo-done-ring"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div>
+        <h3>${lang === 'ar' ? 'استلمنا طلب حجزك' : 'Booking request received'}</h3><div class="code">${escH(j.code)}</div>
+        <p>${lang === 'ar' ? `${T(br.name)} · ${f.date.value} · ${f.time.value} · ${guests} أشخاص. هنأكد الحجز خلال دقائق، ووصلتك رسالة بالتفاصيل.` : `${T(br.name)} · ${f.date.value} · ${f.time.value} · ${guests} guests. We will confirm within minutes; a message with the details is on its way.`}</p>
+        <p><b>${lang === 'ar' ? 'تحب نجهّز أكلك قبل ما توصل؟' : 'Want your food ready when you arrive?'}</b></p>
+        <a class="zo-btn" href="${escH(j.preorder)}">${lang === 'ar' ? 'اطلب مسبقًا من المنيو' : 'Pre-order from the menu'}</a>
+        <a class="zo-btn ghost" href="${escH(j.manage)}">${lang === 'ar' ? 'تفاصيل الحجز' : 'Booking details'}</a>`;
+      f.replaceChildren(box);
+    } catch (err) {
+      btn.disabled = false;
+      msg.style.color = '#d0463b';
+      msg.innerHTML = (err.message && err.message !== 'error' && !/JSON|fetch|Failed/i.test(err.message) ? escH(err.message) : (lang === 'ar' ? 'تعذّر الإرسال أونلاين.' : 'Could not send online.'))
+        + ` <a href="${waLink(bookWA(f, br))}" target="_blank" rel="noopener" style="text-decoration:underline">${lang === 'ar' ? 'احجز على واتساب' : 'Book on WhatsApp'}</a>`;
+    }
+  });
+
+  /* ---------- Zaza Circle: loyalty card lookup ---------- */
+  function paintCircle(){
+    const box = $('#circleTiers'); if (!box) return;
+    const L = window.ZOrder && ZOrder.data && ZOrder.data.loyalty;
+    const tiers = L ? L.tiers : [{ id:'silver', nameAr:'فضي', nameEn:'Silver', minOrders:1, pct:0 }, { id:'gold', nameAr:'ذهبي', nameEn:'Gold', minOrders:5, pct:5 }, { id:'black', nameAr:'بلاك', nameEn:'Black', minOrders:15, pct:10 }];
+    box.innerHTML = tiers.map(t => `<div class="ct ${escH(t.id)}"><b>${escH(IN(t, 'name'))}</b><span class="pct">${t.pct ? t.pct + '%' : '★'}</span><small>${t.pct ? (lang === 'ar' ? `خصم دائم ${t.pct}% على كل طلب` : `${t.pct}% off every order, always`) : (lang === 'ar' ? 'نقاط على كل طلب وهدايا' : 'Points on every order and gifts')}<br>${lang === 'ar' ? `من ${t.minOrders} طلب${t.minSpent ? ` أو ${Number(t.minSpent).toLocaleString('en-US')} EGP` : ''}` : `From ${t.minOrders} order${t.minOrders > 1 ? 's' : ''}${t.minSpent ? ` or ${Number(t.minSpent).toLocaleString('en-US')} EGP` : ''}`}</small></div>`).join('');
+    if (L) {
+      const w = L.welcome.type === 'fixed' ? L.welcome.value + ' EGP' : L.welcome.value + '%';
+      $('#circleRule').textContent = lang === 'ar'
+        ? `كل ${L.points.earnPer} جنيه = نقطة · كل ${L.points.redeemPoints} نقطة = ${L.points.redeemValue} جنيه خصم · هدية ${w} بعد أول طلب`
+        : `1 point per ${L.points.earnPer} EGP · ${L.points.redeemPoints} points = ${L.points.redeemValue} EGP off · ${w} gift after your first order`;
+    }
+  }
+  const lk = $('#lookupForm');
+  if (lk) lk.addEventListener('submit', async e => {
+    e.preventDefault(); const m = $('#lookupMsg'); m.textContent = lang === 'ar' ? 'لحظة…' : 'One moment…';
+    try {
+      const r = await fetch('api/site.php?a=loyalty&lang=' + lang + '&phone=' + encodeURIComponent(lk.phone.value)); const j = await r.json();
+      if (!j.ok) throw new Error(j.msg);
+      $('#zcPts').textContent = Number(j.points).toLocaleString('en-US');
+      $('#zcTier').textContent = j.tier ? IN(j.tier, 'name') : (lang === 'ar' ? 'عضو جديد' : 'New member');
+      $('#zcName').textContent = j.name || (lang === 'ar' ? 'ضيف Zaza' : 'Zaza guest');
+      m.innerHTML = j.known ? (lang === 'ar' ? `${j.orders} طلب · رصيدك يساوي خصم ${Number(j.redeemable).toLocaleString('en-US')} EGP` : `${j.orders} orders · worth ${Number(j.redeemable).toLocaleString('en-US')} EGP off`)
+        + (j.rewards.length ? `<div class="lookup-gifts">${j.rewards.map(g => `<span>🎁 ${escH(g.code)} · ${g.type === 'fixed' ? g.value + ' EGP' : g.value + '%'}</span>`).join('')}</div>` : '')
+        : (lang === 'ar' ? 'الرقم ده لسه مش مسجل. أول طلب أونلاين أو حجز بيفتح لك الكارت تلقائيًا.' : 'Not registered yet. Your first online order or booking opens your card automatically.');
+    } catch (err) { m.textContent = err.message || (lang === 'ar' ? 'تعذّر البحث' : 'Lookup failed'); }
   });
 
   /* ---------- header / nav ---------- */
@@ -246,6 +317,8 @@
 
   /* ---------- boot ---------- */
   applyLang();
+  if (window.ZOrder) ZOrder.init({ mode: 'web' }).catch(() => {});
+  $$('[data-order-open]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); if (window.ZOrder && ZOrder.data) ZOrder.open(); else location.hash = '#menu'; }));
   vids.forEach(v => io.observe(v));
   setupReel(); reveals();
   if (reduce) { $('#intro').remove(); document.body.classList.remove('is-loading'); } else intro();

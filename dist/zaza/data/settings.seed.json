@@ -1,0 +1,88 @@
+{
+  "settings": {
+    "brand": "Zaza Cuisine",
+    "whatsapp": "201122055111",
+    "hotline": "01115558268",
+    "email": "info@zazacuisine.com",
+    "instagram": "https://www.instagram.com/zazacuisine_/",
+    "facebook": "",
+    "ordersEnabled": true,
+    "reservationsEnabled": true,
+    "tableOrdering": true,
+    "reminderHours": 3,
+    "charges": { "service": 12, "serviceTypes": ["dinein", "preorder"], "vat": 14 },
+    "mail": { "enabled": true, "from": "", "replyTo": "info@zazacuisine.com", "notify": "" },
+    "wa": { "enabled": false, "url": "", "token": "", "from": "" },
+    "loyalty": {
+      "enabled": true,
+      "welcome": { "enabled": true, "type": "percent", "value": 10, "days": 30, "min": 0 },
+      "points": { "enabled": true, "earnPer": 10, "redeemPoints": 100, "redeemValue": 25, "minRedeem": 100 },
+      "tiers": [
+        { "id": "silver", "nameAr": "فضي", "nameEn": "Silver", "minOrders": 1, "minSpent": 0, "pct": 0 },
+        { "id": "gold", "nameAr": "ذهبي", "nameEn": "Gold", "minOrders": 5, "minSpent": 6000, "pct": 5 },
+        { "id": "black", "nameAr": "بلاك", "nameEn": "Black", "minOrders": 15, "minSpent": 20000, "pct": 10 }
+      ]
+    },
+    "recommendIds": ["tajin-01", "grill-01", "feteer-01", "dessert-01", "drinks-01"]
+  },
+  "coupons": [
+    { "id": "c1", "code": "ZAZA10", "type": "percent", "value": 10, "min": 500, "max": 300, "from": "", "to": "", "limit": 0, "uses": 0, "active": true, "public": true, "firstOrder": true, "branches": [], "types": [], "noteAr": "خصم 10% على أول طلب أونلاين", "noteEn": "10% off your first online order" },
+    { "id": "c2", "code": "NILE15", "type": "percent", "value": 15, "min": 1000, "max": 0, "from": "", "to": "", "limit": 200, "uses": 0, "active": true, "public": false, "firstOrder": false, "branches": ["mamsha"], "types": ["dinein", "preorder"], "noteAr": "سهرة على النيل: 15% داخل فرع الممشى", "noteEn": "Nile nights: 15% dine-in at Mamsha" }
+  ],
+  "templates": {
+    "order_received": {
+      "titleAr": "تأكيد استلام الطلب", "channels": ["email", "whatsapp"], "enabled": true,
+      "subjectAr": "Zaza | استلمنا طلبك رقم #{no}", "subjectEn": "Zaza | Order #{no} received",
+      "bodyAr": "أهلاً {name} 🤍\nاستلمنا طلبك رقم #{no} من فرع {branch} ({type}).\n\n{items}\n\nالإجمالي: {total}\nتابع حالة طلبك لحظة بلحظة:\n{track}\n\nشكرًا لاختيارك Zaza Cuisine.",
+      "bodyEn": "Hello {name},\nWe received your order #{no} from {branch} ({type}).\n\n{items}\n\nTotal: {total}\nFollow your order live:\n{track}\n\nThank you for choosing Zaza Cuisine."
+    },
+    "order_status": {
+      "titleAr": "تحديث حالة الطلب", "channels": ["whatsapp"], "enabled": true,
+      "subjectAr": "Zaza | طلبك #{no}: {status}", "subjectEn": "Zaza | Order #{no}: {status}",
+      "bodyAr": "{name}، طلبك رقم #{no} دلوقتي: {status}.\nتابع هنا: {track}",
+      "bodyEn": "{name}, your order #{no} is now: {status}.\nFollow here: {track}"
+    },
+    "order_thanks": {
+      "titleAr": "شكر بعد الطلب + هدية الطلب الجاي", "channels": ["email", "whatsapp"], "enabled": true,
+      "subjectAr": "شكرًا {name} 🤍 هديتك من Zaza", "subjectEn": "Thank you {name} – a gift from Zaza",
+      "bodyAr": "شكرًا يا {name} إنك كنت ضيفنا النهارده 🤍\nكسبت {points} نقطة، ورصيدك دلوقتي {balance} نقطة.\n\nهدية طلبك الجاي: خصم {rewardValue} بالكود {reward} (صالح {rewardDays} يوم).\n\nمستنيينك تاني في Zaza.",
+      "bodyEn": "Thank you {name} for dining with us today.\nYou earned {points} points, your balance is now {balance} points.\n\nYour next-order gift: {rewardValue} off with code {reward} (valid {rewardDays} days).\n\nWe look forward to welcoming you again."
+    },
+    "welcome": {
+      "titleAr": "ترحيب بالعميل الجديد", "channels": ["email", "whatsapp"], "enabled": true,
+      "subjectAr": "أهلاً بيك في عائلة Zaza", "subjectEn": "Welcome to the Zaza family",
+      "bodyAr": "أهلاً بيك يا {name} في عائلة Zaza 🤍\nانضميت لبرنامج الولاء: كل طلب بيكسبك نقاط تستبدلها بخصومات، وبعد أول طلب هتوصلك هدية لطلبك الجاي.",
+      "bodyEn": "Welcome to the Zaza family, {name}.\nYou are now part of our loyalty programme: every order earns points you can turn into discounts, and a gift for your next order arrives after your first one."
+    },
+    "res_received": {
+      "titleAr": "استلام طلب الحجز", "channels": ["email", "whatsapp"], "enabled": true,
+      "subjectAr": "Zaza | استلمنا طلب حجزك {code}", "subjectEn": "Zaza | Booking request {code}",
+      "bodyAr": "أهلاً {name}،\nاستلمنا طلب حجز ترابيزة لـ {guests} أشخاص في فرع {branch} يوم {date} الساعة {time}.\nهنأكد لك الحجز خلال دقائق.\n\nتحب نجهّز أكلك قبل ما توصل؟ المنيو قدامك هنا، اختار اللي نفسك فيه وحدد ميعاد التجهيز:\n{preorder}",
+      "bodyEn": "Hello {name},\nWe received your table request for {guests} at {branch} on {date} at {time}.\nWe will confirm within minutes.\n\nWould you like your food ready when you arrive? Choose from the menu and set the time here:\n{preorder}"
+    },
+    "res_confirmed": {
+      "titleAr": "تأكيد الحجز + دعوة للطلب المسبق", "channels": ["email", "whatsapp"], "enabled": true,
+      "subjectAr": "Zaza | تم تأكيد حجزك {code}", "subjectEn": "Zaza | Your table is confirmed ({code})",
+      "bodyAr": "تم تأكيد حجزك يا {name} 🤍\nفرع {branch} · {date} · {time} · {guests} أشخاص {table}\n\nلو حابب نجهّز طلبك قبل ما توصل، المنيو قدامك: اطلب اللي تحبه، حدد عدد الأشخاص وميعاد التجهيز، وهنستقبلك وكل حاجة جاهزة:\n{preorder}\n\nلتعديل أو إلغاء الحجز: {manage}",
+      "bodyEn": "Your table is confirmed, {name}.\n{branch} · {date} · {time} · {guests} guests {table}\n\nWant everything ready on arrival? Order from the menu, set the guests and the time, and we will welcome you with your table served:\n{preorder}\n\nTo change or cancel: {manage}"
+    },
+    "res_reminder_preorder": {
+      "titleAr": "تذكير قبل الحجز (بدون طلب مسبق)", "channels": ["whatsapp", "email"], "enabled": true,
+      "subjectAr": "Zaza | مستنيينك النهارده الساعة {time}", "subjectEn": "Zaza | See you today at {time}",
+      "bodyAr": "{name}، ترابيزتك في فرع {branch} جاهزة الساعة {time} 🤍\nإنت في الطريق؟ اطلب من دلوقتي ونجهّزلك الأكل على وصولك:\n{preorder}",
+      "bodyEn": "{name}, your table at {branch} is ready at {time}.\nOn your way? Order now and we will have it ready when you arrive:\n{preorder}"
+    },
+    "res_reminder": {
+      "titleAr": "تذكير قبل الحجز (عنده طلب مسبق)", "channels": ["whatsapp"], "enabled": true,
+      "subjectAr": "Zaza | مستنيينك الساعة {time}", "subjectEn": "Zaza | See you at {time}",
+      "bodyAr": "{name}، ترابيزتك وطلبك هيكونوا جاهزين في فرع {branch} الساعة {time}. نوّرتنا مقدمًا 🤍",
+      "bodyEn": "{name}, your table and your order will be ready at {branch} at {time}. See you soon."
+    },
+    "res_cancelled": {
+      "titleAr": "إلغاء الحجز", "channels": ["whatsapp", "email"], "enabled": true,
+      "subjectAr": "Zaza | تم إلغاء الحجز {code}", "subjectEn": "Zaza | Booking {code} cancelled",
+      "bodyAr": "{name}، تم إلغاء حجز {date} الساعة {time} في فرع {branch}. نتمنى نشوفك قريب.",
+      "bodyEn": "{name}, your booking on {date} at {time} at {branch} has been cancelled. We hope to see you soon."
+    }
+  }
+}

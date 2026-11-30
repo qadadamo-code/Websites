@@ -11,7 +11,9 @@
 <link rel="icon" href="assets/img/logo-navy.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/style.css?v=1">
+<link rel="stylesheet" href="assets/css/style.css?v=2">
+<link rel="stylesheet" href="assets/css/order.css?v=2">
+<meta name="zz-api" content="api/site.php">
 </head>
 <body class="is-loading">
 
@@ -30,6 +32,8 @@
     <a href="#copper" data-en="Tagines">الطواجن</a>
     <a href="#menu" data-en="Menu">المنيو</a>
     <a href="#places" data-en="Branches">الفروع</a>
+    <a href="#circle" data-en="Zaza Circle">دائرة Zaza</a>
+    <a href="#order" data-order-open data-en="Order online">اطلب أونلاين</a>
     <a href="#book" data-en="Reserve">احجز</a>
   </nav>
   <div class="hdr-tools">
@@ -62,7 +66,7 @@
     <p class="hero-sub" data-en="Molokhia with its golden tasha, tagines from the copper pot, grills over real charcoal and the longest feteer in Egypt. Home recipes, presented the way they deserve.">ملوخية بتقليتها الذهبية، طواجن خارجة من النحاس، مشويات على فحم حقيقي، وأطول فطيرة في مصر. وصفات البيت… مقدَّمة بالشكل اللي تستحقه.</p>
     <div class="hero-ctas">
       <a href="#book" class="btn" data-en="Reserve your table">احجز طاولتك</a>
-      <a href="#reel" class="btn btn-ghost" data-en="Watch the signatures">شاهد أطباقنا</a>
+      <a href="#order" class="btn btn-ghost" data-order-open data-en="Order online">اطلب أونلاين</a>
     </div>
   </div>
   <div class="hero-foot wrap">
@@ -188,6 +192,7 @@
     <div class="tabs" id="menuTabs" role="tablist"></div>
     <p class="menu-note" id="menuNote"></p>
     <div class="menu-grid" id="menuGrid"></div>
+    <div class="order-band"><a href="#order" class="btn" data-order-open data-en="Open your order">افتح سلة الطلب</a><a href="track.php" class="btn btn-ghost" style="color:var(--tx);border-color:var(--line)" data-en="Track an order">تابع طلبك</a></div>
     <p class="fine" data-en="Prices in EGP from Zaza's published Egypt menu, excluding service and tax. Kuwait menu priced separately.">الأسعار بالجنيه المصري من منيو Zaza المنشور في مصر، غير شاملة الخدمة والضريبة. منيو الكويت بأسعار مختلفة.</p>
   </div>
 </section>
@@ -200,6 +205,28 @@
     <h2 class="h2" data-en="An Egyptian breakfast, the generous way.">فطار مصري… على أصوله.</h2>
     <p class="lead" data-en="Foul, crisp tameya, eggs, bissara, fried eggplant and a warm meshaltet with honey. Served from 7 AM to 2 PM.">فول، طعمية مقرمشة، بيض، بصارة، باذنجان، وفطير مشلتت سخن بالعسل. من 7 الصبح لحد 2 الضهر.</p>
     <div class="morning-price"><span data-en="Egyptian tray for two">صينية فطار مصري لفردين</span><b>345 <small>EGP</small></b></div>
+  </div>
+</section>
+
+<!-- ========== ZAZA CIRCLE (loyalty) ========== -->
+<section class="circle" id="circle">
+  <div class="wrap circle-grid">
+    <div>
+      <p class="kicker" data-en="Zaza Circle · loyalty">دائرة Zaza · برنامج الولاء</p>
+      <h2 class="h2" data-en="Every visit brings you closer.">كل زيارة… بتقرّبك أكتر.</h2>
+      <p class="lead" data-en="Order online, at your table or with your booking and every pound earns points. Your first order unlocks a gift for the next one, and regular guests move up to Gold and Black with a permanent discount.">اطلب أونلاين أو من ترابيزتك أو مع حجزك، وكل جنيه بيكسبك نقاط. أول طلب بيفتح لك هدية للطلب اللي بعده، والضيوف الدايمين بيوصلوا للذهبي والبلاك بخصم دائم.</p>
+      <p class="fine" id="circleRule" style="color:var(--acc)"></p>
+      <div class="circle-tiers" id="circleTiers"></div>
+    </div>
+    <div>
+      <div class="zcard">
+        <div class="zcard-top"><img src="assets/img/logo.svg" alt=""><span>ZAZA CIRCLE</span></div>
+        <div class="zcard-pts"><span id="zcPts">0</span><small>PTS</small></div>
+        <div class="zcard-row"><span id="zcName" data-en="Your name here">اسمك هنا</span><b id="zcTier" data-en="Member">عضو</b></div>
+      </div>
+      <form class="lookup" id="lookupForm"><input name="phone" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx" required aria-label="Mobile"><button class="btn" type="submit" data-en="My card">كارتي</button></form>
+      <div class="lookup-msg" id="lookupMsg" data-en="Enter your mobile to see your points and gifts.">اكتب رقم موبايلك وشوف نقاطك وهداياك.</div>
+    </div>
   </div>
 </section>
 
@@ -237,8 +264,9 @@
     <form class="book-form" id="bookForm" novalidate>
       <div class="f-row">
         <label><span data-en="Name">الاسم</span><input name="name" required autocomplete="name"></label>
-        <label><span data-en="Phone">الموبايل</span><input name="phone" required inputmode="tel" autocomplete="tel"></label>
+        <label><span data-en="Phone">الموبايل</span><input name="phone" required inputmode="tel" autocomplete="tel" dir="ltr"></label>
       </div>
+      <label><span data-en="Email (for your confirmation)">الإيميل (لتأكيد الحجز)</span><input name="email" type="email" autocomplete="email" dir="ltr"></label>
       <label><span data-en="Branch">الفرع</span><select name="branch" id="brSelect"></select></label>
       <div class="f-row">
         <label><span data-en="Date">التاريخ</span><input name="date" type="date" required></label>
@@ -248,8 +276,13 @@
         <span data-en="Guests">عدد الضيوف</span>
         <div class="stepper"><button type="button" data-g="-1">−</button><output id="gOut">4</output><button type="button" data-g="1">+</button></div>
       </div>
-      <label><span data-en="Occasion (optional)">المناسبة (اختياري)</span><input name="note" placeholder="عيد ميلاد، اجتماع عمل…" data-ph-en="Birthday, business lunch…"></label>
-      <button class="btn btn-full" type="submit"><span data-en="Confirm on WhatsApp">أكّد الحجز على واتساب</span></button>
+      <div class="f-row3">
+        <label><span data-en="Occasion (optional)">المناسبة (اختياري)</span><input name="note" placeholder="عيد ميلاد، اجتماع عمل…" data-ph-en="Birthday, business lunch…"></label>
+        <label><span data-en="Seating">مكان الجلوس</span><select name="seating"><option value="" data-en="No preference">بدون تفضيل</option><option value="indoor" data-en="Indoor">داخلي</option><option value="outdoor" data-en="Outdoor / terrace">خارجي / تراس</option><option value="view" data-en="Nile / sea view">إطلالة نيل / بحر</option><option value="private" data-en="Private area">مكان هادي / خاص</option></select></label>
+      </div>
+      <label><span data-en="Requests (optional)">طلبات خاصة (اختياري)</span><input name="notes" placeholder="كرسي أطفال، تورتة، ديكور…" data-ph-en="High chair, cake, decoration…"></label>
+      <input name="website" tabindex="-1" autocomplete="off" class="zo-hp" aria-hidden="true">
+      <button class="btn btn-full" type="submit"><span data-en="Confirm booking">تأكيد الحجز</span></button>
       <p class="f-msg" id="fMsg" role="status"></p>
     </form>
   </div>
@@ -264,6 +297,9 @@
     <div class="foot-links">
       <a href="https://www.instagram.com/zazacuisine_/" target="_blank" rel="noopener">Instagram</a>
       <a href="mailto:info@zazacuisine.com">info@zazacuisine.com</a>
+      <a href="tel:01115558268" dir="ltr">0111 555 8268</a>
+      <a href="https://wa.me/201122055111" target="_blank" rel="noopener">WhatsApp</a>
+      <a href="track.php" data-en="Track your order">تابع طلبك</a>
       <a href="#menu" data-en="Menu">المنيو</a>
     </div>
     <p class="foot-c">© <span id="yr"></span> Zaza Cuisine · <span data-en="Website concept by">تصميم وتطوير</span> <a href="https://theplanetco.com" target="_blank" rel="noopener">Planet Creative Marketing</a></p>
@@ -277,7 +313,8 @@
 <script src="assets/js/vendor/gsap.min.js"></script>
 <script src="assets/js/vendor/ScrollTrigger.min.js"></script>
 <script src="assets/js/vendor/lenis.min.js"></script>
-<script src="assets/js/data.js?v=1"></script>
-<script src="assets/js/app.js?v=1"></script>
+<script src="assets/js/data.js?v=2"></script>
+<script src="assets/js/order.js?v=2"></script>
+<script src="assets/js/app.js?v=2"></script>
 </body>
 </html>
