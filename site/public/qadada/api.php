@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 62;
+const DATA_VERSION = 63;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1153,6 +1153,18 @@ function migrate(array &$t): void {
         $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
         $find = function ($p, $n) use (&$M, $nz) { foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) return $x['id']; return null; };
         if (($ga = $find('m14', 'أحمد')) && ($hs = $find($ga, 'حسام')) && !$find($hs, 'محمد')) $add(['id' => 'y62_1', 'parent' => $hs, 'name' => 'محمد']);
+    }
+    if ($v < 63) {
+        // 2026-11-30: يمنى بنت جلال بن تيسير؛ هبة بنت سمير بن مصطفى؛ سالي وسارة بنات محمد بن مصطفى (مصطفى بن غطاس)
+        $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
+        $find = function ($p, $n) use (&$M, $nz) { foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) return $x['id']; return null; };
+        if ($ms = $find('m14', 'مصطفى')) {
+            $k = 0;
+            foreach ([[['تيسير', 'جلال'], ['يمنى']], [['سمير'], ['هبة']], [['محمد'], ['سالي', 'سارة']]] as [$path, $girls]) {
+                $p = $ms; foreach ($path as $n) { $p = $p ? $find($p, $n) : null; }
+                foreach ($girls as $g) { $k++; if ($p && !$find($p, $g)) $add(['id' => 'y63_' . $k, 'parent' => $p, 'name' => $g, 'gender' => 'f']); }
+            }
+        }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
