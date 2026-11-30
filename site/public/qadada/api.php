@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 61;
+const DATA_VERSION = 62;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1147,6 +1147,12 @@ function migrate(array &$t): void {
                 if (!$find($sm, 'عمرو')) $add(['id' => 'y61_3', 'parent' => $sm, 'name' => 'عمرو']);
             }
         }
+    }
+    if ($v < 62) {
+        // 2026-11-30: محمد بن حسام بن أحمد بن غطاس
+        $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
+        $find = function ($p, $n) use (&$M, $nz) { foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) return $x['id']; return null; };
+        if (($ga = $find('m14', 'أحمد')) && ($hs = $find($ga, 'حسام')) && !$find($hs, 'محمد')) $add(['id' => 'y62_1', 'parent' => $hs, 'name' => 'محمد']);
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
