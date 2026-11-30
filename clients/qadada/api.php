@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 54;
+const DATA_VERSION = 55;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1072,6 +1072,17 @@ function migrate(array &$t): void {
         if ($ok && ($i = find_index($M, $p)) >= 0) {
             $M[$i]['photo'] = 'assets/img/abdallah-mohammed-salem.webp'; $M[$i]['featured'] = true;
             $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true;
+        }
+    }
+    if ($v < 55) {
+        // 2026-11-30: بنات نضال بن تيسير بن مصطفى غطاس: تالا، تاليا، تيا
+        $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
+        $nd = null;
+        foreach ($M as $x) if (($x['parent'] ?? '') === 'm33' && $nz($x['name']) === $nz('نضال')) { $nd = $x['id']; break; }
+        if ($nd) foreach (['تالا', 'تاليا', 'تيا'] as $k => $n) {
+            $has = false;
+            foreach ($M as $x) if (($x['parent'] ?? '') === $nd && $nz($x['name']) === $nz($n)) { $has = true; break; }
+            if (!$has) $add(['id' => 'y55_' . ($k + 1), 'parent' => $nd, 'name' => $n, 'gender' => 'f']);
         }
     }
     $t['members'] = $M;
