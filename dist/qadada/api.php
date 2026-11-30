@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 57;
+const DATA_VERSION = 59;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1101,6 +1101,30 @@ function migrate(array &$t): void {
             $has = false;
             foreach ($M as $x) if (($x['parent'] ?? '') === 'm34' && $nz($x['name']) === $nz($n)) { $has = true; break; }
             if (!$has) $add(['id' => 'y57_' . ($k + 1), 'parent' => 'm34', 'name' => $n, 'gender' => 'f']);
+        }
+    }
+    if ($v < 58) {
+        // 2026-11-30: أحمد بن جمال، محمد بن مصطفى، محمد بن حكيم (أبناء أحمد بن غطاس)
+        $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
+        $find = function ($p, $n) use (&$M, $nz) { foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) return $x['id']; return null; };
+        if ($ga = $find('m14', 'أحمد')) {
+            $k = 0;
+            foreach ([['جمال', 'أحمد'], ['مصطفى', 'محمد'], ['حكيم', 'محمد']] as [$f, $n]) {
+                $k++;
+                if (($fid = $find($ga, $f)) && !$find($fid, $n)) $add(['id' => 'y58_' . $k, 'parent' => $fid, 'name' => $n]);
+            }
+        }
+    }
+    if ($v < 59) {
+        // 2026-11-30: صورة المرحوم ياسين بن عبدالله بن سالم
+        $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
+        $p = 'm1'; $ok = true;
+        foreach (['سالم', 'عبدالله', 'ياسين'] as $n) { $f = null;
+            foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) { $f = $x['id']; break; }
+            if (!$f) { $ok = false; break; } $p = $f; }
+        if ($ok && ($i = find_index($M, $p)) >= 0) {
+            $M[$i]['photo'] = 'assets/img/yassin-abdallah-salem.webp'; $M[$i]['featured'] = true;
+            $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true;
         }
     }
     $t['members'] = $M;

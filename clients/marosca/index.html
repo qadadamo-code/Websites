@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Marosca | ماروسكا للأثاث والإضاءة · الغردقة</title>
+<meta name="description" content="ماروسكا: معرض أثاث وإضاءة في الغردقة، شارع النصر جنب بي تك. ريسبشن، سفرة، نوم، مطابخ، وحدات تلفزيون ونجف.">
+<meta name="theme-color" content="#2E3192">
+<meta property="og:title" content="Marosca · Furniture & Lighting, Hurghada">
+<meta property="og:image" content="assets/img/hero-night-sm.webp">
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter+Tight:wght@300;400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css?v=1">
+<link rel="preload" as="image" href="assets/img/hero-day.webp">
+</head>
+<body>
+<div class="loader" id="loader"><img src="assets/img/logo.webp" alt="Marosca"><span class="loader__bar"><i></i></span></div>
+
+<header class="hdr" id="hdr">
+  <a href="#top" class="hdr__logo" aria-label="Marosca"><img class="lg-l" src="assets/img/logo.webp" alt="Marosca"><img class="lg-d" src="assets/img/logo-dark.webp" alt=""></a>
+  <nav class="hdr__nav" id="nav">
+    <a href="#rooms" data-i="nav_rooms">الأقسام</a>
+    <a href="#lab" data-i="nav_lab">جرّب الإضاءة</a>
+    <a href="#shop" data-i="nav_shop">المنتجات</a>
+    <a href="#visit" data-i="nav_visit">زورنا</a>
+  </nav>
+  <div class="hdr__tools">
+    <button class="tool" id="langBtn" aria-label="Language"><span data-i="lang">EN</span></button>
+    <button class="tool switch" id="themeBtn" aria-label="Day / Night"><span class="switch__knob"></span></button>
+    <button class="tool cartbtn" id="cartBtn" aria-label="List"><svg viewBox="0 0 24 24"><path d="M4 6h16l-1.5 9.5a2 2 0 0 1-2 1.5H7.5a2 2 0 0 1-2-1.5L4 6Zm4 0V5a4 4 0 0 1 8 0v1"/></svg><b id="cartCount">0</b></button>
+    <button class="tool burger" id="burger" aria-label="Menu"><i></i><i></i></button>
+  </div>
+</header>
+
+<main id="top">
+  <!-- HERO: scroll = switch the lights on -->
+  <section class="hero" id="hero">
+    <div class="hero__stick">
+      <div class="hero__media">
+        <img class="hero__img day" src="assets/img/hero-day.webp" srcset="assets/img/hero-day-sm.webp 1000w, assets/img/hero-day.webp 1344w" sizes="100vw" alt="">
+        <img class="hero__img night" src="assets/img/hero-night.webp" srcset="assets/img/hero-night-sm.webp 1000w, assets/img/hero-night.webp 1344w" sizes="100vw" alt="">
+        <span class="glow g1"></span><span class="glow g2"></span><span class="glow g3"></span>
+        <div class="hero__shade"></div>
+      </div>
+      <div class="hero__copy">
+        <p class="eyebrow"><span class="dot"></span><span data-i="hero_eye">الغردقة · شارع النصر</span></p>
+        <h1 class="hero__title"><span data-i="hero_t1">أثاث يحلّي بيتك</span><br><em data-i="hero_t2">وإضاءة تكمّل الحكاية</em></h1>
+        <p class="hero__sub" data-i="hero_sub">ريسبشن، سفرة، نوم، مطابخ ووحدات تلفزيون، ومعاها كل النجف والأباجورات اللي تخلّي القعدة أدفى.</p>
+        <div class="hero__cta">
+          <a href="#shop" class="btn btn--pri" data-i="hero_btn1">شوف المنتجات</a>
+          <a href="#" class="btn btn--ghost js-wa" data-msg="hello" data-i="hero_btn2">كلّمنا واتساب</a>
+        </div>
+      </div>
+      <div class="pull" id="pull" role="button" tabindex="0" aria-label="Lights">
+        <span class="pull__cord"></span><span class="pull__knob"></span>
+        <span class="pull__lbl" data-i="pull">اسحب ونوّر</span>
+      </div>
+      <div class="hero__state"><span data-i="st_day">نهار</span><i class="hero__bar"><b id="heroBar"></b></i><span data-i="st_night">ليل</span></div>
+    </div>
+  </section>
+
+  <div class="marq" aria-hidden="true"><div class="marq__in" id="marq"></div></div>
+
+  <!-- intro statement -->
+  <section class="intro wrap">
+    <img class="intro__mark lg-l" src="assets/img/mark.webp" alt=""><img class="intro__mark lg-d" src="assets/img/mark-gold.webp" alt="">
+    <p class="intro__txt" id="introTxt" data-i="intro">في ماروسكا بنختار كل قطعة على أساس إنها تعيش معاك سنين: خامة كويسة، شغل نضيف، وتصميم يناسب بيوت الغردقة اللي بتحب النور والبحر.</p>
+    <div class="stats">
+      <div><b data-count="6">0</b><span data-i="s1">أقسام في معرض واحد</span></div>
+      <div><b data-count="9500" data-plus>0</b><span data-i="s2">متابع على فيسبوك</span></div>
+      <div><b data-count="100" data-pct>0</b><span data-i="s3">معاينة وتوصيل في الغردقة</span></div>
+    </div>
+  </section>
+
+  <!-- rooms -->
+  <section class="rooms" id="rooms">
+    <div class="wrap sec-head">
+      <p class="kicker" data-i="rooms_k">الأقسام</p>
+      <h2 data-i="rooms_t">كل أوضة في بيتك ليها ركن عندنا</h2>
+    </div>
+    <div class="rooms__track" id="roomsTrack"></div>
+  </section>
+
+  <!-- light lab -->
+  <section class="lab" id="lab">
+    <div class="wrap lab__grid">
+      <div class="lab__copy">
+        <p class="kicker" data-i="lab_k">جرّب الإضاءة</p>
+        <h2 data-i="lab_t">نفس الأوضة… بإحساس مختلف</h2>
+        <p data-i="lab_p">اختار لون الإضاءة وحرّك الديمر، وشوف إزاي اللمبة الصح بتغيّر شكل الأوضة كلها. فريقنا يساعدك تختار النجف والأباجورات المناسبة لكل مساحة.</p>
+        <div class="lab__modes" id="labModes"></div>
+        <label class="lab__dim"><span data-i="lab_dim">الديمر</span><input type="range" id="dim" min="0" max="100" value="70"><output id="dimOut">70%</output></label>
+        <a href="#" class="btn btn--pri js-wa" data-msg="lighting" data-i="lab_btn">استشارة إضاءة مجانية</a>
+      </div>
+      <div class="lab__stage" id="labStage">
+        <img src="assets/img/bedroom.webp" alt="">
+        <span class="lab__tint" id="labTint"></span>
+        <span class="lab__dark" id="labDark"></span>
+        <span class="lab__k" id="labK">2700K</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- shop -->
+  <section class="shop" id="shop">
+    <div class="wrap">
+      <div class="sec-head row">
+        <div><p class="kicker" data-i="shop_k">مختارات المعرض</p><h2 data-i="shop_t">قطع بنحبها</h2></div>
+        <div class="filters" id="filters"></div>
+      </div>
+      <div class="grid" id="grid"></div>
+      <p class="note" data-i="shop_note">* الأسعار والصور للعرض فقط. القائمة الكاملة والأسعار المحدثة في المعرض أو على الواتساب.</p>
+    </div>
+  </section>
+
+  <!-- offer -->
+  <section class="offer">
+    <div class="wrap offer__in">
+      <div class="offer__tag"><b>30%</b><span>+10%</span></div>
+      <div class="offer__txt">
+        <p class="kicker" data-i="off_k">عروض الجمعة</p>
+        <h2 data-i="off_t">خصم لحد ٣٠٪ وفوقهم ١٠٪ على الكاش</h2>
+        <p data-i="off_p">على قطع مختارة من الريسبشن والإضاءة، والعرض لفترة محدودة.</p>
+      </div>
+      <div class="cd" id="cd"><div><b>0</b><span data-i="d">يوم</span></div><div><b>0</b><span data-i="h">ساعة</span></div><div><b>0</b><span data-i="m">دقيقة</span></div></div>
+      <a href="#" class="btn btn--light js-wa" data-msg="offer" data-i="off_btn">احجز العرض</a>
+    </div>
+  </section>
+
+  <!-- visit booking -->
+  <section class="book wrap" id="book">
+    <div class="book__copy">
+      <p class="kicker" data-i="book_k">معاينة في بيتك</p>
+      <h2 data-i="book_t">ابعتلنا المقاسات… وإحنا نقترح عليك</h2>
+      <p data-i="book_p">قولنا الأوضة والمساحة والستايل اللي بتحبه، ونبعتلك اقتراحات وأسعار على الواتساب، أو نحدد معاد معاينة في الغردقة.</p>
+      <ol class="steps"><li data-i="st1">اختار الأوضة والستايل</li><li data-i="st2">نبعتلك اقتراحات وأسعار</li><li data-i="st3">توصيل وتركيب لحد البيت</li></ol>
+    </div>
+    <form class="form" id="bookForm">
+      <label><span data-i="f_room">الأوضة</span><select id="fRoom"></select></label>
+      <label><span data-i="f_style">الستايل</span>
+        <div class="chips" id="fStyle"><button type="button" class="on" data-v="modern" data-i="sty1">مودرن</button><button type="button" data-v="classic" data-i="sty2">نيو كلاسيك</button><button type="button" data-v="coastal" data-i="sty3">كوستال</button></div></label>
+      <label><span data-i="f_size">المساحة التقريبية (م²)</span><input type="number" id="fSize" min="5" max="300" value="25"></label>
+      <label><span data-i="f_name">الاسم</span><input type="text" id="fName" required></label>
+      <label><span data-i="f_area">المنطقة في الغردقة</span><input type="text" id="fArea" placeholder="الدهار، السقالة، الكوثر…"></label>
+      <button class="btn btn--pri btn--full" type="submit" data-i="f_send">ابعت على الواتساب</button>
+    </form>
+  </section>
+
+  <!-- visit -->
+  <section class="visit" id="visit">
+    <div class="wrap visit__grid">
+      <div class="visit__copy">
+        <p class="kicker" data-i="v_k">زورنا</p>
+        <h2 data-i="v_t">المعرض مستنيك</h2>
+        <ul class="vlist">
+          <li><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg><span data-i="v_addr">شارع النصر، جنب بي تك، الغردقة</span></li>
+          <li><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span data-i="v_hours">يوميًا من 11 الصبح لـ 11 بالليل</span></li>
+          <li><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><a href="#" class="js-wa" data-msg="hello" dir="ltr">+20 120 310 1104</a></li>
+        </ul>
+        <div class="visit__btns"><a class="btn btn--pri js-wa" href="#" data-msg="visit" data-i="v_btn">احجز زيارة</a><a class="btn btn--ghost" id="mapBtn" target="_blank" rel="noopener" data-i="v_map">افتح الخريطة</a></div>
+      </div>
+      <div class="visit__map"><iframe id="mapFrame" title="map" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+    </div>
+  </section>
+</main>
+
+<footer class="ftr">
+  <div class="wrap ftr__in">
+    <img class="lg-l" src="assets/img/logo.webp" alt="Marosca"><img class="lg-d" src="assets/img/logo-dark.webp" alt="">
+    <p data-i="f_tag">أثاث وإضاءة · الغردقة</p>
+    <p class="ftr__by"><span data-i="made">تصميم وتطوير</span> <a href="https://theplanetco.com" target="_blank" rel="noopener">Planet Creative Marketing</a></p>
+  </div>
+</footer>
+
+<!-- inquiry drawer -->
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer__hd"><h3 data-i="cart_t">قائمة الاستفسار</h3><button class="x" id="drawerX" aria-label="close">×</button></div>
+  <div class="drawer__list" id="cartList"></div>
+  <div class="drawer__ft"><div class="drawer__sum"><span data-i="cart_sum">الإجمالي التقريبي</span><b id="cartSum">0</b></div>
+  <button class="btn btn--pri btn--full" id="cartSend" data-i="cart_send">ابعت القائمة على الواتساب</button></div>
+</aside>
+<div class="veil" id="veil"></div>
+
+<nav class="mbar"><a href="#" class="js-wa" data-msg="hello"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.8 7L4 20l1.1-4A8 8 0 1 1 20 12Z"/></svg><span data-i="mb_wa">واتساب</span></a><a href="#shop"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span data-i="mb_shop">المنتجات</span></a><a href="#visit"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg><span data-i="mb_map">الموقع</span></a></nav>
+<div class="toast" id="toast"></div>
+
+<script src="assets/js/data.js?v=1"></script>
+<script src="assets/js/app.js?v=1"></script>
+</body>
+</html>
