@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 55;
+const DATA_VERSION = 56;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1083,6 +1083,15 @@ function migrate(array &$t): void {
             $has = false;
             foreach ($M as $x) if (($x['parent'] ?? '') === $nd && $nz($x['name']) === $nz($n)) { $has = true; break; }
             if (!$has) $add(['id' => 'y55_' . ($k + 1), 'parent' => $nd, 'name' => $n, 'gender' => 'f']);
+        }
+    }
+    if ($v < 56) {
+        // 2026-11-30: بنات تحسين بن مصطفى غطاس: صابرين، مريم، ياسمين
+        $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
+        foreach (['صابرين', 'مريم', 'ياسمين'] as $k => $n) {
+            $has = false;
+            foreach ($M as $x) if (($x['parent'] ?? '') === 'm35' && $nz($x['name']) === $nz($n)) { $has = true; break; }
+            if (!$has) $add(['id' => 'y56_' . ($k + 1), 'parent' => 'm35', 'name' => $n, 'gender' => 'f']);
         }
     }
     $t['members'] = $M;
