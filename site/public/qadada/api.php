@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 67;
+const DATA_VERSION = 68;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1213,6 +1213,10 @@ function migrate(array &$t): void {
     if ($v < 67) {
         // 2026-12-01: تصحيح: إسحق بن محمد قاسم (مش أسعد)، وابن بهاء إسحق (مش أسعد)
         foreach (['y66_16', 'y66_18'] as $id) if (($i = find_index($M, $id)) >= 0 && $M[$i]['name'] === 'أسعد') $M[$i]['name'] = 'إسحق';
+    }
+    if ($v < 68) {
+        // 2026-12-01: تصحيح: عبدالله بن يعقوب (مش عبد ربه)
+        if (($i = find_index($M, 'y66_25')) >= 0 && $M[$i]['name'] === 'عبد ربه') $M[$i]['name'] = 'عبدالله';
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
