@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 66;
+const DATA_VERSION = 67;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1209,6 +1209,10 @@ function migrate(array &$t): void {
             }
         };
         if ($hs) $walk($hs, $tree);
+    }
+    if ($v < 67) {
+        // 2026-12-01: تصحيح: إسحق بن محمد قاسم (مش أسعد)، وابن بهاء إسحق (مش أسعد)
+        foreach (['y66_16', 'y66_18'] as $id) if (($i = find_index($M, $id)) >= 0 && $M[$i]['name'] === 'أسعد') $M[$i]['name'] = 'إسحق';
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
