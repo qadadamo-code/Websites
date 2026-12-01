@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 64;
+const DATA_VERSION = 65;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1172,6 +1172,17 @@ function migrate(array &$t): void {
         $find = function ($p, $n) use (&$M, $nz) { foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) return $x['id']; return null; };
         if (($ms = $find('m14', 'مصطفى')) && ($nb = $find($ms, 'نبيل'))) {
             foreach (['أسماء', 'نور', 'فرح'] as $k => $g) if (!$find($nb, $g)) $add(['id' => 'y64_' . ($k + 1), 'parent' => $nb, 'name' => $g, 'gender' => 'f']);
+        }
+    }
+    if ($v < 65) {
+        // 2026-12-01: صورة المرحوم مصطفى بن علي بن محمد بن علي
+        $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
+        $find = function ($p, $n) use (&$M, $nz) { foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) return $x['id']; return null; };
+        $i = find_index($M, 'y38_17');
+        if ($i < 0) { $p = 'm1'; foreach (['علي', 'محمد', 'علي', 'مصطفى'] as $n) { $p = $p ? $find($p, $n) : null; } if ($p) $i = find_index($M, $p); }
+        if ($i >= 0 && $nz($M[$i]['name']) === $nz('مصطفى')) {
+            $M[$i]['photo'] = 'assets/img/mustafa-ali-mohammed.webp'; $M[$i]['featured'] = true;
+            $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true;
         }
     }
     $t['members'] = $M;
