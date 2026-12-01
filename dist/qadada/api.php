@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 63;
+const DATA_VERSION = 64;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1164,6 +1164,14 @@ function migrate(array &$t): void {
                 $p = $ms; foreach ($path as $n) { $p = $p ? $find($p, $n) : null; }
                 foreach ($girls as $g) { $k++; if ($p && !$find($p, $g)) $add(['id' => 'y63_' . $k, 'parent' => $p, 'name' => $g, 'gender' => 'f']); }
             }
+        }
+    }
+    if ($v < 64) {
+        // 2026-12-01: أسماء ونور وفرح بنات نبيل بن مصطفى بن غطاس
+        $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
+        $find = function ($p, $n) use (&$M, $nz) { foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) return $x['id']; return null; };
+        if (($ms = $find('m14', 'مصطفى')) && ($nb = $find($ms, 'نبيل'))) {
+            foreach (['أسماء', 'نور', 'فرح'] as $k => $g) if (!$find($nb, $g)) $add(['id' => 'y64_' . ($k + 1), 'parent' => $nb, 'name' => $g, 'gender' => 'f']);
         }
     }
     $t['members'] = $M;
