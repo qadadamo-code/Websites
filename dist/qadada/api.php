@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 65;
+const DATA_VERSION = 66;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1184,6 +1184,31 @@ function migrate(array &$t): void {
             $M[$i]['photo'] = 'assets/img/mustafa-ali-mohammed.webp'; $M[$i]['featured'] = true;
             $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true;
         }
+    }
+    if ($v < 66) {
+        // 2026-12-01: نسل حسين بن محمد بن علي (فرع يافا) من ورقة الحاج تيسير
+        $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
+        $find = function ($p, $n) use (&$M, $nz) { foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) return $x['id']; return null; };
+        $hs = find_index($M, 'y38_14') >= 0 ? 'y38_14' : null;
+        if (!$hs && ($a = $find('m1', 'علي')) && ($b = $find($a, 'محمد'))) $hs = $find($b, 'حسين');
+        $tree = ['عيد' => [], 'محمود' => [], 'محمد قاسم' => [
+            'إبراهيم' => ['محمد' => ['إبراهيم' => [], 'يوسف' => [], 'جواد' => []], 'خالد' => []],
+            'إسماعيل' => ['أحمد' => ['إسماعيل' => [], 'محمد' => []], 'محمود' => [], 'نبيل' => []],
+            'أسعد' => ['بهاء' => ['أسعد' => [], 'ياسين' => []], 'علاء الدين' => [], 'عبد الرحمن' => [], 'باسل' => []],
+            'يعقوب' => ['يوسف' => [], 'عبد ربه' => []],
+            'زياد' => ['محمد' => [], 'قيس' => [], 'أمين' => [], 'سيف' => []],
+            'زكريا' => ['يحيى' => []],
+        ]];
+        $k = 0;
+        $walk = function ($p, $kids) use (&$walk, &$k, $find, $add) {
+            foreach ($kids as $n => $sub) {
+                $k++;
+                $id = $find($p, $n);
+                if (!$id) { $id = 'y66_' . $k; $add(['id' => $id, 'parent' => $p, 'name' => $n, 'branch' => 'يافا']); }
+                $walk($id, $sub);
+            }
+        };
+        if ($hs) $walk($hs, $tree);
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
