@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 68;
+const DATA_VERSION = 69;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1217,6 +1217,37 @@ function migrate(array &$t): void {
     if ($v < 68) {
         // 2026-12-01: تصحيح: عبدالله بن يعقوب (مش عبد ربه)
         if (($i = find_index($M, 'y66_25')) >= 0 && $M[$i]['name'] === 'عبد ربه') $M[$i]['name'] = 'عبدالله';
+    }
+    if ($v < 69) {
+        // 2026-12-02: نسل عبد الرحمن بن حسين (فرع يافا) من ورقة الحاج تيسير + صورتا المرحومين محمود وعبد الرحمن ابني حسين
+        $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
+        $find = function ($p, $n) use (&$M, $nz) { foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) return $x['id']; return null; };
+        $hs = find_index($M, 'y38_14') >= 0 ? 'y38_14' : null;
+        if ($hs) {
+            if (($i = find_index($M, 'y66_2')) >= 0) { $M[$i]['photo'] = 'assets/img/mahmoud-hussein.webp'; $M[$i]['featured'] = true; $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true; }
+            $tree = ['عبد الرحمن' => [
+                'حسين' => [],
+                'حسين ' => ['عبد الكريم' => ['أنريكي' => []], 'نادر' => []],
+                'محمد' => ['علي' => ['محمد' => []], 'عثمان' => ['يحيى' => [], 'محمود' => [], 'يوسف' => []], 'مروان' => ['إدريس' => []], 'جعفر' => ['عبد المجيد' => []], 'قيس' => []],
+                'عثمان' => [],
+                'يحيى' => ['وائل' => ['أوس' => [], 'آدم' => [], 'عمر' => [], 'ورد' => []], 'لؤي' => ['بلال' => [], 'سعد' => [], 'حسين' => []], 'أحمد' => [], 'مؤيد' => ['يحيى' => [], 'تيسير' => []], 'صخر' => [], 'عبد الرحمن' => []],
+                'مروان' => [],
+                'أنور' => ['فؤاد' => ['جواد' => [], 'محمد' => []], 'محمد' => [], 'عبد الرحمن' => []],
+                'عزان' => ['حمزة' => [], 'يوسف' => [], 'زيد' => []],
+            ]];
+            $k = 0;
+            $walk = function ($p, $kids) use (&$walk, &$k, $find, $add) {
+                foreach ($kids as $n => $sub) {
+                    $k++; $n = trim($n);
+                    $id = 'y69_' . $k;
+                    $ex = ($n === 'حسين' && $k === 3) ? null : $find($p, $n);
+                    if (!$ex) { $ex = $id; $add(['id' => $id, 'parent' => $p, 'name' => $n, 'branch' => 'يافا']); }
+                    $walk($ex, $sub);
+                }
+            };
+            $walk($hs, $tree);
+            if (($i = find_index($M, 'y69_1')) >= 0) { $M[$i]['photo'] = 'assets/img/abdelrahman-hussein.webp'; $M[$i]['featured'] = true; $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true; }
+        }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
