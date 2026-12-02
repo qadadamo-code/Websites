@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 70;
+const DATA_VERSION = 71;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1254,6 +1254,33 @@ function migrate(array &$t): void {
         $hasKids = false; foreach ($M as $x) if (($x['parent'] ?? '') === 'y66_1') $hasKids = true;
         if (!$hasKids && ($i = find_index($M, 'y66_1')) >= 0) array_splice($M, $i, 1);
         if (($i = find_index($M, 'y69_1')) >= 0 && ($j = find_index($M, 'y66_2')) >= 0 && $i > $j) { $ar = $M[$i]; array_splice($M, $i, 1); array_splice($M, find_index($M, 'y66_2'), 0, [$ar]); }
+    }
+    if ($v < 71) {
+        // 2026-12-02: نسل محمود بن حسين (فرع يافا) من ورقة الحاج تيسير
+        $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
+        $find = function ($p, $n) use (&$M, $nz) { foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) return $x['id']; return null; };
+        if (find_index($M, 'y66_2') >= 0) {
+            $tree = [
+                'أحمد' => ['محمد' => ['هاشم' => [], 'يوسف' => []], 'عبد ربه' => [], 'زيد' => ['إبراهيم' => []]],
+                'عبد اللطيف' => ['سلطان' => [], 'غسان' => ['محمد' => []], 'حسان' => []],
+                'محمد' => ['حسن' => ['محمد' => [], 'أحمد' => []], 'محمود' => ['كريم' => [], 'هاشم' => []], 'طارق' => ['تميم' => []], 'حمزة' => ['محمد' => []]],
+                'صالح' => ['فراس' => ['صالح' => [], 'فارس' => []], 'محمد' => ['فهد' => [], 'عمار' => [], 'شهم' => []], 'أحمد' => ['سند' => [], 'هاشم' => [], 'راشد' => []]],
+                'وليد' => ['بشار' => [], 'أحمد' => [], 'محمد' => []],
+                'توفيق' => ['محمد' => [], 'معاوية' => [], 'عبد العزيز' => [], 'بلال' => []],
+                'عمر' => ['أوس' => [], 'مصعب' => ['ماجد' => [], 'آدم' => []], 'عبد الرحمن' => ['أحمد' => [], 'عمر' => []], 'عبادة' => ['كريم' => [], 'كنان' => []]],
+                'فضل' => ['أسامة' => []],
+            ];
+            $k = 0;
+            $walk = function ($p, $kids) use (&$walk, &$k, $find, $add) {
+                foreach ($kids as $n => $sub) {
+                    $k++;
+                    $id = $find($p, $n);
+                    if (!$id) { $id = 'y71_' . $k; $add(['id' => $id, 'parent' => $p, 'name' => $n, 'branch' => 'يافا']); }
+                    $walk($id, $sub);
+                }
+            };
+            $walk('y66_2', $tree);
+        }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
