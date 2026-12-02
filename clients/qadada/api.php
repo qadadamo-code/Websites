@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 71;
+const DATA_VERSION = 72;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1281,6 +1281,11 @@ function migrate(array &$t): void {
             };
             $walk('y66_2', $tree);
         }
+    }
+    if ($v < 72) {
+        // 2026-12-02: تصحيحات أولاد عبد الرحمن (أبو حسين): صبحي بن عثمان (مش يحيى)، أيسر بن مؤيد (مش تيسير)، عزات (مش عزان) وابنه عبد الرحمن (مش حمزة)
+        foreach (['y69_11' => ['يحيى', 'صبحي'], 'y69_33' => ['تيسير', 'أيسر'], 'y69_43' => ['عزان', 'عزات'], 'y69_44' => ['حمزة', 'عبد الرحمن']] as $id => [$old, $new])
+            if (($i = find_index($M, $id)) >= 0 && $M[$i]['name'] === $old) $M[$i]['name'] = $new;
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
