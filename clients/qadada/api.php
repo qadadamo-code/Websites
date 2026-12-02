@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 69;
+const DATA_VERSION = 70;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1248,6 +1248,12 @@ function migrate(array &$t): void {
             $walk($hs, $tree);
             if (($i = find_index($M, 'y69_1')) >= 0) { $M[$i]['photo'] = 'assets/img/abdelrahman-hussein.webp'; $M[$i]['featured'] = true; $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true; }
         }
+    }
+    if ($v < 70) {
+        // 2026-12-02: عيد بن حسين هو نفسه عبد الرحمن بن حسين: حذف عيد، ونقل عبد الرحمن مكانه (الابن الأول)
+        $hasKids = false; foreach ($M as $x) if (($x['parent'] ?? '') === 'y66_1') $hasKids = true;
+        if (!$hasKids && ($i = find_index($M, 'y66_1')) >= 0) array_splice($M, $i, 1);
+        if (($i = find_index($M, 'y69_1')) >= 0 && ($j = find_index($M, 'y66_2')) >= 0 && $i > $j) { $ar = $M[$i]; array_splice($M, $i, 1); array_splice($M, find_index($M, 'y66_2'), 0, [$ar]); }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
