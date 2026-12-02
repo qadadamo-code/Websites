@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 72;
+const DATA_VERSION = 73;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1285,6 +1285,11 @@ function migrate(array &$t): void {
     if ($v < 72) {
         // 2026-12-02: تصحيحات أولاد عبد الرحمن (أبو حسين): صبحي بن عثمان (مش يحيى)، أيسر بن مؤيد (مش تيسير)، عزات (مش عزان) وابنه عبد الرحمن (مش حمزة)
         foreach (['y69_11' => ['يحيى', 'صبحي'], 'y69_33' => ['تيسير', 'أيسر'], 'y69_43' => ['عزان', 'عزات'], 'y69_44' => ['حمزة', 'عبد الرحمن']] as $id => [$old, $new])
+            if (($i = find_index($M, $id)) >= 0 && $M[$i]['name'] === $old) $M[$i]['name'] = $new;
+    }
+    if ($v < 73) {
+        // 2026-12-02: تصحيحات نسل محمود (أبو أحمد): عبدالله بن أحمد (مش عبد ربه)، إبراهيم الأب وزيد ابنه، تيم بن طارق (مش تميم)، غمار بن محمد بن صالح (مش عمار)، أمير بن عبد الرحمن بن عمر (مش أحمد)
+        foreach (['y71_5' => ['عبد ربه', 'عبدالله'], 'y71_6' => ['زيد', 'إبراهيم'], 'y71_7' => ['إبراهيم', 'زيد'], 'y71_21' => ['تميم', 'تيم'], 'y71_30' => ['عمار', 'غمار'], 'y71_51' => ['أحمد', 'أمير']] as $id => [$old, $new])
             if (($i = find_index($M, $id)) >= 0 && $M[$i]['name'] === $old) $M[$i]['name'] = $new;
     }
     $t['members'] = $M;
