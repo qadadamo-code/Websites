@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 73;
+const DATA_VERSION = 74;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1291,6 +1291,10 @@ function migrate(array &$t): void {
         // 2026-12-02: تصحيحات نسل محمود (أبو أحمد): عبدالله بن أحمد (مش عبد ربه)، إبراهيم الأب وزيد ابنه، تيم بن طارق (مش تميم)، غمار بن محمد بن صالح (مش عمار)، أمير بن عبد الرحمن بن عمر (مش أحمد)
         foreach (['y71_5' => ['عبد ربه', 'عبدالله'], 'y71_6' => ['زيد', 'إبراهيم'], 'y71_7' => ['إبراهيم', 'زيد'], 'y71_21' => ['تميم', 'تيم'], 'y71_30' => ['عمار', 'غمار'], 'y71_51' => ['أحمد', 'أمير']] as $id => [$old, $new])
             if (($i = find_index($M, $id)) >= 0 && $M[$i]['name'] === $old) $M[$i]['name'] = $new;
+    }
+    if ($v < 74) {
+        // 2026-12-03: صورة المرحوم يوسف سعيد أحمد قدادة (أرسلها الوالد)
+        if (($i = find_index($M, 'y34_13')) >= 0) { $M[$i]['photo'] = 'assets/img/yousef-saeed.webp'; $M[$i]['featured'] = true; $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true; }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
