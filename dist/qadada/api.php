@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 75;
+const DATA_VERSION = 76;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1299,6 +1299,16 @@ function migrate(array &$t): void {
     if ($v < 75) {
         // 2026-12-03: ماجدة بنت الحاج مصطفى غطاس، بعد محمد (طلب الوالد)
         if (($i = find_index($M, 'm36')) >= 0) $add(['id' => 'y75_1', 'parent' => 'm30', 'name' => 'ماجدة', 'gender' => 'f', 'branch' => $M[$i]['branch'] ?? 'غزة'], 'm36');
+    }
+    if ($v < 76) {
+        // 2026-12-03 (طلب الوالد): المرحوم حسين بن محمد بن علي له ولدان توفاهما الله صغارًا: عوض وطه؛ وحمزة بن لؤي بن يحيى بن عبد الرحمن
+        if (($i = find_index($M, 'y38_14')) >= 0) {
+            $br = $M[$i]['branch'] ?? 'يافا';
+            $M[$i]['deceased'] = true; if (empty($M[$i]['title'])) $M[$i]['title'] = 'المرحوم';
+            $add(['id' => 'y76_1', 'parent' => 'y38_14', 'name' => 'عوض', 'branch' => $br, 'deceased' => true, 'title' => 'المرحوم'], 'y71_57');
+            $add(['id' => 'y76_2', 'parent' => 'y38_14', 'name' => 'طه', 'branch' => $br, 'deceased' => true, 'title' => 'المرحوم'], 'y76_1');
+        }
+        if (($i = find_index($M, 'y69_26')) >= 0) $add(['id' => 'y76_3', 'parent' => 'y69_26', 'name' => 'حمزة', 'branch' => $M[$i]['branch'] ?? 'يافا'], 'y69_29');
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
