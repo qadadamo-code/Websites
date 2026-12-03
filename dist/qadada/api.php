@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 74;
+const DATA_VERSION = 75;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1295,6 +1295,10 @@ function migrate(array &$t): void {
     if ($v < 74) {
         // 2026-12-03: صورة المرحوم يوسف سعيد أحمد قدادة (أرسلها الوالد)
         if (($i = find_index($M, 'y34_13')) >= 0) { $M[$i]['photo'] = 'assets/img/yousef-saeed.webp'; $M[$i]['featured'] = true; $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true; }
+    }
+    if ($v < 75) {
+        // 2026-12-03: ماجدة بنت الحاج مصطفى غطاس، بعد محمد (طلب الوالد)
+        if (($i = find_index($M, 'm36')) >= 0) $add(['id' => 'y75_1', 'parent' => 'm30', 'name' => 'ماجدة', 'gender' => 'f', 'branch' => $M[$i]['branch'] ?? 'غزة'], 'm36');
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
