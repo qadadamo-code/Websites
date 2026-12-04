@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 76;
+const DATA_VERSION = 77;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1309,6 +1309,18 @@ function migrate(array &$t): void {
             $add(['id' => 'y76_2', 'parent' => 'y38_14', 'name' => 'طه', 'branch' => $br, 'deceased' => true, 'title' => 'المرحوم'], 'y76_1');
         }
         if (($i = find_index($M, 'y69_26')) >= 0) $add(['id' => 'y76_3', 'parent' => 'y69_26', 'name' => 'حمزة', 'branch' => $M[$i]['branch'] ?? 'يافا'], 'y69_29');
+    }
+    if ($v < 77) {
+        // 2026-12-04 (طلب الوالد): ترتيب الأبناء كان معكوسًا. أبناء رجب بن نايف: نايف، رضوان، محمد، عمرو؛ وأبناء نايف بن رجب: رجب ثم آدم
+        $reorder = function (array $ids) use (&$M) {
+            $pos = [];
+            foreach ($ids as $id) { $i = find_index($M, $id); if ($i < 0) return; $pos[] = $i; }
+            $rows = array_map(fn($i) => $M[$i], array_map(fn($id) => find_index($M, $id), $ids));
+            sort($pos);
+            foreach ($pos as $k => $p) $M[$p] = $rows[$k];
+        };
+        $reorder(['y28_40', 'y28_39', 'y28_38', 'y28_37']);
+        $reorder(['y28_42', 'y28_41']);
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
