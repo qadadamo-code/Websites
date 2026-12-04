@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 78;
+const DATA_VERSION = 79;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1325,6 +1325,10 @@ function migrate(array &$t): void {
     if ($v < 78) {
         // 2026-12-04: صورة المرحوم محمد قاسم حسين قدادة (أرسلها الوالد)
         if (($i = find_index($M, 'y66_3')) >= 0) { $M[$i]['photo'] = 'assets/img/mohammed-qasem-hussein.webp'; $M[$i]['featured'] = true; $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true; }
+    }
+    if ($v < 79) {
+        // 2026-12-04 (طلب الوالد): حذف ملاحظة عمران (الشهادة وحي العجمي) كلها
+        if (($i = find_index($M, 'm7')) >= 0) unset($M[$i]['note']);
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
