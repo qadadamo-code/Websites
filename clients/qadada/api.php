@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 77;
+const DATA_VERSION = 78;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1321,6 +1321,10 @@ function migrate(array &$t): void {
         };
         $reorder(['y28_40', 'y28_39', 'y28_38', 'y28_37']);
         $reorder(['y28_42', 'y28_41']);
+    }
+    if ($v < 78) {
+        // 2026-12-04: صورة المرحوم محمد قاسم حسين قدادة (أرسلها الوالد)
+        if (($i = find_index($M, 'y66_3')) >= 0) { $M[$i]['photo'] = 'assets/img/mohammed-qasem-hussein.webp'; $M[$i]['featured'] = true; $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true; }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
