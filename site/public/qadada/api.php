@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 82;
+const DATA_VERSION = 83;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1343,6 +1343,13 @@ function migrate(array &$t): void {
         // 2026-12-04 (طلب الوالد): حذف أسماء البنات من الموقع (الشجرة للذكور فقط)
         $hasKid = []; foreach ($M as $x) if (!empty($x['parent'])) $hasKid[$x['parent']] = true;
         $M = array_values(array_filter($M, fn($x) => !((($x['gender'] ?? 'm') === 'f') && empty($hasKid[$x['id']]))));
+    }
+    if ($v < 83) {
+        // 2026-12-04 (طلب الوالد): كل صاحب صورة ما فيه كلمة المرحوم يصير «الحاج المرحوم»
+        foreach ($M as &$x) {
+            if (!empty($x['photo']) && strpos((string)($x['title'] ?? ''), 'المرحوم') === false) { $x['title'] = 'الحاج المرحوم'; $x['deceased'] = true; }
+        }
+        unset($x);
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
