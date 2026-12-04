@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 79;
+const DATA_VERSION = 80;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1329,6 +1329,11 @@ function migrate(array &$t): void {
     if ($v < 79) {
         // 2026-12-04 (طلب الوالد): حذف ملاحظة عمران (الشهادة وحي العجمي) كلها
         if (($i = find_index($M, 'm7')) >= 0) unset($M[$i]['note']);
+    }
+    if ($v < 80) {
+        // 2026-12-04 (طلب الوالد): أبناء موسى بن علي: معاذ الأخ الأكبر ثم طارق
+        $a = find_index($M, 'm6'); $b = find_index($M, 'y28_31');
+        if ($a >= 0 && $b >= 0 && $a > $b) { $tmp = $M[$a]; $M[$a] = $M[$b]; $M[$b] = $tmp; }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
