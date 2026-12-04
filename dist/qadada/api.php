@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 81;
+const DATA_VERSION = 82;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1338,6 +1338,11 @@ function migrate(array &$t): void {
     if ($v < 81) {
         // 2026-12-04 (طلب الوالد): سراج بن محمد بن إبراهيم بن محمد قاسم بن حسين، بعد إخوته
         if (($i = find_index($M, 'y66_5')) >= 0) $add(['id' => 'y81_1', 'parent' => 'y66_5', 'name' => 'سراج', 'branch' => $M[$i]['branch'] ?? 'يافا'], 'y66_8');
+    }
+    if ($v < 82) {
+        // 2026-12-04 (طلب الوالد): حذف أسماء البنات من الموقع (الشجرة للذكور فقط)
+        $hasKid = []; foreach ($M as $x) if (!empty($x['parent'])) $hasKid[$x['parent']] = true;
+        $M = array_values(array_filter($M, fn($x) => !((($x['gender'] ?? 'm') === 'f') && empty($hasKid[$x['id']]))));
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
