@@ -1,0 +1,39 @@
+# Dependencies
+/node_modules/
+
+# Next.js build output
+/.next/
+/out/
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# Secrets. AUTH_SECRET, DATABASE_URL and any provider keys live here and must
+# never be committed — .env.example is the version that ships.
+.env
+.env.*
+!.env.example
+
+# Prisma generated client (rebuilt by `prisma generate`)
+/lib/generated/
+
+# Local PGlite database (npm run db:local)
+/.pglite/
+
+# Working material, not part of a deployment: original client artwork, design
+# sources and exports. Several gigabytes — keep it in shared storage, not Git.
+/assets/
+*.psd
+
+# Editor and tooling
+/.claude/
+.vscode/
+.idea/
+
+# Uploaded media (local storage driver). Real deployments use a bucket.
+/public/uploads
+
+# Logs and OS files
+*.log
+npm-debug.log*
+.DS_Store
+/.next-*/
