@@ -1,0 +1,726 @@
+/* Kajo & Bon POS — offline-first cashier. Money in piastres (1 EGP = 100). Weight items: qty in kg. */
+(function () {
+  'use strict';
+  var API = '../api/pos.php';
+  var LS = { boot: 'kj_boot', state: 'kj_state', queue: 'kj_queue', seq: 'kj_seq', device: 'kj_device', hist: 'kj_hist', scale: 'kj_scale' };
+  var S = {
+    boot: null, cat: null, search: '', orders: [], cur: 0, shift: null, online: navigator.onLine,
+    queue: { shifts: [], cash: [], orders: [], closes: [] }, hist: [], onlineCount: 0, sel: -1, scale: { port: null, w: null, stable: false, last: [] }
+  };
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var load = function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  var save = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('مساحة الجهاز ممتلئة', 'err'); } };
+  var uuid = function () {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    var b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    var h = Array.prototype.map.call(b, function (x) { return (x + 256).toString(16).slice(1); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  };
+  var pad = function (n, l) { n = String(n); while (n.length < l) n = '0' + n; return n; };
+  var stamp = function (d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2) + ' ' + pad(d.getHours(), 2) + ':' + pad(d.getMinutes(), 2) + ':' + pad(d.getSeconds(), 2); };
+  function money(c, cur) {
+    var v = Math.round(c) / 100, neg = v < 0; v = Math.abs(v);
+    var s = (v % 1 === 0 ? v.toFixed(0) : v.toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '-' : '') + s + (cur === false ? '' : ' ج.م');
+  }
+  function qtyFmt(q, unit) {
+    if (unit === 'kg') return Math.abs(q) < 1 ? Math.round(q * 1000) + ' جم' : (+q.toFixed(3)) + ' كجم';
+    return (+q.toFixed(2)) + (q === 1 ? ' قطعة' : ' قطع');
+  }
+  function can(p) { return S.boot && S.boot.perms.indexOf(p) >= 0; }
+  function prodById(id) { var ps = S.boot.catalogue.products; for (var i = 0; i < ps.length; i++) if (ps[i].id === id) return ps[i]; return null; }
+  function catById(id) { var cs = S.boot.catalogue.categories; for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return cs[i]; return null; }
+
+  /* ---------------- network ---------------- */
+  function api(action, body, method) {
+    var opt = { method: method || (body ? 'POST' : 'GET'), credentials: 'same-origin', headers: { 'X-CSRF': window.KJ_CSRF || '' } };
+    if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    return fetch(API + '?a=' + action + (action === 'boot' ? '&device=' + encodeURIComponent(load(LS.device, '')) : ''), opt).then(function (r) {
+      return r.json().catch(function () { return { ok: false, error: 'رد غير متوقع من السيرفر' }; }).then(function (j) {
+        if (r.status === 401) { location.href = '../admin/login.php?next=' + encodeURIComponent(location.pathname); throw new Error('login'); }
+        setNet(true);
+        return j;
+      });
+    }, function (e) { setNet(false); throw e; });
+  }
+  function setNet(on) {
+    S.online = on;
+    var n = $('#net'); n.classList.toggle('off', !on); n.lastElementChild.textContent = on ? 'متصل' : 'بدون نت (البيع شغال)';
+  }
+  function queueCount() { var q = S.queue; return q.orders.length + q.cash.length + q.shifts.length + q.closes.length; }
+  function renderQueue() {
+    var n = queueCount(), el = $('#queue');
+    el.hidden = !n; el.textContent = n + ' في انتظار المزامنة';
+  }
+  var syncing = false;
+  function sync() {
+    if (syncing || !queueCount()) return Promise.resolve();
+    syncing = true;
+    var q = S.queue, payload = { shifts: q.shifts.slice(), cash: q.cash.slice(), orders: q.orders.slice(0, 40), closes: q.closes.slice() };
+    return api('sync', payload).then(function (r) {
+      if (!r.ok) throw new Error(r.error || 'sync');
+      var rm = function (arr, keys, f) { return arr.filter(function (x) { return keys.indexOf(f(x)) < 0; }); };
+      q.shifts = rm(q.shifts, r.shifts || [], function (x) { return x.uuid; });
+      q.cash = rm(q.cash, r.cash || [], function (x) { return x.uuid; });
+      q.orders = rm(q.orders, r.orders || [], function (x) { return x.uuid; });
+      q.closes = rm(q.closes, r.closed || [], function (x) { return x.uuid; });
+      save(LS.queue, q); renderQueue();
+      if (r.errors && r.errors.length) toast(r.errors[0], 'err');
+      if (r.summaries) Object.keys(r.summaries).forEach(function (k) { if (S.pendingZ === k) { S.pendingZ = null; showZ(r.summaries[k]); } });
+    }).catch(function () { }).then(function () { syncing = false; });
+  }
+
+  /* ---------------- boot ---------------- */
+  function init() {
+    S.queue = load(LS.queue, S.queue);
+    S.hist = load(LS.hist, []);
+    var st = load(LS.state, null);
+    if (st) { S.orders = st.orders || []; S.cur = st.cur || 0; S.shift = st.shift || null; }
+    var cached = load(LS.boot, null);
+    api('boot').then(function (b) {
+      if (!b.ok) throw new Error(b.error);
+      window.KJ_CSRF = b.csrf; save(LS.device, b.device); save(LS.boot, b);
+      S.boot = b;
+      if (b.shift && (!S.shift || S.shift.uuid !== b.shift.uuid) && !S.queue.closes.length) S.shift = { uuid: b.shift.uuid, opened_at: b.shift.opened_at, opening_cash: b.shift.opening_cash };
+      start();
+    }).catch(function (e) {
+      if (e && e.message === 'login') return;
+      if (cached) { S.boot = cached; toast('شغالين بدون نت من آخر نسخة للأصناف'); start(); }
+      else document.body.innerHTML = '<div style="padding:40px;font-family:sans-serif;text-align:center">أول تشغيل محتاج نت عشان ينزل الأصناف. اتأكد من الاتصال وحدّث الصفحة.</div>';
+    });
+  }
+  function start() {
+    var b = S.boot;
+    $('#who').textContent = b.user.name + ' · جهاز ' + b.device;
+    document.querySelectorAll('[data-perm]').forEach(function (el) { el.hidden = !can(el.dataset.perm); });
+    if (!S.cat || !catById(S.cat)) S.cat = b.catalogue.categories.length ? b.catalogue.categories[0].id : null;
+    if (!S.orders.length) newOrder();
+    renderAll(); renderQueue();
+    if (!S.shift) openShiftModal();
+    setInterval(sync, 6000); sync();
+    if (can('online.manage')) { pollOnline(); setInterval(pollOnline, 15000); }
+    window.addEventListener('online', function () { sync(); });
+    window.addEventListener('offline', function () { setNet(false); });
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
+    reconnectScale();
+  }
+  function persist() { save(LS.state, { orders: S.orders, cur: S.cur, shift: S.shift }); }
+
+  /* ---------------- orders (tabs) ---------------- */
+  function newOrder() {
+    S.orders.push({ id: uuid(), lines: [], discount: null, customer: null, note: '', started: false, at: stamp() });
+    S.cur = S.orders.length - 1; S.sel = -1; persist();
+  }
+  function cur() { return S.orders[S.cur]; }
+  function nextCode() { var n = load(LS.seq, 0) + 1; save(LS.seq, n); return S.boot.device + '-' + pad(n, 4); }
+  /** Client rule: an order that had items and ends with none is recorded as VOID, never kept open. */
+  function leaveOrder(idx) {
+    var o = S.orders[idx];
+    if (o && o.started && !o.lines.length) recordVoid(o, 'طلب بدون أصناف');
+    if (o && !o.lines.length) { S.orders.splice(idx, 1); if (S.cur >= S.orders.length) S.cur = Math.max(0, S.orders.length - 1); }
+  }
+  function recordVoid(o, reason) {
+    var rec = { uuid: o.id, code: nextCode(), status: 'void', void_reason: reason, created_at: stamp(), device: S.boot.device, shift_uuid: S.shift && S.shift.uuid,
+      lines: o.lines.map(lineOut), discount: 0, payments: [], customer: o.customer || null };
+    S.queue.orders.push(rec); save(LS.queue, S.queue); renderQueue(); sync();
+  }
+  function totals(o) {
+    var sub = 0, ld = 0;
+    o.lines.forEach(function (l) { var g = Math.round(l.price * l.qty); var d = lineDisc(l, g); sub += g - d; ld += d; });
+    var disc = 0;
+    if (o.discount) disc = o.discount.type === 'pct' ? Math.round(sub * o.discount.value / 100) : Math.min(sub, Math.round(o.discount.value));
+    return { gross: sub + ld, lineDisc: ld, sub: sub, disc: disc, total: sub - disc };
+  }
+  function lineDisc(l, g) { if (!l.disc) return 0; return l.disc.type === 'pct' ? Math.round(g * l.disc.value / 100) : Math.min(g, Math.round(l.disc.value)); }
+  function lineOut(l) { var g = Math.round(l.price * l.qty); return { product_id: l.pid, name: l.name, unit: l.unit, qty: l.qty, price: l.price, discount: lineDisc(l, g) }; }
+
+  function addProduct(p, qty) {
+    if (!S.shift) { openShiftModal(); return; }
+    var o = cur();
+    if (p.unit === 'pc') {
+      for (var i = 0; i < o.lines.length; i++) if (o.lines[i].pid === p.id && !o.lines[i].disc) { o.lines[i].qty += qty || 1; S.sel = i; done(); return; }
+    }
+    o.lines.push({ pid: p.id, name: p.name, unit: p.unit, price: p.price, qty: qty || 1, disc: null });
+    S.sel = o.lines.length - 1;
+    function done() { o.started = true; persist(); renderCart(); flashLine(); }
+    done();
+  }
+  function flashLine() { var el = $('#lines .line.sel'); if (el) el.scrollIntoView({ block: 'nearest' }); }
+
+  /* ---------------- rendering ---------------- */
+  function renderAll() { renderCats(); renderGrid(); renderCart(); renderShift(); }
+  function renderCats() {
+    var h = '';
+    S.boot.catalogue.categories.forEach(function (c) {
+      var n = S.boot.catalogue.products.filter(function (p) { return p.cat === c.id; }).length;
+      h += '<button class="cat line-' + c.line + (c.id === S.cat && !S.search ? ' on' : '') + '" data-cat="' + c.id + '">' + esc(c.name) + '<small>&nbsp;' + n + '</small></button>';
+    });
+    $('#cats').innerHTML = h;
+  }
+  function renderGrid() {
+    var term = S.search.trim().toLowerCase(), ps = S.boot.catalogue.products;
+    var list = term ? ps.filter(function (p) { return (p.name + ' ' + p.name_en + ' ' + p.barcode + ' ' + p.plu).toLowerCase().indexOf(term) >= 0; }) : ps.filter(function (p) { return p.cat === S.cat; });
+    if (!list.length) { $('#grid').innerHTML = '<div class="empty-grid">مفيش أصناف' + (term ? ' بالاسم ده' : ' في الفئة دي') + '</div>'; return; }
+    $('#grid').innerHTML = list.map(function (p) {
+      var c = catById(p.cat) || { line: 'coffee' };
+      var tag = '';
+      if (p.track && !p.kit) { if (p.stock <= 0) tag = '<span class="tag out">نفد</span>'; else if (p.unit === 'kg' ? p.stock < 2 : p.stock < 5) tag = '<span class="tag low">باقي ' + esc(qtyFmt(p.stock, p.unit)) + '</span>'; }
+      return '<button class="prod line-' + c.line + '" data-pid="' + p.id + '">' + (p.unit === 'kg' ? '<span class="scale-ico"><svg viewBox="0 0 24 24"><path d="M5 20h14l-2-11H7zM12 9V5M9 5h6"/></svg></span>' : '') +
+        '<b>' + esc(p.name) + '</b><div class="meta"><span class="price">' + money(p.price, false) + ' <small>ج.م/' + (p.unit === 'kg' ? 'كجم' : 'قطعة') + '</small></span>' + tag + '</div></button>';
+    }).join('');
+  }
+  function renderCart() {
+    var o = cur();
+    $('#tabs').innerHTML = S.orders.map(function (x, i) {
+      var label = x.customer && x.customer.name ? x.customer.name : (x.lines.length ? 'طلب ' + (i + 1) + ' (' + x.lines.length + ')' : 'طلب جديد');
+      return '<button class="tab' + (i === S.cur ? ' on' : '') + '" data-tab="' + i + '">' + esc(label) + '</button>';
+    }).join('') + '<button class="tab new" data-tab="new">+ طلب</button>';
+    var c = o.customer;
+    $('#cust').innerHTML = '<button id="btnCust"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 10-8 0 4 4 0 008 0zM4 21c1-4 5-6 8-6s7 2 8 6"/></svg>' + (c ? esc(c.name || c.phone) : 'إضافة عميل') + '</button>' +
+      '<button id="btnNote"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>' + (o.note ? 'ملاحظة ✓' : 'ملاحظة') + '</button>' +
+      (c && c.points != null ? '<span class="pts">' + c.points + ' نقطة</span>' : '');
+    if (!o.lines.length) {
+      $('#lines').innerHTML = '<div class="cart-empty"><div><img src="../assets/brand/icon.svg" alt=""><div>اختار صنف أو امسح باركود</div></div></div>';
+    } else {
+      $('#lines').innerHTML = o.lines.map(function (l, i) {
+        var g = Math.round(l.price * l.qty), d = lineDisc(l, g);
+        return '<div class="line' + (i === S.sel ? ' sel' : '') + '" data-line="' + i + '"><b>' + esc(l.name) + '</b><span class="t">' + money(g - d) + '</span>' +
+          '<span class="q">' + esc(qtyFmt(l.qty, l.unit)) + ' × ' + money(l.price, false) + (l.unit === 'kg' ? '/كجم' : '') + '</span><span></span>' +
+          (d ? '<span class="d">خصم ' + money(d) + '</span>' : '') +
+          (i === S.sel ? '<div class="ctl">' + (l.unit === 'pc' ? '<button data-act="minus">−</button><button data-act="plus">+</button>' : '<button data-act="weight">تعديل الوزن</button>') +
+            '<button data-act="ldisc">خصم</button><button data-act="rm" class="rm">حذف</button></div>' : '') + '</div>';
+      }).join('');
+    }
+    var t = totals(o);
+    $('#sum').innerHTML = (t.lineDisc || t.disc ? '<div><span>قبل الخصم</span><span>' + money(t.gross) + '</span></div>' : '') +
+      (t.lineDisc ? '<div class="disc"><span>خصم الأصناف</span><span>-' + money(t.lineDisc) + '</span></div>' : '') +
+      (t.disc ? '<div class="disc"><span>خصم الفاتورة' + (o.discount.type === 'pct' ? ' ' + o.discount.value + '%' : '') + '</span><span>-' + money(t.disc) + '</span></div>' : '') +
+      '<div class="total"><span>المطلوب</span><span>' + money(t.total) + '</span></div>';
+    $('#payAmt').textContent = money(t.total);
+    $('#btnPay').disabled = !o.lines.length;
+    $('#btnVoid').disabled = !o.lines.length;
+    $('#btnHold').disabled = !o.lines.length;
+  }
+  function renderShift() {
+    $('#shiftInfo').textContent = S.shift ? 'وردية من ' + S.shift.opened_at.slice(11, 16) : 'الوردية مقفولة';
+  }
+
+  /* ---------------- events ---------------- */
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-cat],[data-pid],[data-tab],[data-line],[data-act],button');
+    if (!t) return;
+    if (t.dataset.cat) { S.cat = +t.dataset.cat; S.search = ''; $('#search').value = ''; renderCats(); renderGrid(); return; }
+    if (t.dataset.pid) { var p = prodById(+t.dataset.pid); if (p.unit === 'kg') weightModal(p); else addProduct(p, 1); return; }
+    if (t.dataset.tab) {
+      if (t.dataset.tab === 'new') { leaveEmptyCurrent(); newOrder(); }
+      else { var i = +t.dataset.tab; if (i !== S.cur) { var keep = S.orders[i]; leaveOrder(S.cur); S.cur = S.orders.indexOf(keep); } }
+      S.sel = -1; persist(); renderCart(); return;
+    }
+    if (t.dataset.act) { lineAction(t.dataset.act); return; }
+    if (t.dataset.line != null && !ev.target.closest('.ctl')) { var li = +t.dataset.line; S.sel = S.sel === li ? -1 : li; renderCart(); return; }
+    switch (t.id) {
+      case 'btnPay': payModal(); break;
+      case 'btnVoid': voidModal(); break;
+      case 'btnHold': if (cur().lines.length) { newOrder(); renderCart(); toast('اتعلّق الطلب، تقدر ترجعله من فوق'); } break;
+      case 'btnDisc': discModal(null); break;
+      case 'btnCust': custModal(); break;
+      case 'btnNote': noteModal(); break;
+      case 'btnOrders': ordersModal(); break;
+      case 'btnOnline': onlineModal(); break;
+      case 'btnMenu': menuModal(); break;
+    }
+  });
+  function leaveEmptyCurrent() { var o = cur(); if (o && !o.lines.length) leaveOrder(S.cur); }
+  function lineAction(act) {
+    var o = cur(), l = o.lines[S.sel];
+    if (!l) return;
+    if (act === 'plus') l.qty += 1;
+    if (act === 'minus') { l.qty -= 1; if (l.qty <= 0) { o.lines.splice(S.sel, 1); S.sel = -1; } }
+    if (act === 'rm') { o.lines.splice(S.sel, 1); S.sel = -1; }
+    if (act === 'weight') { weightModal(prodById(l.pid) || { id: l.pid, name: l.name, unit: 'kg', price: l.price, presets: [] }, S.sel); return; }
+    if (act === 'ldisc') { discModal(S.sel); return; }
+    persist(); renderCart();
+  }
+  $('#search').addEventListener('input', function (e) { S.search = e.target.value; renderCats(); renderGrid(); });
+  $('#search').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { var v = e.target.value.trim(); if (v && handleCode(v)) { e.target.value = ''; S.search = ''; renderCats(); renderGrid(); } }
+  });
+
+  /* ---------------- barcode scanner (works as a fast keyboard) ---------------- */
+  var buf = '', lastKey = 0;
+  document.addEventListener('keydown', function (e) {
+    if (!$('#modal').hidden && e.key === 'Escape') { closeModal(); return; }
+    var tgt = e.target;
+    if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA') && tgt.id !== 'search') return;
+    if (tgt && tgt.id === 'search') return; // search box handles Enter itself
+    var now = Date.now();
+    if (now - lastKey > 60) buf = '';
+    lastKey = now;
+    if (e.key === 'Enter') { if (buf.length >= 4) { handleCode(buf); e.preventDefault(); } buf = ''; return; }
+    if (e.key.length === 1) buf += e.key;
+  });
+  function ean13ok(c) { if (!/^\d{13}$/.test(c)) return false; var s = 0; for (var i = 0; i < 12; i++) s += (+c[i]) * (i % 2 ? 3 : 1); return (10 - s % 10) % 10 === +c[12]; }
+  function handleCode(code) {
+    code = String(code).trim();
+    if (!S.boot) return false;
+    var ps = S.boot.catalogue.products, st = S.boot.settings;
+    // 1) product barcode
+    for (var i = 0; i < ps.length; i++) if (ps[i].barcode && ps[i].barcode === code) { scanHit(); addProduct(ps[i], 1); return true; }
+    // 2) scale label: PP + PLU(5) + value(5) + check
+    if (ean13ok(code) && (st.scale_prefixes || []).indexOf(code.slice(0, 2)) >= 0) {
+      var plu = code.slice(2, 7), val = +code.slice(7, 12);
+      for (var j = 0; j < ps.length; j++) if (ps[j].plu === plu) {
+        var p = ps[j], qty = st.scale_mode === 'price' ? (val / p.price) : val / 1000;
+        if (qty > 0) { scanHit(); addProduct(p, Math.round(qty * 1000) / 1000); toast(p.name + ' · ' + qtyFmt(qty, 'kg'), 'ok'); return true; }
+      }
+    }
+    // 3) PLU typed by hand
+    for (var k = 0; k < ps.length; k++) if (ps[k].plu && ps[k].plu === code) { scanHit(); var pp = ps[k]; if (pp.unit === 'kg') weightModal(pp); else addProduct(pp, 1); return true; }
+    if (/^\d{6,}$/.test(code)) { toast('الباركود ده مش متسجل: ' + code, 'err'); beep(220, 0.25); return true; }
+    return false;
+  }
+  function scanHit() { var h = $('#scanHint'); h.classList.add('hit'); beep(1250, 0.07); setTimeout(function () { h.classList.remove('hit'); }, 500); }
+
+  /* ---------------- scale (Web Serial, Chrome/Edge) ---------------- */
+  function reconnectScale() {
+    if (!('serial' in navigator)) return;
+    navigator.serial.getPorts().then(function (ports) { if (ports[0]) openScale(ports[0]); }).catch(function () { });
+  }
+  function connectScale() {
+    if (!('serial' in navigator)) { toast('المتصفح ده ما بيدعمش الميزان. استخدم Chrome أو Edge على الكمبيوتر', 'err'); return; }
+    navigator.serial.requestPort().then(openScale).catch(function () { });
+  }
+  function openScale(port) {
+    var cfg = load(LS.scale, { baud: 9600 });
+    port.open({ baudRate: cfg.baud || 9600 }).catch(function (e) { if (!/already open/i.test(e.message)) throw e; }).then(function () {
+      S.scale.port = port; toast('الميزان متوصل', 'ok');
+      var dec = new TextDecoderStream(); port.readable.pipeTo(dec.writable).catch(function () { });
+      var reader = dec.readable.getReader(), acc = '';
+      (function loop() {
+        reader.read().then(function (r) {
+          if (r.done) return;
+          acc += r.value;
+          var parts = acc.split(/[\r\n\x02\x03]+/); acc = parts.pop();
+          parts.forEach(function (ln) {
+            var m = ln.match(/([-+]?\s*\d+(?:[.,]\d+)?)\s*(kg|g)?/i);
+            if (!m) return;
+            var v = parseFloat(m[1].replace(/\s/g, '').replace(',', '.'));
+            if (m[2] && m[2].toLowerCase() === 'g') v = v / 1000; else if (!m[2] && v > 50) v = v / 1000; // assume grams if the number is large
+            S.scale.last.push(v); if (S.scale.last.length > 4) S.scale.last.shift();
+            S.scale.stable = S.scale.last.length >= 3 && S.scale.last.every(function (x) { return Math.abs(x - v) < 0.002; });
+            S.scale.w = v; onScale();
+          });
+          loop();
+        }).catch(function () { S.scale.port = null; });
+      })();
+    }).catch(function (e) { toast('مقدرناش نفتح الميزان: ' + e.message, 'err'); });
+  }
+  var onScale = function () { };
+
+  /* ---------------- modals ---------------- */
+  function modal(html, wide) {
+    var m = $('#modal'), sh = $('#sheet');
+    sh.className = 'sheet' + (wide ? ' wide' : ''); sh.innerHTML = '<button class="x" data-close>×</button>' + html; m.hidden = false;
+    var f = sh.querySelector('[autofocus]'); if (f) setTimeout(function () { f.focus(); f.select && f.select(); }, 30);
+    return sh;
+  }
+  function closeModal() { $('#modal').hidden = true; $('#sheet').innerHTML = ''; onScale = function () { }; }
+  $('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal' || e.target.closest('[data-close]')) closeModal(); });
+
+  function weightModal(p, editIdx) {
+    var mode = 'g', val = '', presets = (p.presets && p.presets.length ? p.presets : [100, 250, 500, 1000]);
+    var sh = modal('<h2>' + esc(p.name) + '</h2><p class="sub">' + money(p.price) + ' للكيلو</p>' +
+      '<div class="scale-box"><div><small>الميزان</small><div class="live" id="sw">' + (S.scale.port ? '…' : 'مش متوصل') + '</div></div>' +
+      (S.scale.port ? '<button class="btn honey" id="useScale">خد الوزن</button>' : '<button class="btn line-btn" id="conScale">توصيل الميزان</button>') + '</div>' +
+      '<div class="chips">' + presets.map(function (g) { return '<button class="chip" data-g="' + g + '">' + (g >= 1000 ? (g / 1000) + ' كجم' : g + ' جم') + '</button>'; }).join('') + '</div>' +
+      '<div class="seg" style="margin-top:12px"><button data-m="g" class="on">بالجرام</button><button data-m="egp">بالمبلغ (ج.م)</button></div>' +
+      '<div class="big-num"><span id="wv">0</span> <small id="wu">جم</small></div><div class="sub" id="wcalc" style="text-align:center"></div>' +
+      '<div class="pad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, '.', 0, '⌫'].map(function (k) { return '<button data-k="' + k + '">' + k + '</button>'; }).join('') + '</div>' +
+      '<div class="actions"><button class="btn ghost" data-close>رجوع</button><button class="btn primary" id="wok">إضافة</button></div>');
+    function qty() {
+      var n = parseFloat(val || '0');
+      return mode === 'g' ? n / 1000 : (p.price ? (n * 100) / p.price : 0);
+    }
+    function paint() {
+      $('#wv', sh).textContent = val || '0'; $('#wu', sh).textContent = mode === 'g' ? 'جم' : 'ج.م';
+      var q = qty();
+      $('#wcalc', sh).textContent = q > 0 ? qtyFmt(q, 'kg') + ' = ' + money(Math.round(p.price * q)) : '';
+      sh.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', mode === 'g' && +c.dataset.g === +val); });
+    }
+    sh.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.g) { mode = 'g'; val = b.dataset.g; sh.querySelectorAll('[data-m]').forEach(function (x) { x.classList.toggle('on', x.dataset.m === 'g'); }); paint(); }
+      if (b.dataset.m) { mode = b.dataset.m; val = ''; sh.querySelectorAll('[data-m]').forEach(function (x) { x.classList.toggle('on', x === b); }); paint(); }
+      if (b.dataset.k != null) { var k = b.dataset.k; if (k === '⌫') val = val.slice(0, -1); else if (k === '.' && val.indexOf('.') >= 0) return; else if (val.length < 7) val += k; paint(); }
+      if (b.id === 'conScale') connectScale();
+      if (b.id === 'useScale' && S.scale.w > 0) { mode = 'g'; val = String(Math.round(S.scale.w * 1000)); paint(); }
+      if (b.id === 'wok') {
+        var q = Math.round(qty() * 1000) / 1000;
+        if (q <= 0) { toast('اكتب الوزن', 'err'); return; }
+        if (editIdx != null) { cur().lines[editIdx].qty = q; persist(); renderCart(); } else addProduct(p, q);
+        closeModal();
+      }
+    });
+    onScale = function () { var el = $('#sw', sh); if (el && S.scale.w != null) { el.textContent = qtyFmt(Math.max(0, S.scale.w), 'kg'); el.classList.toggle('stable', S.scale.stable); } };
+    onScale(); paint();
+  }
+
+  function payModal() {
+    var o = cur(), t = totals(o), pays = [], method = 'cash', methods = S.boot.settings.pay_methods || { cash: 'كاش' };
+    if (!o.lines.length) return;
+    var icons = { cash: '💵', card: '💳', instapay: '⚡', vfcash: '📱' };
+    var sh = modal('<h2>الدفع</h2><p class="sub">المطلوب ' + money(t.total) + '</p>' +
+      '<div class="pm">' + Object.keys(methods).map(function (k) { return '<button data-pm="' + k + '"' + (k === 'cash' ? ' class="on"' : '') + '><span>' + (icons[k] || '•') + '</span>' + esc(methods[k]) + '</button>'; }).join('') + '</div>' +
+      '<div class="row"><div><label>المبلغ</label><input id="pamt" inputmode="decimal" autofocus></div><div id="refWrap" hidden><label>رقم العملية (اختياري)</label><input id="pref"></div></div>' +
+      '<div class="chips" id="quick" style="margin-top:10px"></div>' +
+      '<div class="pays" id="pays"></div><div class="remain" id="remain"></div>' +
+      '<div class="actions"><button class="btn ghost" id="addPay">دفعة جزئية</button><button class="btn primary" id="finish">إتمام البيع</button></div>');
+    function paid() { return pays.reduce(function (s, p) { return s + p.amount; }, 0); }
+    function rem() { return t.total - paid(); }
+    function paint() {
+      var r = rem();
+      $('#pamt', sh).value = r > 0 ? (r / 100) : '';
+      $('#refWrap', sh).hidden = method === 'cash';
+      var q = [];
+      if (method === 'cash' && r > 0) {
+        var e = r / 100; q.push(e);
+        [50, 100, 200, 500, 1000].forEach(function (d) { var v = Math.ceil(e / d) * d; if (v > e && q.indexOf(v) < 0 && q.length < 4) q.push(v); });
+      }
+      $('#quick', sh).innerHTML = q.map(function (v, i) { return '<button class="chip" data-q="' + v + '">' + (i === 0 ? 'المبلغ بالظبط' : v) + '</button>'; }).join('');
+      $('#pays', sh).innerHTML = pays.map(function (p, i) { return '<div><span>' + esc(methods[p.method]) + (p.ref ? ' · ' + esc(p.ref) : '') + '</span><span>' + money(p.amount) + ' <button data-rp="' + i + '">×</button></span></div>'; }).join('');
+      $('#remain', sh).className = 'remain' + (r < 0 ? ' change' : '');
+      $('#remain', sh).innerHTML = r > 0 ? '<span>الباقي</span><span>' + money(r) + '</span>' : (r < 0 ? '<span>الفكة للعميل</span><span>' + money(-r) + '</span>' : '<span>تمام</span><span>✓</span>');
+    }
+    function addCurrent() {
+      var a = Math.round(parseFloat(($('#pamt', sh).value || '0').replace(',', '.')) * 100);
+      if (!(a > 0)) return false;
+      if (method !== 'cash' && a > rem()) { toast('الدفع الإلكتروني ما ينفعش يزيد عن الباقي', 'err'); return false; }
+      pays.push({ method: method, amount: a, ref: method === 'cash' ? '' : ($('#pref', sh).value || '').trim() });
+      return true;
+    }
+    sh.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.pm) { method = b.dataset.pm; sh.querySelectorAll('[data-pm]').forEach(function (x) { x.classList.toggle('on', x === b); }); paint(); $('#pamt', sh).focus(); }
+      if (b.dataset.q) { $('#pamt', sh).value = b.dataset.q; if (addCurrent()) { if (rem() <= 0) finish(); else paint(); } }
+      if (b.dataset.rp != null) { pays.splice(+b.dataset.rp, 1); paint(); }
+      if (b.id === 'addPay') { if (addCurrent()) paint(); }
+      if (b.id === 'finish') { if (rem() > 0) addCurrent(); if (rem() > 0) { toast('لسه باقي ' + money(rem()), 'err'); paint(); return; } finish(); }
+    });
+    $('#pamt', sh).addEventListener('keydown', function (e) { if (e.key === 'Enter') { if (addCurrent()) { if (rem() <= 0) finish(); else paint(); } } });
+    function finish() {
+      var rec = { uuid: o.id, code: nextCode(), status: 'paid', created_at: stamp(), device: S.boot.device, shift_uuid: S.shift && S.shift.uuid,
+        lines: o.lines.map(lineOut), discount: t.disc, payments: pays, customer: o.customer ? { name: o.customer.name, phone: o.customer.phone } : null, note: o.note,
+        cashier: S.boot.user.name };
+      S.queue.orders.push(rec); save(LS.queue, S.queue);
+      var view = Object.assign({}, rec, { totals: t, change: Math.max(0, paid() - t.total) });
+      S.hist.unshift(view); S.hist = S.hist.slice(0, 150); save(LS.hist, S.hist);
+      // optimistic local stock
+      o.lines.forEach(function (l) { var p = prodById(l.pid); if (p && p.track) p.stock = Math.round((p.stock - l.qty) * 1000) / 1000; });
+      S.orders.splice(S.cur, 1); if (!S.orders.length) newOrder(); else S.cur = S.orders.length - 1;
+      persist(); closeModal(); renderAll(); renderQueue();
+      printReceipt(view);
+      if (view.change > 0) toast('الفكة: ' + money(view.change), 'ok'); else toast('اتسجلت الفاتورة ' + rec.code, 'ok');
+      sync();
+    }
+    paint();
+  }
+
+  function voidModal() {
+    var o = cur(); if (!o.lines.length) return;
+    var sh = modal('<h2>إلغاء الطلب</h2><p class="sub">الطلب هيتسجل «لاغي» باسمك في سجل الحركات.</p><label>السبب</label><select id="vr"><option>العميل غيّر رأيه</option><option>غلط في الإدخال</option><option>الصنف مش متوفر</option><option>سبب تاني</option></select>' +
+      '<div class="actions"><button class="btn ghost" data-close>رجوع</button><button class="btn primary" id="vok" style="background:var(--danger);color:#fff">إلغاء الطلب</button></div>');
+    $('#vok', sh).onclick = function () {
+      recordVoid(o, $('#vr', sh).value);
+      S.orders.splice(S.cur, 1); if (!S.orders.length) newOrder(); else S.cur = S.orders.length - 1;
+      persist(); closeModal(); renderCart(); toast('الطلب اتلغى');
+    };
+  }
+
+  function discModal(lineIdx) {
+    var o = cur(); if (!o.lines.length) return;
+    var target = lineIdx == null ? o : o.lines[lineIdx], type = (target.discount || target.disc || {}).type || 'pct';
+    var curV = (target.discount || target.disc || {}).value || '';
+    var sh = modal('<h2>' + (lineIdx == null ? 'خصم على الفاتورة' : 'خصم على ' + esc(target.name)) + '</h2><p class="sub">الحد المسموح لك: ' + S.boot.user.max_discount + '%</p>' +
+      '<div class="seg"><button data-t="pct"' + (type === 'pct' ? ' class="on"' : '') + '>نسبة %</button><button data-t="amt"' + (type === 'amt' ? ' class="on"' : '') + '>مبلغ ج.م</button></div>' +
+      '<input id="dv" inputmode="decimal" autofocus value="' + (type === 'amt' && curV ? curV / 100 : curV) + '">' +
+      '<div class="chips" style="margin-top:10px"><button class="chip" data-p="5">5%</button><button class="chip" data-p="10">10%</button><button class="chip" data-p="15">15%</button><button class="chip" data-p="0">بدون</button></div>' +
+      '<div id="mgr" hidden><div class="warn-box">الخصم أكبر من الحد المسموح، محتاج موافقة مدير</div><div class="row"><div><label>اسم المدير</label><input id="mu"></div><div><label>كلمة السر أو PIN</label><input id="mp" type="password"></div></div></div>' +
+      '<div class="actions"><button class="btn ghost" data-close>رجوع</button><button class="btn primary" id="dok">تطبيق</button></div>');
+    sh.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.t) { type = b.dataset.t; sh.querySelectorAll('[data-t]').forEach(function (x) { x.classList.toggle('on', x === b); }); }
+      if (b.dataset.p != null) { type = 'pct'; sh.querySelectorAll('[data-t]').forEach(function (x) { x.classList.toggle('on', x.dataset.t === 'pct'); }); $('#dv', sh).value = b.dataset.p; }
+      if (b.id === 'dok') apply();
+    });
+    function apply() {
+      var v = parseFloat(($('#dv', sh).value || '0').replace(',', '.')) || 0;
+      var base = lineIdx == null ? totals(o).sub : Math.round(target.price * target.qty);
+      var pct = type === 'pct' ? v : (base ? (v * 100 / base) * 100 : 0);
+      if (v <= 0) { if (lineIdx == null) o.discount = null; else target.disc = null; persist(); renderCart(); closeModal(); return; }
+      if (type === 'pct' && v > 100) { toast('النسبة غلط', 'err'); return; }
+      var setIt = function () {
+        var d = { type: type, value: type === 'pct' ? v : Math.round(v * 100) };
+        if (lineIdx == null) o.discount = d; else target.disc = d;
+        persist(); renderCart(); closeModal();
+      };
+      if (pct <= S.boot.user.max_discount || can('pos.discount')) { setIt(); return; }
+      var mg = $('#mgr', sh);
+      if (mg.hidden) { mg.hidden = false; $('#mu', sh).focus(); return; }
+      if (!S.online) { toast('موافقة المدير محتاجة نت', 'err'); return; }
+      api('approve', { mgr_user: $('#mu', sh).value, mgr_pass: $('#mp', sh).value, pct: Math.round(pct) }).then(function (r) {
+        if (r.ok && pct <= r.max) { toast('وافق ' + r.name, 'ok'); setIt(); } else toast(r.error || 'الخصم أكبر من حد المدير', 'err');
+      }).catch(function () { toast('مفيش نت', 'err'); });
+    }
+  }
+
+  function custModal() {
+    var o = cur(), c = o.customer || {};
+    var sh = modal('<h2>العميل</h2><p class="sub">رقم الموبايل بيجمّع النقاط وبيظهر في تقارير العملاء</p><label>الموبايل</label><input id="cp" inputmode="tel" autofocus value="' + esc(c.phone || '') + '">' +
+      '<label>الاسم</label><input id="cn" value="' + esc(c.name || '') + '"><div id="cinfo" class="sub" style="margin-top:8px"></div>' +
+      '<div class="actions">' + (o.customer ? '<button class="btn ghost" id="crm">شيل العميل</button>' : '<button class="btn ghost" data-close>رجوع</button>') + '<button class="btn primary" id="cok">حفظ</button></div>');
+    var tmr;
+    $('#cp', sh).addEventListener('input', function () {
+      clearTimeout(tmr); var ph = this.value.replace(/\D/g, '');
+      if (ph.length < 10 || !S.online) return;
+      tmr = setTimeout(function () {
+        api('customer&phone=' + ph).then(function (r) {
+          if (r.customer) { if (!$('#cn', sh).value) $('#cn', sh).value = r.customer.name || ''; $('#cinfo', sh).textContent = 'عميل قديم · ' + r.customer.orders_count + ' طلب · ' + r.customer.points + ' نقطة'; c.points = r.customer.points; }
+          else $('#cinfo', sh).textContent = 'عميل جديد';
+        }).catch(function () { });
+      }, 300);
+    });
+    sh.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'crm') { o.customer = null; persist(); renderCart(); closeModal(); }
+      if (b.id === 'cok') {
+        var ph = $('#cp', sh).value.replace(/\D/g, '');
+        if (ph && ph.length < 10) { toast('رقم الموبايل ناقص', 'err'); return; }
+        o.customer = ph ? { phone: ph, name: $('#cn', sh).value.trim(), points: c.points } : null; persist(); renderCart(); closeModal();
+      }
+    });
+  }
+  function noteModal() {
+    var o = cur();
+    var sh = modal('<h2>ملاحظة على الطلب</h2><textarea id="nt" autofocus placeholder="مثلاً: طحن ناعم للكنكة، تغليف هدية">' + esc(o.note) + '</textarea><div class="actions"><button class="btn primary" id="nok">حفظ</button></div>');
+    $('#nok', sh).onclick = function () { o.note = $('#nt', sh).value.trim(); persist(); renderCart(); closeModal(); };
+  }
+
+  /* ---------------- shifts & cash ---------------- */
+  function openShiftModal() {
+    var sh = modal('<h2>فتح وردية</h2><p class="sub">عدّ الفلوس اللي في الدرج قبل ما تبدأ</p><label>نقدية أول الوردية (ج.م)</label><input id="oc" inputmode="decimal" autofocus value="0">' +
+      '<div class="actions"><button class="btn primary" id="ook">ابدأ الوردية</button></div>');
+    sh.querySelector('.x').remove();
+    $('#ook', sh).onclick = function () {
+      var c = Math.round((parseFloat($('#oc', sh).value) || 0) * 100);
+      S.shift = { uuid: uuid(), opened_at: stamp(), opening_cash: c };
+      S.queue.shifts.push({ uuid: S.shift.uuid, opened_at: S.shift.opened_at, opening_cash: c, device: S.boot.device });
+      save(LS.queue, S.queue); persist(); renderShift(); renderQueue(); closeModal(); sync();
+      toast('الوردية بدأت', 'ok');
+    };
+  }
+  function cashModal(type) {
+    var sh = modal('<h2>' + (type === 'in' ? 'إيداع نقدية في الدرج' : 'سحب نقدية من الدرج') + '</h2><label>المبلغ (ج.م)</label><input id="ca" inputmode="decimal" autofocus><label>السبب</label><input id="cr" placeholder="' + (type === 'in' ? 'فكة من البنك' : 'مصروف: أكياس / توصيل…') + '">' +
+      '<div class="actions"><button class="btn ghost" data-close>رجوع</button><button class="btn primary" id="cok2">تسجيل</button></div>');
+    $('#cok2', sh).onclick = function () {
+      var a = Math.round((parseFloat($('#ca', sh).value) || 0) * 100), r = $('#cr', sh).value.trim();
+      if (a <= 0 || !r) { toast('اكتب المبلغ والسبب', 'err'); return; }
+      S.queue.cash.push({ uuid: uuid(), shift_uuid: S.shift.uuid, type: type, amount: a, reason: r, at: stamp() });
+      save(LS.queue, S.queue); renderQueue(); closeModal(); sync(); toast('اتسجلت الحركة', 'ok');
+      printDrawerSlip(type, a, r);
+    };
+  }
+  function closeShiftModal() {
+    if (!S.shift) return;
+    if (S.orders.some(function (o) { return o.lines.length; })) { toast('في طلبات متعلقة، خلّصها أو الغيها قبل التقفيل', 'err'); return; }
+    var sh = modal('<h2>تقفيل الوردية</h2><p class="sub">عدّ الكاش اللي في الدرج واكتبه. النظام هيقارنه بالمفروض يكون.</p><label>الكاش الفعلي في الدرج (ج.م)</label><input id="cc" inputmode="decimal" autofocus><label>ملاحظة</label><input id="cn2">' +
+      '<div class="actions"><button class="btn ghost" data-close>رجوع</button><button class="btn primary" id="ccok">قفّل واطبع التقرير</button></div>');
+    $('#ccok', sh).onclick = function () {
+      var v = $('#cc', sh).value; if (v === '') { toast('اكتب الكاش', 'err'); return; }
+      var uuidS = S.shift.uuid;
+      S.queue.closes.push({ uuid: uuidS, counted_cash: Math.round(parseFloat(v) * 100), note: $('#cn2', sh).value, closed_at: stamp() });
+      S.pendingZ = uuidS; S.shift = null; S.orders = []; newOrder();
+      save(LS.queue, S.queue); persist(); renderAll(); renderQueue(); closeModal();
+      if (!S.online) toast('الوردية اتقفلت، التقرير هيطبع أول ما يرجع النت');
+      sync().then(function () { if (!S.shift) openShiftModal(); });
+    };
+  }
+  function showZ(z) {
+    var m = S.boot.settings.pay_methods || {};
+    var rows = Object.keys(z.by_method || {}).map(function (k) { return '<span>' + esc(m[k] || k) + ' (' + z.by_method[k].count + ')</span><span>' + money(z.by_method[k].amount) + '</span>'; }).join('');
+    var html = '<span class="h">الوردية</span><span>' + esc(z.user_name) + '</span><span>من</span><span>' + esc(z.opened_at) + '</span><span>إلى</span><span>' + esc(z.closed_at || '') + '</span>' +
+      '<span class="h">المبيعات</span><span class="h">' + money(z.sales_total) + '</span><span>عدد الفواتير</span><span>' + z.sales_count + '</span><span>المرتجعات</span><span>' + money(z.refunds_total) + '</span><span>الخصومات</span><span>' + money(z.discounts) + '</span><span>طلبات لاغية</span><span>' + z.void_count + '</span>' +
+      rows + '<span>نقدية البداية</span><span>' + money(z.opening_cash) + '</span><span>إيداع / سحب</span><span>' + money(z.cash_in) + ' / ' + money(z.cash_out) + '</span>' +
+      '<span class="h">الكاش المفروض</span><span class="h">' + money(z.expected_cash) + '</span><span class="h">الكاش الفعلي</span><span class="h">' + money(z.counted_cash) + '</span>' +
+      '<span class="h">الفرق</span><span class="h" style="color:' + (z.diff < 0 ? 'var(--danger)' : 'var(--olive)') + '">' + money(z.diff) + '</span>';
+    modal('<h2>تقرير تقفيل الوردية</h2><div class="kv">' + html + '</div><div class="actions"><button class="btn ghost" data-close>تمام</button><button class="btn primary" id="zp">طباعة</button></div>');
+    $('#zp').onclick = function () { printHTML('<h3>تقرير وردية</h3><div class="kv">' + html + '</div>'); };
+    setTimeout(function () { printHTML('<h3>تقرير وردية</h3><div class="kv">' + html + '</div>'); }, 300);
+  }
+
+  /* ---------------- orders history & refunds ---------------- */
+  function ordersModal() {
+    var sh = modal('<h2>الفواتير</h2><p class="sub">آخر فواتير الجهاز والسيرفر. المرتجع محتاج نت.</p><input id="of" placeholder="ابحث برقم الفاتورة أو الموبايل"><div class="list" id="olist" style="margin-top:12px"><div class="sub">بنحمّل…</div></div>', true);
+    var data = S.hist.map(function (h) { return { local: true, uuid: h.uuid, code: h.code, status: 'paid', total: h.totals.total, created_at: h.created_at, customer_phone: h.customer && h.customer.phone, view: h }; });
+    function paint() {
+      var f = ($('#of', sh).value || '').trim();
+      var rows = data.filter(function (r) { return !f || (r.code + ' ' + (r.customer_phone || '')).indexOf(f) >= 0; });
+      $('#olist', sh).innerHTML = rows.length ? rows.slice(0, 80).map(function (r, i) {
+        var pending = S.queue.orders.some(function (q) { return q.uuid === r.uuid; });
+        return '<div class="ord"><b>' + esc(r.code) + '</b><span>' + esc((r.created_at || '').slice(11, 16)) + (r.customer_phone ? ' · ' + esc(r.customer_phone) : '') + (pending ? ' · <em>لسه ما اتزامنتش</em>' : '') + '</span>' +
+          '<span class="st ' + r.status + '">' + statusAr(r.status) + '</span><span class="acts"><b>' + money(r.total) + '</b>' +
+          '<button data-rp="' + i + '">طباعة</button>' + (r.status === 'paid' && r.id ? '<button data-rf="' + i + '">مرتجع</button>' : '') + '</span></div>';
+      }).join('') : '<div class="sub">مفيش فواتير</div>';
+      sh._rows = rows;
+    }
+    $('#of', sh).addEventListener('input', paint);
+    sh.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || !sh._rows) return;
+      if (b.dataset.rp != null) { var r = sh._rows[+b.dataset.rp]; printReceipt(r.view || serverView(r)); }
+      if (b.dataset.rf != null) refundModal(sh._rows[+b.dataset.rf]);
+    });
+    paint();
+    if (S.online) api('orders').then(function (r) {
+      if (!r.ok) return;
+      var known = {};
+      r.orders.forEach(function (o) { known[o.uuid] = 1; });
+      data = r.orders.map(function (o) { return Object.assign(o, { total: +o.total || +o.subtotal }); }).concat(data.filter(function (d) { return !known[d.uuid]; }));
+      data.sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
+      paint();
+    }).catch(function () { });
+  }
+  function statusAr(s) { return { paid: 'مدفوعة', void: 'لاغية', refunded: 'مرتجعة', refund: 'مرتجع', pending: 'جديد', accepted: 'بيتحضّر', ready: 'جاهز', out: 'مع المندوب', cancelled: 'ملغي' }[s] || s; }
+  function serverView(o) {
+    return { code: o.code, created_at: o.created_at, cashier: o.cashier, customer: { phone: o.customer_phone, name: o.customer_name }, note: '',
+      lines: (o.lines || []).map(function (l) { return { name: l.name, unit: l.unit, qty: +l.qty, price: +l.price, discount: +l.discount }; }),
+      totals: { gross: +o.subtotal + 0, lineDisc: 0, sub: +o.subtotal, disc: +o.discount, total: +o.total }, payments: [{ method: o.pay_method || 'cash', amount: +o.paid }], change: +o.change_due, copy: true };
+  }
+  function refundModal(r) {
+    var needMgr = !can('pos.refund');
+    var sh = modal('<h2>مرتجع فاتورة ' + esc(r.code) + '</h2><p class="sub">هيرجع المبلغ كامل (' + money(r.total) + ') والأصناف ترجع المخزون.</p><label>السبب</label><input id="rr" autofocus>' +
+      '<label>طريقة رد الفلوس</label><select id="rm">' + Object.keys(S.boot.settings.pay_methods).map(function (k) { return '<option value="' + k + '">' + esc(S.boot.settings.pay_methods[k]) + '</option>'; }).join('') + '</select>' +
+      (needMgr ? '<div class="warn-box">المرتجع محتاج موافقة مدير</div><div class="row"><div><label>اسم المدير</label><input id="mu"></div><div><label>كلمة السر أو PIN</label><input id="mp" type="password"></div></div>' : '') +
+      '<div class="actions"><button class="btn ghost" data-close>رجوع</button><button class="btn primary" id="rok">تأكيد المرتجع</button></div>');
+    $('#rok', sh).onclick = function () {
+      var body = { id: r.id, reason: $('#rr', sh).value.trim(), method: $('#rm', sh).value, shift_uuid: S.shift && S.shift.uuid };
+      if (needMgr) { body.mgr_user = $('#mu', sh).value; body.mgr_pass = $('#mp', sh).value; }
+      api('refund', body).then(function (x) { if (x.ok) { toast('اتعمل المرتجع', 'ok'); closeModal(); printHTML('<h3>مستند مرتجع</h3><p>فاتورة ' + esc(r.code) + '</p><p>المبلغ: ' + money(r.total) + '</p><p>السبب: ' + esc(body.reason) + '</p>'); } else toast(x.error, 'err'); })
+        .catch(function () { toast('المرتجع محتاج نت', 'err'); });
+    };
+  }
+
+  /* ---------------- online orders ---------------- */
+  var lastPending = -1;
+  function pollOnline() {
+    if (!S.online && !navigator.onLine) return;
+    api('ping').then(function (r) {
+      if (!r.ok) return;
+      var n = r.pending || 0, b = $('#onlineBadge');
+      b.hidden = !n; b.textContent = n;
+      if (lastPending >= 0 && n > lastPending) { chime(); toast('طلب جديد من الموقع', 'ok'); }
+      lastPending = n;
+      if (S.onlineOpen) loadOnline();
+    }).catch(function () { });
+  }
+  function onlineModal() {
+    S.onlineOpen = true;
+    var sh = modal('<h2>طلبات الموقع</h2><p class="sub">الطلب الجديد بيظهر هنا فورًا مع صوت. اقبله، جهّزه، وسلّمه.</p><div class="list" id="onl"><div class="sub">بنحمّل…</div></div>', true);
+    var obs = new MutationObserver(function () { if ($('#modal').hidden || !document.getElementById('onl')) { S.onlineOpen = false; obs.disconnect(); } });
+    obs.observe($('#modal'), { attributes: true, childList: true, subtree: true });
+    sh.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-oa]'); if (!b) return;
+      var id = +b.dataset.id, act = b.dataset.oa, body = { id: id, act: act, shift_uuid: S.shift && S.shift.uuid };
+      if (act === 'print') { var o = (S.onlineList || []).filter(function (x) { return +x.id === id; })[0]; if (o) printReceipt(onlineView(o)); return; }
+      if (act === 'cancel') { var why = prompt('سبب الإلغاء؟'); if (!why) return; body.reason = why; }
+      if (act === 'complete') { var o2 = (S.onlineList || []).filter(function (x) { return +x.id === id; })[0]; body.method = o2 && o2.pay_method ? o2.pay_method : 'cash'; }
+      api('online', body).then(function (r) { if (!r.ok) toast(r.error, 'err'); else { S.onlineList = r.orders; paintOnline(); pollOnline(); if (act === 'complete') toast('اتسلم واتسجل في المبيعات', 'ok'); } });
+    });
+    loadOnline();
+  }
+  function loadOnline() { api('online').then(function (r) { if (r.ok) { S.onlineList = r.orders; paintOnline(); } }).catch(function () { }); }
+  function onlineView(o) {
+    return { code: o.code, created_at: o.created_at, cashier: 'طلب موقع', customer: { name: o.customer_name, phone: o.customer_phone }, note: (o.note || '') + (o.address ? ' · العنوان: ' + o.address : ''),
+      lines: o.lines.map(function (l) { return { name: l.name, unit: l.unit, qty: +l.qty, price: +l.price, discount: 0 }; }),
+      totals: { gross: +o.subtotal, lineDisc: 0, sub: +o.subtotal, disc: +o.discount, total: +o.total, delivery: +o.delivery_fee }, payments: [{ method: o.pay_method || 'cash', amount: +o.total }], change: 0, online: true };
+  }
+  function paintOnline() {
+    var el = document.getElementById('onl'); if (!el) return;
+    var pm = S.boot.settings.pay_methods || {};
+    var list = S.onlineList || [];
+    el.innerHTML = list.length ? list.map(function (o) {
+      var next = { pending: ['accept', 'قبول'], accepted: ['ready', 'جاهز'], ready: [o.fulfil === 'delivery' ? 'out' : 'complete', o.fulfil === 'delivery' ? 'خرج مع المندوب' : 'تم التسليم والدفع'], out: ['complete', 'تم التسليم والدفع'] }[o.status];
+      return '<div class="ord"><b>' + esc(o.code) + '</b><span>' + esc(o.customer_name || '') + ' · ' + esc(o.customer_phone || '') + ' · ' + (o.fulfil === 'delivery' ? 'توصيل' : 'استلام من المحل') + ' · ' + esc(pm[o.pay_method] || o.pay_method || '') + (o.has_proof ? ' (إيصال مرفوع)' : '') + '</span>' +
+        '<span class="st ' + o.status + '">' + statusAr(o.status) + '</span><span class="acts"><b>' + money(+o.total) + '</b><button data-oa="print" data-id="' + o.id + '">طباعة</button>' +
+        (next ? '<button class="go" data-oa="' + next[0] + '" data-id="' + o.id + '">' + next[1] + '</button>' : '') + (['pending', 'accepted', 'ready'].indexOf(o.status) >= 0 ? '<button data-oa="cancel" data-id="' + o.id + '">إلغاء</button>' : '') + '</span>' +
+        '<div class="ord-detail">' + o.lines.map(function (l) { return esc(l.name) + ' ' + esc(qtyFmt(+l.qty, l.unit)); }).join(' · ') + (o.address ? '<br>العنوان: ' + esc(o.address) : '') + (o.note ? '<br>ملاحظة: ' + esc(o.note) : '') + '</div></div>';
+    }).join('') : '<div class="sub">مفيش طلبات دلوقتي</div>';
+  }
+
+  /* ---------------- menu ---------------- */
+  function menuModal() {
+    var sh = modal('<h2>القائمة</h2><div class="menu-list">' +
+      (can('pos.drawer') && S.shift ? '<button data-m="in">إيداع نقدية في الدرج</button><button data-m="out">سحب نقدية / مصروف</button>' : '') +
+      (S.shift ? '<button data-m="close">تقفيل الوردية</button>' : '<button data-m="open">فتح وردية</button>') +
+      '<button data-m="scale">' + (S.scale.port ? 'الميزان متوصل ✓' : 'توصيل الميزان') + '</button>' +
+      '<button data-m="refresh">تحديث الأصناف والأسعار</button>' +
+      '<button data-m="theme">الوضع النهاري / الليلي</button>' +
+      '<button data-m="test">طباعة إيصال تجربة</button>' +
+      ((can('reports.view') || can('products.edit') || can('stock.manage')) ? '<a href="../admin/">لوحة الإدارة</a>' : '') +
+      '<a href="../admin/logout.php" id="lo">تسجيل خروج</a></div>');
+    sh.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-m]'); if (!b) { if (e.target.id === 'lo' && queueCount()) { if (!confirm('في ' + queueCount() + ' عملية لسه ما اتزامنتش. هتتبعت أول ما تدخل تاني على نفس الجهاز. تكمل؟')) e.preventDefault(); } return; }
+      var m = b.dataset.m;
+      if (m === 'in' || m === 'out') cashModal(m);
+      if (m === 'close') closeShiftModal();
+      if (m === 'open') openShiftModal();
+      if (m === 'scale') { closeModal(); connectScale(); }
+      if (m === 'refresh') { closeModal(); api('boot').then(function (b2) { if (b2.ok) { S.boot = b2; save(LS.boot, b2); renderAll(); toast('اتحدثت الأصناف', 'ok'); } }).catch(function () { toast('مفيش نت', 'err'); }); }
+      if (m === 'theme') { var d = document.documentElement; d.dataset.theme = d.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.kjTheme = d.dataset.theme; } catch (x) { } }
+      if (m === 'test') printReceipt({ code: 'TEST', created_at: stamp(), cashier: S.boot.user.name, lines: [{ name: 'برازيلي وسط', unit: 'kg', qty: 0.25, price: 82000, discount: 0 }], totals: { gross: 20500, lineDisc: 0, sub: 20500, disc: 0, total: 20500 }, payments: [{ method: 'cash', amount: 20500 }], change: 0 });
+    });
+  }
+
+  /* ---------------- printing (80 mm thermal) ---------------- */
+  function printHTML(inner) {
+    var st = S.boot.settings;
+    var doc = '<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>' +
+      '@page{size:80mm auto;margin:0}body{width:72mm;margin:0 auto;padding:3mm 0;font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;font-size:12px;color:#000}' +
+      '.c{text-align:center}.logo{width:34mm;display:block;margin:0 auto 2mm}h3{margin:2mm 0;text-align:center;font-size:14px}' +
+      'table{width:100%;border-collapse:collapse}td{padding:1mm 0;vertical-align:top}td.r{text-align:left;white-space:nowrap}.hr{border-top:1px dashed #000;margin:2mm 0}' +
+      '.tot td{font-size:15px;font-weight:700}.kv{display:grid;grid-template-columns:1fr auto;gap:1mm 3mm}.kv .h{font-weight:700}.sm{font-size:10.5px}</style>' +
+      '<link rel="stylesheet" href="' + new URL('../assets/fonts.css', location.href).href + '"></head><body>' +
+      '<img class="logo" src="' + new URL('../assets/brand/logo.svg', location.href).href + '">' +
+      '<div class="c sm">' + esc(st.tagline || '') + '<br>' + esc(st.address || '') + '<br>' + esc(st.phone || '') + (st.tax_reg ? '<br>رقم التسجيل الضريبي: ' + esc(st.tax_reg) : '') + '</div><div class="hr"></div>' + inner +
+      '<div class="hr"></div><div class="c">' + esc(st.footer || '') + '</div></body></html>';
+    var f = $('#printFrame');
+    f.onload = function () { setTimeout(function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { } }, 250); };
+    f.srcdoc = doc;
+  }
+  function printReceipt(v) {
+    var pm = S.boot.settings.pay_methods || {}, t = v.totals;
+    var rows = v.lines.map(function (l) {
+      var g = Math.round(l.price * l.qty), d = l.discount || 0;
+      return '<tr><td>' + esc(l.name) + '<br><span class="sm">' + esc(qtyFmt(l.qty, l.unit)) + ' × ' + money(l.price, false) + '</span>' + (d ? '<br><span class="sm">خصم ' + money(d, false) + '</span>' : '') + '</td><td class="r">' + money(g - d, false) + '</td></tr>';
+    }).join('');
+    var inner = '<div class="kv sm"><span>فاتورة ' + esc(v.code) + (v.copy ? ' (نسخة)' : '') + '</span><span>' + esc((v.created_at || '').slice(0, 16)) + '</span><span>الكاشير</span><span>' + esc(v.cashier || '') + '</span>' +
+      (v.customer && (v.customer.name || v.customer.phone) ? '<span>العميل</span><span>' + esc((v.customer.name || '') + ' ' + (v.customer.phone || '')) + '</span>' : '') + '</div><div class="hr"></div>' +
+      '<table>' + rows + '</table><div class="hr"></div><table>' +
+      (t.disc ? '<tr><td>الإجمالي قبل الخصم</td><td class="r">' + money(t.sub, false) + '</td></tr><tr><td>خصم</td><td class="r">-' + money(t.disc, false) + '</td></tr>' : '') +
+      (t.delivery ? '<tr><td>توصيل</td><td class="r">' + money(t.delivery, false) + '</td></tr>' : '') +
+      '<tr class="tot"><td>الإجمالي</td><td class="r">' + money(t.total) + '</td></tr>' +
+      (v.payments || []).map(function (p) { return '<tr><td>' + esc(pm[p.method] || p.method) + '</td><td class="r">' + money(p.amount, false) + '</td></tr>'; }).join('') +
+      (v.change ? '<tr><td>الباقي للعميل</td><td class="r">' + money(v.change, false) + '</td></tr>' : '') + '</table>' +
+      (v.note ? '<div class="hr"></div><div class="sm">ملاحظة: ' + esc(v.note) + '</div>' : '');
+    printHTML(inner);
+  }
+  function printDrawerSlip(type, a, r) { printHTML('<h3>' + (type === 'in' ? 'إيداع نقدية' : 'سحب نقدية') + '</h3><div class="kv"><span>المبلغ</span><span>' + money(a) + '</span><span>السبب</span><span>' + esc(r) + '</span><span>بواسطة</span><span>' + esc(S.boot.user.name) + '</span><span>الوقت</span><span>' + stamp() + '</span></div>'); }
+
+  /* ---------------- feedback ---------------- */
+  var tt;
+  function toast(msg, type) { var t = $('#toast'); t.textContent = msg; t.className = 'toast ' + (type || ''); t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 2600); }
+  var actx;
+  function beep(f, d) { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); var o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; o.connect(g); g.connect(actx.destination); g.gain.setValueAtTime(0.15, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + d); o.start(); o.stop(actx.currentTime + d); } catch (e) { } }
+  function chime() { beep(880, 0.18); setTimeout(function () { beep(1320, 0.25); }, 180); setTimeout(function () { beep(1760, 0.3); }, 380); }
+
+  init();
+})();

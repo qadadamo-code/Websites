@@ -1,0 +1,170 @@
+<?php
+// POS JSON API: boot, sync (offline queue), online orders, today's orders, refunds, customers, manager approval.
+declare(strict_types=1);
+require_once __DIR__ . '/../inc/logic.php';
+
+$a = $_GET['a'] ?? '';
+$u = require_login();
+if (!can('pos.sell', $u) && !can('online.manage', $u)) json_out(['ok' => false, 'error' => 'مش عندك صلاحية الكاشير'], 403);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') csrf_check();
+
+/** Verify a manager's username + password (or PIN) and that they hold $perm. */
+function manager_ok(array $in, string $perm): ?array
+{
+    $name = trim((string)($in['mgr_user'] ?? ''));
+    $pass = (string)($in['mgr_pass'] ?? '');
+    if ($name === '' || $pass === '') return null;
+    if (!rate_limit('mgr:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 10, 300)) return null;
+    $m = q1('SELECT * FROM users WHERE username=? AND active=1', [$name]);
+    if (!$m) return null;
+    $ok = password_verify($pass, $m['pass_hash']) || ($m['pin_hash'] && password_verify($pass, $m['pin_hash']));
+    return $ok && can($perm, $m) ? $m : null;
+}
+
+try {
+    switch ($a) {
+        case 'boot': {
+            $device = preg_replace('/[^A-Z0-9]/', '', strtoupper((string)($_GET['device'] ?? '')));
+            if ($device === '') {
+                $n = (int)setting('device_seq', 0) + 1;
+                set_setting('device_seq', $n);
+                $device = 'K' . $n;
+            }
+            $shift = q1('SELECT * FROM shifts WHERE user_id=? AND closed_at IS NULL ORDER BY id DESC LIMIT 1', [$u['id']]);
+            json_out(['ok' => true, 'csrf' => csrf_token(), 'device' => $device, 'version' => KJ_VERSION,
+                'user' => ['id' => (int)$u['id'], 'name' => $u['name'], 'role' => $u['role'], 'max_discount' => (float)$u['max_discount'], 'must_change' => (int)$u['must_change']],
+                'perms' => user_perms($u),
+                'shift' => $shift ? ['uuid' => $shift['uuid'], 'opened_at' => $shift['opened_at'], 'opening_cash' => (int)$shift['opening_cash']] : null,
+                'settings' => [
+                    'name' => setting('store_name_ar'), 'name_en' => setting('store_name_en'), 'tagline' => setting('tagline_ar'), 'phone' => setting('phone'),
+                    'address' => setting('address_ar'), 'footer' => setting('receipt_footer'), 'tax_reg' => setting('tax_reg'),
+                    'pay_methods' => setting('pay_methods'), 'scale_prefixes' => setting('scale_prefixes', ['20', '21']), 'scale_mode' => setting('scale_mode', 'weight'),
+                    'points_per_egp' => (float)setting('points_per_egp', 0.1),
+                ],
+                'catalogue' => catalogue(true),
+            ]);
+        }
+
+        case 'sync': {
+            $in = json_in();
+            $res = ['ok' => true, 'shifts' => [], 'cash' => [], 'orders' => [], 'errors' => []];
+            foreach (($in['shifts'] ?? []) as $s) {
+                $uuid = (string)($s['uuid'] ?? '');
+                if ($uuid === '') continue;
+                $row = q1('SELECT * FROM shifts WHERE uuid=?', [$uuid]);
+                if (!$row) {
+                    $id = insert('shifts', ['uuid' => $uuid, 'user_id' => $u['id'], 'device' => mb_substr((string)($s['device'] ?? ''), 0, 20),
+                        'opened_at' => $s['opened_at'] ?? now(), 'opening_cash' => max(0, (int)($s['opening_cash'] ?? 0))]);
+                    audit('shift.open', 'shift', $id, ['opening' => (int)($s['opening_cash'] ?? 0)]);
+                    $row = q1('SELECT * FROM shifts WHERE id=?', [$id]);
+                }
+                $res['shifts'][] = $uuid;
+            }
+            foreach (($in['cash'] ?? []) as $c) {
+                $uuid = (string)($c['uuid'] ?? '');
+                if ($uuid === '' || q1('SELECT id FROM cash_moves WHERE uuid=?', [$uuid])) { $res['cash'][] = $uuid; continue; }
+                if (!can('pos.drawer', $u)) { $res['errors'][] = 'مش عندك صلاحية حركة نقدية'; continue; }
+                $sid = (int)qv('SELECT id FROM shifts WHERE uuid=?', [$c['shift_uuid'] ?? '']);
+                if (!$sid) continue;
+                $id = insert('cash_moves', ['uuid' => $uuid, 'shift_id' => $sid, 'type' => ($c['type'] ?? '') === 'out' ? 'out' : 'in', 'amount' => abs((int)($c['amount'] ?? 0)),
+                    'reason' => mb_substr((string)($c['reason'] ?? ''), 0, 120), 'user_id' => $u['id'], 'at' => $c['at'] ?? now()]);
+                audit('cash.' . (($c['type'] ?? '') === 'out' ? 'out' : 'in'), 'shift', $sid, ['amount' => (int)($c['amount'] ?? 0), 'reason' => $c['reason'] ?? '']);
+                $res['cash'][] = $uuid;
+            }
+            foreach (($in['orders'] ?? []) as $o) {
+                try {
+                    save_pos_order($o, $u);
+                    $res['orders'][] = $o['uuid'];
+                } catch (Throwable $e) {
+                    $res['errors'][] = ($o['code'] ?? '?') . ': ' . $e->getMessage();
+                }
+            }
+            foreach (($in['closes'] ?? []) as $c) {
+                $s = q1('SELECT * FROM shifts WHERE uuid=?', [$c['uuid'] ?? '']);
+                if (!$s) continue;
+                if ($s['closed_at']) { $res['closed'][] = $s['uuid']; continue; }
+                $exp = shift_expected((int)$s['id']);
+                $counted = (int)($c['counted_cash'] ?? 0);
+                q('UPDATE shifts SET closed_at=?, expected_cash=?, counted_cash=?, diff=?, note=?, closed_by=? WHERE id=?',
+                    [$c['closed_at'] ?? now(), $exp, $counted, $counted - $exp, mb_substr((string)($c['note'] ?? ''), 0, 300), $u['id'], $s['id']]);
+                audit('shift.close', 'shift', (int)$s['id'], ['expected' => $exp, 'counted' => $counted]);
+                $res['closed'][] = $s['uuid'];
+                $res['summaries'][$s['uuid']] = shift_summary((int)$s['id']);
+            }
+            json_out($res);
+        }
+
+        case 'shift_summary': {
+            $s = q1('SELECT id FROM shifts WHERE uuid=?', [$_GET['uuid'] ?? '']);
+            json_out(['ok' => (bool)$s, 'summary' => $s ? shift_summary((int)$s['id']) : null]);
+        }
+
+        case 'online': {
+            if (!can('online.manage', $u)) json_out(['ok' => false, 'error' => 'صلاحية'], 403);
+            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+                $in = json_in();
+                $id = (int)($in['id'] ?? 0);
+                $act = (string)($in['act'] ?? '');
+                $o = q1("SELECT * FROM orders WHERE id=? AND source='online'", [$id]);
+                if (!$o) json_out(['ok' => false, 'error' => 'الطلب مش موجود'], 404);
+                $flow = ['accept' => 'accepted', 'ready' => 'ready', 'out' => 'out', 'cancel' => 'cancelled'];
+                if ($act === 'complete') {
+                    $sid = (int)qv('SELECT id FROM shifts WHERE uuid=?', [$in['shift_uuid'] ?? '']) ?: null;
+                    complete_online_order($id, (string)($in['method'] ?? ($o['pay_method'] ?: 'cash')), $sid);
+                } elseif (isset($flow[$act])) {
+                    if ($o['status'] === 'paid') json_out(['ok' => false, 'error' => 'الطلب اتسلم خلاص'], 409);
+                    q('UPDATE orders SET status=?, void_reason=?, updated_at=? WHERE id=?', [$flow[$act], $act === 'cancel' ? mb_substr((string)($in['reason'] ?? ''), 0, 200) : $o['void_reason'], now(), $id]);
+                    audit('online.' . $act, 'order', $id);
+                }
+            }
+            $rows = qall("SELECT * FROM orders WHERE source='online' AND (status IN ('pending','accepted','ready','out') OR (updated_at>=? AND status IN ('paid','cancelled'))) ORDER BY id DESC LIMIT 60", [date('Y-m-d H:i:s', time() - 6 * 3600)]);
+            $ids = array_column($rows, 'id');
+            $lines = [];
+            if ($ids) foreach (qall('SELECT * FROM order_lines WHERE order_id IN (' . implode(',', array_map('intval', $ids)) . ')') as $l) $lines[(int)$l['order_id']][] = $l;
+            foreach ($rows as &$r) { $r['lines'] = $lines[(int)$r['id']] ?? []; $r['has_proof'] = $r['pay_proof'] ? 1 : 0; unset($r['pay_proof'], $r['track_key']); }
+            json_out(['ok' => true, 'orders' => $rows, 'pending' => (int)qv("SELECT COUNT(*) FROM orders WHERE source='online' AND status='pending'")]);
+        }
+
+        case 'orders': {
+            $mine = can('orders.view', $u) ? '' : ' AND o.cashier_id=' . (int)$u['id'];
+            $rows = qall("SELECT o.id, o.uuid, o.code, o.source, o.status, o.total, o.paid, o.change_due, o.discount, o.subtotal, o.pay_method, o.customer_name, o.customer_phone, o.created_at, o.void_reason, u.name cashier
+                FROM orders o LEFT JOIN users u ON u.id=o.cashier_id WHERE o.created_at>=? $mine ORDER BY o.id DESC LIMIT 150", [date('Y-m-d 00:00:00', strtotime('-1 day'))]);
+            $ids = array_column($rows, 'id');
+            $lines = [];
+            if ($ids) foreach (qall('SELECT order_id, name, unit, qty, price, discount, total FROM order_lines WHERE order_id IN (' . implode(',', array_map('intval', $ids)) . ')') as $l) $lines[(int)$l['order_id']][] = $l;
+            foreach ($rows as &$r) $r['lines'] = $lines[(int)$r['id']] ?? [];
+            json_out(['ok' => true, 'orders' => $rows]);
+        }
+
+        case 'refund': {
+            $in = json_in();
+            $approver = can('pos.refund', $u) ? $u : manager_ok($in, 'pos.refund');
+            if (!$approver) json_out(['ok' => false, 'error' => 'المرتجع محتاج موافقة مدير (اسم المستخدم وكلمة السر أو الـ PIN)', 'need_manager' => true], 403);
+            $reason = trim((string)($in['reason'] ?? ''));
+            if ($reason === '') json_out(['ok' => false, 'error' => 'اكتب سبب المرتجع'], 422);
+            $sid = (int)qv('SELECT id FROM shifts WHERE uuid=?', [$in['shift_uuid'] ?? '']) ?: null;
+            $r = refund_order((int)($in['id'] ?? 0), $reason . ($approver['id'] !== $u['id'] ? ' (موافقة: ' . $approver['name'] . ')' : ''), (string)($in['method'] ?? 'cash'), $sid);
+            json_out(['ok' => true] + $r);
+        }
+
+        case 'approve': { // manager approval for a discount above the cashier's limit
+            $in = json_in();
+            $m = manager_ok($in, 'pos.discount');
+            if (!$m) json_out(['ok' => false, 'error' => 'بيانات المدير مش صحيحة أو ما عندوش صلاحية'], 403);
+            audit('discount.approve', 'user', (int)$m['id'], ['for' => $u['id'], 'pct' => $in['pct'] ?? null]);
+            json_out(['ok' => true, 'name' => $m['name'], 'max' => (float)$m['max_discount']]);
+        }
+
+        case 'customer': {
+            $phone = preg_replace('/\D+/', '', (string)($_GET['phone'] ?? ''));
+            $c = strlen($phone) >= 8 ? q1('SELECT id, name, phone, points, orders_count, total_spent FROM customers WHERE phone=?', [$phone]) : null;
+            json_out(['ok' => true, 'customer' => $c]);
+        }
+
+        case 'ping':
+            json_out(['ok' => true, 'pending' => can('online.manage', $u) ? (int)qv("SELECT COUNT(*) FROM orders WHERE source='online' AND status='pending'") : 0, 'time' => now()]);
+    }
+    json_out(['ok' => false, 'error' => 'unknown action'], 400);
+} catch (Throwable $e) {
+    json_out(['ok' => false, 'error' => $e->getMessage()], 400);
+}
