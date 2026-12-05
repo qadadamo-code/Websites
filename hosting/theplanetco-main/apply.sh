@@ -1,29 +1,26 @@
 #!/bin/bash
-# One-off upgrade of theplanetco.com (Next.js on Passenger). Run once by a
-# temporary cron; it removes nothing it can't restore.
+# One-off upgrade of theplanetco.com. The shared host can't finish `next build`
+# (process limits), so the .next build output is built off-server at the same
+# path and swapped in here. The old .next and code are kept for rollback.
 APP=/home/vbkug/theplanetco.com/web-nextjs
 BK=$HOME/planet-main-backup-20261205
 LOG=$HOME/planet-main-deploy.log
+RAW=https://raw.githubusercontent.com/qadadamo-code/websites/claude/project-thread-jmzft4/hosting/theplanetco-main
 exec >>"$LOG" 2>&1
-[ -f "$HOME/planet-main-deploy2.started" ] && exit 0
-touch "$HOME/planet-main-deploy2.started"
-echo "== start $(date)"
+[ -f "$HOME/planet-main-deploy3.started" ] && exit 0
+touch "$HOME/planet-main-deploy3.started"
+echo "== start v3 $(date)"
 set -x
 mkdir -p "$BK"
-[ -f "$BK/code.tgz" ] || tar czf "$BK/code.tgz" -C "$APP" --exclude=node_modules --exclude=.next --exclude=.next-new . || exit 1
-curl -fsSL "https://raw.githubusercontent.com/qadadamo-code/websites/claude/project-thread-jmzft4/hosting/theplanetco-main/planet-patch.tgz" -o "$BK/patch.tgz" || exit 1
+[ -f "$BK/code.tgz" ] || tar czf "$BK/code.tgz" -C "$APP" --exclude=node_modules --exclude=.next . || exit 1
+curl -fsSL "$RAW/planet-patch.tgz" -o "$BK/patch.tgz" || exit 1
+curl -fsSL "$RAW/planet-next.tgz" -o "$BK/next.tgz" || exit 1
+rm -rf "$BK/stage" && mkdir -p "$BK/stage" && tar xzf "$BK/next.tgz" -C "$BK/stage" || exit 1
+[ -f "$BK/stage/.next/BUILD_ID" ] || { echo "no BUILD_ID"; exit 1; }
 tar xzf "$BK/patch.tgz" -C "$APP" || exit 1
 cd "$APP" || exit 1
-source /home/vbkug/nodevenv/theplanetco.com/web-nextjs/22/bin/activate
-# content already restored on the first run (restore skips existing rows)
-rm -rf .next-new; mkdir -p .next-new; cp -a .next/cache .next-new/ 2>/dev/null
-if LOW_RESOURCE_BUILD=1 NEXT_DIST_DIR=.next-new npm run build; then
-  rm -rf .next-old; mv .next .next-old && mv .next-new .next
-  mkdir -p tmp; touch tmp/restart.txt
-  echo "== DEPLOYED $(date)"
-else
-  echo "== BUILD FAILED, restoring code $(date)"
-  rm -rf .next-new
-  tar xzf "$BK/code.tgz" -C "$APP"
-fi
-touch "$HOME/planet-main-deploy2.finished"
+rm -rf .next-old
+mv .next .next-old && mv "$BK/stage/.next" .next
+mkdir -p tmp && touch tmp/restart.txt
+echo "== DEPLOYED $(cat .next/BUILD_ID) $(date)"
+touch "$HOME/planet-main-deploy3.finished"
