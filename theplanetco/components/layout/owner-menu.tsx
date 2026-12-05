@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
-import { signOut } from "@/app/admin/actions";
+import { signOut } from "@/app/(admin)/admin/actions";
 import { SESSION_HINT_COOKIE } from "@/lib/auth/cookies";
 
 /**

@@ -12,8 +12,44 @@ import { readSessionToken } from "@/lib/auth/session";
  *
  * `/admin/login` is excluded, otherwise signing in would redirect to itself.
  */
+const REDIRECTS: Record<string, string> = {
+  "/start-a-project": "/brief",
+  "/blog": "/",
+  "/careers": "/contact",
+  "/clients": "/work",
+};
+
+/**
+ * Public site: English at the root, Arabic under /ar. Both are served by
+ * app/(site)/[lang]; English paths are rewritten internally to /en/....
+ */
+function localize(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  if (pathname === "/en" || pathname.startsWith("/en/")) {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname.slice(3) || "/";
+    return NextResponse.redirect(url, 308);
+  }
+  const isAr = pathname === "/ar" || pathname.startsWith("/ar/");
+  const bare = isAr ? pathname.slice(3) || "/" : pathname;
+  const legacy = Object.keys(REDIRECTS).find((k) => bare === k || bare.startsWith(k + "/"));
+  if (legacy) {
+    const url = request.nextUrl.clone();
+    const target = REDIRECTS[legacy];
+    url.pathname = isAr ? (target === "/" ? "/ar" : `/ar${target}`) : target;
+    return NextResponse.redirect(url, 308);
+  }
+  if (isAr) return NextResponse.next();
+  const url = request.nextUrl.clone();
+  url.pathname = `/en${pathname === "/" ? "" : pathname}`;
+  url.search = search;
+  return NextResponse.rewrite(url);
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  if (!pathname.startsWith("/admin")) return localize(request);
 
   if (pathname === "/admin/login") {
     // Already signed in? Skip the form.
@@ -59,5 +95,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/((?!api|_next|.*\\..*).*)"],
 };

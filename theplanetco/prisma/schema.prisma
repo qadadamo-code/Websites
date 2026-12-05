@@ -489,3 +489,44 @@ model Office {
 
   @@index([settingsId, order])
 }
+
+/* ---------------------------------------------------------------------------
+   v2 CMS — bilingual, schema-driven content for the rebuilt public site.
+   One row per item; `data` holds the item's fields as JSON. A collection with
+   no rows falls back to the defaults shipped in content/v2.
+   ------------------------------------------------------------------------- */
+
+model CmsEntry {
+  id         String   @id @default(cuid())
+  collection String
+  slug       String
+  order      Int      @default(0)
+  status     String   @default("PUBLISHED")
+  data       Json
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([collection, slug])
+  @@index([collection, order])
+}
+
+model CmsBlock {
+  key       String   @id
+  data      Json
+  updatedAt DateTime @updatedAt
+}
+
+model Lead {
+  id        String   @id @default(cuid())
+  kind      String
+  name      String   @default("")
+  email     String   @default("")
+  phone     String   @default("")
+  company   String   @default("")
+  data      Json
+  status    String   @default("NEW")
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
+}
