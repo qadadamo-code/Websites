@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 83;
+const DATA_VERSION = 84;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1350,6 +1350,153 @@ function migrate(array &$t): void {
             if (!empty($x['photo']) && strpos((string)($x['title'] ?? ''), 'المرحوم') === false) { $x['title'] = 'الحاج المرحوم'; $x['deceased'] = true; }
         }
         unset($x);
+    }
+    if ($v < 84) {
+        // 2026-12-05 (طلب الوالد): رجوع أسماء البنات في فرع الحاج مصطفى غطاس فقط (ماجدة + بنات نبيل، سمير، أمين، تحسين، محمد، نضال، جلال)
+        $add(array (
+  'id' => 'y75_1',
+  'parent' => 'm30',
+  'name' => 'ماجدة',
+  'gender' => 'f',
+  'branch' => 'غزة',
+  'status' => 'confirmed',
+), 'm36');
+        $add(array (
+  'id' => 'y55_1',
+  'parent' => 'n33x2',
+  'name' => 'تالا',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y52_14');
+        $add(array (
+  'id' => 'y55_2',
+  'parent' => 'n33x2',
+  'name' => 'تاليا',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y55_1');
+        $add(array (
+  'id' => 'y55_3',
+  'parent' => 'n33x2',
+  'name' => 'تيا',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y55_2');
+        $add(array (
+  'id' => 'y56_1',
+  'parent' => 'm35',
+  'name' => 'صابرين',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y55_3');
+        $add(array (
+  'id' => 'y56_2',
+  'parent' => 'm35',
+  'name' => 'مريم',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y56_1');
+        $add(array (
+  'id' => 'y56_3',
+  'parent' => 'm35',
+  'name' => 'ياسمين',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y56_2');
+        $add(array (
+  'id' => 'y57_1',
+  'parent' => 'm34',
+  'name' => 'يارا',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y56_3');
+        $add(array (
+  'id' => 'y57_2',
+  'parent' => 'm34',
+  'name' => 'أميرة',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y57_1');
+        $add(array (
+  'id' => 'y57_3',
+  'parent' => 'm34',
+  'name' => 'دانا',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y57_2');
+        $add(array (
+  'id' => 'y57_4',
+  'parent' => 'm34',
+  'name' => 'سجى',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y57_3');
+        $add(array (
+  'id' => 'y63_1',
+  'parent' => 'n33x1',
+  'name' => 'يمنى',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y62_1');
+        $add(array (
+  'id' => 'y63_2',
+  'parent' => 'm37',
+  'name' => 'هبة',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y63_1');
+        $add(array (
+  'id' => 'y63_3',
+  'parent' => 'm36',
+  'name' => 'سالي',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y63_2');
+        $add(array (
+  'id' => 'y63_4',
+  'parent' => 'm36',
+  'name' => 'سارة',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y63_3');
+        $add(array (
+  'id' => 'y64_1',
+  'parent' => 'm32',
+  'name' => 'أسماء',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y63_4');
+        $add(array (
+  'id' => 'y64_2',
+  'parent' => 'm32',
+  'name' => 'نور',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y64_1');
+        $add(array (
+  'id' => 'y64_3',
+  'parent' => 'm32',
+  'name' => 'فرح',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y64_2');
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
