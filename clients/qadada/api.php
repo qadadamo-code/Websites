@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 84;
+const DATA_VERSION = 85;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1497,6 +1497,11 @@ function migrate(array &$t): void {
   'status' => 'confirmed',
   'branch' => 'غزة',
 ), 'y64_2');
+    }
+    if ($v < 85) {
+        // 2026-12-05 (طلب الوالد): حذف أسماء البنات من الموقع مرة ثانية (بتضل بالرسمة فقط)
+        $hasKid = []; foreach ($M as $x) if (!empty($x['parent'])) $hasKid[$x['parent']] = true;
+        $M = array_values(array_filter($M, fn($x) => !((($x['gender'] ?? 'm') === 'f') && empty($hasKid[$x['id']]))));
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
