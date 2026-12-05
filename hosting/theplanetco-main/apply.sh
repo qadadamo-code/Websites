@@ -5,11 +5,11 @@
 APP=/home/vbkug/theplanetco.com/web-nextjs
 BK=$HOME/planet-main-backup-20261205
 LOG=$HOME/planet-main-deploy.log
-RAW=https://raw.githubusercontent.com/qadadamo-code/websites/claude/project-thread-jmzft4/hosting/theplanetco-main
+RAW=https://raw.githubusercontent.com/qadadamo-code/websites/014756e238ae644601ee5898f23d3606059667db/hosting/theplanetco-main
 exec >>"$LOG" 2>&1
-[ -f "$HOME/planet-main-deploy3.started" ] && exit 0
-touch "$HOME/planet-main-deploy3.started"
-echo "== start v3 $(date)"
+[ -f "$HOME/planet-main-deploy4.started" ] && exit 0
+touch "$HOME/planet-main-deploy4.started"
+echo "== start v4 (v2 rebuild) $(date)"
 set -x
 mkdir -p "$BK"
 [ -f "$BK/code.tgz" ] || tar czf "$BK/code.tgz" -C "$APP" --exclude=node_modules --exclude=.next . || exit 1
@@ -23,4 +23,4 @@ rm -rf .next-old
 mv .next .next-old && mv "$BK/stage/.next" .next
 mkdir -p tmp && touch tmp/restart.txt
 echo "== DEPLOYED $(cat .next/BUILD_ID) $(date)"
-touch "$HOME/planet-main-deploy3.finished"
+touch "$HOME/planet-main-deploy4.finished"
