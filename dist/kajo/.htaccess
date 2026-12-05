@@ -1,0 +1,5 @@
+DirectoryIndex index.php
+Options -Indexes
+<FilesMatch "\.(sqlite|sqlite-journal|sqlite-wal|db|log|md)$">
+  Require all denied
+</FilesMatch>

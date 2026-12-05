@@ -1,0 +1,213 @@
+<?php
+// Versioned schema migrations. Append new steps; never edit an applied one.
+declare(strict_types=1);
+
+function kj_migrate(PDO $pdo): void
+{
+    $pdo->exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)');
+    $ver = (int)($pdo->query("SELECT value FROM meta WHERE key='schema'")->fetchColumn() ?: 0);
+    $steps = kj_schema_steps();
+    if ($ver >= count($steps)) return;
+    $pdo->beginTransaction();
+    try {
+        for ($i = $ver; $i < count($steps); $i++) {
+            $step = $steps[$i];
+            if (is_string($step)) $pdo->exec($step); else $step($pdo);
+        }
+        $pdo->prepare("INSERT INTO meta(key,value) VALUES('schema',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")->execute([count($steps)]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+}
+
+function kj_schema_steps(): array
+{
+    return [
+        // 1: core tables
+        <<<SQL
+        CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);
+        CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT);
+        CREATE TABLE users (
+            id INTEGER PRIMARY KEY, name TEXT NOT NULL, username TEXT UNIQUE NOT NULL, pass_hash TEXT NOT NULL,
+            pin_hash TEXT, role TEXT NOT NULL DEFAULT 'cashier', perms TEXT DEFAULT '[]', phone TEXT,
+            active INTEGER NOT NULL DEFAULT 1, must_change INTEGER NOT NULL DEFAULT 0, session_ver INTEGER NOT NULL DEFAULT 1,
+            max_discount REAL NOT NULL DEFAULT 5, last_login TEXT, created_at TEXT NOT NULL
+        );
+        CREATE TABLE categories (
+            id INTEGER PRIMARY KEY, name_ar TEXT NOT NULL, name_en TEXT NOT NULL DEFAULT '', line TEXT NOT NULL DEFAULT 'coffee',
+            sort INTEGER NOT NULL DEFAULT 0, pos INTEGER NOT NULL DEFAULT 1, online INTEGER NOT NULL DEFAULT 1, active INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE products (
+            id INTEGER PRIMARY KEY, cat_id INTEGER REFERENCES categories(id), kind TEXT NOT NULL DEFAULT 'product',
+            name_ar TEXT NOT NULL, name_en TEXT NOT NULL DEFAULT '', desc_ar TEXT DEFAULT '', desc_en TEXT DEFAULT '',
+            sku TEXT, barcode TEXT, plu TEXT, unit TEXT NOT NULL DEFAULT 'kg', price INTEGER NOT NULL DEFAULT 0, cost INTEGER NOT NULL DEFAULT 0,
+            origin TEXT DEFAULT '', roast TEXT DEFAULT '', image TEXT DEFAULT '', presets TEXT DEFAULT '[]', components TEXT DEFAULT '[]',
+            track INTEGER NOT NULL DEFAULT 1, reorder REAL NOT NULL DEFAULT 0, shelf_days INTEGER NOT NULL DEFAULT 0,
+            pos INTEGER NOT NULL DEFAULT 1, online INTEGER NOT NULL DEFAULT 1, featured INTEGER NOT NULL DEFAULT 0,
+            sort INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX products_barcode ON products(barcode) WHERE barcode IS NOT NULL AND barcode <> '';
+        CREATE UNIQUE INDEX products_plu ON products(plu) WHERE plu IS NOT NULL AND plu <> '';
+        CREATE TABLE lots (
+            id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id), code TEXT NOT NULL,
+            qty_in REAL NOT NULL, qty_left REAL NOT NULL, unit_cost INTEGER NOT NULL DEFAULT 0,
+            made_on TEXT, expires_on TEXT, source TEXT DEFAULT '', note TEXT DEFAULT '', created_at TEXT NOT NULL
+        );
+        CREATE INDEX lots_product ON lots(product_id, qty_left);
+        CREATE TABLE stock_moves (
+            id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id), lot_id INTEGER,
+            qty REAL NOT NULL, unit_cost INTEGER NOT NULL DEFAULT 0, type TEXT NOT NULL, ref_type TEXT, ref_id INTEGER,
+            note TEXT DEFAULT '', user_id INTEGER, at TEXT NOT NULL
+        );
+        CREATE INDEX moves_product ON stock_moves(product_id, at);
+        CREATE TABLE suppliers (id INTEGER PRIMARY KEY, name TEXT NOT NULL, phone TEXT, note TEXT, created_at TEXT NOT NULL);
+        CREATE TABLE receipts_in (
+            id INTEGER PRIMARY KEY, supplier_id INTEGER, ref TEXT, total INTEGER NOT NULL DEFAULT 0, paid INTEGER NOT NULL DEFAULT 0,
+            note TEXT, user_id INTEGER, at TEXT NOT NULL
+        );
+        CREATE TABLE roasts (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'roast', in_product_id INTEGER NOT NULL, in_qty REAL NOT NULL,
+            out_product_id INTEGER NOT NULL, out_qty REAL NOT NULL, loss_pct REAL NOT NULL DEFAULT 0, level TEXT DEFAULT '',
+            unit_cost INTEGER NOT NULL DEFAULT 0, lot_id INTEGER, note TEXT, user_id INTEGER, at TEXT NOT NULL
+        );
+        CREATE TABLE customers (
+            id INTEGER PRIMARY KEY, name TEXT, phone TEXT UNIQUE, email TEXT, address TEXT, points INTEGER NOT NULL DEFAULT 0,
+            total_spent INTEGER NOT NULL DEFAULT 0, orders_count INTEGER NOT NULL DEFAULT 0, note TEXT, created_at TEXT NOT NULL
+        );
+        CREATE TABLE shifts (
+            id INTEGER PRIMARY KEY, uuid TEXT UNIQUE, user_id INTEGER NOT NULL, device TEXT, opened_at TEXT NOT NULL, closed_at TEXT,
+            opening_cash INTEGER NOT NULL DEFAULT 0, expected_cash INTEGER, counted_cash INTEGER, diff INTEGER, note TEXT, closed_by INTEGER
+        );
+        CREATE TABLE cash_moves (
+            id INTEGER PRIMARY KEY, uuid TEXT UNIQUE, shift_id INTEGER NOT NULL, type TEXT NOT NULL, amount INTEGER NOT NULL, reason TEXT, user_id INTEGER, at TEXT NOT NULL
+        );
+        CREATE TABLE orders (
+            id INTEGER PRIMARY KEY, uuid TEXT UNIQUE NOT NULL, code TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'pos',
+            status TEXT NOT NULL, customer_id INTEGER, customer_name TEXT, customer_phone TEXT,
+            cashier_id INTEGER, shift_id INTEGER, device TEXT,
+            subtotal INTEGER NOT NULL DEFAULT 0, discount INTEGER NOT NULL DEFAULT 0, delivery_fee INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0,
+            paid INTEGER NOT NULL DEFAULT 0, change_due INTEGER NOT NULL DEFAULT 0, cost INTEGER NOT NULL DEFAULT 0,
+            fulfil TEXT DEFAULT 'counter', address TEXT, note TEXT, pay_method TEXT, pay_proof TEXT, track_key TEXT,
+            void_reason TEXT, refund_of INTEGER, created_at TEXT NOT NULL, paid_at TEXT, updated_at TEXT NOT NULL
+        );
+        CREATE INDEX orders_created ON orders(created_at);
+        CREATE INDEX orders_status ON orders(status, source);
+        CREATE TABLE order_lines (
+            id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id), product_id INTEGER, name TEXT NOT NULL, unit TEXT NOT NULL,
+            qty REAL NOT NULL, price INTEGER NOT NULL, discount INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL, cost INTEGER NOT NULL DEFAULT 0, note TEXT
+        );
+        CREATE INDEX lines_order ON order_lines(order_id);
+        CREATE INDEX lines_product ON order_lines(product_id);
+        CREATE TABLE payments (
+            id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL, method TEXT NOT NULL, amount INTEGER NOT NULL, ref TEXT, shift_id INTEGER, at TEXT NOT NULL
+        );
+        CREATE INDEX payments_order ON payments(order_id);
+        CREATE TABLE audit (
+            id INTEGER PRIMARY KEY, user_id INTEGER, action TEXT NOT NULL, entity TEXT, entity_id INTEGER, data TEXT, ip TEXT, at TEXT NOT NULL
+        );
+        CREATE INDEX audit_at ON audit(at);
+        SQL,
+        // 2: seed
+        fn(PDO $pdo) => kj_seed($pdo),
+        // 3: sample opening stock so the demo isn't all "sold out" (client replaces it with a real count)
+        function (PDO $pdo) {
+            $now = date('Y-m-d H:i:s'); $today = date('Y-m-d');
+            $rows = $pdo->query("SELECT id, unit, cost, shelf_days, kind FROM products")->fetchAll(PDO::FETCH_ASSOC);
+            $lot = $pdo->prepare('INSERT INTO lots(product_id,code,qty_in,qty_left,unit_cost,made_on,expires_on,source,note,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)');
+            $mv = $pdo->prepare('INSERT INTO stock_moves(product_id,lot_id,qty,unit_cost,type,note,at) VALUES(?,?,?,?,?,?,?)');
+            foreach ($rows as $p) {
+                $qty = $p['kind'] === 'raw' ? 60.0 : ($p['unit'] === 'kg' ? 12.0 : 15.0);
+                $exp = (int)$p['shelf_days'] > 0 ? date('Y-m-d', strtotime("$today +" . (int)$p['shelf_days'] . ' days')) : null;
+                $lot->execute([$p['id'], date('ymd') . '-' . $p['id'] . '-0', $qty, $qty, (int)$p['cost'], $today, $exp, 'opening', 'رصيد تجريبي', $now]);
+                $mv->execute([$p['id'], (int)$pdo->lastInsertId(), $qty, (int)$p['cost'], 'opening', 'رصيد تجريبي', $now]);
+            }
+        },
+    ];
+}
+
+function kj_seed(PDO $pdo): void
+{
+    $now = date('Y-m-d H:i:s');
+    $ins = function (string $t, array $r) use ($pdo) {
+        $c = array_keys($r);
+        $pdo->prepare("INSERT INTO $t (" . implode(',', $c) . ') VALUES (' . implode(',', array_fill(0, count($c), '?')) . ')')->execute(array_values($r));
+        return (int)$pdo->lastInsertId();
+    };
+
+    // Initial accounts (hashes only; passwords were handed to the owner, who must change them on first login).
+    $ins('users', ['name' => 'المالك', 'username' => 'admin', 'pass_hash' => '$2y$10$.VFI52TsdY5BebsVEATBxevLHZIpO7DSVDZ.2zek00AEKLJ107QM.', 'role' => 'owner', 'must_change' => 1, 'max_discount' => 100, 'created_at' => $now]);
+    $ins('users', ['name' => 'كاشير 1', 'username' => 'cashier', 'pass_hash' => '$2y$10$5MGQX9zdIVuOf6gvRbCnvOrn54j4qO5jnQk7cdKvqzQeDQvw6UbYe', 'role' => 'cashier', 'must_change' => 1, 'max_discount' => 5, 'created_at' => $now]);
+
+    $settings = [
+        'store_name_ar' => 'كاچو و بن', 'store_name_en' => 'Kajo & Bon',
+        'tagline_ar' => 'محمصة البن والمكسرات والعسل', 'tagline_en' => 'Coffee, nuts & honey roastery',
+        'phone' => '01203101104', 'whatsapp' => '201203101104', 'address_ar' => 'العنوان يتحدد قبل الافتتاح', 'address_en' => 'Address to be confirmed',
+        'hours_ar' => 'يوميًا 10 ص – 12 م', 'hours_en' => 'Daily 10 AM – 12 AM',
+        'receipt_footer' => 'شكرًا. نستناك الدفعة الجاية.', 'tax_reg' => '', 'currency' => 'ج.م',
+        'scale_prefixes' => ['20', '21'], 'scale_mode' => 'weight', // EAN-13: PP + PLU(5) + grams(5) + check
+        'points_per_egp' => 0.1, 'point_value' => 10, // 1 point per 10 EGP; 1 point = 0.10 EGP
+        'delivery_fee' => 4000, 'online_min' => 15000, 'online_open' => true,
+        'pay_methods' => ['cash' => 'كاش', 'card' => 'فيزا', 'instapay' => 'InstaPay', 'vfcash' => 'فودافون كاش'],
+        'instapay_handle' => 'kajobon@instapay', 'vfcash_number' => '01203101104',
+        'max_discount_default' => 5, 'device_seq' => 0,
+    ];
+    foreach ($settings as $k => $v) $pdo->prepare('INSERT INTO settings(key,value) VALUES(?,?)')->execute([$k, json_encode($v, JSON_UNESCAPED_UNICODE)]);
+
+    $cats = [
+        ['بن محمص', 'Roasted coffee', 'coffee', 1, 1],
+        ['بن محوّج وتركي', 'Turkish & spiced', 'coffee', 2, 1],
+        ['كاچو', 'Cashew', 'nuts', 3, 1],
+        ['مكسرات', 'Nuts', 'nuts', 4, 1],
+        ['عسل', 'Honey', 'honey', 5, 1],
+        ['هدايا وعلب', 'Gifts & boxes', 'gifts', 6, 1],
+        ['خامات', 'Raw materials', 'raw', 9, 0],
+    ];
+    $catId = [];
+    foreach ($cats as [$ar, $en, $line, $sort, $online]) $catId[$ar] = $ins('categories', ['name_ar' => $ar, 'name_en' => $en, 'line' => $line, 'sort' => $sort, 'online' => $online, 'pos' => $line === 'raw' ? 0 : 1]);
+
+    $w = json_encode([100, 250, 500, 1000]);
+    // [cat, ar, en, unit, price EGP, cost EGP, plu, origin, roast, desc_ar, desc_en, shelf_days, kind]
+    $products = [
+        ['بن محمص', 'برازيلي وسط', 'Brazilian medium', 'kg', 820, 520, '00101', 'البرازيل', 'وسط', 'متوازن وناعم، شوكولاتة وبندق.', 'Smooth and balanced: chocolate, hazelnut.', 30],
+        ['بن محمص', 'كولومبي سوبريمو', 'Colombian Supremo', 'kg', 980, 640, '00102', 'كولومبيا', 'وسط', 'حموضة لطيفة وطعم كراميل.', 'Bright acidity, caramel finish.', 30],
+        ['بن محمص', 'إثيوبي يرجاتشيف', 'Ethiopian Yirgacheffe', 'kg', 1180, 780, '00103', 'إثيوبيا', 'فاتح', 'زهري وفواكه، للمحبين الحقيقيين.', 'Floral and fruity.', 30],
+        ['بن محمص', 'إسبريسو بلند', 'Espresso blend', 'kg', 900, 580, '00104', 'خلطة', 'غامق', 'كريما تقيلة وطعم جريء.', 'Heavy crema, bold taste.', 30],
+        ['بن محوّج وتركي', 'تركي سادة', 'Turkish plain', 'kg', 760, 480, '00201', 'البرازيل', 'وسط', 'مطحون ناعم للكنكة.', 'Fine ground for cezve.', 30],
+        ['بن محوّج وتركي', 'تركي محوّج', 'Turkish with cardamom', 'kg', 840, 520, '00202', 'البرازيل', 'وسط', 'محوّج بحبهان طازة.', 'With fresh cardamom.', 30],
+        ['بن محوّج وتركي', 'تحويجة كاچو و بن', 'House spice mix', 'kg', 1100, 650, '00203', '', '', 'خلطة البيت للقهوة.', 'Our house coffee spice.', 90],
+        ['كاچو', 'كاچو W240 محمص', 'Cashew W240 roasted', 'kg', 1250, 860, '00301', 'فيتنام', '', 'الحباية الكبيرة للضيافة.', 'Large kernels for guests.', 60],
+        ['كاچو', 'كاچو W320 محمص', 'Cashew W320 roasted', 'kg', 1080, 740, '00302', 'فيتنام', '', 'للأكل اليومي.', 'For everyday snacking.', 60],
+        ['كاچو', 'كاچو بالعسل', 'Honey cashew', 'kg', 1380, 900, '00303', '', '', 'كاچو محمص بالعسل.', 'Roasted with honey.', 45],
+        ['كاچو', 'كاچو مملح', 'Salted cashew', 'kg', 1200, 820, '00304', '', '', 'محمص على الهادي ومملح خفيف.', 'Slow roasted, lightly salted.', 60],
+        ['مكسرات', 'لوز محمص', 'Roasted almonds', 'kg', 900, 620, '00401', 'أمريكا', '', '', '', 60],
+        ['مكسرات', 'بندق محمص', 'Roasted hazelnuts', 'kg', 950, 650, '00402', 'تركيا', '', '', '', 60],
+        ['مكسرات', 'فستق حلبي', 'Pistachios', 'kg', 1450, 1050, '00403', 'إيران', '', '', '', 60],
+        ['مكسرات', 'عين جمل', 'Walnuts', 'kg', 880, 600, '00404', 'تشيلي', '', '', '', 60],
+        ['مكسرات', 'مكسرات مشكلة', 'Mixed nuts', 'kg', 1050, 720, '00405', '', '', '', '', 45],
+    ];
+    $sort = 0;
+    foreach ($products as $p) {
+        [$cat, $ar, $en, $unit, $price, $cost, $plu, $origin, $roast, $dar, $den, $shelf] = $p;
+        $ins('products', ['cat_id' => $catId[$cat], 'name_ar' => $ar, 'name_en' => $en, 'unit' => $unit, 'price' => $price * 100, 'cost' => $cost * 100,
+            'plu' => $plu, 'barcode' => null, 'origin' => $origin, 'roast' => $roast, 'desc_ar' => $dar, 'desc_en' => $den, 'presets' => $w,
+            'shelf_days' => $shelf, 'reorder' => 5, 'sort' => ++$sort, 'featured' => in_array($plu, ['00101', '00301', '00303'], true) ? 1 : 0, 'created_at' => $now, 'updated_at' => $now]);
+    }
+    $pcs = [
+        ['عسل', 'عسل موالح خام 450 جم', 'Raw citrus honey 450 g', 260, 170, '6224000000011', 'مصر', 'العسل الطبيعي بيجمّد في البرد. ده دليل، مش عيب.', 'Natural honey crystallises in the cold.', 365],
+        ['عسل', 'عسل برسيم 450 جم', 'Clover honey 450 g', 220, 140, '6224000000028', 'مصر', '', '', 365],
+        ['عسل', 'عسل سدر 450 جم', 'Sidr honey 450 g', 650, 450, '6224000000035', 'اليمن', '', '', 365],
+        ['هدايا وعلب', 'علبة هدايا كاچو و بن', 'Kajo & Bon gift box', 1450, 980, '6224000000042', '', 'بن 250 جم + كاچو 250 جم + عسل 450 جم في علبة.', 'Coffee 250 g + cashew 250 g + honey jar.', 60],
+        ['هدايا وعلب', 'علبة الياميش', 'Yamish box', 1200, 800, '6224000000059', '', 'ياميش متعبي ومتغلف بإيدينا.', 'Hand-packed Ramadan box.', 60],
+    ];
+    foreach ($pcs as [$cat, $ar, $en, $price, $cost, $bc, $origin, $dar, $den, $shelf]) {
+        $ins('products', ['cat_id' => $catId[$cat], 'name_ar' => $ar, 'name_en' => $en, 'unit' => 'pc', 'price' => $price * 100, 'cost' => $cost * 100,
+            'barcode' => $bc, 'origin' => $origin, 'desc_ar' => $dar, 'desc_en' => $den, 'presets' => '[]', 'shelf_days' => $shelf, 'reorder' => 6,
+            'sort' => ++$sort, 'featured' => $bc === '6224000000042' ? 1 : 0, 'created_at' => $now, 'updated_at' => $now]);
+    }
+    foreach ([['بن أخضر برازيلي', 'Green coffee — Brazil', 380], ['بن أخضر كولومبي', 'Green coffee — Colombia', 480], ['بن أخضر إثيوبي', 'Green coffee — Ethiopia', 600], ['كاچو خام W240', 'Raw cashew W240', 720], ['كاچو خام W320', 'Raw cashew W320', 620]] as [$ar, $en, $cost]) {
+        $ins('products', ['cat_id' => $catId['خامات'], 'kind' => 'raw', 'name_ar' => $ar, 'name_en' => $en, 'unit' => 'kg', 'price' => 0, 'cost' => $cost * 100,
+            'pos' => 0, 'online' => 0, 'reorder' => 20, 'sort' => ++$sort, 'created_at' => $now, 'updated_at' => $now]);
+    }
+}
