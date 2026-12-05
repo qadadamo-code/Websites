@@ -23,17 +23,17 @@ export const metadata: Metadata = {
 /* `ready` is what has an editor behind it. The rest are listed so the shape of
    the admin is visible, but not linked — see AdminNav. */
 const NAV: NavItem[] = [
-  { href: "/admin", label: "Dashboard", ready: true },
-  { href: "/admin/pages", label: "Pages", ready: true },
-  { href: "/admin/projects", label: "Work", ready: true },
-  { href: "/admin/media", label: "Media", ready: true },
-  { href: "/admin/services", label: "Services", ready: false },
-  { href: "/admin/posts", label: "Blog", ready: false },
-  { href: "/admin/jobs", label: "Careers", ready: false },
-  { href: "/admin/team", label: "Team", ready: false },
-  { href: "/admin/clients", label: "Clients", ready: false },
-  { href: "/admin/navigation", label: "Navigation", ready: false },
-  { href: "/admin/settings", label: "Settings", ready: false },
+  { href: "/admin/content", label: "Website content", ready: true },
+  { href: "/admin/site", label: "Site settings", ready: true },
+  { href: "/admin/leads", label: "Leads inbox", ready: true },
+  { href: "/admin/content/projects", label: "· Work", ready: true },
+  { href: "/admin/content/capabilities", label: "· Services", ready: true },
+  { href: "/admin/content/systems", label: "· ERP systems", ready: true },
+  { href: "/admin/content/websites", label: "· Websites", ready: true },
+  { href: "/admin/content/team", label: "· Team", ready: true },
+  { href: "/admin/content/clients", label: "· Client logos", ready: true },
+  { href: "/admin/content/clips", label: "· Film & motion", ready: true },
+  { href: "/admin/media", label: "Media library", ready: true },
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

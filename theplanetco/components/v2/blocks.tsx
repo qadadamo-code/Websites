@@ -36,8 +36,8 @@ export function Arrow() {
 
 export function LogoTile({ c, lang }: { c: ClientLogo; lang: Lang }) {
   return (
-    <div className="group relative flex aspect-[3/2] items-center justify-center overflow-hidden border-[var(--line)] p-6 transition-colors duration-500 hover:bg-[var(--surface)]" title={c.name}>
-      <span className="logo-mask block h-[46%] w-[70%] text-[var(--muted)] transition-all duration-500 group-hover:scale-105 group-hover:text-[var(--fg)]" style={{ ["--src" as string]: `url(${c.logo})` }} role="img" aria-label={c.name} />
+    <div className="group relative flex aspect-[3/2] items-center justify-center overflow-hidden border-[var(--line)] p-4 transition-colors duration-500 hover:bg-[var(--surface)]" title={c.name}>
+      <span className="logo-mask block h-[58%] w-[78%] text-[var(--fg-2)] transition-all duration-500 group-hover:scale-105 group-hover:text-[var(--fg)]" style={{ ["--src" as string]: `url(${c.logo})` }} role="img" aria-label={c.name} />
       <span className="absolute bottom-2 start-3 text-[10px] text-[var(--muted)] opacity-0 transition-opacity duration-500 group-hover:opacity-100">{t(c.sector, lang)}</span>
     </div>
   );

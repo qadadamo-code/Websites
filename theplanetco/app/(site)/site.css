@@ -77,6 +77,9 @@ html[dir="rtl"] {
   --font-text: var(--font-plex-ar), var(--font-montserrat), system-ui, sans-serif;
 }
 
+html {
+  overflow-x: clip;
+}
 html.lenis,
 html.lenis body {
   height: auto;
@@ -428,14 +431,6 @@ html[dir="rtl"] .link-u {
     transform: translateX(-100%);
   }
 }
-html[dir="rtl"] .marquee-track {
-  animation-name: marquee-rtl;
-}
-@keyframes marquee-rtl {
-  to {
-    transform: translateX(100%);
-  }
-}
 
 /* --- Page transition curtain ---------------------------------------------------- */
 
@@ -584,9 +579,10 @@ select.field option {
 }
 
 .skip-link {
-  position: absolute;
-  left: -9999px;
+  position: fixed;
+  left: 1rem !important;
   top: 1rem;
+  transform: translateY(-300%);
   z-index: 300;
   padding: 0.6rem 1rem;
   border-radius: 999px;
@@ -594,7 +590,7 @@ select.field option {
   color: #06110d;
 }
 .skip-link:focus {
-  left: 1rem;
+  transform: none;
 }
 
 .num {
