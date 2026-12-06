@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 85;
+const DATA_VERSION = 86;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1502,6 +1502,11 @@ function migrate(array &$t): void {
         // 2026-12-05 (طلب الوالد): حذف أسماء البنات من الموقع مرة ثانية (بتضل بالرسمة فقط)
         $hasKid = []; foreach ($M as $x) if (!empty($x['parent'])) $hasKid[$x['parent']] = true;
         $M = array_values(array_filter($M, fn($x) => !((($x['gender'] ?? 'm') === 'f') && empty($hasKid[$x['id']]))));
+    }
+    if ($v < 86) {
+        // 2026-12-06 (طلب الوالد): صورة الحاج المرحوم إسماعيل سعيد أحمد وابنه المرحوم جمال
+        if (($i = find_index($M, 'y34_1')) >= 0) { $M[$i]['photo'] = 'assets/img/ismail-saeed.webp'; $M[$i]['featured'] = true; $M[$i]['title'] = 'الحاج المرحوم'; $M[$i]['deceased'] = true; }
+        if (($i = find_index($M, 'y34_3')) >= 0) { $M[$i]['photo'] = 'assets/img/jamal-ismail.webp'; $M[$i]['featured'] = true; $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true; }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
