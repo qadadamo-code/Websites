@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 90;
+const DATA_VERSION = 91;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1566,6 +1566,10 @@ function migrate(array &$t): void {
                 ],
             ],
         ]);
+    }
+    if ($v < 91) {
+        // 2026-12-07 (تصحيح الوالد): عماد إبراهيم أبناؤه علاء وأيمن فقط؛ خلدون خميس ابنه زيد فقط
+        $M = array_values(array_filter($M, fn($x) => !in_array($x['id'] ?? '', ['j90_26', 'j90_48'], true)));
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
