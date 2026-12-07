@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 87;
+const DATA_VERSION = 88;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1511,6 +1511,10 @@ function migrate(array &$t): void {
     if ($v < 87) {
         // 2026-12-07 (طلب الوالد): صورة المرحوم الحاج جوهر سعيد أحمد
         if (($i = find_index($M, 'y35_1')) >= 0) { $M[$i]['photo'] = 'assets/img/jawhar-saeed.webp'; $M[$i]['featured'] = true; $M[$i]['title'] = 'الحاج المرحوم'; $M[$i]['deceased'] = true; }
+    }
+    if ($v < 88) {
+        // 2026-12-07 (تصحيح الوالد): صورة الكنزة الزرقا هي للحاج إسماعيل؛ صورة جوهر الصحيحة = الصورة القديمة بالبدلة (ملف جديد عشان الكاش)
+        if (($i = find_index($M, 'y35_1')) >= 0) { $M[$i]['photo'] = 'assets/img/jawhar-saeed-2.webp'; $M[$i]['featured'] = true; $M[$i]['title'] = 'الحاج المرحوم'; $M[$i]['deceased'] = true; }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
