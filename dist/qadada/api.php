@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 89;
+const DATA_VERSION = 90;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1524,6 +1524,48 @@ function migrate(array &$t): void {
         $rank = function ($x) use ($want, $nm) { return $want[$x['id']] ?? ($nm[str_replace(['أ','إ'], ['ا','ا'], $x['name'])] ?? $nm[$x['name']] ?? 9); };
         usort($rows, fn($a, $b) => $rank($a) <=> $rank($b));
         foreach ($slots as $k => $i) $M[$i] = $rows[$k];
+    }
+    if ($v < 90) {
+        // 2026-12-07 (طلب الوالد): الابن الرابع لمصطفى بن محمد (غزة): حسن الجخيم وأبناؤه وأحفاده
+        $seq = 0;
+        $grow = function (string $parent, array $spec) use (&$grow, &$seq, $add) {
+            foreach ($spec as $k => $v) {
+                $name = is_int($k) ? $v : $k;
+                $id = 'j90_' . (++$seq);
+                $add(['id' => $id, 'parent' => $parent, 'name' => $name, 'branch' => 'غزة', 'place' => 'غزة']);
+                if (!is_int($k) && is_array($v)) $grow($id, $v);
+            }
+        };
+        if (find_index($M, 'm10') >= 0) $grow('m10', [
+            'حسن الجخيم' => [
+                'أحمد',
+                'مصطفى' => [
+                    'أحمد' => [
+                        'خالد' => [
+                            'أحمد' => ['خالد', 'يوسف', 'عيسى'],
+                            'وليد',
+                            'محمود' => ['أحمد', 'محمد', 'زيد'],
+                            'سعد' => ['وليد'],
+                        ],
+                        'إبراهيم' => [
+                            'خليل' => ['إبراهيم', 'محمد'],
+                            'زياد' => ['طارق', 'أحمد', 'زيد'],
+                            'عماد' => ['عماد', 'علاء', 'أيمن'],
+                            'فؤاد' => ['شادي', 'رامي', 'عمر'],
+                        ],
+                    ],
+                    'حسن' => [
+                        'مصطفى',
+                        'خميس' => [
+                            'حسن' => ['خميس', 'علي', 'بكر'],
+                            'مصطفى' => ['ليث', 'عبد الرحمن'],
+                            'محمد' => ['عزيز', 'وسيم', 'وسام'],
+                            'خلدون' => ['خلدون', 'زيد'],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
