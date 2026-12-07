@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 88;
+const DATA_VERSION = 89;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1515,6 +1515,15 @@ function migrate(array &$t): void {
     if ($v < 88) {
         // 2026-12-07 (تصحيح الوالد): صورة الكنزة الزرقا هي للحاج إسماعيل؛ صورة جوهر الصحيحة = الصورة القديمة بالبدلة (ملف جديد عشان الكاش)
         if (($i = find_index($M, 'y35_1')) >= 0) { $M[$i]['photo'] = 'assets/img/jawhar-saeed-2.webp'; $M[$i]['featured'] = true; $M[$i]['title'] = 'الحاج المرحوم'; $M[$i]['deceased'] = true; }
+    }
+    if ($v < 89) {
+        // 2026-12-07 (طلب الوالد): ترتيب أبناء سعيد بن أحمد: جوهر، يوسف، إسماعيل، رمضان
+        $want = ['y35_1' => 0]; $nm = ['يوسف' => 1, 'إسماعيل' => 2, 'رمضان' => 3];
+        $slots = []; $rows = [];
+        foreach ($M as $i => $x) if (($x['parent'] ?? '') === 'y30s') { $slots[] = $i; $rows[] = $x; }
+        $rank = function ($x) use ($want, $nm) { return $want[$x['id']] ?? ($nm[str_replace(['أ','إ'], ['ا','ا'], $x['name'])] ?? $nm[$x['name']] ?? 9); };
+        usort($rows, fn($a, $b) => $rank($a) <=> $rank($b));
+        foreach ($slots as $k => $i) $M[$i] = $rows[$k];
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
