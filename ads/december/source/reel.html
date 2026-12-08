@@ -109,7 +109,7 @@ body{font-family:'Readex Pro','Alexandria',sans-serif;color:var(--ink)}
 .feat{display:flex;align-items:center;gap:18px;font:600 34px 'Readex Pro';color:#22364C;margin:14px 0;opacity:0}
 .feat i{width:52px;height:52px;border-radius:50%;background:var(--mint);display:grid;place-items:center;font-style:normal;font:900 28px 'Montserrat';color:var(--navy);flex:none}
 #priceBox{position:absolute;top:1080px;left:0;right:0;text-align:center}
-#old{font:700 60px 'Readex Pro';color:#6B7785;opacity:0;position:relative;display:inline-block}
+#old{font:700 56px 'Readex Pro';color:#3E8F77;opacity:0;position:relative;display:inline-block}
 #old .num{font-weight:800}
 #strike{position:absolute;height:9px;background:var(--red);top:52%;right:-10px;border-radius:6px;transform:rotate(-6deg);width:0}
 #price{font:900 250px/1 'Montserrat';color:var(--navy);direction:ltr;letter-spacing:-6px;opacity:0;margin-top:6px}
@@ -124,6 +124,7 @@ body{font-family:'Readex Pro','Alexandria',sans-serif;color:var(--ink)}
 #phoneNo{position:absolute;top:1120px;left:0;right:0;text-align:center;font:900 112px 'Montserrat';color:var(--navy);letter-spacing:2px}
 #miniPrice{position:absolute;top:640px;left:0;right:0;text-align:center}
 #miniPrice span{display:inline-flex;align-items:center;gap:20px;background:#fff;border-radius:999px;padding:20px 44px;font:800 48px 'Alexandria';color:var(--navy);box-shadow:0 18px 40px rgba(20,54,89,.15)}
+#renew{position:absolute;top:772px;left:0;right:0;text-align:center;white-space:nowrap;font:700 36px 'Readex Pro';color:#143659;opacity:0}
 #miniPrice s{color:#8A949E;font:700 38px 'Montserrat';text-decoration-color:var(--red);text-decoration-thickness:5px}
 #endLock{position:absolute;top:1330px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:10px}
 #endLock img{height:230px}
@@ -216,25 +217,26 @@ body{font-family:'Readex Pro','Alexandria',sans-serif;color:var(--ink)}
 <!-- offer -->
 <div id="offer">
   <div id="badge"><span>🔥 عروض <em>ديسمبر</em></span></div>
-  <div id="pkg"><h5>الباكدج كاملة</h5>
+  <div id="pkg"><h5>موقعك كامل</h5>
     <div class="feat" id="f1"><i>✓</i>موقع إلكتروني احترافي باسمك</div>
     <div class="feat" id="f2"><i>✓</i>منتجاتك وأسعارك + لوحة تحكم</div>
     <div class="feat" id="f3"><i>✓</i>أوردرات مباشرة على واتساب</div>
     <div class="feat" id="f4"><i>✓</i>مظبوط على الموبايل وجوجل</div>
   </div>
   <div id="priceBox">
-    <div id="old">بدل <span class="num">12,500</span> جنيه<i id="strike"></i></div>
-    <div id="price">11,999</div>
+    <div id="old">مرة واحدة · مش اشتراك سنوي<i id="strike"></i></div>
+    <div id="price">5,455</div>
     <div id="egp">جنيه <b>بس!</b></div>
   </div>
-  <div class="chip mint" id="cSave" style="top:1500px;left:120px">🎉 وفّر <span class="num">501</span> جنيه</div>
-  <div class="chip dark" id="cLimited" style="top:1500px;right:110px">⏳ لفترة محدودة</div>
+  <div class="chip mint" id="cSave" style="top:1500px;left:0;right:0;margin:0 auto;width:fit-content;font-size:40px">بدون أي عمولة على مبيعاتك</div>
+  
 </div>
 <div id="conf"></div>
 
 <!-- cta -->
 <div id="cta">
-  <div id="miniPrice"><span><span class="num">11,999</span> جنيه <s class="num">12,500</s></span></div>
+  <div id="miniPrice"><span><span class="num">5,455</span> جنيه · مرة واحدة</span></div>
+  <div id="renew">التجديد السنوي للاستضافة والدومين بس</div>
   <div id="ripple"></div>
   <div id="waBtn"><svg viewBox="0 0 32 32"><path fill="#fff" d="M16 3C9 3 3.3 8.6 3.3 15.6c0 2.5.7 4.8 1.9 6.8L3 29l6.8-2.1c1.9 1 4 1.6 6.2 1.6 7 0 12.7-5.7 12.7-12.7S23 3 16 3zm0 23.2c-2 0-3.9-.6-5.5-1.6l-.4-.2-4 1.2 1.3-3.9-.3-.4c-1.1-1.7-1.7-3.6-1.7-5.7C5.4 9.8 10.2 5 16 5s10.6 4.8 10.6 10.6S21.8 26.2 16 26.2zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-1 1.2-.2.2-.4.2-.7.1-.3-.2-1.3-.5-2.5-1.6-.9-.8-1.6-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.6c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.3 1.4 3.5c.2.2 2.4 3.6 5.8 5.1 2.8 1.1 3.4.9 4 .8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg>كلّمنا واتساب</div>
   <div id="phoneNo" class="num">01203101104</div>
@@ -260,31 +262,33 @@ function pop(id,t,a,b,o={}){const el=$(id);const k=P(t,a,.5,o.e||'back');const f
 /* ---------- captions ---------- */
 const O=.25;
 const CAP=[
- [[ ['عرفت',0.08],['إن',0.48],['عميلك',0.64],['سابك',1.04,'r'] ]],
+ [[ ['عرفت',0.08],['إن',0.507],['عميلك',0.64],['سابك',1.04,'r'] ]],
  [[ ['وراح',1.68],['لمنافسك؟',2.0,'r'] ]],
- [[ ['وده',2.88],['حصل…',3.2] ]],
+ [[ ['وده',2.88],['حصل…',3.28] ]],
  [[ ['ليه؟',4.48] ]],
- [[ ['عشان',4.96],['كل',5.36],['اللي',5.6],['عندك',5.76],['صفحة…',6.08,'g'] ]],
- [[ ['وواحد',6.72],['بيسأل:',7.12] ]],
- [[ ['"السعر',7.76],['كام؟"',8.16],['…',8.72],['سين',8.8,'r'] ]],
- [[ ['"متاح؟"',9.36],['…',10.16],['سين',10.24,'r'] ]],
+ [[ ['عشان',5.04],['كل',5.44],['اللي',5.68],['عندك',5.84],['صفحة…',6.16,'g'] ]],
+ [[ ['وواحد',6.8],['بيسأل:',7.2] ]],
+ [[ ['"السعر',7.84],['كام؟"',8.24],['…',8.8],['سين',9.013,'r'] ]],
+ [[ ['"متاح؟"',9.44],['…',10.16],['سين',10.24,'r'] ]],
  [[ ['وفي',10.8],['الآخر',11.04],['زِهِق…',11.6],['ومشي',12.24,'r'] ]],
  [[ ['مع',13.04],['<span class="num" style="font-weight:900">Planet</span>',13.28,'g'] ]],
- [[ ['البيزنس',13.84],['بتاعك',14.4],['ياخد',14.88],['موقع',15.2,'g'],['إلكتروني',15.52,'g'],['باسمه',16.24,'m'] ]],
+ [[ ['البيزنس',13.84],['بتاعك',14.4],['ياخد',14.88],['موقع',15.36,'g'],['إلكتروني',15.6,'g'],['باسمه',16.16,'m'] ]],
  [[ ['شكل',16.8],['يشرّف',17.12,'m'] ]],
- [[ ['منتجاتك',17.84],['وأسعارك',18.44,'m'],['قدّام',19.12],['العميل',19.44] ]],
- [[ ['والأوردر',20.04],['يوصلك',20.64],['على',21.2],['الواتساب',21.32,'g'],['على',21.92],['طول',22.16] ]],
- [[ ['وعشان',22.76],['عروض',23.16,'g'],['ديسمبر',23.36,'g'] ]],
- [[ ['الباكدج',24.08],['كاملة',24.64,'m'] ]],
- [[ ['بـ',25.04],['<span class="num">11,999</span>',25.4,'g'],['جنيه',26.08],['بس',28.16,'r'] ]],
- [[ ['بدل',28.8],['<s class="num">12,500</s>',29.08,'r'] ]],
- [[ ['العرض',30.8],['لفترة',31.2],['محدودة',31.64,'g'] ]],
- [[ ['كلّمنا',32.32],['واتساب',32.76,'g'],['دلوقتي',33.12] ]],
- [[ ['وخلّي',33.76],['العميل',34.12],['الجاي',34.48],['يلاقيك',34.96],['إنت',35.48,'g'] ]],
+ [[ ['منتجاتك',17.76],['وأسعارك',18.4,'m'],['قدّام',19.04],['العميل',19.36] ]],
+ [[ ['والأوردر',20.0],['يوصلك',20.6],['على',21.04],['الواتساب',21.2,'g'],['على',21.76],['طول',22.0] ]],
+ [[ ['وعشان',22.56],['عروض',22.96,'g'],['ديسمبر',23.28,'g'] ]],
+ [[ ['موقعك',23.92],['كامل',24.48,'m'] ]],
+ [[ ['بـ',24.8],['<span class="num">5,455</span>',25.32,'g'],['جنيه',27.04],['بس',27.64,'r'] ]],
+ [[ ['مرة',28.0],['واحدة،',28.32,'g'],['مش',28.8],['اشتراك!',28.96,'r'] ]],
+ [[ ['ومن',29.68],['غير',29.92],['أي',30.24],['عمولة',30.48,'r'],['على',30.88],['مبيعاتك',31.04] ]],
+ [[ ['كلّمنا',31.867],['واتساب',32.24,'g'],['دلوقتي',32.64] ]],
+ [[ ['وخلّي',33.28],['العميل',33.64],['الجاي',34.0],['يلاقيك',34.6],['إنت',35.04,'g'] ]],
 ];
 const TS=x=>x+0.25;
 const WA=[[0,0],[5.22,4.95],[8.79,8.73],[9.45,9.49],[10.13,10.11],[10.85,11.31],[13.36,13.51],[14.31,14.31],[16.46,16.65],[17.92,17.59],[18.77,18.45],[21.08,20.75],[22.35,22.03],[24.15,23.77],[24.89,24.53],[25.94,25.69],[28.93,28.77],[31.9,31.85],[32.9,32.89],[37,37]];
 const NA=[[0, 0], [0.33, 0.25], [1.93, 1.842], [3.13, 3.182], [4.73, 5.221], [5.21, 6.153], [6.97, 7.706], [8.01, 8.794], [9.61, 10.133], [11.05, 11.648], [13.29, 14.308], [14.09, 15.104], [17.05, 17.92], [18.09, 18.774], [20.29, 21.085], [23.01, 23.532], [24.33, 24.891], [25.29, 25.939], [29.05, 28.93], [31.05, 30.91], [32.57, 32.425], [34.01, 33.842], [37.0, 37.0]];
+const NB=[[0, 0], [4.73, 4.73], [13.29, 13.29], [17.05, 17.05], [20.25, 20.29], [22.81, 23.01], [24.17, 24.33], [25.05, 25.29], [25.57, 25.65], [27.29, 26.33], [27.89, 28.41], [28.25, 29.05], [29.93, 31.05], [32.117, 32.57], [33.53, 34.01], [35.29, 35.73], [37, 37]];
+function m3(t){for(let i=1;i<NB.length;i++){if(t<=NB[i][0]){const a=NB[i-1],b=NB[i];return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]);}}return t;}
 function m2(t){for(let i=1;i<NA.length;i++){if(t<=NA[i][0]){const a=NA[i-1],b=NA[i];return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]);}}return t;}
 function warp(t){for(let i=1;i<WA.length;i++){if(t<=WA[i][0]){const a=WA[i-1],b=WA[i];return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]);}}return t;}
 const capEl=$('cap');const PH=[];
@@ -305,7 +309,7 @@ function conf(t,a){CF.forEach(c=>{const dt=t-a;if(dt<0||dt>2.6){c.d.style.opacit
 
 const Q='أحسن متجر هدايا قريب مني';
 function render(t){
- const tn=t;t=m2(t);
+ const tn=t;t=m2(m3(t));
  $('prog').style.width=(t/D*1080)+'px';
  // bg motion
  st('b1',.55,`translate(${Math.sin(t*.5)*60}px,${Math.cos(t*.4)*50}px)`);
@@ -387,17 +391,17 @@ function render(t){
  // price
  const pr=P(t,25.6,.55,'back');const pe=$('price');pe.style.opacity=P(t,25.6,.1,'lin');
  pe.style.transform=`scale(${L(2.6,1,pr)+.06*Math.max(0,Math.sin((t-26.2)*5))*(t>26.2&&t<28.5?1:0)})`;
- const roll=P(t,25.6,1.2,'out');const v=Math.round(L(12500,11999,roll));pe.textContent=v.toLocaleString('en-US');
+ const roll=P(t,25.6,1.2,'out');const v=Math.round(L(0,5455,roll));pe.textContent=v.toLocaleString('en-US');
  pe.style.color=roll<1?'#3E8F77':'#143659';
  st('egp',P(t,26.6,.3,'lin'),`translateY(${(1-P(t,26.6,.4,'back'))*30}px)`);
  st('old',P(t,28.7,.2,'lin'),`translateY(${(1-P(t,28.7,.4,'back'))*-30}px)`);
- $('strike').style.width=(P(t,29.15,.35,'io')*112)+'%';
- pop('cSave',t,29.75,0,{dx:-80,r:-20,rr:-6,float:1});
- pop('cLimited',t,30.75,0,{dy:60,r:8,rr:3,float:1});
+ 
+ pop('cSave',t,30.85,0,{dx:-80,r:-20,rr:-6,float:1});
  conf(t,26.3);
  // E cta
  const ct=P(t,32.3,.4,'lin');st('cta',ct);
  pop('miniPrice',t,32.35,0,{dy:-60,s0:.8});
+ pop('renew',t,32.7,0,{dy:-40,s0:.9});
  const wb=P(t,32.5,.6,'back');$('waBtn').style.transform=`scale(${L(.4,1,wb)*(1+.035*Math.sin((t-33)*7)*(t>33?1:0))})`;$('waBtn').style.opacity=P(t,32.5,.15,'lin');
  const rp=((t-33)%1.1)/1.1;st('ripple',t>33?(1-rp)*.9:0,`scale(${1+rp*.25},${1+rp*.6})`);
  pop('phoneNo',t,33.0,0,{dy:50,s0:.7});
