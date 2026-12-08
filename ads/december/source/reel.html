@@ -1,0 +1,410 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{--mint:#92C5B4;--mint2:#BFE0D4;--mint3:#E6F4EF;--navy:#143659;--ink:#0B1F35;--red:#E5484D;--wa:#25D366}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#EEF7F3}
+body{font-family:'Readex Pro','Alexandria',sans-serif;color:var(--ink)}
+.abs{position:absolute}
+.num{font-family:'Montserrat',sans-serif;direction:ltr;unicode-bidi:isolate}
+#bg{position:absolute;inset:0;background:radial-gradient(120% 70% at 50% 35%,#F6FBF9 0%,#E3F2EC 55%,#CFE7DE 100%)}
+#dots{position:absolute;inset:0;background-image:radial-gradient(rgba(20,54,89,.10) 2px,transparent 2.5px);background-size:44px 44px;-webkit-mask-image:radial-gradient(70% 55% at 50% 55%,#000 30%,transparent 80%)}
+.blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55}
+#disk{position:absolute;width:1000px;height:1000px;left:40px;top:760px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#D6EDE5,#A9D3C5 70%,#92C5B4);box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+#ring{position:absolute;width:1160px;height:1160px;left:-40px;top:680px;border-radius:50%;border:2px dashed rgba(20,54,89,.14)}
+/* brand */
+#brand{position:absolute;top:72px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:14px;direction:ltr}
+#brand img{height:58px}
+#brand b{font:900 40px 'Montserrat';letter-spacing:6px;color:var(--navy)}
+#prog{position:absolute;top:0;right:0;height:10px;background:linear-gradient(90deg,var(--navy),var(--mint));z-index:60;border-radius:0 0 0 8px}
+/* captions */
+#cap{position:absolute;top:190px;left:50px;right:50px;height:260px;display:flex;align-items:center;justify-content:center;z-index:40}
+.ph{position:absolute;left:0;right:0;text-align:center;font:800 84px/1.32 'Alexandria';color:var(--navy);opacity:0}
+.w{display:inline-block;margin:0 10px;opacity:0;will-change:transform,opacity}
+.w.g{background:var(--navy);color:var(--mint);padding:0 26px 6px;border-radius:26px;box-shadow:0 14px 30px rgba(20,54,89,.25)}
+.w.r{color:var(--red)}
+.w.m{color:#3E8F77}
+#stamp{position:absolute;top:210px;left:0;right:0;text-align:center;font:900 200px 'Alexandria';color:var(--navy);z-index:45;opacity:0}
+#stamp span{display:inline-block;background:var(--mint);padding:0 60px 20px;border-radius:50px;border:8px solid var(--navy);box-shadow:16px 16px 0 var(--navy)}
+/* phone */
+#phoneWrap{position:absolute;left:230px;top:560px;width:620px;height:1200px;perspective:2200px;z-index:10}
+#phone{position:absolute;inset:0;border-radius:86px;background:#0E1B2E;padding:16px;box-shadow:0 60px 120px rgba(20,54,89,.35),0 0 0 3px #2B3E57 inset,0 20px 40px rgba(0,0,0,.2);transform-style:preserve-3d}
+#screen{position:absolute;inset:16px;border-radius:70px;background:#fff;overflow:hidden}
+#island{position:absolute;top:22px;left:50%;width:170px;height:46px;margin-left:-85px;background:#0E1B2E;border-radius:30px;z-index:30}
+.sb{position:absolute;top:0;left:0;right:0;height:86px;display:flex;justify-content:space-between;align-items:center;padding:16px 50px 0;font:600 26px 'Montserrat';direction:ltr;z-index:25;color:#111}
+.scr{position:absolute;inset:0;opacity:0}
+/* search screen */
+.sbar{position:absolute;top:110px;left:28px;right:28px;height:92px;border-radius:46px;background:#F1F4F7;display:flex;align-items:center;padding:0 30px;gap:18px;font:500 30px 'Readex Pro';color:#222;box-shadow:0 2px 0 #E2E7EC}
+.sbar .ic{width:34px;height:34px;border:5px solid var(--navy);border-radius:50%;position:relative;flex:none}
+.sbar .ic:after{content:'';position:absolute;width:5px;height:16px;background:var(--navy);bottom:-14px;left:-6px;transform:rotate(45deg);border-radius:3px}
+.caret{display:inline-block;width:3px;height:36px;background:var(--navy);vertical-align:middle;margin-inline-start:4px}
+.tabs{position:absolute;top:226px;right:36px;left:36px;display:flex;gap:30px;font:500 25px 'Readex Pro';color:#6B7785;border-bottom:2px solid #EEF1F4;padding-bottom:14px}
+.tabs b{color:var(--navy);border-bottom:5px solid var(--navy);padding-bottom:12px;margin-bottom:-16px}
+.res{position:absolute;left:26px;right:26px;border-radius:30px;background:#fff;padding:26px 28px;box-shadow:0 8px 28px rgba(20,54,89,.10);border:2px solid #EEF1F4}
+.res .site{display:flex;align-items:center;gap:14px;font:500 22px 'Readex Pro';color:#55606B}
+.fav{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:800 26px 'Alexandria';color:#fff;flex:none}
+.res h4{font:700 32px/1.35 'Alexandria';color:#1A0DAB;margin:14px 0 6px}
+.res p{font:400 23px/1.5 'Readex Pro';color:#4A5560}
+.stars{color:#F5A524;font-size:24px;letter-spacing:2px}
+.thumbs{display:flex;gap:10px;margin-top:16px}
+.thumbs div{flex:1;height:120px;border-radius:18px;background-size:cover;background-position:center}
+.tag{display:inline-block;font:700 20px 'Readex Pro';padding:4px 14px;border-radius:20px;background:var(--mint3);color:#2D7A63;margin-inline-start:8px}
+/* chat screen */
+.chead{position:absolute;top:86px;left:0;right:0;height:120px;display:flex;align-items:center;gap:18px;padding:0 30px;border-bottom:2px solid #F0F2F5}
+.av{width:74px;height:74px;border-radius:50%;background:#D9DEE4;display:grid;place-items:center;font:700 30px 'Alexandria';color:#7A8590;flex:none}
+.chead b{font:700 30px 'Alexandria';display:block}
+.chead small{font:400 21px 'Readex Pro';color:#8A949E}
+.msg{position:absolute;max-width:460px;padding:24px 36px;border-radius:40px;font:600 38px 'Readex Pro';opacity:0}
+.me{right:28px;background:linear-gradient(135deg,#3B6FF0,#7B4DF2);color:#fff;border-bottom-right-radius:10px}
+.seen{position:absolute;right:34px;font:500 20px 'Montserrat';color:#8A949E;opacity:0;direction:ltr}
+.sys{position:absolute;left:0;right:0;text-align:center;font:500 22px 'Readex Pro';color:#9AA3AD;opacity:0}
+.cbar{position:absolute;bottom:40px;left:26px;right:26px;height:84px;border-radius:42px;background:#F1F4F7;display:flex;align-items:center;padding:0 30px;font:400 26px 'Readex Pro';color:#9AA3AD}
+/* site screen */
+#cover{position:absolute;inset:0;background:var(--navy);border-radius:50%;z-index:20;display:grid;place-items:center}
+#cover img{width:200px}
+.url{position:absolute;top:96px;left:22px;right:22px;height:70px;border-radius:35px;background:#F1F4F7;display:flex;align-items:center;justify-content:center;gap:10px;font:600 26px 'Montserrat';direction:ltr;color:#333;z-index:3}
+.url em{font-style:normal;color:#fff;background:var(--navy);padding:2px 12px;border-radius:10px}
+#siteClip{position:absolute;top:176px;left:0;right:0;bottom:0;overflow:hidden}#siteIn{position:absolute;top:0;left:0;right:0}
+.nav{height:90px;display:flex;align-items:center;justify-content:space-between;padding:0 32px}
+.nav b{font:800 34px 'Alexandria';color:var(--navy)}
+.nav i{font-style:normal;font:500 22px 'Readex Pro';color:#55606B}
+.hero{margin:0 22px;height:420px;border-radius:36px;background:url(img/store-hero.jpg) center/cover;position:relative;overflow:hidden}
+.hero:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,rgba(11,31,53,.75),rgba(11,31,53,0) 60%)}
+.hero div{position:absolute;bottom:30px;right:30px;z-index:2;color:#fff}
+.hero h3{font:800 46px 'Alexandria'}
+.hero span{display:inline-block;margin-top:12px;background:var(--mint);color:var(--navy);font:700 24px 'Readex Pro';padding:10px 26px;border-radius:30px}
+.secT{display:flex;justify-content:space-between;align-items:center;padding:30px 32px 16px;font:700 32px 'Alexandria';color:var(--navy)}
+.secT small{font:500 22px 'Readex Pro';color:#3E8F77}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:0 22px}
+.card{border-radius:28px;background:#F6F9F8;overflow:hidden;border:2px solid #EAF1EE}
+.card .im{height:230px;background-size:cover;background-position:center}
+.card .t{padding:14px 18px 6px;font:600 24px 'Readex Pro'}
+.card .pr{padding:0 18px;font:800 26px 'Montserrat';color:var(--navy)}
+.card .pr small{font:600 18px 'Readex Pro'}
+.card .bt{margin:12px 14px 16px;height:58px;border-radius:29px;background:var(--wa);color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font:700 21px 'Readex Pro'}
+#tap{position:absolute;width:90px;height:90px;border-radius:50%;background:rgba(20,54,89,.25);border:4px solid rgba(20,54,89,.6);z-index:15;opacity:0}
+#wa{position:absolute;left:0;right:0;bottom:0;height:640px;background:#EFE7DE;border-radius:44px 44px 0 0;z-index:16;box-shadow:0 -20px 60px rgba(0,0,0,.25);overflow:hidden}
+#wa .wh{height:110px;background:#075E54;color:#fff;display:flex;align-items:center;gap:18px;padding:0 30px;font:700 30px 'Alexandria'}
+#wa .wh .av{width:64px;height:64px;background:var(--mint);color:var(--navy);font-size:26px}
+#wa .wb{position:absolute;top:150px;right:30px;width:470px;background:#DCF8C6;border-radius:28px 6px 28px 28px;padding:24px 28px;font:500 25px/1.6 'Readex Pro';color:#111;box-shadow:0 3px 0 rgba(0,0,0,.08)}
+#wa .wb b{font:800 28px 'Alexandria';color:#075E54;display:block;margin-bottom:6px}
+#wa .wb .tk{display:block;text-align:left;font:500 20px 'Montserrat';color:#34B7F1;direction:ltr}
+/* chips */
+.chip{position:absolute;z-index:30;opacity:0;background:#fff;border-radius:999px;padding:18px 32px;font:700 34px 'Alexandria';color:var(--navy);box-shadow:0 18px 40px rgba(20,54,89,.18);white-space:nowrap;display:flex;align-items:center;gap:12px;border:3px solid #fff}
+.chip.dark{background:var(--navy);color:#fff;border-color:var(--navy)}
+.chip.red{background:#fff;color:var(--red);border-color:#FFD9DA}
+.chip.mint{background:var(--mint);color:var(--navy);border-color:var(--mint)}
+#meter{position:absolute;z-index:31;top:560px;left:36px;width:300px;background:#fff;border-radius:30px;padding:18px 22px;box-shadow:0 18px 40px rgba(20,54,89,.18);opacity:0}
+#meter .l{display:flex;align-items:center;gap:12px;font:700 24px 'Readex Pro';color:var(--navy)}
+#meter .e{font-size:38px}
+#meter .bar{height:14px;border-radius:8px;background:#EDF1F4;margin-top:12px;overflow:hidden}
+#meter .bar i{display:block;height:100%;border-radius:8px}
+/* offer */
+#offer{position:absolute;inset:0;z-index:20;opacity:0}
+#badge{position:absolute;top:470px;left:0;right:0;text-align:center}
+#badge span{display:inline-flex;align-items:center;gap:18px;background:var(--navy);color:#fff;font:800 76px 'Alexandria';padding:22px 56px 32px;border-radius:40px;box-shadow:0 26px 60px rgba(20,54,89,.35)}
+#badge span em{font-style:normal;color:var(--mint)}
+#pkg{position:absolute;top:650px;left:90px;right:90px;background:rgba(255,255,255,.85);border-radius:48px;padding:40px 46px;box-shadow:0 30px 70px rgba(20,54,89,.16);border:3px solid #fff}
+#pkg h5{font:800 46px 'Alexandria';color:var(--navy);margin-bottom:18px}
+.feat{display:flex;align-items:center;gap:18px;font:600 34px 'Readex Pro';color:#22364C;margin:14px 0;opacity:0}
+.feat i{width:52px;height:52px;border-radius:50%;background:var(--mint);display:grid;place-items:center;font-style:normal;font:900 28px 'Montserrat';color:var(--navy);flex:none}
+#priceBox{position:absolute;top:1080px;left:0;right:0;text-align:center}
+#old{font:700 60px 'Readex Pro';color:#6B7785;opacity:0;position:relative;display:inline-block}
+#old .num{font-weight:800}
+#strike{position:absolute;height:9px;background:var(--red);top:52%;right:-10px;border-radius:6px;transform:rotate(-6deg);width:0}
+#price{font:900 250px/1 'Montserrat';color:var(--navy);direction:ltr;letter-spacing:-6px;opacity:0;margin-top:6px}
+#egp{font:800 64px 'Alexandria';color:var(--navy);opacity:0;margin-top:-6px}
+#egp b{color:#3E8F77}
+#conf{position:absolute;inset:0;z-index:35;pointer-events:none}
+.cf{position:absolute;width:20px;height:34px;border-radius:5px}
+/* cta */
+#cta{position:absolute;inset:0;z-index:22;opacity:0}
+#waBtn{position:absolute;top:880px;left:110px;right:110px;height:200px;border-radius:100px;background:var(--wa);display:flex;align-items:center;justify-content:center;gap:28px;color:#fff;font:800 66px 'Alexandria';box-shadow:0 30px 70px rgba(37,211,102,.45)}
+#waBtn svg{width:96px;height:96px}
+#phoneNo{position:absolute;top:1120px;left:0;right:0;text-align:center;font:900 112px 'Montserrat';color:var(--navy);letter-spacing:2px}
+#miniPrice{position:absolute;top:640px;left:0;right:0;text-align:center}
+#miniPrice span{display:inline-flex;align-items:center;gap:20px;background:#fff;border-radius:999px;padding:20px 44px;font:800 48px 'Alexandria';color:var(--navy);box-shadow:0 18px 40px rgba(20,54,89,.15)}
+#miniPrice s{color:#8A949E;font:700 38px 'Montserrat';text-decoration-color:var(--red);text-decoration-thickness:5px}
+#endLock{position:absolute;top:1330px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+#endLock img{height:230px}
+#endLock div{font:600 36px 'Montserrat';color:#3E8F77;direction:ltr}
+#ripple{position:absolute;border-radius:100px;border:6px solid var(--wa);top:880px;left:110px;right:110px;height:200px;opacity:0}
+#flash{position:absolute;inset:0;background:#fff;z-index:70;opacity:0;pointer-events:none}
+</style></head><body>
+<div id="bg"></div>
+<div class="blob" id="b1" style="width:520px;height:520px;background:#BFE0D4;left:-120px;top:240px"></div>
+<div class="blob" id="b2" style="width:460px;height:460px;background:#C9DCEB;right:-140px;top:1180px"></div>
+<div id="dots"></div>
+<div id="ring"></div>
+<div id="disk"></div>
+<div id="prog"></div>
+<div id="brand"><img src="img/mark-navy.png"><b>PLANET</b></div>
+
+<div id="stamp"><span style="background:#fff;color:var(--red);border-color:var(--red);box-shadow:16px 16px 0 var(--red)">بسببك!</span></div>
+<div id="cap"></div>
+
+<!-- meter -->
+<div id="meter"><div class="l"><span class="e" id="me">🙂</span><span id="ml">صبر العميل</span></div><div class="bar"><i id="mb"></i></div></div>
+
+<!-- phone -->
+<div id="phoneWrap"><div id="phone"><div id="screen">
+  <div class="sb"><span class="num">10:02</span><span>●●● ▮</span></div>
+  <!-- A search -->
+  <div class="scr" id="sA">
+    <div class="sbar"><div class="ic"></div><span id="q"></span><span class="caret" id="caret"></span></div>
+    <div class="tabs"><b>الكل</b><span>خرائط</span><span>صور</span><span>تسوّق</span></div>
+    <div class="res" id="r1" style="top:290px">
+      <div class="site"><div class="fav" style="background:#3E8F77">ل</div><div><b style="color:#222">لمسة ستور</b> <span class="tag">موقع رسمي</span><br><span class="num" style="font-size:20px">www.lamsa-store.com</span></div></div>
+      <h4>لمسة | إكسسوارات وهدايا — اطلب أونلاين</h4>
+      <p><span class="stars">★★★★★</span> <span class="num">4.9</span> · أسعار واضحة · توصيل لحد البيت</p>
+      <div class="thumbs"><div style="background-image:url(img/fash-1.jpg)"></div><div style="background-image:url(img/store-3.jpg)"></div><div style="background-image:url(img/fash-3.jpg)"></div></div>
+    </div>
+    <div class="res" id="r2" style="top:770px">
+      <div class="site"><div class="fav" style="background:#B8C0C8">؟</div><div><b style="color:#222">صفحتك</b><br><span class="num" style="font-size:20px">facebook.com/yourpage</span></div></div>
+      <h4 style="color:#7A8590">مفيش موقع… بس صفحة</h4>
+      <p>آخر بوست من <span class="num">8</span> شهور · مفيش أسعار</p>
+    </div>
+  </div>
+  <!-- B chat -->
+  <div class="scr" id="sB">
+    <div class="chead"><div class="av">ص</div><div><b>صفحتك</b><small>آخر ظهور من <span class="num">5</span> ساعات</small></div></div>
+    <div class="sys" id="d1" style="top:240px">النهارده <span class="num">10:02</span> م</div>
+    <div class="msg me" id="m0" style="top:300px">مساء الخير 👋</div>
+    <div class="msg me" id="m1" style="top:430px">السعر كام؟</div>
+    <div class="seen" id="s1" style="top:556px">Seen 10:03</div>
+    <div class="sys" id="d2" style="top:620px">بعد <span class="num">3</span> ساعات</div>
+    <div class="msg me" id="m2" style="top:680px">متاح؟</div>
+    <div class="seen" id="s2" style="top:806px">Seen 1:15</div>
+    <div class="msg me" id="m3" style="top:870px">خلاص… شكراً 🙂</div>
+    <div class="sys" id="d3" style="top:1010px;color:var(--red);font-weight:700">العميل خرج من المحادثة</div>
+    <div class="cbar">اكتب رسالة…</div>
+  </div>
+  <!-- C site -->
+  <div class="scr" id="sC">
+    <div class="url">🔒 www.<em>yourbrand</em>.com</div>
+    <div id="siteClip"><div id="siteIn">
+      <div class="nav"><b>متجرك</b><i>الرئيسية · المنتجات · تواصل 🛒</i></div>
+      <div class="hero"><div><h3>تشكيلة ديسمبر</h3><span>تسوّق دلوقتي</span></div></div>
+      <div class="secT">الأكثر مبيعاً <small>عرض الكل ←</small></div>
+      <div class="grid">
+        <div class="card"><div class="im" style="background-image:url(img/store-1.jpg)"></div><div class="t">سماعة لاسلكية</div><div class="pr"><span class="num">2,450</span> <small>ج.م</small></div><div class="bt" id="btn1">اطلب واتساب</div></div>
+        <div class="card"><div class="im" style="background-image:url(img/fash-1.jpg)"></div><div class="t">شنطة جلد</div><div class="pr"><span class="num">1,890</span> <small>ج.م</small></div><div class="bt">اطلب واتساب</div></div>
+        <div class="card"><div class="im" style="background-image:url(img/store-3.jpg)"></div><div class="t">سيروم طبيعي</div><div class="pr"><span class="num">540</span> <small>ج.م</small></div><div class="bt">اطلب واتساب</div></div>
+        <div class="card"><div class="im" style="background-image:url(img/store-2.jpg)"></div><div class="t">ركن القهوة</div><div class="pr"><span class="num">1,250</span> <small>ج.م</small></div><div class="bt">اطلب واتساب</div></div>
+      </div>
+    </div>
+    </div><div id="tap"></div>
+    <div id="wa"><div class="wh"><div class="av">م</div>متجرك · واتساب</div>
+      <div class="wb"><b>🛍️ أوردر جديد!</b>سماعة لاسلكية × <span class="num">1</span><br>الإجمالي: <span class="num">2,450</span> ج.م<br>الاسم: سارة · مدينة نصر<span class="tk">10:02 ✓✓</span></div>
+    </div>
+    <div id="cover"><img src="img/mark-light.png"></div>
+  </div>
+</div><div id="island"></div></div></div>
+
+<!-- floating chips -->
+<div class="chip red" id="cRival" style="top:820px;left:40px">😬 راح للمنافس</div>
+<div class="chip" id="cNoSite" style="top:1340px;right:30px">❌ مالكش موقع</div>
+<div class="chip red" id="cNoPrice" style="top:900px;right:20px">مفيش أسعار</div>
+<div class="chip" id="cSeen1" style="top:1080px;left:40px">👀 Seen</div>
+<div class="chip dark" id="cWait" style="top:1400px;right:24px">⏱ <span class="num">3</span> ساعات ومفيش رد</div>
+<div class="chip red" id="cLost" style="top:1500px;left:60px">💔 عميل ضاع</div>
+<div class="chip mint" id="cDesign" style="top:880px;left:24px">✨ تصميم يشرّف</div>
+<div class="chip" id="cProd" style="top:1160px;right:20px">🏷️ منتجاتك وأسعارك</div>
+<div class="chip red" id="cOld" style="top:1420px;left:30px">❌ رد بعد <span class="num">3</span> ساعات</div>
+<div class="chip mint" id="cNew" style="top:1540px;left:70px">⚡ <span class="num">10</span> ثواني ✓</div>
+
+<!-- offer -->
+<div id="offer">
+  <div id="badge"><span>🔥 عروض <em>ديسمبر</em></span></div>
+  <div id="pkg"><h5>الباكدج كاملة</h5>
+    <div class="feat" id="f1"><i>✓</i>موقع إلكتروني احترافي باسمك</div>
+    <div class="feat" id="f2"><i>✓</i>منتجاتك وأسعارك + لوحة تحكم</div>
+    <div class="feat" id="f3"><i>✓</i>أوردرات مباشرة على واتساب</div>
+    <div class="feat" id="f4"><i>✓</i>مظبوط على الموبايل وجوجل</div>
+  </div>
+  <div id="priceBox">
+    <div id="old">بدل <span class="num">12,500</span> جنيه<i id="strike"></i></div>
+    <div id="price">11,999</div>
+    <div id="egp">جنيه <b>بس!</b></div>
+  </div>
+  <div class="chip mint" id="cSave" style="top:1500px;left:120px">🎉 وفّر <span class="num">501</span> جنيه</div>
+  <div class="chip dark" id="cLimited" style="top:1500px;right:110px">⏳ لفترة محدودة</div>
+</div>
+<div id="conf"></div>
+
+<!-- cta -->
+<div id="cta">
+  <div id="miniPrice"><span><span class="num">11,999</span> جنيه <s class="num">12,500</s></span></div>
+  <div id="ripple"></div>
+  <div id="waBtn"><svg viewBox="0 0 32 32"><path fill="#fff" d="M16 3C9 3 3.3 8.6 3.3 15.6c0 2.5.7 4.8 1.9 6.8L3 29l6.8-2.1c1.9 1 4 1.6 6.2 1.6 7 0 12.7-5.7 12.7-12.7S23 3 16 3zm0 23.2c-2 0-3.9-.6-5.5-1.6l-.4-.2-4 1.2 1.3-3.9-.3-.4c-1.1-1.7-1.7-3.6-1.7-5.7C5.4 9.8 10.2 5 16 5s10.6 4.8 10.6 10.6S21.8 26.2 16 26.2zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-1 1.2-.2.2-.4.2-.7.1-.3-.2-1.3-.5-2.5-1.6-.9-.8-1.6-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.6c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.3 1.4 3.5c.2.2 2.4 3.6 5.8 5.1 2.8 1.1 3.4.9 4 .8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg>كلّمنا واتساب</div>
+  <div id="phoneNo" class="num">01203101104</div>
+  <div id="endLock"><img src="img/lockup-navy.png"><div>web.theplanetco.com</div></div>
+</div>
+<div id="flash"></div>
+
+<script>
+const D=37;
+const E={lin:x=>x,out:x=>1-Math.pow(1-x,3),out5:x=>1-Math.pow(1-x,5),io:x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,
+back:x=>{const c1=2.2,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)},
+el:x=>x<=0?0:x>=1?1:Math.pow(2,-9*x)*Math.sin((x*9-.75)*2.0944)+1};
+const P=(t,a,d,e='out')=>t<=a?0:t>=a+d?1:E[e]((t-a)/d);
+const L=(a,b,k)=>a+(b-a)*k;
+const $=id=>document.getElementById(id);
+function st(el,o,tr){if(typeof el==='string')el=$(el);el.style.opacity=o;if(tr!==undefined)el.style.transform=tr;}
+// pop element in at a, out at b
+function pop(id,t,a,b,o={}){const el=$(id);const k=P(t,a,.5,o.e||'back');const f=P(t,a,.18,'lin');let out=b?P(t,b,.3,'io'):0;
+ const dx=(o.dx||0)*(1-k),dy=(o.dy===undefined?40:o.dy)*(1-k)+(o.ody||-30)*out,s=L(o.s0===undefined?.6:o.s0,1,k)*(1-.15*out);
+ const fl=o.float?Math.sin((t-a)*2.2+(o.ph||0))*8:0;
+ el.style.opacity=f*(1-out);el.style.transform=(o.pre||'')+`translate(${dx}px,${dy+fl}px) scale(${s}) rotate(${(o.r||0)*(1-k)+(o.rr||0)}deg)`;}
+
+/* ---------- captions ---------- */
+const O=.25;
+const CAP=[
+ [[ ['عرفت',0.08],['إن',0.48],['عميلك',0.64],['سابك',1.04,'r'] ]],
+ [[ ['وراح',1.68],['لمنافسك؟',2.0,'r'] ]],
+ [[ ['وده',2.88],['حصل…',3.2] ]],
+ [[ ['ليه؟',4.48] ]],
+ [[ ['عشان',4.96],['كل',5.36],['اللي',5.6],['عندك',5.76],['صفحة…',6.08,'g'] ]],
+ [[ ['وواحد',6.72],['بيسأل:',7.12] ]],
+ [[ ['"السعر',7.76],['كام؟"',8.16],['…',8.72],['سين',8.8,'r'] ]],
+ [[ ['"متاح؟"',9.36],['…',10.16],['سين',10.24,'r'] ]],
+ [[ ['وفي',10.8],['الآخر',11.04],['زِهِق…',11.6],['ومشي',12.24,'r'] ]],
+ [[ ['مع',13.04],['<span class="num" style="font-weight:900">Planet</span>',13.28,'g'] ]],
+ [[ ['البيزنس',13.84],['بتاعك',14.4],['ياخد',14.88],['موقع',15.2,'g'],['إلكتروني',15.52,'g'],['باسمه',16.24,'m'] ]],
+ [[ ['شكل',16.8],['يشرّف',17.12,'m'] ]],
+ [[ ['منتجاتك',17.84],['وأسعارك',18.44,'m'],['قدّام',19.12],['العميل',19.44] ]],
+ [[ ['والأوردر',20.04],['يوصلك',20.64],['على',21.2],['الواتساب',21.32,'g'],['على',21.92],['طول',22.16] ]],
+ [[ ['وعشان',22.76],['عروض',23.16,'g'],['ديسمبر',23.36,'g'] ]],
+ [[ ['الباكدج',24.08],['كاملة',24.64,'m'] ]],
+ [[ ['بـ',25.04],['<span class="num">11,999</span>',25.4,'g'],['جنيه',26.08],['بس',28.16,'r'] ]],
+ [[ ['بدل',28.8],['<s class="num">12,500</s>',29.08,'r'] ]],
+ [[ ['العرض',30.8],['لفترة',31.2],['محدودة',31.64,'g'] ]],
+ [[ ['كلّمنا',32.32],['واتساب',32.76,'g'],['دلوقتي',33.12] ]],
+ [[ ['وخلّي',33.76],['العميل',34.12],['الجاي',34.48],['يلاقيك',34.96],['إنت',35.48,'g'] ]],
+];
+const TS=x=>x+0.25;
+const WA=[[0,0],[5.22,4.95],[8.79,8.73],[9.45,9.49],[10.13,10.11],[10.85,11.31],[13.36,13.51],[14.31,14.31],[16.46,16.65],[17.92,17.59],[18.77,18.45],[21.08,20.75],[22.35,22.03],[24.15,23.77],[24.89,24.53],[25.94,25.69],[28.93,28.77],[31.9,31.85],[32.9,32.89],[37,37]];
+const NA=[[0, 0], [0.33, 0.25], [1.93, 1.842], [3.13, 3.182], [4.73, 5.221], [5.21, 6.153], [6.97, 7.706], [8.01, 8.794], [9.61, 10.133], [11.05, 11.648], [13.29, 14.308], [14.09, 15.104], [17.05, 17.92], [18.09, 18.774], [20.29, 21.085], [23.01, 23.532], [24.33, 24.891], [25.29, 25.939], [29.05, 28.93], [31.05, 30.91], [32.57, 32.425], [34.01, 33.842], [37.0, 37.0]];
+function m2(t){for(let i=1;i<NA.length;i++){if(t<=NA[i][0]){const a=NA[i-1],b=NA[i];return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]);}}return t;}
+function warp(t){for(let i=1;i<WA.length;i++){if(t<=WA[i][0]){const a=WA[i-1],b=WA[i];return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]);}}return t;}
+const capEl=$('cap');const PH=[];
+CAP.forEach((c,i)=>{const d=document.createElement('div');d.className='ph';d.innerHTML=c[0].map(w=>`<span class="w ${w[2]||''}">${w[0]}</span>`).join(' ');capEl.appendChild(d);
+ const ws=[...d.querySelectorAll('.w')];PH.push({el:d,ws,times:c[0].map(w=>TS(w[1])),start:TS(c[0][0][1]),end:i+1<CAP.length?TS(CAP[i+1][0][0][1]):D});});
+function caps(t){PH.forEach(p=>{const on=t>=p.start-0.05&&t<p.end-0.02;p.el.style.opacity=on?1:0;if(!on)return;
+ p.ws.forEach((w,j)=>{const a=p.times[j]-0.06;const k=P(t,a,.35,'back');const f=P(t,a,.12,'lin');w.style.opacity=f;
+ w.style.transform=`translateY(${(1-k)*50}px) scale(${L(.7,1,k)})`;});});}
+
+/* ---------- confetti ---------- */
+let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const CF=[];const cols=['#92C5B4','#143659','#FFFFFF','#3E8F77','#F5A524'];
+for(let i=0;i<70;i++){const d=document.createElement('div');d.className='cf';d.style.background=cols[i%5];$('conf').appendChild(d);
+ const ang=-Math.PI/2+(R()-.5)*2.6,sp=900+R()*1300;CF.push({d,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,r0:R()*360,vr:(R()-.5)*900,x:540,y:1300,s:.6+R()*.8});}
+function conf(t,a){CF.forEach(c=>{const dt=t-a;if(dt<0||dt>2.6){c.d.style.opacity=0;return;}
+ const x=c.x+c.vx*dt*.85,y=c.y+c.vy*dt+1500*dt*dt;c.d.style.opacity=dt>2?1-(dt-2)/.6:1;
+ c.d.style.transform=`translate(${x}px,${y}px) rotate(${c.r0+c.vr*dt}deg) scale(${c.s}) rotateX(${dt*600}deg)`;});}
+
+const Q='أحسن متجر هدايا قريب مني';
+function render(t){
+ const tn=t;t=m2(t);
+ $('prog').style.width=(t/D*1080)+'px';
+ // bg motion
+ st('b1',.55,`translate(${Math.sin(t*.5)*60}px,${Math.cos(t*.4)*50}px)`);
+ st('b2',.5,`translate(${Math.cos(t*.45)*60}px,${Math.sin(t*.35)*60}px)`);
+ st('ring',1,`rotate(${t*6}deg)`);
+ const dk=1+.02*Math.sin(t*1.6)+.12*P(t,14.2,.6,'back')*(1-P(t,15.4,.8));
+ st('disk',1,`scale(${dk})`);
+ // hook stamp + shake
+ const hs=P(t,4.22,.45,'el');const ho=P(t,5.0,.2,'io');
+ st('stamp',P(t,4.22,.1,'lin')*(1-ho),`scale(${L(2.4,1,hs)*(1-ho*.3)}) rotate(${L(-14,-4,hs)}deg)`);
+ const sh=t>4.3&&t<4.8?Math.sin(t*90)*14*(1-(t-4.3)/.5):(t>1.1&&t<1.45?Math.sin(t*90)*8*(1-(t-1.1)/.35):0);
+ document.body.style.transform=`translate(${sh}px,${sh*.6}px)`;
+ caps(tn);
+ capEl.style.opacity=(t>4.25&&t<5.1)?0:1;
+ t=warp(t);
+ // flash on scene changes
+ const fl=Math.max(1-Math.abs(t-14.3)/.18,1-Math.abs(t-23.1)/.15,0);st('flash',Math.max(0,fl)*.85);
+
+ /* phone transform */
+ const pin=P(t,0,.7,'out5');const pout=P(t,22.95,.6,'io');
+ const ry=Math.sin(t*.9)*5,rx=Math.cos(t*.7)*3;
+ const pz=1+.06*P(t,2.9,.6,'back')*(1-P(t,4.6,.4))+.04*P(t,16.3,.5)*(1-P(t,17.4,.4));
+ const pdrop=P(t,13.4,.5,'io')*(1-P(t,14.2,.4,'out'));
+ st('phoneWrap',1-P(t,23.3,.3,'lin'),`translateY(${L(900,0,pin)+pout*1300+pdrop*60}px) scale(${pz*(1-pdrop*.06)}) rotateY(${ry}deg) rotateX(${rx}deg) rotate(${L(8,0,pin)}deg)`);
+ $('phone').style.filter=`grayscale(${pdrop})`;
+
+ /* screens */
+ st('sA',t<4.75?1:0);st('sB',t>=4.75&&t<14.3?1:0);st('sC',t>=14.3?1:0);
+ // A typing
+ const n=Math.floor(P(t,.2,1.3,'lin')*Q.length);$('q').textContent=Q.slice(0,n);
+ $('caret').style.opacity=(Math.floor(t*3)%2||t<1.5)?1:0;
+ pop('r1',t,1.6,0,{dy:80,s0:.9});pop('r2',t,1.78,0,{dy:80,s0:.9});
+ const hl=P(t,2.2,.4,'back');$('r1').style.boxShadow=`0 0 0 ${hl*8}px rgba(146,197,180,.9),0 20px 50px rgba(20,54,89,${.1+hl*.2})`;
+ $('r1').style.transform+=` scale(${1+hl*.04})`;
+ $('r2').style.filter=`grayscale(1) opacity(${1-.5*P(t,2.6,.5)})`;
+ pop('cRival',t,2.35,4.6,{dx:-120,r:-12,rr:-4});
+ pop('cNoSite',t,3.0,4.65,{dx:120,r:10,rr:3});
+ // B chat
+ const tb=t-4.75;
+ pop('d1',t,4.9,0,{dy:10,s0:1});pop('m0',t,5.1,0,{dx:60,s0:.7,e:'back'});
+ pop('m1',t,8.66,0,{dx:60,s0:.6});pop('s1',t,9.45,0,{dy:10,s0:1});
+ pop('d2',t,9.95,0,{dy:10,s0:1});pop('m2',t,10.05,0,{dx:60,s0:.6});pop('s2',t,11.25,0,{dy:10,s0:1});
+ pop('m3',t,12.55,0,{dx:60,s0:.6});pop('d3',t,13.45,0,{dy:10,s0:1.3});
+ pop('cNoPrice',t,6.95,8.5,{dx:120,r:8,rr:4,float:1});
+ pop('cSeen1',t,9.45,11.0,{dx:-120,r:-10,rr:-5,float:1});
+ pop('cWait',t,11.3,13.9,{dx:120,r:6,rr:2,float:1});
+ pop('cLost',t,13.45,14.2,{dy:60,r:-8,rr:-3});
+ // meter
+ const mOn=P(t,4.9,.4)*(1-P(t,22.9,.3));
+ const pat=t<15?1-P(t,7.5,6.2,'lin'):P(t,15.2,1.6,'out');
+ st('meter',mOn,`translateX(${(1-P(t,4.9,.5,'back'))*-200}px) rotate(-3deg)`);
+ $('mb').style.width=(Math.max(.04,pat)*100)+'%';
+ $('mb').style.background=t<15?(pat>.5?'#3E8F77':pat>.25?'#F5A524':'#E5484D'):'linear-gradient(90deg,#3E8F77,#92C5B4)';
+ $('me').textContent=t<15?(pat>.66?'🙂':pat>.33?'😐':'😤'):'😍';
+ $('ml').textContent=t<15?'صبر العميل':'ثقة العميل';
+ // C site
+ const cv=P(t,14.3,.35,'out');const cvo=P(t,15.05,.4,'io');
+ const cov=$('cover');cov.style.opacity=t<14.3?0:1-cvo;cov.style.transform=`scale(${L(0,2.2,cv)})`;cov.style.borderRadius=(50*(1-cvo))+'%';
+ cov.querySelector('img').style.transform=`scale(${L(.3,1,P(t,14.4,.5,'back'))/2.2}) rotate(${(1-P(t,14.4,.5))*-30}deg)`;
+ const scroll=P(t,18.3,1.1,'io')*-470+P(t,20.25,.5,'io')*-60;
+ $('siteIn').style.transform=`translateY(${scroll}px)`;
+ st(document.querySelector('#sC .url'),1,`scale(${1+.12*P(t,16.35,.4,'back')*(1-P(t,17.3,.4))})`);
+ // tap on button
+ const tp=P(t,20.7,.25);const tpo=P(t,21.1,.3);
+ const tap=$('tap');tap.style.opacity=t<20.6?0:(1-tpo)*Math.min(1,(t-20.6)/.1);tap.style.left='300px';tap.style.top=(L(860,845,tp))+'px';tap.style.transform=`scale(${L(1.4,.8,tp)+tpo*.8})`;
+ $('btn1').style.transform=`scale(${1-.08*tp*(1-tpo)})`;
+ const wa=P(t,21.25,.55,'back');$('wa').style.transform=`translateY(${(1-wa)*700}px)`;
+ pop(document.querySelector('#wa .wb').id||'wbx',t,21.7,0,{dy:30,s0:.5});
+ pop('cDesign',t,17.65,20.6,{dx:-120,r:-10,rr:-4,float:1});
+ pop('cProd',t,18.5,20.6,{dx:120,r:10,rr:3,float:1});
+ pop('cOld',t,21.75,23.0,{dx:-100,r:-6,rr:-3});
+ pop('cNew',t,22.05,23.0,{dx:-100,r:-6,rr:2});
+ // D offer
+ const of=P(t,23.05,.3,'lin')*(1-P(t,32.15,.35,'io'));
+ st('offer',of,`translateY(${-P(t,32.15,.35,'io')*120}px)`);
+ const bd=P(t,23.5,.6,'el');$('badge').style.transform=`translateY(${(1-bd)*-260}px) scale(${L(1.6,1,bd)}) rotate(${(1-bd)*-8}deg)`;$('badge').style.opacity=P(t,23.5,.1,'lin');
+ pop('pkg',t,24.25,0,{dy:120,s0:.85});
+ ['f1','f2','f3','f4'].forEach((f,i)=>pop(f,t,24.6+i*.22,0,{dx:80,dy:0,s0:.9}));
+ // price
+ const pr=P(t,25.6,.55,'back');const pe=$('price');pe.style.opacity=P(t,25.6,.1,'lin');
+ pe.style.transform=`scale(${L(2.6,1,pr)+.06*Math.max(0,Math.sin((t-26.2)*5))*(t>26.2&&t<28.5?1:0)})`;
+ const roll=P(t,25.6,1.2,'out');const v=Math.round(L(12500,11999,roll));pe.textContent=v.toLocaleString('en-US');
+ pe.style.color=roll<1?'#3E8F77':'#143659';
+ st('egp',P(t,26.6,.3,'lin'),`translateY(${(1-P(t,26.6,.4,'back'))*30}px)`);
+ st('old',P(t,28.7,.2,'lin'),`translateY(${(1-P(t,28.7,.4,'back'))*-30}px)`);
+ $('strike').style.width=(P(t,29.15,.35,'io')*112)+'%';
+ pop('cSave',t,29.75,0,{dx:-80,r:-20,rr:-6,float:1});
+ pop('cLimited',t,30.75,0,{dy:60,r:8,rr:3,float:1});
+ conf(t,26.3);
+ // E cta
+ const ct=P(t,32.3,.4,'lin');st('cta',ct);
+ pop('miniPrice',t,32.35,0,{dy:-60,s0:.8});
+ const wb=P(t,32.5,.6,'back');$('waBtn').style.transform=`scale(${L(.4,1,wb)*(1+.035*Math.sin((t-33)*7)*(t>33?1:0))})`;$('waBtn').style.opacity=P(t,32.5,.15,'lin');
+ const rp=((t-33)%1.1)/1.1;st('ripple',t>33?(1-rp)*.9:0,`scale(${1+rp*.25},${1+rp*.6})`);
+ pop('phoneNo',t,33.0,0,{dy:50,s0:.7});
+ pop('endLock',t,34.0,0,{dy:60,s0:.7});
+}
+// give wb an id for pop()
+document.querySelector('#wa .wb').id='wbx';
+window.render=render;render(0);
+</script>
+</body></html>

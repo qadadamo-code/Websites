@@ -1,0 +1,116 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{--mint:#92C5B4;--mint3:#E6F4EF;--navy:#143659;--ink:#0B1F35;--red:#E5484D;--wa:#25D366}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#999;font-family:'Readex Pro','Alexandria',sans-serif;color:var(--ink)}
+.num{font-family:'Montserrat',sans-serif;direction:ltr;unicode-bidi:isolate}
+.art{position:relative;width:1080px;overflow:hidden;background:radial-gradient(120% 70% at 50% 35%,#F6FBF9 0%,#E3F2EC 55%,#CFE7DE 100%);margin-bottom:40px}
+.dots{position:absolute;inset:0;background-image:radial-gradient(rgba(20,54,89,.10) 2px,transparent 2.5px);background-size:44px 44px}
+.disk{position:absolute;border-radius:50%;background:radial-gradient(circle at 40% 35%,#D6EDE5,#A9D3C5 70%,#92C5B4)}
+.ring{position:absolute;border-radius:50%;border:2px dashed rgba(20,54,89,.16)}
+.brand{position:absolute;display:flex;align-items:center;gap:12px;direction:ltr}
+.brand img{height:54px}.brand b{font:900 36px 'Montserrat';letter-spacing:6px;color:var(--navy)}
+.badge{position:absolute;display:inline-flex;align-items:center;gap:14px;background:var(--navy);color:#fff;font:800 46px 'Alexandria';padding:14px 36px 22px;border-radius:30px;box-shadow:0 20px 44px rgba(20,54,89,.3)}
+.badge em{font-style:normal;color:var(--mint)}
+h1{position:absolute;font:900 96px/1.22 'Alexandria';color:var(--navy)}
+h1 .r{color:var(--red)}
+h1 .g{background:var(--navy);color:var(--mint);padding:0 24px 8px;border-radius:24px}
+.sub{position:absolute;font:600 38px/1.5 'Readex Pro';color:#2C4762}
+/* phone */
+.phone{position:absolute;width:520px;height:1040px;border-radius:76px;background:#0E1B2E;padding:14px;box-shadow:0 60px 110px rgba(20,54,89,.35),0 0 0 3px #2B3E57 inset}
+.screen{position:absolute;inset:14px;border-radius:62px;background:#fff;overflow:hidden}
+.island{position:absolute;top:20px;left:50%;width:150px;height:40px;margin-left:-75px;background:#0E1B2E;border-radius:30px;z-index:3}
+.url{position:absolute;top:84px;left:20px;right:20px;height:62px;border-radius:31px;background:#F1F4F7;display:flex;align-items:center;justify-content:center;gap:8px;font:600 23px 'Montserrat';direction:ltr;color:#333}
+.url em{font-style:normal;color:#fff;background:var(--navy);padding:2px 10px;border-radius:9px}
+.site{position:absolute;top:160px;left:0;right:0}
+.nav{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 28px}
+.nav b{font:800 30px 'Alexandria';color:var(--navy)}.nav i{font-style:normal;font:500 19px 'Readex Pro';color:#55606B}
+.hero{margin:0 18px;height:330px;border-radius:30px;background:url(img/store-hero.jpg) center/cover;position:relative;overflow:hidden}
+.hero:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,rgba(11,31,53,.75),rgba(11,31,53,0) 60%)}
+.hero div{position:absolute;bottom:24px;right:24px;z-index:2;color:#fff}
+.hero h3{font:800 38px 'Alexandria'}
+.hero span{display:inline-block;margin-top:10px;background:var(--mint);color:var(--navy);font:700 20px 'Readex Pro';padding:8px 22px;border-radius:26px}
+.secT{display:flex;justify-content:space-between;padding:24px 28px 12px;font:700 28px 'Alexandria';color:var(--navy)}
+.secT small{font:500 19px 'Readex Pro';color:#3E8F77}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:0 18px}
+.card{border-radius:24px;background:#F6F9F8;overflow:hidden;border:2px solid #EAF1EE}
+.card .im{height:190px;background-size:cover;background-position:center}
+.card .t{padding:12px 14px 4px;font:600 21px 'Readex Pro'}
+.card .pr{padding:0 14px;font:800 23px 'Montserrat';color:var(--navy)}.card .pr small{font:600 16px 'Readex Pro'}
+.card .bt{margin:10px 12px 14px;height:50px;border-radius:25px;background:var(--wa);color:#fff;display:flex;align-items:center;justify-content:center;font:700 19px 'Readex Pro'}
+.wab{position:absolute;width:430px;background:#DCF8C6;border-radius:30px 8px 30px 30px;padding:22px 28px;font:500 25px/1.6 'Readex Pro';color:#111;box-shadow:0 24px 50px rgba(20,54,89,.25);border:3px solid #fff}
+.wab b{font:800 28px 'Alexandria';color:#075E54;display:block;margin-bottom:4px}
+.wab .tk{display:block;text-align:left;font:500 19px 'Montserrat';color:#34B7F1;direction:ltr}
+.chip{position:absolute;background:#fff;border-radius:999px;padding:16px 30px;font:700 32px 'Alexandria';color:var(--navy);box-shadow:0 18px 40px rgba(20,54,89,.18);white-space:nowrap;display:flex;align-items:center;gap:10px}
+.chip.mint{background:var(--mint)}.chip.dark{background:var(--navy);color:#fff}.chip.red{color:var(--red)}
+.price{position:absolute;text-align:center}
+.price .old{font:700 46px 'Readex Pro';color:#6B7785;position:relative;display:inline-block}
+.price .old:after{content:'';position:absolute;height:8px;background:var(--red);top:52%;right:-8px;left:-8px;border-radius:6px;transform:rotate(-6deg)}
+.price .big{font:900 190px/1 'Montserrat';color:var(--navy);direction:ltr;letter-spacing:-5px}
+.price .egp{font:800 52px 'Alexandria';color:var(--navy)}.price .egp b{color:#3E8F77}
+.cta{position:absolute;left:0;right:0;bottom:0;background:var(--navy);display:flex;align-items:center;justify-content:space-between;padding:0 60px;color:#fff}
+.cta .wa{display:flex;align-items:center;gap:20px;font:800 40px 'Alexandria'}
+.cta .wa svg{width:70px;height:70px}
+.cta .no{font:900 54px 'Montserrat';color:var(--mint);letter-spacing:1px}
+.cta .web{font:600 26px 'Montserrat';color:#BFD3E6;direction:ltr}
+.feats{position:absolute;display:flex;flex-direction:column;gap:14px}
+.feats div{display:flex;align-items:center;gap:14px;font:600 32px 'Readex Pro';color:#22364C}
+.feats i{width:46px;height:46px;border-radius:50%;background:var(--mint);display:grid;place-items:center;font-style:normal;font:900 24px 'Montserrat';color:var(--navy);flex:none}
+.wabtn{position:absolute;height:150px;border-radius:80px;background:var(--wa);display:flex;align-items:center;justify-content:center;gap:24px;color:#fff;font:800 54px 'Alexandria';box-shadow:0 26px 60px rgba(37,211,102,.4)}
+.wabtn svg{width:80px;height:80px}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><symbol id="wai" viewBox="0 0 32 32"><path fill="#fff" d="M16 3C9 3 3.3 8.6 3.3 15.6c0 2.5.7 4.8 1.9 6.8L3 29l6.8-2.1c1.9 1 4 1.6 6.2 1.6 7 0 12.7-5.7 12.7-12.7S23 3 16 3zm0 23.2c-2 0-3.9-.6-5.5-1.6l-.4-.2-4 1.2 1.3-3.9-.3-.4c-1.1-1.7-1.7-3.6-1.7-5.7C5.4 9.8 10.2 5 16 5s10.6 4.8 10.6 10.6S21.8 26.2 16 26.2zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-1 1.2-.2.2-.4.2-.7.1-.3-.2-1.3-.5-2.5-1.6-.9-.8-1.6-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.6c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.3 1.4 3.5c.2.2 2.4 3.6 5.8 5.1 2.8 1.1 3.4.9 4 .8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></symbol></svg>
+
+<template id="phoneT"><div class="screen"><div class="url">🔒 www.<em>yourbrand</em>.com</div><div class="site">
+<div class="nav"><b>متجرك</b><i>المنتجات · تواصل 🛒</i></div>
+<div class="hero"><div><h3>تشكيلة ديسمبر</h3><span>تسوّق دلوقتي</span></div></div>
+<div class="secT">الأكثر مبيعاً <small>عرض الكل ←</small></div>
+<div class="grid">
+<div class="card"><div class="im" style="background-image:url(img/store-1.jpg)"></div><div class="t">سماعة لاسلكية</div><div class="pr"><span class="num">2,450</span> <small>ج.م</small></div><div class="bt">اطلب واتساب</div></div>
+<div class="card"><div class="im" style="background-image:url(img/fash-1.jpg)"></div><div class="t">شنطة جلد</div><div class="pr"><span class="num">1,890</span> <small>ج.م</small></div><div class="bt">اطلب واتساب</div></div>
+<div class="card"><div class="im" style="background-image:url(img/store-3.jpg)"></div><div class="t">سيروم طبيعي</div><div class="pr"><span class="num">540</span> <small>ج.م</small></div><div class="bt">اطلب واتساب</div></div>
+<div class="card"><div class="im" style="background-image:url(img/store-2.jpg)"></div><div class="t">ركن القهوة</div><div class="pr"><span class="num">1,250</span> <small>ج.م</small></div><div class="bt">اطلب واتساب</div></div>
+</div></div></div><div class="island"></div></template>
+
+<!-- POST 4:5 -->
+<div class="art" id="post" style="height:1350px">
+  <div class="dots" style="-webkit-mask-image:radial-gradient(70% 60% at 30% 50%,#000 30%,transparent 80%)"></div>
+  <div class="ring" style="width:900px;height:900px;left:-330px;top:230px"></div>
+  <div class="disk" style="width:760px;height:760px;left:-280px;top:420px"></div>
+  <div class="brand" style="top:56px;left:60px"><img src="img/mark-navy.png"><b>PLANET</b></div>
+  <div class="badge" style="top:44px;right:60px">🔥 عروض <em>ديسمبر</em></div>
+  <h1 style="top:170px;right:56px;font-size:76px;white-space:nowrap;z-index:5">عميلك سابك…<br><span class="r" style="font-size:96px">وراح لمنافسك!</span></h1>
+  <div class="sub" style="top:440px;right:56px;width:520px;font-size:34px">خلّي البيزنس بتاعك ليه <b style="color:var(--navy)">موقع<br>إلكتروني باسمه</b> والأوردر<br>يوصلك على الواتساب على طول.</div>
+  <div class="price" style="top:650px;right:30px;width:560px">
+    <div class="old">بدل <span class="num">12,500</span> جنيه</div>
+    <div class="big" style="font-size:140px">11,999</div>
+    <div class="egp">جنيه <b>بس!</b></div>
+  </div>
+  <div class="phone ph" style="left:80px;top:420px;transform:rotate(-6deg) scale(.64);transform-origin:top left"></div>
+  <div class="wab" style="left:24px;top:930px;transform:rotate(4deg) scale(.7);transform-origin:top left"><b>🛍️ أوردر جديد!</b>سماعة لاسلكية × <span class="num">1</span><br>الإجمالي: <span class="num">2,450</span> ج.م<span class="tk">10:02 ✓✓</span></div>
+  <div class="chip dark" style="top:960px;right:190px;font-size:30px;padding:12px 28px">⏳ لفترة محدودة</div>
+  <div class="cta" style="height:150px"><div class="wa"><svg><use href="#wai"/></svg>كلّمنا واتساب</div><div style="text-align:left"><div class="no num">01203101104</div><div class="web">web.theplanetco.com</div></div></div>
+</div>
+
+<!-- STORY 9:16 -->
+<div class="art" id="story" style="height:1920px">
+  <div class="dots" style="-webkit-mask-image:radial-gradient(70% 55% at 50% 50%,#000 30%,transparent 80%)"></div>
+  <div class="ring" style="width:1160px;height:1160px;left:-40px;top:520px"></div>
+  <div class="disk" style="width:980px;height:980px;left:50px;top:610px"></div>
+  <div class="brand" style="top:120px;left:0;right:0;justify-content:center"><img src="img/mark-navy.png"><b>PLANET</b></div>
+  <div class="badge" style="top:220px;left:50%;transform:translateX(-50%)">🔥 عروض <em>ديسمبر</em></div>
+  <h1 style="top:350px;left:0;right:0;text-align:center;font-size:92px">عميلك سابك…<br><span class="r">وراح لمنافسك!</span></h1>
+  <div class="phone ph" style="left:50%;top:620px;margin-left:-260px;transform:rotate(-4deg) scale(.82);transform-origin:top center"></div>
+  <div class="chip mint" style="top:700px;right:50px;transform:rotate(5deg)">✨ موقع إلكتروني باسمك</div>
+  <div class="chip" style="top:880px;left:40px;transform:rotate(-6deg)">🏷️ منتجاتك وأسعارك</div>
+  <div class="wab" style="left:560px;top:1000px;transform:rotate(4deg) scale(.82)"><b>🛍️ أوردر جديد!</b>سماعة لاسلكية × <span class="num">1</span><br>الإجمالي: <span class="num">2,450</span> ج.م<span class="tk">10:02 ✓✓</span></div>
+  <div class="price" style="top:1260px;left:0;right:0;background:rgba(255,255,255,.9);margin:0 70px;border-radius:50px;padding:26px 0 20px;box-shadow:0 30px 70px rgba(20,54,89,.2)">
+    <div class="old">بدل <span class="num">12,500</span> جنيه</div>
+    <div class="big" style="font-size:170px">11,999</div>
+    <div class="egp">جنيه <b>بس!</b> <span style="font:700 30px 'Readex Pro';color:#6B7785">· لفترة محدودة</span></div>
+  </div>
+  <div class="wabtn" style="top:1640px;left:110px;right:110px"><svg><use href="#wai"/></svg><span class="num" style="font-weight:900">01203101104</span></div>
+</div>
+<script>document.querySelectorAll('.ph').forEach(p=>p.innerHTML=document.getElementById('phoneT').innerHTML);</script>
+</body></html>
