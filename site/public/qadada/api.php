@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 91;
+const DATA_VERSION = 92;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1570,6 +1570,12 @@ function migrate(array &$t): void {
     if ($v < 91) {
         // 2026-12-07 (تصحيح الوالد): عماد إبراهيم أبناؤه علاء وأيمن فقط؛ خلدون خميس ابنه زيد فقط
         $M = array_values(array_filter($M, fn($x) => !in_array($x['id'] ?? '', ['j90_26', 'j90_48'], true)));
+    }
+    if ($v < 92) {
+        // 2026-12-07 (طلب الوالد): صور فرع حسن الجخيم + فادي بدل شادي
+        $ph = ['j90_5' => 'khalid-ahmad-jakhim', 'j90_17' => 'ibrahim-ahmad-jakhim', 'j90_35' => 'khamis-hassan-jakhim'];
+        foreach ($ph as $id => $f) if (($i = find_index($M, $id)) >= 0) { $M[$i]['photo'] = "assets/img/$f.webp"; $M[$i]['featured'] = true; $M[$i]['title'] = 'الحاج المرحوم'; $M[$i]['deceased'] = true; }
+        if (($i = find_index($M, 'j90_30')) >= 0 && $M[$i]['name'] === 'شادي') $M[$i]['name'] = 'فادي';
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
