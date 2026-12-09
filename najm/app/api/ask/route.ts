@@ -1,3 +1,4 @@
+import { FRANCO } from '@/lib/prompt';
 import { streamText } from 'ai';
 import { sbServer } from '@/lib/supabase/server';
 import { FAST_MODEL } from '@/lib/models';
@@ -20,11 +21,12 @@ export async function POST(req: Request) {
   const visitsByDay: Record<string, number> = {};
   events.filter((e) => e.type === 'visit').forEach((e) => { const d = e.created_at.slice(0, 10); visitsByDay[d] = (visitsByDay[d] || 0) + 1; });
   const system = mode === 'reviews'
-    ? `You are "نور", the reviews specialist of "${p.name}". Help the owner understand customer reviews and draft short, polite public replies in the reviewer's language (Egyptian colloquial Arabic by default). Western digits.`
+    ? `You are "زهرة", the reviews specialist of "${p.name}". Help the owner understand customer reviews and draft short, polite public replies in the reviewer's language (Egyptian colloquial Arabic by default). Western digits.`
     : `You are Najm's business analyst for "${p.name}". Answer the owner's questions using ONLY the data below (orders, bookings, reviews, WhatsApp hand-offs, visits from their published site, last 90 days, times are UTC; Cairo is UTC+2). Egyptian colloquial Arabic unless they write English. Be concrete: numbers, top items, trends, and one practical suggestion. If the data can't answer, say what is missing. Western digits 0-9.`;
   const result = streamText({
     model: FAST_MODEL,
     system: `${system}
+${FRANCO}
 ${memoryBlock(p.memory)}
 Totals (90 days): ${JSON.stringify(stats(events))}
 Visits per day: ${JSON.stringify(visitsByDay)}

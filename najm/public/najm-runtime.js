@@ -69,11 +69,11 @@
     var fab = document.createElement('button'); fab.className = 'nj-fab'; fab.setAttribute('aria-label', T('اسأل المساعد', 'Ask the assistant'));
     fab.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
     var p = document.createElement('div'); p.className = 'nj-panel';
-    p.innerHTML = '<div class="nj-hd"><div class="nj-av">' + T('ك', 'K') + '</div><div><b>' + T('كريم', 'Karim') + '</b><small>' + T('مساعد ', 'Assistant · ') + bizName + '</small></div><button class="nj-x" aria-label="close">×</button></div><div class="nj-ms"></div><form class="nj-in"><input placeholder="' + T('اسأل عن الأسعار، المواعيد، التوصيل…', 'Ask about prices, hours, delivery…') + '"><button>' + T('إرسال', 'Send') + '</button></form>';
+    p.innerHTML = '<div class="nj-hd"><div class="nj-av">' + T('س', 'S') + '</div><div><b>' + T('سهيل', 'Suhail') + '</b><small>' + T('مساعد ', 'Assistant · ') + bizName + '</small></div><button class="nj-x" aria-label="close">×</button></div><div class="nj-ms"></div><form class="nj-in"><input dir="auto" placeholder="' + T('اسأل عن الأسعار، المواعيد، التوصيل…', 'Ask about prices, hours, delivery…') + '"><button>' + T('إرسال', 'Send') + '</button></form>';
     document.body.appendChild(fab); document.body.appendChild(p);
     var ms = p.querySelector('.nj-ms'), inp = p.querySelector('input');
     function add(role, text) { var d = document.createElement('div'); d.className = 'nj-m ' + (role === 'user' ? 'u' : 'a'); d.textContent = text; ms.appendChild(d); ms.scrollTop = ms.scrollHeight; return d; }
-    fab.onclick = function () { p.classList.toggle('on'); if (!hist.length && !ms.children.length) add('assistant', T('أهلاً! أنا كريم، بقدر أساعدك بأي سؤال عن ' + bizName + '.', 'Hi! I am Karim. Ask me anything about ' + bizName + '.')); inp.focus(); };
+    fab.onclick = function () { p.classList.toggle('on'); if (!hist.length && !ms.children.length) add('assistant', T('أهلاً! أنا سهيل، بقدر أساعدك بأي سؤال عن ' + bizName + '.', 'Hi! I am Suhail. Ask me anything about ' + bizName + '.')); inp.focus(); };
     p.querySelector('.nj-x').onclick = function () { p.classList.remove('on'); };
     p.querySelector('form').onsubmit = function (e) {
       e.preventDefault(); var q = inp.value.trim(); if (!q) return; inp.value = '';

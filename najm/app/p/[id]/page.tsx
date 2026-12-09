@@ -55,6 +55,7 @@ export default function BusinessHub() {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [cKind, setCKind] = useState('post');
+  const [cLang, setCLang] = useState('ar');
   const [cTopic, setCTopic] = useState('');
   const [items, setItems] = useState<Item[]>([]);
   const [err, setErr] = useState('');
@@ -96,7 +97,7 @@ export default function BusinessHub() {
     if (!p) return; setSaved('');
     const memory = { ...p.memory, ...mem, chat_enabled: mem.chat_enabled !== 'false' };
     const { error } = await sb().from('najm_projects').update({ memory }).eq('id', p.id);
-    setSaved(error ? error.message : t('تم الحفظ. نجم وكريم رح يستعملوا هالمعلومات من هلق.', 'Saved. Najm and Karim will use this from now on.'));
+    setSaved(error ? error.message : t('تم الحفظ. نجم وسهيل رح يستعملوا هالمعلومات من هلق.', 'Saved. Najm and Suhail will use this from now on.'));
   }
   async function savePin() {
     if (!p) return; setSaved('');
@@ -115,7 +116,7 @@ export default function BusinessHub() {
 
   async function makeContent() {
     if (!p || busy) return; setBusy(true); setErr(''); setItems([]);
-    const r = await fetch('/api/content', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: p.id, kind: cKind, topic: cTopic, count: 3 }) });
+    const r = await fetch('/api/content', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: p.id, kind: cKind, topic: cTopic, count: 3, lang: cLang }) });
     const j = await r.json(); setBusy(false);
     if (j.items) setItems(j.items); else setErr(t('ما زبط التوليد هالمرة، جرّب بعد شوي.', 'Generation failed, try again shortly.'));
   }
@@ -173,14 +174,14 @@ export default function BusinessHub() {
           <div className="card hub-chat">
             <div className="kinds" style={{ marginBottom: 12 }}>
               <button className={'kind' + (chatMode === 'ask' ? ' on' : '')} onClick={() => { setChatMode('ask'); setChat([]); }}>{t('اسأل عن بياناتك', 'Ask your data')}</button>
-              <button className={'kind' + (chatMode === 'reviews' ? ' on' : '')} onClick={() => { setChatMode('reviews'); setChat([]); }}>{t('نور: التقييمات والردود', 'Noor: reviews')}</button>
+              <button className={'kind' + (chatMode === 'reviews' ? ' on' : '')} onClick={() => { setChatMode('reviews'); setChat([]); }}>{t('زهرة: التقييمات والردود', 'Zahra: reviews')}</button>
             </div>
             <div className="msgs">
               {chat.length === 0 && <div className="sugs">{(chatMode === 'ask' ? [t('شو أكتر صنف انباع الشهر هاد؟', 'Best seller this month?'), t('أي يوم بالأسبوع أكتر طلبات؟', 'Busiest weekday?'), t('كم مبيعاتي هالأسبوع مقارنة بالماضي؟', 'Sales this week vs last?'), t('شو أكتر سؤال بيسألوه الزباين؟', 'Most common customer question?')] : [t('لخّصلي التقييمات', 'Summarize my reviews'), t('اكتبلي ردود على آخر التقييمات', 'Draft replies to the latest reviews'), t('شو أكتر شي الزباين مش مبسوطين منه؟', 'What do customers complain about?')]).map((s) => <button key={s} className="kind" onClick={() => ask(s)}>{s}</button>)}</div>}
               {chat.map((m, i) => <div key={i} className={'msg ' + m.role}>{m.content}</div>)}<div ref={end} />
             </div>
             <div className="box" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12 }}>
-              <input className="input" style={{ flex: 1 }} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') ask(); }} placeholder={t('اسأل أي سؤال عن شغلك…', 'Ask anything about your business…')} />
+              <input dir="auto" className="input" style={{ flex: 1 }} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') ask(); }} placeholder={t('اسأل أي سؤال عن شغلك…', 'Ask anything about your business…')} />
               <VoiceButton onText={(v) => setQ((x) => (x ? x + ' ' : '') + v)} />
               <button className="btn btn-mint" onClick={() => ask()} disabled={busy || !q.trim()}>{t('اسأل', 'Ask')}</button>
             </div>
@@ -190,8 +191,9 @@ export default function BusinessHub() {
         {tab === 'content' && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="kinds">{[['post', 'بوستات', 'Posts'], ['story', 'ستوري', 'Stories'], ['ad', 'إعلانات', 'Ads'], ['reel', 'أفكار ريلز', 'Reels']].map(([k, ar, en]) => <button key={k} className={'kind' + (cKind === k ? ' on' : '')} onClick={() => setCKind(k)}>{t(ar, en)}</button>)}</div>
+            <div className="kinds">{[['ar', 'عربي', 'Arabic'], ['en', 'إنجليزي', 'English'], ['franco', 'فرانكو', 'Franco']].map(([k, ar, en]) => <button key={k} className={'kind' + (cLang === k ? ' on' : '')} onClick={() => setCLang(k)}>{t(ar, en)}</button>)}</div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <input className="input" style={{ flex: 1 }} value={cTopic} onChange={(e) => setCTopic(e.target.value)} placeholder={t('عن شو؟ مثلاً: عرض رمضان، صنف جديد، افتتاح فرع', 'About what? e.g. Ramadan offer, new item')} />
+              <input dir="auto" className="input" style={{ flex: 1 }} value={cTopic} onChange={(e) => setCTopic(e.target.value)} placeholder={t('عن شو؟ مثلاً: عرض رمضان، صنف جديد، افتتاح فرع', 'About what? e.g. Ramadan offer, new item')} />
               <VoiceButton onText={(v) => setCTopic((x) => (x ? x + ' ' : '') + v)} />
               <button className="btn btn-mint" onClick={makeContent} disabled={busy}>{busy ? <span className="spin" /> : t('اعمل محتوى', 'Generate')}</button>
             </div>
@@ -207,7 +209,7 @@ export default function BusinessHub() {
 
         {tab === 'memory' && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <p className="muted">{t('علّم نجم عن شغلك مرة وحدة. كل تعديل، كل رد من كريم، كل محتوى وكل تقرير رح يستعمل هالمعلومات.', 'Teach Najm once. Every edit, every reply from Karim, all content and reports will use this.')}</p>
+            <p className="muted">{t('علّم نجم عن شغلك مرة وحدة. كل تعديل، كل رد من سهيل، كل محتوى وكل تقرير رح يستعمل هالمعلومات.', 'Teach Najm once. Every edit, every reply from Suhail, all content and reports will use this.')}</p>
             {MEM_FIELDS.map(([k, ar, en, ph]) => (
               <label key={k} className="field">{t(ar, en)}<textarea className="input" style={{ height: 'auto', minHeight: 70, padding: 12 }} value={mem[k] || ''} onChange={(e) => setMem({ ...mem, [k]: e.target.value })} placeholder={ph} /></label>
             ))}
@@ -242,10 +244,10 @@ export default function BusinessHub() {
         {tab === 'team' && (
           <div className="grid g2">
             {[
-              { n: t('سلمى', 'Salma'), c: '#9B6BFF', r: t('مسؤولة الحجوزات والطلبات', 'Bookings & orders'), d: t(`${events.filter((e) => (e.type === 'booking' || e.type === 'order') && e.status !== 'done').length} طلب وحجز مستني رد. بتجمعلك كل شي بمكان واحد وبتجهّزلك رسالة التأكيد للزبون.`, 'Collects every order and booking and prepares the confirmation message.'), a: () => { setTab('orders'); setFilter('booking'); }, b: t('افتح الحجوزات', 'Open bookings') },
-              { n: t('كريم', 'Karim'), c: '#FCBB00', r: t('بيرد على زباين موقعك 24 ساعة', 'Answers your site visitors 24/7'), d: t('شات ذكي جوّا موقعك المنشور، بيجاوب عن الأسعار والمواعيد والتوصيل من ذاكرة البزنس.', 'Smart chat on your published site, answering from your business memory.'), a: () => setTab('memory'), b: mem.chat_enabled === 'false' ? t('متوقف: شغّله من الذاكرة', 'Off: enable in memory') : t('شغّال. عدّل معلوماته', 'On. Edit his knowledge') },
-              { n: t('نور', 'Noor'), c: '#5EE0B5', r: t('التقييمات والسمعة', 'Reviews & reputation'), d: t(`${reviews.length} تقييم، المتوسط ${avg} من 5. بتلخّصلك شو بيحكوا الزباين وبتكتبلك ردود.`, `${reviews.length} reviews, avg ${avg}/5. Summarizes and drafts replies.`), a: () => { setTab('ask'); setChatMode('reviews'); setChat([]); }, b: t('اسأل نور', 'Ask Noor') },
-              { n: t('عمر', 'Omar'), c: '#FF8A65', r: t('التقارير والأرقام', 'Reports & numbers'), d: t('كل ليلة الساعة 10 تقرير يومي، وكل خميس تقرير أسبوعي فيه أهم الأرقام واقتراح لبكرا.', 'Nightly report at 10 PM and a weekly summary every Thursday.'), a: () => setTab('reports'), b: t('شوف التقارير', 'See reports') },
+              { n: t('ثريا', 'Thuraya'), c: '#9B6BFF', r: t('مسؤولة الحجوزات والطلبات', 'Bookings & orders'), d: t(`${events.filter((e) => (e.type === 'booking' || e.type === 'order') && e.status !== 'done').length} طلب وحجز مستني رد. بتجمعلك كل شي بمكان واحد وبتجهّزلك رسالة التأكيد للزبون.`, 'Collects every order and booking and prepares the confirmation message.'), a: () => { setTab('orders'); setFilter('booking'); }, b: t('افتح الحجوزات', 'Open bookings') },
+              { n: t('سهيل', 'Suhail'), c: '#FCBB00', r: t('بيرد على زباين موقعك 24 ساعة', 'Answers your site visitors 24/7'), d: t('شات ذكي جوّا موقعك المنشور، بيجاوب عن الأسعار والمواعيد والتوصيل من ذاكرة البزنس.', 'Smart chat on your published site, answering from your business memory.'), a: () => setTab('memory'), b: mem.chat_enabled === 'false' ? t('متوقف: شغّله من الذاكرة', 'Off: enable in memory') : t('شغّال. عدّل معلوماته', 'On. Edit his knowledge') },
+              { n: t('زهرة', 'Zahra'), c: '#5EE0B5', r: t('التقييمات والسمعة', 'Reviews & reputation'), d: t(`${reviews.length} تقييم، المتوسط ${avg} من 5. بتلخّصلك شو بيحكوا الزباين وبتكتبلك ردود.`, `${reviews.length} reviews, avg ${avg}/5. Summarizes and drafts replies.`), a: () => { setTab('ask'); setChatMode('reviews'); setChat([]); }, b: t('اسأل نور', 'Ask Zahra') },
+              { n: t('شهاب', 'Shehab'), c: '#FF8A65', r: t('التقارير والأرقام', 'Reports & numbers'), d: t('كل ليلة الساعة 10 تقرير يومي، وكل خميس تقرير أسبوعي فيه أهم الأرقام واقتراح لبكرا.', 'Nightly report at 10 PM and a weekly summary every Thursday.'), a: () => setTab('reports'), b: t('شوف التقارير', 'See reports') },
             ].map((m) => (
               <div key={m.n} className="card team-c">
                 <div className="team-h"><span className="av" style={{ background: m.c }}>{m.n[0]}</span><div><b>{m.n}</b><span className="muted">{m.r}</span></div></div>

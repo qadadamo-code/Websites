@@ -158,7 +158,7 @@ export default function Builder() {
               <button className="btn btn-mint" style={{ width: '100%' }} onClick={() => run()}><Star size={14} color="#1A0B3D" /> {t(`ابنِ الموقع (${COST.create} كريدت)`, `Build the site (${COST.create} credits)`)}</button>
             ) : (
               <div className="box">
-                <textarea value={input} onChange={(e) => setInput(e.target.value)} disabled={busy}
+                <textarea dir="auto" value={input} onChange={(e) => setInput(e.target.value)} disabled={busy}
                   placeholder={project?.html ? t('شو بدك نغيّر؟ مثلاً: خلّي اللون الأساسي أخضر وزيد قسم آراء الزباين', 'What should change? e.g. make the main color green and add a reviews section') : t('احكيلنا عن مشروعك…', 'Tell us about your business…')}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
                 <div className="row">

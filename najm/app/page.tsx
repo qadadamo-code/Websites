@@ -39,10 +39,10 @@ const BIZ = [
     built: [['صفحات الخدمات', 'Practice areas'], ['حجز استشارة', 'Consultation booking'], ['ملفات القضايا', 'Case files'], ['فريق المحامين', 'Team profiles']] },
 ];
 const TEAM = [
-  { n: ['سلمى', 'Salma'], r: ['للحجوزات والمواعيد', 'Bookings & appointments'], c: '#FCBB00' },
-  { n: ['كريم', 'Karim'], r: ['بيرد على أسئلة الزباين', 'Answers customer questions'], c: '#b7c9ff' },
-  { n: ['نور', 'Nour'], r: ['بتتابع التقييمات', 'Follows up on reviews'], c: '#f2c98a' },
-  { n: ['عمر', 'Omar'], r: ['التقرير الأسبوعي', 'Weekly report'], c: '#e9a8c4' },
+  { n: ['ثريا', 'Thuraya'], r: ['للحجوزات والمواعيد', 'Bookings & appointments'], c: '#FCBB00' },
+  { n: ['سهيل', 'Suhail'], r: ['بيرد على أسئلة الزباين', 'Answers customer questions'], c: '#b7c9ff' },
+  { n: ['زهرة', 'Zahra'], r: ['بتتابع التقييمات', 'Follows up on reviews'], c: '#f2c98a' },
+  { n: ['شهاب', 'Shehab'], r: ['التقرير الأسبوعي', 'Weekly report'], c: '#e9a8c4' },
 ];
 
 function useReveal() {
@@ -153,7 +153,7 @@ export default function Home() {
           <p className="sub rv d2">{t('موقعك، متجرك، منيو مطعمك أو سستم شغلك. نجم بيبنيه، بينشره، وبيشغّله، وإنت بتدفع بالجنيه ومعك فريق حقيقي على الواتساب.', 'Your website, store, menu or business system. Najm builds it, launches it and runs it, priced in EGP with a real team on WhatsApp.')}</p>
           <div className="glow-wrap rv d3">
             <div className="gbar">
-              <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={1}
+              <textarea dir="auto" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={1}
                 placeholder={t('احكيلنا عن شغلك بجملة… مثلاً: محل حلويات في طنطا اسمه «سكّر»', 'Describe your business… e.g. a bakery in Cairo called “Sukkar”')}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } }} />
               <VoiceButton className="go mic" onText={(v) => setPrompt((x) => (x ? x + ' ' : '') + v)} />
@@ -250,7 +250,7 @@ export default function Home() {
           <div className="bx s2 rv d1"><h3>{t('اسأل بزنسك.', 'Ask your business.')}</h3><p>{t('أسئلة عادية، وأجوبة من بياناتك إنت.', 'Plain questions, answers from your own data.')}</p>
             <div className="art ask"><div className="q">{t('شو أكتر صنف انباع الشهر هاد؟', 'Best seller this month?')}</div><div className="r">{t('الكنافة النابلسية: 412 طلب، يعني 31% من المبيعات.', 'Kunafa: 412 orders, 31% of sales.')}</div></div></div>
           <div className="bx s2 rv"><h3>{t('ادفع زي ما بتدفع كل يوم.', 'Pay the way you already pay.')}</h3><p>{t('بالجنيه، وبدون فيزا دولار.', 'In EGP, no dollar card needed.')}</p><div className="art pays"><span>InstaPay</span><span>Vodafone Cash</span><span>Fawry</span><span>Meeza</span><span>{t('تحويل بنكي', 'Bank')}</span></div></div>
-          <div className="bx s2 rv d1"><h3>{t('عربي من أول حرف.', 'Arabic from the first letter.')}</h3><p>{t('نصوص بالعامية أو الفصحى، واتجاه صح، وأرقام واضحة.', 'Copy in dialect or standard Arabic, correct RTL, clear numbers.')}</p><div className="art type-art"><div className="ta1">{t('أهلاً بيك', 'أهلاً بيك')}</div><div className="ta2">Aa · 0123456789</div></div></div>
+          <div className="bx s2 rv d1"><h3>{t('عربي، إنجليزي وفرانكو.', 'Arabic, English and Franco.')}</h3><p>{t('اكتبله أو احكيله بالعربي أو الإنجليزي أو الفرانكو، وبيفهمك وبيرد بنفس طريقتك.', 'Type or speak Arabic, English or Franco-Arabic: it understands and replies your way.')}</p><div className="art type-art"><div className="ta1">{t('أهلاً بيك', 'أهلاً بيك')}</div><div className="ta2">Hello · 3ayez mawke3</div></div></div>
           <div className="bx s2 rv d2"><h3>{t('محتوى بيكبّرك.', 'Content that grows you.')}</h3><p>{t('بوستات، مقالات وإعلانات جاهزة من خبرة بلانت بالتسويق.', 'Posts, articles and ads drafted with Planet’s marketing know-how.')}</p><div className="art posts"><div className="po p1"><i /><b>{t('بوست', 'Post')}</b></div><div className="po p2"><i /><b>{t('ستوري', 'Story')}</b></div><div className="po p3"><i /><b>{t('إعلان', 'Ad')}</b></div></div></div>
           <div className="bx s3 rv"><h3>{t('علّمه مرة، بيتذكر دايماً.', 'Teach it once, it remembers.')}</h3><p>{t('أسعارك، طريقة شغلك وأسلوبك بالرد. ذاكرة وحدة مشتركة بين كل أجزاء نجم.', 'Your prices, process and tone. One shared memory across all of Najm.')}</p><div className="art pays"><span>{t('الأسعار', 'Prices')}</span><span>{t('سياسة التوصيل', 'Delivery policy')}</span><span>{t('أسلوب الرد', 'Reply tone')}</span><span>{t('ساعات العمل', 'Hours')}</span></div></div>
           <div className="bx s3 rv d1"><h3>{t('موبايل أولاً، حتى المحرر.', 'Mobile first, even the editor.')}</h3><p>{t('ابني وعدّل وانشر من تلفونك. مش لازم كمبيوتر.', 'Build, edit and publish from your phone. No laptop needed.')}</p><div className="art"><div className="mphone"><div className="mp-scr"><div className="mp-bar" /><div className="mp-hero" /><div className="mp-l w1" /><div className="mp-l w2" /><div className="mp-in">{t('غيّر اللون للأخضر', 'Make it green')}<span><Star size={10} color="#1A0B3D" /></span></div></div></div></div></div>

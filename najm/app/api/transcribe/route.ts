@@ -16,7 +16,7 @@ export async function POST(req: Request) {
       messages: [{
         role: 'user',
         content: [
-          { type: 'text', text: 'Transcribe this voice note exactly as spoken, in the same language and dialect (Egyptian, Levantine, Gulf, Maghrebi Arabic, English, French, or any other). Keep dialect words as they are, do not translate, do not summarize, fix only obvious punctuation. Use Western digits 0-9. Output ONLY the transcript text.' },
+          { type: 'text', text: 'Transcribe this voice note exactly as spoken, in the same language and dialect (Egyptian, Levantine, Gulf, Maghrebi Arabic, English, French, or any other). If the speaker mixes Arabic and English (common in Egypt), write Arabic words in Arabic script and English words in Latin letters. Keep dialect words as they are, do not translate, do not summarize, fix only obvious punctuation. Use Western digits 0-9. Output ONLY the transcript text.' },
           { type: 'file', data, mediaType },
         ],
       }],

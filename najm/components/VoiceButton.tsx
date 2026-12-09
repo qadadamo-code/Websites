@@ -38,7 +38,7 @@ export function VoiceButton({ onText, className = 'chip', size = 18 }: { onText:
 
   return (
     <button type="button" className={className + (state === 'rec' ? ' rec' : '')} onClick={() => (state === 'rec' ? stop() : state === 'idle' ? start() : null)}
-      aria-label={t('سجّل بصوتك', 'Record voice')} title={state === 'rec' ? t('اضغط لتوقف', 'Tap to stop') : t('احكي بصوتك بأي لهجة', 'Speak in any language')} disabled={state === 'busy'}>
+      aria-label={t('سجّل بصوتك', 'Record voice')} title={state === 'rec' ? t('اضغط لتوقف', 'Tap to stop') : t('احكي بصوتك: عربي، إنجليزي أو فرانكو', 'Speak in any language')} disabled={state === 'busy'}>
       {state === 'busy' ? <span className="spin" /> : state === 'rec' ? (
         <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
       ) : (

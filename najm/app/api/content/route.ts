@@ -17,7 +17,8 @@ const schema = z.object({
 });
 
 export async function POST(req: Request) {
-  const { projectId, kind, topic, count } = (await req.json()) as { projectId: string; kind: string; topic?: string; count?: number };
+  const { projectId, kind, topic, count, lang } = (await req.json()) as { projectId: string; kind: string; topic?: string; count?: number; lang?: string };
+  const LANGS: Record<string, string> = { ar: 'natural Egyptian colloquial Arabic (Arabic script)', en: 'natural, punchy English', franco: 'Franco-Arabic / Arabizi (Egyptian colloquial written in Latin letters with digits like 3, 7, 2, 5, e.g. "3ayez tetlob? kalemna 3al WhatsApp")' };
   const s = await sbServer();
   const { data: auth } = await s.auth.getUser();
   if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
@@ -33,7 +34,7 @@ export async function POST(req: Request) {
 Business description: ${p.prompt || ''}
 ${memoryBlock(p.memory)}
 Topic / goal from the owner: ${topic || 'general awareness and orders'}
-Write in natural Egyptian colloquial Arabic marketing copy (not translated), punchy, with a clear call to action (order on WhatsApp / visit the site). Western digits 0-9. 5-8 relevant hashtags (Arabic + English). Do not invent discounts or prices that are not in the business memory.`,
+Write the copy in ${LANGS[lang || 'ar'] || LANGS.ar}, native-sounding marketing copy (not translated), punchy, with a clear call to action (order on WhatsApp / visit the site). Western digits 0-9. 5-8 relevant hashtags (Arabic + English). Do not invent discounts or prices that are not in the business memory.`,
     });
     const items = object.items.map((it, i) => ({
       ...it,
