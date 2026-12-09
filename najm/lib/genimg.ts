@@ -1,4 +1,4 @@
-import { experimental_generateImage as generateImage, gateway } from 'ai';
+import { getVercelOidcToken } from '@vercel/oidc';
 import { createHmac } from 'crypto';
 
 /** AI image generation for Najm sites: every photo is generated for exactly the item it shows. */
@@ -16,16 +16,27 @@ export function fullPrompt(desc: string) {
   return `${desc.trim().replace(/\s+/g, ' ').slice(0, 900)}. ${STYLE}`;
 }
 
+/** Size near 1 megapixel with the requested shape, multiples of 32. */
+function sizeFor(w: number, h: number) {
+  const r = Math.max(0.4, Math.min(2.5, w / h));
+  const H = Math.round(Math.sqrt(1_000_000 / r) / 32) * 32, W = Math.round((H * r) / 32) * 32;
+  return `${W}x${H}`;
+}
+
 export async function genImage(desc: string, w: number, h: number, seed: number, timeoutMs = 50_000): Promise<{ bytes: Uint8Array; type: string }> {
-  const r = await generateImage({
-    model: gateway.imageModel(IMG_MODEL),
-    prompt: fullPrompt(desc),
-    aspectRatio: ratioFor(w, h),
-    seed: seed % 2147483647,
-    abortSignal: AbortSignal.timeout(timeoutMs),
-    maxRetries: 1,
+  const key = process.env.AI_GATEWAY_API_KEY || (await getVercelOidcToken());
+  const r = await fetch('https://ai-gateway.vercel.sh/v1/images/generations', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ model: IMG_MODEL, prompt: fullPrompt(desc), n: 1, size: sizeFor(w, h), response_format: 'b64_json', providerOptions: { blackForestLabs: { outputFormat: 'jpeg', seed: seed % 2147483647 } } }),
+    signal: AbortSignal.timeout(timeoutMs),
   });
-  return { bytes: r.image.uint8Array, type: r.image.mediaType || 'image/jpeg' };
+  const j = (await r.json().catch(() => ({}))) as { data?: { b64_json?: string }[]; error?: { message?: string } | string };
+  const b64 = j.data?.[0]?.b64_json;
+  if (!r.ok || !b64) throw new Error(`img ${r.status}: ${typeof j.error === 'string' ? j.error : j.error?.message || 'no image'}`.slice(0, 300));
+  const bytes = Uint8Array.from(Buffer.from(b64, 'base64'));
+  const type = bytes[0] === 0x89 ? 'image/png' : bytes[0] === 0x52 ? 'image/webp' : 'image/jpeg';
+  return { bytes, type };
 }
 
 /** Parses Najm image URLs (/api/img?p=...&w=&h=&seed=) found in a page. */
