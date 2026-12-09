@@ -35,7 +35,7 @@ export default function Builder() {
   const [credits, setCredits] = useState<number | null>(null);
   const [plan, setPlan] = useState('free');
   const [input, setInput] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [running, setBusy] = useState(false);
   const [stream, setStream] = useState('');
   const [livePreview, setLivePreview] = useState('');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
@@ -49,6 +49,8 @@ export default function Builder() {
   const [atts, setAtts] = useState<Att[]>([]);
   const [spent, setSpent] = useState(0);
   const [drag, setDrag] = useState(false);
+  const [resuming, setResuming] = useState(false);
+  const busy = running || resuming;
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const uploading = atts.some((a) => !a.url && !a.err);
@@ -60,18 +62,20 @@ export default function Builder() {
     const { data: u } = await s.auth.getUser();
     if (!u.user) { router.replace('/login?next=/build/' + id); return null; }
     const [{ data: p }, { data: m }, { data: prof }] = await Promise.all([
-      s.from('najm_projects').select('id,name,slug,published,html,prompt,kind,model').eq('id', id).single(),
+      s.from('najm_projects').select('id,name,slug,published,html,prompt,kind,model,building_since').eq('id', id).single(),
       s.from('najm_messages').select('id,role,content').eq('project_id', id).order('id'),
       s.from('najm_profiles').select('credits,plan,phone').eq('id', u.user.id).single(),
     ]);
     if (!p) { router.replace('/dashboard'); return null; }
     setProject(p); setMsgs((m as Msg[]) || []); setCredits(prof?.credits ?? 0); setPlan(prof?.plan || 'free');
     setHelpPhone(prof?.phone || ''); setSlug(p.slug || ''); setModel(p.model || 'fast');
+    const since = (p as { building_since?: string | null }).building_since;
+    setResuming(!!since && Date.now() - new Date(since).getTime() < 6 * 60 * 1000);
     return p as Project;
   }, [id, router]);
 
   const run = useCallback(async (message?: string, files: { url: string; name: string; type: string; size: number }[] = []) => {
-    if (busy) return;
+    if (running) return;
     setBusy(true); setStream(''); setLivePreview(''); setTab('preview');
     document.body.dataset.busy = '1';
     const cost = creditsFor(model);
@@ -101,9 +105,15 @@ export default function Builder() {
     } catch (e) {
       setMsgs((x) => [...x, { role: 'assistant', content: t('صار خطأ بالاتصال، جرّب كمان مرة.', 'Connection error, please try again.') }]);
     } finally { setBusy(false); setStream(''); setLivePreview(''); delete document.body.dataset.busy; load(); }
-  }, [busy, id, load, t, model]);
+  }, [running, id, load, t, model]);
 
   useEffect(() => { load().then((p) => { if (p && !p.html && p.prompt && sp.get('auto') === '1' && !autoRan.current) { autoRan.current = true; run(); } }); }, []); // eslint-disable-line
+  // The build keeps running on the server after a refresh or leaving the page: poll until it lands.
+  useEffect(() => {
+    if (!resuming || running) return;
+    const iv = setInterval(() => { load(); }, 4000);
+    return () => clearInterval(iv);
+  }, [resuming, running, load]);
   useEffect(() => { msgsEnd.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs, busy]);
 
   async function addFiles(list: FileList | File[] | null) {

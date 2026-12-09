@@ -1,7 +1,7 @@
 import { streamText } from 'ai';
 import { after } from 'next/server';
 import { sbServer } from '@/lib/supabase/server';
-import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC } from '@/lib/prompt';
+import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC, playbookFor } from '@/lib/prompt';
 import { modelChain, gatewayErrorCode, creditsFor, MODELS } from '@/lib/models';
 import { creditGuard } from '@/lib/credits';
 import { extract, withSuggest } from '@/lib/extract';
@@ -34,11 +34,12 @@ export async function POST(req: Request) {
   const chosen = chosenKey;
   if (model && model !== project.model) await s.from('najm_projects').update({ model }).eq('id', project.id);
 
+  await s.from('najm_projects').update({ building_since: new Date().toISOString() }).eq('id', project.id);
   const { data: userMsg } = await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'user', content: userText + attachmentFooter(atts) }).select('id').single();
 
   const mem = memoryBlock(project.memory);
   const brief = isEdit
-    ? `Current website HTML:\n${project.html}\n${mem}${project.kind === 'system' ? SYSTEM_DB_DOC : ''}\nRequested change from the owner:\n"""${userText}"""`
+    ? `${playbookFor(project.kind)}\n\nCurrent website HTML:\n${project.html}\n${mem}${project.kind === 'system' ? SYSTEM_DB_DOC : ''}\nRequested change from the owner:\n"""${userText}"""`
     : briefMessage(userText, project.kind, profile.phone, project.memory);
   const extra = await attachmentParts(atts, userText);
   const messages = [{ role: 'user' as const, content: [{ type: 'text' as const, text: brief }, ...extra] }];
@@ -68,7 +69,7 @@ export async function POST(req: Request) {
       if (failed && text.length < 200) { console.error('najm model failed', m, String((lastErr as Error)?.message || lastErr).slice(0, 300)); continue; }
       const { note, suggest, html } = extract(text);
       if (!html) { lastErr = new Error('NO_HTML'); break; }
-      await s.from('najm_projects').update({ html, updated_at: new Date().toISOString() }).eq('id', project.id);
+      await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id);
       await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: withSuggest(note || 'تم.', suggest) });
       const usedKey = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m);
       const charge = Math.min(cost, usedKey ? MODELS[usedKey].credits : cost);
@@ -76,6 +77,7 @@ export async function POST(req: Request) {
       close();
       return;
     }
+    await s.from('najm_projects').update({ building_since: null }).eq('id', project.id);
     const code = gatewayErrorCode(lastErr);
     if (userMsg?.id) await s.from('najm_messages').delete().eq('id', userMsg.id);
     push(`\n<najm-error>${code}</najm-error>`);
