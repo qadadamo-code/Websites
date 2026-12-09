@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Logo, Star } from './Logo';
@@ -20,7 +20,7 @@ function strength(pw: string) {
 }
 
 export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
-  const { t } = useUI(); const router = useRouter(); const sp = useSearchParams();
+  const { t, lang } = useUI(); const router = useRouter(); const sp = useSearchParams();
   const next = sp.get('next') || '/dashboard';
   const [mode, setMode] = useState<Mode>(initial);
   const [name, setName] = useState(''); const [phone, setPhone] = useState('');
@@ -92,31 +92,42 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
     if (error) { setErr(friendly(error.message)); setBusy(''); }
   }
   // Google sign-in inside Najm's own page (shows Najm's domain, not the database address).
-  // Falls back to the redirect flow when the client id is not set or Google does not show the prompt.
-  async function google() {
-    setBusy('g'); setErr('');
-    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-    if (!clientId) return googleRedirect();
-    try {
-      type Gsi = { accounts: { id: { initialize: (o: Record<string, unknown>) => void; prompt: (cb?: (n: { isNotDisplayed?: () => boolean; isSkippedMoment?: () => boolean }) => void) => void } } };
-      const w = window as unknown as { google?: Gsi };
-      if (!w.google?.accounts?.id) {
-        await new Promise<void>((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = () => res(); sc.onerror = () => rej(new Error('gsi')); document.head.appendChild(sc); });
-      }
-      const raw = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
-      const hashed = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw))), (b) => b.toString(16).padStart(2, '0')).join('');
-      w.google!.accounts.id.initialize({
-        client_id: clientId, nonce: hashed, use_fedcm_for_prompt: true, cancel_on_tap_outside: true, context: mode === 'signup' ? 'signup' : 'signin',
-        callback: async (r: { credential?: string }) => {
-          if (!r.credential) { setBusy(''); return; }
-          const { error } = await sb().auth.signInWithIdToken({ provider: 'google', token: r.credential, nonce: raw });
-          if (error) { setErr(friendly(error.message)); setBusy(''); return; }
-          await done(true);
-        },
-      });
-      w.google!.accounts.id.prompt((n) => { if (n.isNotDisplayed?.()) googleRedirect(); else if (n.isSkippedMoment?.()) setBusy(''); });
-    } catch { googleRedirect(); }
-  }
+  // Uses Google's official button; falls back to the redirect flow when the client id is not set.
+  const gsiBox = useRef<HTMLDivElement>(null);
+  const [gsiOn, setGsiOn] = useState(false);
+  const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+  useEffect(() => {
+    if (!clientId || mode === 'forgot' || mode === 'magic') return;
+    let dead = false;
+    (async () => {
+      try {
+        type Gsi = { accounts: { id: { initialize: (o: Record<string, unknown>) => void; renderButton: (el: HTMLElement, o: Record<string, unknown>) => void } } };
+        const w = window as unknown as { google?: Gsi };
+        if (!w.google?.accounts?.id) {
+          await new Promise<void>((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client?hl=' + lang; sc.async = true; sc.onload = () => res(); sc.onerror = () => rej(new Error('gsi')); document.head.appendChild(sc); });
+        }
+        if (dead || !gsiBox.current) return;
+        const raw = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
+        const hashed = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw))), (b) => b.toString(16).padStart(2, '0')).join('');
+        w.google!.accounts.id.initialize({
+          client_id: clientId, nonce: hashed, use_fedcm_for_button: true, context: mode === 'signup' ? 'signup' : 'signin',
+          callback: async (r: { credential?: string }) => {
+            if (!r.credential) return;
+            setBusy('g'); setErr('');
+            const { error } = await sb().auth.signInWithIdToken({ provider: 'google', token: r.credential, nonce: raw });
+            if (error) { setErr(friendly(error.message)); setBusy(''); return; }
+            await done(true);
+          },
+        });
+        gsiBox.current.innerHTML = '';
+        w.google!.accounts.id.renderButton(gsiBox.current, { type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text: mode === 'signup' ? 'signup_with' : 'continue_with', logo_alignment: 'center', width: Math.min(400, gsiBox.current.offsetWidth || 360), locale: lang });
+        setGsiOn(true);
+      } catch { setGsiOn(false); }
+    })();
+    return () => { dead = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientId, mode, lang]);
+  async function google() { setBusy('g'); setErr(''); await googleRedirect(); }
   async function passkey() {
     setBusy('pk'); setErr('');
     try {
@@ -160,7 +171,8 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
           {(mode === 'login' || mode === 'signup') && (
             <>
               <div className="au-social">
-                <button type="button" className="au-sbtn" onClick={google} disabled={!!busy}>{busy === 'g' ? <span className="spin" /> : <G />} {t('المتابعة بحساب Google', 'Continue with Google')}</button>
+                <div ref={gsiBox} className="au-gsi" style={{ display: gsiOn ? 'flex' : 'none', justifyContent: 'center', minHeight: 44 }} />
+                {!gsiOn && <button type="button" className="au-sbtn" onClick={google} disabled={!!busy}>{busy === 'g' ? <span className="spin" /> : <G />} {t('المتابعة بحساب Google', 'Continue with Google')}</button>}
                 {mode === 'login' && passkeyOk && <button type="button" className="au-sbtn" onClick={passkey} disabled={!!busy}>{busy === 'pk' ? <span className="spin" /> : <FP />} {t('الدخول بمفتاح المرور', 'Fingerprint / Face ID')}</button>}
               </div>
               <div className="au-or"><span>{t('أو بالبريد الإلكتروني', 'or with email')}</span></div>
