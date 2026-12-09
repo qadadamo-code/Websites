@@ -51,15 +51,26 @@ function Billing() {
       <Header minimal />
       <main className="wrap" style={{ maxWidth: 980, paddingBottom: 60 }}>
         <div className="dash-head"><div><span className="eyebrow">{t('الباقات والدفع', 'Plans & payment')}</span><h1>{t('اشحن حسابك', 'Top up your account')}</h1></div></div>
-        <div className="grid g2">
-          {PLANS.filter((x) => x.price > 0).map((x) => (
-            <button key={x.id} className={'card price-card' + (plan === x.id ? ' hl' : '')} style={{ textAlign: 'start', cursor: 'pointer' }} onClick={() => setPlan(x.id)}>
-              <h3>{t(x.ar, x.en)}</h3>
+        <div className="bill-plans">
+          {PLANS.filter((x) => x.price > 0 && x.id !== 'wa').map((x) => (
+            <button key={x.id} className={'card price-card bill-card' + (plan === x.id ? ' hl' : '')} onClick={() => setPlan(x.id)}>
+              <div className="bill-top"><h3>{t(x.ar, x.en)}</h3>{'highlight' in x && x.highlight && <span className="bill-tag">{t('الأكثر طلباً', 'Popular')}</span>}</div>
               <div className="price">{x.price.toLocaleString('en-US')} <small>{t('جنيه / شهر', 'EGP / mo')}</small></div>
               <ul className="feat">{(lang === 'ar' ? x.featuresAr : x.featuresEn).map((f) => <li key={f}>{f}</li>)}</ul>
+              <span className={'btn sm ' + (plan === x.id ? 'btn-mint' : 'btn-ghost')}>{plan === x.id ? t('مختارة', 'Selected') : t('اختار الباقة', 'Choose')}</span>
             </button>
           ))}
         </div>
+        {PLANS.filter((x) => x.id === 'wa').map((x) => (
+          <button key={x.id} className={'card bill-addon' + (plan === x.id ? ' hl' : '')} onClick={() => setPlan(x.id)}>
+            <div className="bill-addon-head">
+              <span className="bill-tag">{t('إضافة', 'Add-on')}</span>
+              <h3>{t(x.ar, x.en)}</h3>
+              <div className="price">{x.price.toLocaleString('en-US')} <small>{t('جنيه / شهر', 'EGP / mo')}</small></div>
+            </div>
+            <ul className="feat bill-addon-feat">{(lang === 'ar' ? x.featuresAr : x.featuresEn).map((f) => <li key={f}>{f}</li>)}</ul>
+          </button>
+        ))}
         <div className="card" style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <h3>{t('1. حوّل المبلغ', '1. Send the payment')}: {p.price.toLocaleString('en-US')} {t('جنيه', 'EGP')}</h3>
           <div className="kinds">{METHODS.map((x) => <button key={x.id} className={'kind' + (method === x.id ? ' on' : '')} onClick={() => setMethod(x.id)}>{t(x.ar, x.en)}</button>)}</div>

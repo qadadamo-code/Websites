@@ -11,6 +11,14 @@ import { MODELS, MODEL_KEYS, creditsFor } from '@/lib/models';
 import { VoiceButton } from '@/components/VoiceButton';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
+type Att = { key: string; name: string; type: string; size: number; url?: string; err?: string };
+function parseMsg(content: string) {
+  let text = content; let atts: { url: string; name: string; type: string }[] = []; let sug: string[] = [];
+  const a = text.indexOf('[[att]]'); if (a >= 0) { try { atts = JSON.parse(text.slice(a + 7)); } catch { /* ignore */ } text = text.slice(0, a); }
+  const g = text.indexOf('[[sug]]'); if (g >= 0) { try { sug = JSON.parse(text.slice(g + 7)); } catch { /* ignore */ } text = text.slice(0, g); }
+  return { text: text.trim(), atts, sug };
+}
+const fmtSize = (n: number) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 type Project = { id: string; name: string; slug: string | null; published: boolean; html: string | null; prompt: string | null; kind: string; model: string | null };
 
 // In the editor preview there is no server: fake najm.track and an in-memory najm.db so systems work while building.
@@ -37,6 +45,11 @@ export default function Builder() {
   const [helpMsg, setHelpMsg] = useState('');
   const [helpPhone, setHelpPhone] = useState('');
   const [model, setModel] = useState('fast');
+  const [atts, setAtts] = useState<Att[]>([]);
+  const [drag, setDrag] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const taRef = useRef<HTMLTextAreaElement>(null);
+  const uploading = atts.some((a) => !a.url && !a.err);
   const autoRan = useRef(false);
   const msgsEnd = useRef<HTMLDivElement>(null);
 
@@ -55,12 +68,12 @@ export default function Builder() {
     return p as Project;
   }, [id, router]);
 
-  const run = useCallback(async (message?: string) => {
+  const run = useCallback(async (message?: string, files: { url: string; name: string; type: string; size: number }[] = []) => {
     if (busy) return;
     setBusy(true); setStream(''); setLivePreview(''); setTab('preview');
-    if (message) setMsgs((x) => [...x, { role: 'user', content: message }]);
+    if (message || files.length) setMsgs((x) => [...x, { role: 'user', content: (message || '') + (files.length ? '[[att]]' + JSON.stringify(files) : '') }]);
     try {
-      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, model }) });
+      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, model, attachments: files }) });
       if (res.status === 402) { setModal('credits'); setBusy(false); return; }
       if (!res.ok || !res.body) throw new Error(await res.text());
       const reader = res.body.getReader(); const dec = new TextDecoder(); let acc = ''; let last = 0;
@@ -88,7 +101,27 @@ export default function Builder() {
   useEffect(() => { load().then((p) => { if (p && !p.html && p.prompt && sp.get('auto') === '1' && !autoRan.current) { autoRan.current = true; run(); } }); }, []); // eslint-disable-line
   useEffect(() => { msgsEnd.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs, busy]);
 
-  function send() { const v = input.trim(); if (!v || busy) return; setInput(''); run(v); }
+  async function addFiles(list: FileList | File[] | null) {
+    if (!list) return;
+    const s = sb(); const { data: u } = await s.auth.getUser(); if (!u.user) return;
+    for (const f of Array.from(list)) {
+      const key = Math.random().toString(36).slice(2);
+      setAtts((x) => [...x, { key, name: f.name, type: f.type, size: f.size }]);
+      const safe = f.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80) || 'file';
+      const path = `${u.user.id}/${id}/${Date.now()}-${key}-${safe}`;
+      s.storage.from('najm-uploads').upload(path, f, { contentType: f.type || 'application/octet-stream', upsert: false }).then(({ error }) => {
+        const url = error ? undefined : s.storage.from('najm-uploads').getPublicUrl(path).data.publicUrl;
+        setAtts((x) => x.map((a) => a.key === key ? { ...a, url, err: error ? error.message : undefined } : a));
+      });
+    }
+  }
+  function send() {
+    const v = input.trim(); const files = atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size }));
+    if ((!v && !files.length) || busy || uploading) return;
+    setInput(''); setAtts([]); run(v || t('استخدم المرفقات', 'Use the attachments'), files);
+  }
+  function buildFirst() { const files = atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size })); setAtts([]); run(undefined, files); }
+  function applySuggestion(v: string) { setInput(v); setTimeout(() => taRef.current?.focus(), 30); }
 
   async function saveName(name: string) { if (!project || !name.trim()) return; await sb().from('najm_projects').update({ name: name.trim() }).eq('id', project.id); }
 
@@ -145,26 +178,60 @@ export default function Builder() {
             {project?.prompt && msgs.length === 0 && !busy && (
               <div className="msg assistant">{t('جاهز! اضغط «ابنِ» وبنبلّش بوصفك.', 'Ready. Press “Build” to start from your description.')}</div>
             )}
-            {msgs.map((m, i) => <div key={m.id ?? 'l' + i} className={'msg ' + m.role}>{m.content}</div>)}
+            {msgs.map((m, i) => {
+              const p = parseMsg(m.content); const last = i === msgs.length - 1 && m.role === 'assistant' && !busy;
+              return (
+                <div key={m.id ?? 'l' + i} className={'msg-wrap ' + m.role}>
+                  <div className={'msg ' + m.role} dir="auto">
+                    {p.text}
+                    {p.atts.length > 0 && <div className="msg-atts">{p.atts.map((a) => a.type.startsWith('image/')
+                      ? <a key={a.url} href={a.url} target="_blank"><img src={a.url} alt={a.name} /></a>
+                      : <a key={a.url} className="att-file" href={a.url} target="_blank">{a.name}</a>)}</div>}
+                  </div>
+                  {p.sug.length > 0 && last && (
+                    <div className="sugs"><span className="muted">{t('اقتراحات نجم لموقعك:', 'Najm suggests:')}</span>
+                      {p.sug.map((x) => <button key={x} className="sug" onClick={() => applySuggestion(x)}><Star size={11} /> {x}</button>)}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
             {busy && <div className="msg assistant"><Star size={12} /> {noteText || t('نجم عم يبني… هاي بتاخد دقيقة أو دقيقتين', 'Najm is building… this takes a minute or two')}</div>}
             <div ref={msgsEnd} />
           </div>
-          <div className="composer">
+          <div className={'composer' + (drag ? ' drag' : '')}
+            onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+            onDrop={(e) => { e.preventDefault(); setDrag(false); addFiles(e.dataTransfer.files); }}>
+            <input ref={fileRef} type="file" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+            {atts.length > 0 && (
+              <div className="att-bar">{atts.map((a) => (
+                <div key={a.key} className={'att-chip' + (a.err ? ' bad' : '')} title={a.err || a.name}>
+                  {a.url && a.type.startsWith('image/') ? <img src={a.url} alt="" /> : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6" /></svg>}
+                  <span className="nm">{a.name}</span>
+                  <small>{a.err ? t('فشل', 'failed') : a.url ? fmtSize(a.size) : t('عم يرفع…', 'uploading…')}</small>
+                  <button onClick={() => setAtts((x) => x.filter((y) => y.key !== a.key))} aria-label="remove">×</button>
+                </div>))}
+              </div>
+            )}
             <div className="model-pick" style={{ marginBottom: 10 }} title={t('اختار الموديل اللي بيبني', 'Choose the AI model')}>
               {MODEL_KEYS.map((k) => <button key={k} className={model === k ? 'on' : ''} onClick={() => setModel(k)} disabled={busy}>{t(MODELS[k].ar, MODELS[k].en)} <small style={{ opacity: .7 }}>{creditsFor(k)}</small></button>)}
             </div>
             {!project?.html && !busy && project?.prompt ? (
-              <button className="btn btn-mint" style={{ width: '100%' }} onClick={() => run()}><Star size={14} color="#1A0B3D" /> {t(`ابنِ الموقع (${creditsFor(model)} كريدت)`, `Build the site (${creditsFor(model)} credits)`)}</button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="chip" onClick={() => fileRef.current?.click()} title={t('أرفق لوجو، صور، منيو، ملفات', 'Attach logo, photos, menu, files')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
+                <button className="btn btn-mint" style={{ flex: 1 }} disabled={uploading} onClick={buildFirst}><Star size={14} color="#1A0B3D" /> {t(`ابنِ الموقع (${creditsFor(model)} كريدت)`, `Build the site (${creditsFor(model)} credits)`)}</button>
+              </div>
             ) : (
               <div className="box">
-                <textarea dir="auto" value={input} onChange={(e) => setInput(e.target.value)} disabled={busy}
-                  placeholder={project?.html ? t('شو بدك نغيّر؟ مثلاً: خلّي اللون الأساسي أخضر وزيد قسم آراء الزباين', 'What should change? e.g. make the main color green and add a reviews section') : t('احكيلنا عن مشروعك…', 'Tell us about your business…')}
+                <textarea ref={taRef} dir="auto" value={input} onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); addFiles(e.clipboardData.files); } }} onChange={(e) => setInput(e.target.value)} disabled={busy}
+                  placeholder={project?.html ? t('شو بدك نغيّر؟ اكتب، احكي، الصق رابط، أو اسحب صور وملفات هون', 'What should change? e.g. make the main color green and add a reviews section') : t('احكيلنا عن مشروعك…', 'Tell us about your business…')}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
                 <div className="row">
                   <span className="muted" style={{ fontSize: 12 }}>{project?.html ? t(`هالتعديل ${creditsFor(model)} كريدت`, `${creditsFor(model)} credits per edit`) : t(`البناء ${creditsFor(model)} كريدت`, `${creditsFor(model)} credits to build`)}</span>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <button className="chip" onClick={() => fileRef.current?.click()} disabled={busy} title={t('أرفق صور، ملفات، منيو، لوجو', 'Attach images, files, menu, logo')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />
-                    <button className="btn btn-mint sm" onClick={send} disabled={busy || !input.trim()}>{t('إرسال', 'Send')}</button>
+                    <button className="btn btn-mint sm" onClick={send} disabled={busy || uploading || (!input.trim() && !atts.some((a) => a.url))}>{t('إرسال', 'Send')}</button>
                   </div>
                 </div>
               </div>

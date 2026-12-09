@@ -4,13 +4,15 @@ import { sbServer } from '@/lib/supabase/server';
 import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC } from '@/lib/prompt';
 import { modelChain, gatewayErrorCode, creditsFor, MODELS } from '@/lib/models';
 import { creditGuard } from '@/lib/credits';
-import { extract } from '@/lib/extract';
+import { extract, withSuggest } from '@/lib/extract';
+import { cleanAttachments, attachmentParts, attachmentFooter } from '@/lib/attach';
 
 export const maxDuration = 300;
 
 
 export async function POST(req: Request) {
-  const { projectId, message, model } = (await req.json()) as { projectId: string; message?: string; model?: string };
+  const { projectId, message, model, attachments } = (await req.json()) as { projectId: string; message?: string; model?: string; attachments?: unknown };
+  const atts = cleanAttachments(attachments);
   const s = await sbServer();
   const { data: auth } = await s.auth.getUser();
   if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
@@ -26,18 +28,20 @@ export async function POST(req: Request) {
   const blocked = await creditGuard(s, uid, cost);
   if (blocked || !profile) return blocked || Response.json({ error: 'NO_CREDITS' }, { status: 402 });
 
-  const userText = (message || '').trim() || project.prompt || '';
+  const userText = (message || '').trim() || project.prompt || (atts.length ? 'استخدم المرفقات' : '');
   if (!userText) return Response.json({ error: 'EMPTY' }, { status: 400 });
 
   const chosen = chosenKey;
   if (model && model !== project.model) await s.from('najm_projects').update({ model }).eq('id', project.id);
 
-  const { data: userMsg } = await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'user', content: userText }).select('id').single();
+  const { data: userMsg } = await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'user', content: userText + attachmentFooter(atts) }).select('id').single();
 
   const mem = memoryBlock(project.memory);
-  const messages = isEdit
-    ? [{ role: 'user' as const, content: `Current website HTML:\n${project.html}\n${mem}${project.kind === 'system' ? SYSTEM_DB_DOC : ''}\nRequested change from the owner:\n"""${userText}"""` }]
-    : [{ role: 'user' as const, content: briefMessage(userText, project.kind, profile.phone, project.memory) }];
+  const brief = isEdit
+    ? `Current website HTML:\n${project.html}\n${mem}${project.kind === 'system' ? SYSTEM_DB_DOC : ''}\nRequested change from the owner:\n"""${userText}"""`
+    : briefMessage(userText, project.kind, profile.phone, project.memory);
+  const extra = await attachmentParts(atts, userText);
+  const messages = [{ role: 'user' as const, content: [{ type: 'text' as const, text: brief }, ...extra] }];
 
   const enc = new TextEncoder();
   let push: (t: string) => void = () => {};
@@ -62,10 +66,10 @@ export async function POST(req: Request) {
         }
       } catch (e) { lastErr = e; failed = true; }
       if (failed && text.length < 200) { console.error('najm model failed', m, String((lastErr as Error)?.message || lastErr).slice(0, 300)); continue; }
-      const { note, html } = extract(text);
+      const { note, suggest, html } = extract(text);
       if (!html) { lastErr = new Error('NO_HTML'); break; }
       await s.from('najm_projects').update({ html, updated_at: new Date().toISOString() }).eq('id', project.id);
-      await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: note || 'تم.' });
+      await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: withSuggest(note || 'تم.', suggest) });
       const usedKey = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m);
       const charge = Math.min(cost, usedKey ? MODELS[usedKey].credits : cost);
       await s.rpc('najm_consume', { p_cost: charge, p_reason: (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m });
