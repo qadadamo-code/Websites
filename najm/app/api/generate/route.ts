@@ -35,7 +35,9 @@ function salvage(text: string): string {
 
 
 export async function POST(req: Request) {
-  const { projectId, message, model, attachments, issueId } = (await req.json()) as { projectId: string; message?: string; model?: string; attachments?: unknown; issueId?: number };
+  const { projectId, message, model, attachments, issueId, brand } = (await req.json()) as { projectId: string; message?: string; model?: string; attachments?: unknown; issueId?: number; brand?: unknown };
+  const brandKit = (Array.isArray(brand) ? brand : []).slice(0, 2).map((b) => ({ name: String(b?.name || 'logo').slice(0, 80), url: String(b?.url || ''), colors: (Array.isArray(b?.colors) ? b.colors : []).filter((c: unknown) => typeof c === 'string' && /^#[0-9A-F]{6}$/i.test(c)).slice(0, 4) as string[] })).filter((b) => b.colors.length);
+  const BRAND = brandKit.length ? `\n\nBRAND KIT FROM THE OWNER'S LOGO (extracted from the image pixels, highest priority for colour): ${brandKit.map((b) => `"${b.name}" (${b.url}) colours by dominance: ${b.colors.join(', ')}`).join(' ; ')}. Build the whole colour system from these: the most saturated one is the primary (buttons, links, highlights), the second is the accent, derive tints and shades for backgrounds, borders and hover states, keep text contrast at WCAG AA (never put light text on light tints). Use the logo image itself in the header and footer, sized so it stays sharp. Pick fonts whose personality matches the logo (geometric logo: geometric sans; calligraphic Arabic logo: a matching Arabic display face for headings).` : '';
   const atts = cleanAttachments(attachments);
   const s = await sbServer();
   const { data: auth } = await s.auth.getUser();
@@ -71,9 +73,10 @@ export async function POST(req: Request) {
   const { data: userMsg } = await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'user', content: userText + attachmentFooter(atts) }).select('id').single();
 
   const mem = memoryBlock(project.memory);
-  const brief = isEdit
+  const brief0 = isEdit
     ? `${playbookFor(project.kind)}\n\nCurrent website HTML:\n${project.html}\n${mem}${project.kind === 'system' ? SYSTEM_DB_DOC : ''}\n${freeFix ? 'The owner REPORTED A DEFECT in the current page. Find its root cause and fix it completely without changing anything else. Defect report:' : 'Requested change from the owner:'}\n"""${userText}"""`
     : briefMessage(userText, project.kind, profile.phone, project.memory) + (starter ? STARTER_RULE : '');
+  const brief = brief0 + BRAND;
   const extra = await attachmentParts(atts, userText);
   const messages = [{ role: 'user' as const, content: [{ type: 'text' as const, text: brief }, ...extra] }];
 
@@ -163,6 +166,14 @@ export async function POST(req: Request) {
         if (qa.left.length) console.log('najm qa left', project.id, qa.left.join(' | ').slice(0, 300));
       } catch (e) { console.error('najm qa crashed', String((e as Error)?.message || e).slice(0, 200)); }
       await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id);
+      // Version history: keep every saved state so the owner can go back in one click.
+      try {
+        const { count } = await s.from('najm_versions').select('id', { count: 'exact', head: true }).eq('project_id', project.id);
+        if (!count && project.html) await s.from('najm_versions').insert({ project_id: project.id, owner: uid, html: project.html, label: 'النسخة السابقة', kind: 'base' });
+        await s.from('najm_versions').insert({ project_id: project.id, owner: uid, html, label: (userText || '').replace(/\s+/g, ' ').trim().slice(0, 140) || (isEdit ? 'تعديل' : 'بناء'), kind: freeFix ? 'fix' : isEdit ? 'edit' : 'build' });
+        const { data: old } = await s.from('najm_versions').select('id').eq('project_id', project.id).order('created_at', { ascending: false }).range(60, 200);
+        if (old?.length) await s.from('najm_versions').delete().in('id', old.map((o) => o.id));
+      } catch (e) { console.error('najm version save', String((e as Error)?.message || e).slice(0, 200)); }
       const usedKey = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m);
       const modelKey = usedKey || chosen;
       // Pay for what the model really read and wrote (tokens), never more than the listed price.

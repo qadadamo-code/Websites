@@ -578,3 +578,22 @@ html[dir=ltr] .msg-wrap.user{align-items:flex-end}html[dir=ltr] .msg-wrap.assist
 .au-art .lg-day{display:none!important}.au-art .lg-night{display:inline-block!important}
 .lp-cost{display:inline-flex;gap:6px;align-items:center;margin-top:8px;padding:5px 10px;border-radius:99px;background:color-mix(in srgb,var(--mint) 14%,transparent);font-size:12.5px;color:var(--text)}
 .lp-cost b{font-variant-numeric:tabular-nums}
+/* version history */
+.modal.wide{width:min(1040px,100%)}
+.vh{display:grid;grid-template-columns:300px 1fr;gap:12px;min-height:420px}
+.vh-list{list-style:none;display:flex;flex-direction:column;gap:6px;max-height:56vh;overflow:auto;padding:2px}
+.vh-list button{width:100%;text-align:start;display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--card-2);cursor:pointer}
+.vh-list button.on{border-color:var(--mint);box-shadow:0 0 0 3px color-mix(in srgb,var(--mint) 18%,transparent)}
+.vh-list b{font-size:13.5px}
+.vh-list span{grid-column:1/-1;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vh-list em{font-style:normal;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--card);border:1px solid var(--line-2);align-self:start}
+.vh-pv{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#fff;min-height:420px}
+.vh-pv iframe{width:100%;height:56vh;border:0;display:block}
+.vh-empty{display:grid;place-items:center;height:100%;font-size:14px}
+@media(max-width:760px){.vh{grid-template-columns:1fr}.vh-list{max-height:200px}.vh-pv iframe{height:46vh}}
+/* brand from logo chip */
+.att-chip{max-width:none}
+.att-brand{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 8px 0 6px !important;border-radius:8px !important;border:1px dashed var(--line) !important;font-size:11.5px !important;color:var(--muted) !important}
+.att-brand i{width:10px;height:10px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+.att-brand span{margin-inline-start:4px;white-space:nowrap}
+.att-brand.on{border-style:solid !important;border-color:var(--mint) !important;color:var(--text) !important;background:color-mix(in srgb,var(--mint) 12%,transparent) !important}

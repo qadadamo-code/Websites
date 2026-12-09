@@ -15,9 +15,11 @@ import { ModelPicker } from '@/components/ModelPicker';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
+import { extractPalette, looksLikeLogo } from '@/lib/palette';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
-type Att = { key: string; name: string; type: string; size: number; url?: string; err?: string };
+type Att = { key: string; name: string; type: string; size: number; url?: string; err?: string; colors?: string[]; brand?: boolean };
+type Ver = { id: number; label: string; kind: string; created_at: string };
 function parseMsg(content: string) {
   let text = content; let atts: { url: string; name: string; type: string }[] = []; let sug: string[] = [];
   const a = text.indexOf('[[att]]'); if (a >= 0) { try { atts = JSON.parse(text.slice(a + 7)); } catch { /* ignore */ } text = text.slice(0, a); }
@@ -33,7 +35,7 @@ type Project = { id: string; name: string; slug: string | null; published: boole
 const PREVIEW_SHIM = `<script>(function(){var db={},n=1;window.najm={track:function(){},db:{list:function(c){return Promise.resolve((db[c]||[]).slice().reverse())},add:function(c,d){var r={id:n++,data:d,created_at:new Date().toISOString()};(db[c]=db[c]||[]).push(r);return Promise.resolve(r)},update:function(c,id,d){var r=(db[c]||[]).find(function(x){return x.id===id});if(r)r.data=d;return Promise.resolve(r)},remove:function(c,id){db[c]=(db[c]||[]).filter(function(x){return x.id!==id});return Promise.resolve({ok:true})}}};window.najmReady=true;setTimeout(function(){window.dispatchEvent(new Event('najm-ready'))},50)})()</script>`;
 
 export default function Builder() {
-  const { t } = useUI();
+  const { t, lang } = useUI();
   const { id } = useParams<{ id: string }>();
   const sp = useSearchParams();
   const router = useRouter();
@@ -47,7 +49,13 @@ export default function Builder() {
   const [livePreview, setLivePreview] = useState('');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [tab, setTab] = useState<'chat' | 'preview'>('chat');
-  const [modal, setModal] = useState<'' | 'publish' | 'help' | 'credits' | 'issue'>('');
+  const [modal, setModal] = useState<'' | 'publish' | 'help' | 'credits' | 'issue' | 'versions'>('');
+  const [vers, setVers] = useState<Ver[] | null>(null);
+  const [vSel, setVSel] = useState<number | null>(null);
+  const [vHtml, setVHtml] = useState('');
+  const [vBusy, setVBusy] = useState(false);
+  const [vNote, setVNote] = useState('');
+  const brandRef = useRef<{ url: string; name: string; colors: string[] }[]>([]);
   const [issueText, setIssueText] = useState('');
   const [planBlock, setPlanBlock] = useState('');
   const [issueNote, setIssueNote] = useState('');
@@ -91,7 +99,8 @@ export default function Builder() {
     document.body.dataset.busy = '1';
     if (message || files.length) setMsgs((x) => [...x, { role: 'user', content: (message || '') + (files.length ? '[[att]]' + JSON.stringify(files) : '') }]);
     try {
-      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, model, attachments: files, issueId }) });
+      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, model, attachments: files, issueId, brand: brandRef.current }) });
+      brandRef.current = [];
       if (res.status === 402) { const j = await res.json().catch(() => ({})); setPlanBlock(['PLAN_REQUIRED', 'PLAN_MODEL'].includes(j?.error) ? j.error : ''); setModal('credits'); setBusy(false); load(); return; }
       if (!res.ok || !res.body) throw new Error(await res.text());
       const reader = res.body.getReader(); const dec = new TextDecoder(); let acc = ''; let last = 0;
@@ -141,6 +150,7 @@ export default function Builder() {
     for (const f of Array.from(list)) {
       const key = Math.random().toString(36).slice(2);
       setAtts((x) => [...x, { key, name: f.name, type: f.type, size: f.size }]);
+      if (f.type.startsWith('image/') && !/svg/.test(f.type)) extractPalette(f).then((p) => { if (p) setAtts((x) => x.map((a) => a.key === key ? { ...a, colors: p.colors, brand: looksLikeLogo(f.name, p) } : a)); });
       const fail = (m: string) => setAtts((x) => x.map((a) => a.key === key ? { ...a, err: m } : a));
       (async () => {
         try {
@@ -157,9 +167,30 @@ export default function Builder() {
   function send() {
     const v = input.trim(); const files = atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size }));
     if ((!v && !files.length) || busy || uploading) return;
-    setInput(''); setAtts([]); run(v || t('استخدم المرفقات', 'Use the attachments'), files);
+    brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! }));
+    setInput(''); setAtts([]); run(v || (brandRef.current.length ? t('طبّق هوية الشعار المرفق على الموقع', 'Apply the attached logo’s brand to the site') : t('استخدم المرفقات', 'Use the attachments')), files);
   }
-  function buildFirst() { const files = atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size })); setAtts([]); run(undefined, files); }
+  function buildFirst() { const files = atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size })); brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! })); setAtts([]); run(undefined, files); }
+
+  async function openVersions() {
+    setModal('versions'); setVers(null); setVSel(null); setVHtml(''); setVNote('');
+    const r = await fetch('/api/versions?project=' + id).then((x) => x.json()).catch(() => ({}));
+    const list = (r.versions || []) as Ver[]; setVers(list);
+    if (list[1]) pickVersion(list[1].id); else if (list[0]) pickVersion(list[0].id);
+  }
+  async function pickVersion(v: number) {
+    setVSel(v); setVHtml('');
+    const h = await fetch('/api/versions?id=' + v).then((x) => x.ok ? x.text() : '').catch(() => '');
+    setVHtml(h ? withSafeHead(rewriteImages(h)).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV) : '');
+  }
+  async function restoreVersion() {
+    if (!vSel) return; setVBusy(true); setVNote('');
+    const r = await fetch('/api/versions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ versionId: vSel }) });
+    setVBusy(false);
+    if (!r.ok) { const j = await r.json().catch(() => ({})); setVNote(j.error === 'BUSY' ? t('هناك عملية بناء جارية. انتظر حتى تنتهي.', 'A build is running. Wait until it finishes.') : t('تعذّرت الاستعادة. حاول مرة أخرى.', 'Could not restore. Try again.')); return; }
+    await load(); setModal(''); setTab('preview');
+    setMsgs((x) => [...x, { role: 'assistant', content: t('استعدتُ النسخة المختارة وأصبحت هي الموقع الحالي، دون خصم أي نجوم. النسخة التي كانت قبلها محفوظة في السجل.', 'Restored the selected version as your current site, free. The previous one is kept in the history.') }]);
+  }
   function applySuggestion(v: string) { setInput(v); setTimeout(() => taRef.current?.focus(), 30); }
 
   async function saveName(name: string) { if (!project || !name.trim()) return; await sb().from('najm_projects').update({ name: name.trim() }).eq('id', project.id); }
@@ -273,6 +304,8 @@ export default function Builder() {
                   {a.url && a.type.startsWith('image/') ? <img src={a.url} alt="" /> : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6" /></svg>}
                   <span className="nm">{a.name}</span>
                   <small>{a.err ? a.err : a.url ? fmtSize(a.size) : t('جارٍ الرفع…', 'uploading…')}</small>
+                  {a.colors?.length ? <button type="button" className={'att-brand' + (a.brand ? ' on' : '')} onClick={() => setAtts((x) => x.map((y) => y.key === a.key ? { ...y, brand: !y.brand } : y))} title={t('استخدم ألوان هذه الصورة هويةً للموقع', 'Use this image’s colours as the site brand')}>
+                    {a.colors.map((c) => <i key={c} style={{ background: c }} />)}<span>{a.brand ? t('هوية الموقع', 'Site brand') : t('استخدم كهوية', 'Use as brand')}</span></button> : null}
                   <button onClick={() => setAtts((x) => x.filter((y) => y.key !== a.key))} aria-label="remove">×</button>
                 </div>))}
               </div>
@@ -308,6 +341,7 @@ export default function Builder() {
             </button>
             <div className="url">{publicUrl || 'najm · preview'}</div>
             {project?.published && <a className="chip" href={publicUrl} target="_blank" aria-label="open"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 3h7v7M10 14L21 3M21 14v7H3V3h7" /></svg></a>}
+            <button className="chip" onClick={openVersions} disabled={!project?.html || busy} aria-label="versions" title={t('سجل النسخ', 'Version history')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></svg></button>
             {plan !== 'free' && <button className="chip" onClick={() => { setIssueNote(''); setModal('issue'); }} disabled={!project?.html || running} aria-label="report" title={t('الإبلاغ عن خطأ', 'Report a problem')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 22V4a1 1 0 0 1 1-1h11l-2 4 2 4H5" /></svg></button>}
             <button className="chip" onClick={() => plan === 'free' ? (setPlanBlock('PLAN_REQUIRED'), setModal('credits')) : download()} disabled={!project?.html} aria-label="download" title={t('تنزيل الكود', 'Download code')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg></button>
           </div>
@@ -323,7 +357,7 @@ export default function Builder() {
 
       {modal && (
         <div className="modal-bg" onClick={() => setModal('')}>
-          <div className="card modal" onClick={(e) => e.stopPropagation()}>
+          <div className={'card modal' + (modal === 'versions' ? ' wide' : '')} onClick={(e) => e.stopPropagation()}>
             {modal === 'publish' && (<>
               <h3>{t('انشر موقعك', 'Publish your site')}</h3>
               <label className="field">{t('رابط الموقع (أحرف إنجليزية)', 'Site link (latin letters)')}
@@ -343,6 +377,22 @@ export default function Builder() {
               <label className="field">{t('رقم واتساب', 'WhatsApp')}<input className="input" dir="ltr" value={helpPhone} onChange={(e) => setHelpPhone(e.target.value)} /></label>
               <label className="field">{t('ما الذي تحتاجه؟', 'What do you need?')}<textarea className="input" rows={4} value={helpMsg} onChange={(e) => setHelpMsg(e.target.value)} placeholder={t('مثال: تصميم أقوى، وربط الدفع الإلكتروني، وشعار جديد', 'e.g. stronger design, online payments and a new logo')} /></label>
               <button className="btn btn-mint" onClick={sendHelp} disabled={!helpPhone}>{t('أرسل للفريق', 'Send to the team')}</button>
+            </>)}
+            {modal === 'versions' && (<>
+              <h3>{t('سجل النسخ', 'Version history')}</h3>
+              <p className="muted">{t('كل بناء وتعديل محفوظ نسخةً مستقلة. اختر نسخة لمعاينتها، ثم استعدها مجاناً. لن تفقد النسخة الحالية، فهي تبقى في السجل.', 'Every build and edit is saved as a version. Pick one to preview, then restore it for free. The current one stays in the history.')}</p>
+              <div className="vh">
+                <ul className="vh-list">{vers === null ? <li className="muted">{t('جارٍ التحميل…', 'Loading…')}</li> : vers.length === 0 ? <li className="muted">{t('لا توجد نسخ محفوظة بعد. تُحفظ النسخ بدءاً من تعديلك القادم.', 'No versions yet. They are saved from your next edit.')}</li>
+                  : vers.map((v, i) => <li key={v.id}><button className={vSel === v.id ? 'on' : ''} onClick={() => pickVersion(v.id)}>
+                    <b>{i === 0 ? t('الحالية', 'Current') : new Date(v.created_at).toLocaleString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b>
+                    <span>{v.label || '—'}</span><em>{({ build: t('بناء', 'Build'), edit: t('تعديل', 'Edit'), fix: t('إصلاح', 'Fix'), restore: t('استعادة', 'Restore'), base: t('أصلية', 'Original') } as Record<string, string>)[v.kind] || v.kind}</em></button></li>)}</ul>
+                <div className="vh-pv">{vHtml ? <iframe srcDoc={vHtml} sandbox="allow-scripts" title="version" /> : <div className="muted vh-empty">{vSel ? t('جارٍ تحميل المعاينة…', 'Loading preview…') : ''}</div>}</div>
+              </div>
+              {vNote && <p className="err">{vNote}</p>}
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="btn btn-mint" onClick={restoreVersion} disabled={!vSel || vBusy || vers?.[0]?.id === vSel}>{vBusy ? t('جارٍ الاستعادة…', 'Restoring…') : t('استعد هذه النسخة', 'Restore this version')}</button>
+                <button className="btn btn-ghost" onClick={() => setModal('')}>{t('إغلاق', 'Close')}</button>
+              </div>
             </>)}
             {modal === 'issue' && (<>
               <h3>{t('الإبلاغ عن خطأ', 'Report a problem')}</h3>
