@@ -10,7 +10,7 @@ type P = { id: string; name: string; slug: string | null; published: boolean; ht
 export default function Dashboard() {
   const { t } = useUI(); const router = useRouter();
   const [projects, setProjects] = useState<P[] | null>(null);
-  const [profile, setProfile] = useState<{ credits: number; plan: string; full_name: string | null; is_admin: boolean } | null>(null);
+  const [profile, setProfile] = useState<{ credits: number; plan: string; full_name: string | null; is_admin: boolean; plan_expires_at?: string | null } | null>(null);
   useEffect(() => {
     (async () => {
       const s = sb();
@@ -33,7 +33,7 @@ export default function Dashboard() {
         </div>
         <div className="stat">
           <div className="card"><span className="muted">{t('الكريدت', 'Credits')}</span><b>{profile?.credits ?? '…'}</b></div>
-          <div className="card"><span className="muted">{t('الباقة', 'Plan')}</span><b style={{ textTransform: 'capitalize' }}>{profile?.plan ?? '…'}</b></div>
+          <div className="card"><span className="muted">{t('الباقة', 'Plan')}</span><b style={{ textTransform: 'capitalize' }}>{profile?.plan ?? '…'}</b>{profile?.plan_expires_at && profile.plan !== 'free' ? <small className="muted">{new Date(profile.plan_expires_at) > new Date() ? t('بتتجدد قبل ', 'Renew by ') : t('انتهت ', 'Ended ')}{new Date(profile.plan_expires_at).toLocaleDateString('en-GB')}</small> : null}</div>
           <div className="card" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <Link href="/billing" className="btn btn-ghost sm">{t('اشحن كريدت', 'Top up')}</Link>
             {profile?.is_admin && <Link href="/admin" className="btn btn-ghost sm">{t('الأدمن', 'Admin')}</Link>}

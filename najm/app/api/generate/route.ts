@@ -2,8 +2,8 @@ import { streamText } from 'ai';
 import { after } from 'next/server';
 import { sbServer } from '@/lib/supabase/server';
 import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC } from '@/lib/prompt';
-import { COST } from '@/lib/plans';
-import { modelChain, gatewayErrorCode } from '@/lib/models';
+import { modelChain, gatewayErrorCode, creditsFor, MODELS } from '@/lib/models';
+import { creditGuard } from '@/lib/credits';
 
 export const maxDuration = 300;
 
@@ -27,13 +27,15 @@ export async function POST(req: Request) {
   const { data: profile } = await s.from('najm_profiles').select('credits,phone').eq('id', uid).single();
 
   const isEdit = !!project.html;
-  const cost = isEdit ? COST.edit : COST.create;
-  if (!profile || profile.credits < cost) return Response.json({ error: 'NO_CREDITS', credits: profile?.credits ?? 0 }, { status: 402 });
+  const chosenKey = model || project.model || 'auto';
+  const cost = creditsFor(chosenKey);
+  const blocked = await creditGuard(s, uid, cost);
+  if (blocked || !profile) return blocked || Response.json({ error: 'NO_CREDITS' }, { status: 402 });
 
   const userText = (message || '').trim() || project.prompt || '';
   if (!userText) return Response.json({ error: 'EMPTY' }, { status: 400 });
 
-  const chosen = model || project.model || 'auto';
+  const chosen = chosenKey;
   if (model && model !== project.model) await s.from('najm_projects').update({ model }).eq('id', project.id);
 
   const { data: userMsg } = await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'user', content: userText }).select('id').single();
@@ -70,7 +72,9 @@ export async function POST(req: Request) {
       if (!html) { lastErr = new Error('NO_HTML'); break; }
       await s.from('najm_projects').update({ html, updated_at: new Date().toISOString() }).eq('id', project.id);
       await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: note || 'تم.' });
-      await s.rpc('najm_consume', { p_cost: cost, p_reason: (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m });
+      const usedKey = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m);
+      const charge = Math.min(cost, usedKey ? MODELS[usedKey].credits : cost);
+      await s.rpc('najm_consume', { p_cost: charge, p_reason: (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m });
       close();
       return;
     }

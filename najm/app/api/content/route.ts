@@ -1,7 +1,8 @@
 import { generateObject } from 'ai';
 import { z } from 'zod';
 import { sbServer } from '@/lib/supabase/server';
-import { FAST_MODEL, gatewayErrorCode } from '@/lib/models';
+import { FAST_MODEL, gatewayErrorCode, ACTION_CREDITS } from '@/lib/models';
+import { creditGuard } from '@/lib/credits';
 import { memoryBlock } from '@/lib/prompt';
 
 export const maxDuration = 90;
@@ -24,6 +25,8 @@ export async function POST(req: Request) {
   if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
   const { data: p } = await s.from('najm_projects').select('id,name,memory,prompt,kind').eq('id', projectId).eq('owner', auth.user.id).single();
   if (!p) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const blocked = await creditGuard(s, auth.user.id, ACTION_CREDITS.content);
+  if (blocked) return blocked;
   const n = Math.min(Math.max(count || 3, 1), 6);
   const kinds: Record<string, string> = { post: 'Instagram/Facebook feed posts', story: 'Instagram stories (very short text overlays + caption)', ad: 'Meta ads (primary text, headline in title, clear CTA)', reel: 'Reel/TikTok ideas (hook in title, scene-by-scene script in caption)' };
   try {
@@ -40,6 +43,7 @@ Write the copy in ${LANGS[lang || 'ar'] || LANGS.ar}, native-sounding marketing 
       ...it,
       image: `https://image.pollinations.ai/prompt/${encodeURIComponent(it.image_prompt)}?width=${it.format === 'story' || it.format === 'reel' ? 720 : 1080}&height=${it.format === 'story' || it.format === 'reel' ? 1280 : 1080}&nologo=true&seed=${Date.now() % 100000 + i}`,
     }));
+    await s.rpc('najm_consume', { p_cost: ACTION_CREDITS.content, p_reason: 'content ' + p.id });
     await s.from('najm_content').insert({ project_id: p.id, owner: auth.user.id, kind: kind || 'post', content: { topic, items } });
     return Response.json({ items });
   } catch (e) {

@@ -162,7 +162,7 @@ export default function Home() {
           </div>
           <div className="gkinds rv d4">{KINDS.map((k) => <button key={k.id} className={'gk' + (kind === k.id ? ' on' : '')} onClick={() => setKind(k.id)}>{t(k.ar, k.en)}</button>)}</div>
           <div className="meta rv d4">
-            <span><Check /> {t('30 كريدت مجاناً', '30 free credits')}</span>
+            <span><Check /> {t('60 كريدت مجاناً', '60 free credits')}</span>
             <span><Check /> {t('بدون فيزا', 'No card needed')}</span>
             <span><Check /> {t('انستاباي وفودافون كاش', 'InstaPay & Vodafone Cash')}</span>
           </div>

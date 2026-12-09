@@ -1,7 +1,8 @@
 import { FRANCO } from '@/lib/prompt';
 import { streamText } from 'ai';
 import { sbServer } from '@/lib/supabase/server';
-import { FAST_MODEL } from '@/lib/models';
+import { FAST_MODEL, ACTION_CREDITS } from '@/lib/models';
+import { creditGuard } from '@/lib/credits';
 import { memoryBlock } from '@/lib/prompt';
 import { stats } from '@/lib/report';
 
@@ -14,6 +15,9 @@ export async function POST(req: Request) {
   if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
   const { data: p } = await s.from('najm_projects').select('id,name,memory,kind').eq('id', projectId).eq('owner', auth.user.id).single();
   if (!p) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const blocked = await creditGuard(s, auth.user.id, ACTION_CREDITS.ask);
+  if (blocked) return blocked;
+  await s.rpc('najm_consume', { p_cost: ACTION_CREDITS.ask, p_reason: 'ask ' + p.id });
   const since = new Date(Date.now() - 90 * 864e5).toISOString();
   const { data: ev } = await s.from('najm_events').select('type,data,total,created_at').eq('project_id', p.id).gte('created_at', since).order('id', { ascending: false }).limit(1500);
   const events = ev || [];

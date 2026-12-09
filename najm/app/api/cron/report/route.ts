@@ -18,5 +18,6 @@ export async function GET(req: Request) {
       done++;
     }
   }
-  return Response.json({ ok: true, reports: done });
+  const { data: archived } = await sb.rpc('najm_cron_archive', { p_secret: secret });
+  return Response.json({ ok: true, reports: done, archived });
 }

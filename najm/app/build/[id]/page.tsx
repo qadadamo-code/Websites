@@ -6,9 +6,8 @@ import { Toggles } from '@/components/Header';
 import { Star } from '@/components/Logo';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
-import { COST } from '@/lib/plans';
 import { WHATSAPP } from '@/lib/env';
-import { MODELS, MODEL_KEYS } from '@/lib/models';
+import { MODELS, MODEL_KEYS, creditsFor } from '@/lib/models';
 import { VoiceButton } from '@/components/VoiceButton';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
@@ -37,7 +36,7 @@ export default function Builder() {
   const [note, setNote] = useState('');
   const [helpMsg, setHelpMsg] = useState('');
   const [helpPhone, setHelpPhone] = useState('');
-  const [model, setModel] = useState('auto');
+  const [model, setModel] = useState('fast');
   const autoRan = useRef(false);
   const msgsEnd = useRef<HTMLDivElement>(null);
 
@@ -52,7 +51,7 @@ export default function Builder() {
     ]);
     if (!p) { router.replace('/dashboard'); return null; }
     setProject(p); setMsgs((m as Msg[]) || []); setCredits(prof?.credits ?? 0); setPlan(prof?.plan || 'free');
-    setHelpPhone(prof?.phone || ''); setSlug(p.slug || ''); setModel(p.model || 'auto');
+    setHelpPhone(prof?.phone || ''); setSlug(p.slug || ''); setModel(p.model || 'fast');
     return p as Project;
   }, [id, router]);
 
@@ -112,7 +111,7 @@ export default function Builder() {
 
   function download() {
     if (!project?.html) return;
-    if (plan !== 'pro') { setModal('credits'); return; }
+    if (plan !== 'pro' && plan !== 'business') { setModal('credits'); return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([project.html], { type: 'text/html' })); a.download = (project.slug || 'najm-site') + '.html'; a.click();
   }
 
@@ -152,17 +151,17 @@ export default function Builder() {
           </div>
           <div className="composer">
             <div className="model-pick" style={{ marginBottom: 10 }} title={t('اختار الموديل اللي بيبني', 'Choose the AI model')}>
-              {MODEL_KEYS.map((k) => <button key={k} className={model === k ? 'on' : ''} onClick={() => setModel(k)} disabled={busy}>{k === 'auto' ? t('تلقائي', 'Auto') : t(MODELS[k].ar, MODELS[k].en)}</button>)}
+              {MODEL_KEYS.map((k) => <button key={k} className={model === k ? 'on' : ''} onClick={() => setModel(k)} disabled={busy}>{t(MODELS[k].ar, MODELS[k].en)} <small style={{ opacity: .7 }}>{creditsFor(k)}</small></button>)}
             </div>
             {!project?.html && !busy && project?.prompt ? (
-              <button className="btn btn-mint" style={{ width: '100%' }} onClick={() => run()}><Star size={14} color="#1A0B3D" /> {t(`ابنِ الموقع (${COST.create} كريدت)`, `Build the site (${COST.create} credits)`)}</button>
+              <button className="btn btn-mint" style={{ width: '100%' }} onClick={() => run()}><Star size={14} color="#1A0B3D" /> {t(`ابنِ الموقع (${creditsFor(model)} كريدت)`, `Build the site (${creditsFor(model)} credits)`)}</button>
             ) : (
               <div className="box">
                 <textarea dir="auto" value={input} onChange={(e) => setInput(e.target.value)} disabled={busy}
                   placeholder={project?.html ? t('شو بدك نغيّر؟ مثلاً: خلّي اللون الأساسي أخضر وزيد قسم آراء الزباين', 'What should change? e.g. make the main color green and add a reviews section') : t('احكيلنا عن مشروعك…', 'Tell us about your business…')}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
                 <div className="row">
-                  <span className="muted" style={{ fontSize: 12 }}>{project?.html ? t(`كل تعديل ${COST.edit} كريدت`, `${COST.edit} credits per edit`) : t(`البناء ${COST.create} كريدت`, `${COST.create} credits to build`)}</span>
+                  <span className="muted" style={{ fontSize: 12 }}>{project?.html ? t(`هالتعديل ${creditsFor(model)} كريدت`, `${creditsFor(model)} credits per edit`) : t(`البناء ${creditsFor(model)} كريدت`, `${creditsFor(model)} credits to build`)}</span>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />
                     <button className="btn btn-mint sm" onClick={send} disabled={busy || !input.trim()}>{t('إرسال', 'Send')}</button>
@@ -216,8 +215,8 @@ export default function Builder() {
               <button className="btn btn-mint" onClick={sendHelp} disabled={!helpPhone}>{t('ابعت للفريق', 'Send to the team')}</button>
             </>)}
             {modal === 'credits' && (<>
-              <h3>{t('محتاج كريدت أو باقة أعلى', 'You need more credits or a higher plan')}</h3>
-              <p className="muted">{t('الكريدت تبعك خلص أو الميزة هاي ضمن باقة برو. اشحن بانستاباي أو فودافون كاش وبنفعّلك بسرعة.', 'You are out of credits or this is a Pro feature. Top up with InstaPay or Vodafone Cash.')}</p>
+              <h3>{t('محتاج كريدت أو تجديد الباقة', 'You need credits or to renew your plan')}</h3>
+              <p className="muted">{t('يا الكريدت خلص، يا اشتراكك الشهري انتهى، يا الميزة هاي ضمن باقة برو. موقعك وداتاك محفوظين. جدّد بانستاباي أو فودافون كاش وبنفعّلك بسرعة.', 'You are out of credits, your monthly plan ended, or this is a Pro feature. Your site and data are safe. Renew with InstaPay or Vodafone Cash.')}</p>
               <Link href="/billing" className="btn btn-mint">{t('الباقات والدفع', 'Plans & payment')}</Link>
             </>)}
           </div>
