@@ -18,6 +18,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash('اتحفظت الفئة');
         redirect('products.php?tab=cats');
     }
+    if ($act === 'quick') {
+        $id = (int)post('id'); $p = product($id);
+        if ($p) {
+            $np = to_cents(post('price')); $ns = to_cents(post('sale_price'));
+            update('products', $id, ['price' => $np, 'sale_price' => $ns < $np ? $ns : 0, 'updated_at' => now()]);
+            audit('product.price', 'product', $id, ['from' => $p['price'], 'to' => $np, 'sale' => $ns]);
+            flash('اتعدل سعر ' . $p['name_ar']);
+        }
+        redirect('products.php' . (post('cat') ? '?cat=' . (int)post('cat') : ''));
+    }
+    if ($act === 'bulk') {
+        $pct = (float)post('pct'); $cat = (int)post('cat_id');
+        if ($pct == 0 || abs($pct) > 80) { flash('اكتب نسبة بين -80 و 80', 'err'); redirect('products.php'); }
+        $rows = qall("SELECT id, price FROM products WHERE kind<>'raw'" . ($cat ? ' AND cat_id=' . $cat : ''));
+        foreach ($rows as $r) {
+            $np = (int)(round((int)$r['price'] * (1 + $pct / 100) / 500) * 500); // round to nearest 5 EGP
+            update('products', (int)$r['id'], ['price' => $np, 'updated_at' => now()]);
+        }
+        audit('product.bulk_price', 'category', $cat ?: null, ['pct' => $pct, 'count' => count($rows)]);
+        flash('اتعدلت أسعار ' . count($rows) . ' صنف بنسبة ' . $pct . '% (مقرّبة لأقرب 5 ج.م)');
+        redirect('products.php' . ($cat ? '?cat=' . $cat : ''));
+    }
+    if ($act === 'duplicate') {
+        $p = product((int)post('id'));
+        if ($p) {
+            unset($p['id']);
+            $p['name_ar'] .= ' (نسخة)'; $p['barcode'] = null; $p['plu'] = null; $p['created_at'] = $p['updated_at'] = now(); $p['active'] = 0;
+            $nid = insert('products', $p);
+            audit('product.duplicate', 'product', $nid);
+            flash('اتعملت نسخة (متوقفة لحد ما تعدلها وتفعلها)');
+            redirect('products.php?tab=edit&id=' . $nid);
+        }
+        redirect('products.php');
+    }
+    if ($act === 'delete') {
+        $id = (int)post('id'); $p = product($id);
+        if ($p) {
+            $used = qv('SELECT 1 FROM order_lines WHERE product_id=? LIMIT 1', [$id]) || qv("SELECT 1 FROM stock_moves WHERE product_id=? AND type<>'opening' LIMIT 1", [$id]);
+            if ($used) { update('products', $id, ['active' => 0, 'pos' => 0, 'online' => 0, 'updated_at' => now()]); flash('الصنف له حركات، فاتقفل وأتخفى بدل ما يتمسح (عشان التقارير)'); }
+            else { q('DELETE FROM stock_moves WHERE product_id=?', [$id]); q('DELETE FROM lots WHERE product_id=?', [$id]); q('DELETE FROM products WHERE id=?', [$id]); flash('اتمسح الصنف'); }
+            audit('product.delete', 'product', $id, ['name' => $p['name_ar'], 'soft' => (bool)$used]);
+        }
+        redirect('products.php');
+    }
     if ($act === 'save') {
         $id = (int)post('id');
         $unit = post('unit') === 'pc' ? 'pc' : 'kg';
@@ -35,7 +79,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'presets' => json_encode($unit === 'kg' ? ($presets ?: [100, 250, 500, 1000]) : []), 'components' => json_encode($comps),
             'track' => post('track') ? 1 : 0, 'reorder' => (float)post('reorder'), 'shelf_days' => (int)post('shelf_days'),
             'pos' => post('pos') ? 1 : 0, 'online' => post('online') ? 1 : 0, 'featured' => post('featured') ? 1 : 0, 'sort' => (int)post('sort'), 'active' => post('active') ? 1 : 0, 'updated_at' => now(),
+            'sale_price' => to_cents(post('sale_price')), 'sale_from' => preg_match('/^\d{4}-\d\d-\d\d$/', (string)post('sale_from')) ? post('sale_from') : null,
+            'sale_to' => preg_match('/^\d{4}-\d\d-\d\d$/', (string)post('sale_to')) ? post('sale_to') : null,
+            'badge' => mb_substr(trim((string)post('badge')), 0, 20), 'note_hint' => mb_substr(trim((string)post('note_hint')), 0, 80),
         ];
+        $tiers = [];
+        foreach ((array)($_POST['tier_min'] ?? []) as $i => $tm) {
+            $tp = (float)($_POST['tier_pct'][$i] ?? 0);
+            if ((float)$tm > 0 && $tp > 0) $tiers[] = ['min' => (float)$tm, 'pct' => min(90, $tp)];
+        }
+        usort($tiers, fn($a, $b) => $a['min'] <=> $b['min']);
+        $row['tiers'] = json_encode($tiers);
+        $opts = [];
+        foreach ((array)($_POST['opt_name'] ?? []) as $i => $on) {
+            $ch = array_values(array_filter(array_map('trim', preg_split('/[,،\n]+/', (string)($_POST['opt_choices'][$i] ?? '')))));
+            if (trim((string)$on) !== '' && $ch) $opts[] = ['name' => trim((string)$on), 'choices' => $ch];
+        }
+        $row['options'] = json_encode($opts, JSON_UNESCAPED_UNICODE);
+        if ($row['sale_price'] >= $row['price']) $row['sale_price'] = 0;
         if ($row['plu'] !== null) $row['plu'] = str_pad(substr($row['plu'], -5), 5, '0', STR_PAD_LEFT);
         if ($row['name_ar'] === '') { flash('اكتب اسم الصنف', 'err'); redirect('products.php?tab=edit&id=' . $id); }
         foreach (['barcode' => 'الباركود', 'plu' => 'كود الميزان (PLU)'] as $f => $lbl) {
@@ -67,7 +128,7 @@ $catOpts = ['' => '—'] + array_column($cats, 'name_ar', 'id');
 if ($tab === 'edit') {
     $id = (int)($_GET['id'] ?? 0);
     $p = $id ? product($id) : ['id' => 0, 'cat_id' => $_GET['cat'] ?? '', 'kind' => 'product', 'name_ar' => '', 'name_en' => '', 'desc_ar' => '', 'desc_en' => '', 'sku' => '', 'barcode' => '', 'plu' => '', 'unit' => 'kg',
-        'price' => 0, 'cost' => 0, 'origin' => '', 'roast' => '', 'presets' => '[100,250,500,1000]', 'components' => '[]', 'track' => 1, 'reorder' => 5, 'shelf_days' => 30, 'pos' => 1, 'online' => 1, 'featured' => 0, 'sort' => 0, 'active' => 1, 'image' => ''];
+        'price' => 0, 'cost' => 0, 'origin' => '', 'roast' => '', 'presets' => '[100,250,500,1000]', 'components' => '[]', 'track' => 1, 'reorder' => 5, 'shelf_days' => 30, 'pos' => 1, 'online' => 1, 'featured' => 0, 'sort' => 0, 'active' => 1, 'image' => '', 'sale_price' => 0, 'sale_from' => '', 'sale_to' => '', 'tiers' => '[]', 'options' => '[]', 'badge' => '', 'note_hint' => ''];
     if (!$p) redirect('products.php');
     $comps = json_decode($p['components'] ?: '[]', true) ?: [];
     $allP = qall("SELECT id, name_ar, unit FROM products WHERE active=1 AND id<>? ORDER BY sort", [$id]);
@@ -107,6 +168,24 @@ if ($tab === 'edit') {
         <div><label>صورة (للموقع)</label><input type="file" name="image" accept="image/jpeg,image/png,image/webp"><?php if ($p['image']): ?><div class="help">الحالية: <a href="../<?= e($p['image']) ?>" target="_blank">عرض</a></div><?php endif; ?></div>
         <?php if (!$p['id']): ?><div><label>رصيد أول المدة</label><input name="opening_qty" inputmode="decimal" placeholder="0"></div><?php endif; ?>
       </div>
+      <h3 style="margin-top:22px">العروض والسعر المخفض</h3>
+      <div class="row">
+        <div><label>السعر بعد الخصم (ج.م) <span class="help">فاضي = مفيش عرض</span></label><input name="sale_price" inputmode="decimal" value="<?= (int)$p['sale_price'] ? e((int)$p['sale_price'] / 100) : '' ?>"></div>
+        <div><label>العرض من</label><input type="date" name="sale_from" value="<?= e($p['sale_from'] ?? '') ?>"></div>
+        <div><label>العرض لحد</label><input type="date" name="sale_to" value="<?= e($p['sale_to'] ?? '') ?>"></div>
+        <div><label>شارة على الصنف</label><input name="badge" maxlength="20" placeholder="عرض / جديد / الأكثر طلبًا" value="<?= e($p['badge']) ?>"></div>
+      </div>
+      <h3 style="margin-top:18px">خصم الكميات</h3>
+      <p class="help">مثال: من 2 <?= $p['unit'] === 'kg' ? 'كيلو' : 'قطعة' ?> خصم 5%، ومن 5 خصم 10%. بيتطبق لوحده على الكاشير والميزان والموقع.</p>
+      <?php $tiers = json_decode($p['tiers'] ?: '[]', true) ?: []; foreach (array_merge($tiers, [['min' => '', 'pct' => ''], ['min' => '', 'pct' => '']]) as $t): ?>
+      <div class="row"><div><input name="tier_min[]" inputmode="decimal" placeholder="من كمية (<?= $p['unit'] === 'kg' ? 'كجم' : 'قطعة' ?>)" value="<?= e($t['min']) ?>"></div><div><input name="tier_pct[]" inputmode="decimal" placeholder="نسبة الخصم %" value="<?= e($t['pct']) ?>"></div></div>
+      <?php endforeach; ?>
+      <h3 style="margin-top:18px">اختيارات وملاحظات للزبون</h3>
+      <p class="help">مثلًا «الطحن»: حبوب كاملة، إسبريسو، تركي. بتظهر للزبون على الموقع وللكاشير، وتتطبع على الفاتورة والستيكر.</p>
+      <?php $opts = json_decode($p['options'] ?: '[]', true) ?: []; foreach (array_merge($opts, [['name' => '', 'choices' => []]]) as $o): ?>
+      <div class="row"><div style="flex:.6"><input name="opt_name[]" placeholder="اسم الاختيار (الطحن)" value="<?= e($o['name']) ?>"></div><div><input name="opt_choices[]" placeholder="الاختيارات مفصولة بفاصلة" value="<?= e(implode('، ', $o['choices'])) ?>"></div></div>
+      <?php endforeach; ?>
+      <div class="row"><div><label>تلميح خانة الملاحظات</label><input name="note_hint" maxlength="80" placeholder="مثلًا: تغليف هدية، طحن متوسط" value="<?= e($p['note_hint']) ?>"></div></div>
       <h3 style="margin-top:22px">علبة / باكدچ مكوّن من أصناف (اختياري)</h3>
       <p class="help">لو الصنف ده علبة هدايا مثلًا، اختار مكوناتها. البيع هيخصم المكونات من المخزون بدل العلبة.</p>
       <div id="comps">
@@ -124,6 +203,12 @@ if ($tab === 'edit') {
       </div>
       <div class="bar-actions" style="margin-top:20px"><button class="btn primary">حفظ</button><a class="btn" href="products.php">رجوع</a></div>
     </form>
+    <?php if ($p['id']): ?>
+    <div class="bar-actions">
+      <form method="post"><?= csrf_field() ?><input type="hidden" name="act" value="duplicate"><input type="hidden" name="id" value="<?= (int)$p['id'] ?>"><button class="btn">نسخ الصنف</button></form>
+      <form method="post" onsubmit="return confirm('متأكد؟ لو الصنف له مبيعات هيتقفل ويتخفى بس.')"><?= csrf_field() ?><input type="hidden" name="act" value="delete"><input type="hidden" name="id" value="<?= (int)$p['id'] ?>"><button class="btn danger">حذف الصنف</button></form>
+    </div>
+    <?php endif; ?>
     <?php layout_foot(); exit;
 }
 
@@ -158,13 +243,19 @@ layout_head('الأصناف والأسعار', 'products.php');
   <form method="get" class="row grow" style="flex:3"><select name="cat" onchange="this.form.submit()"><?= sel([0 => 'كل الفئات'] + array_column($cats, 'name_ar', 'id'), $catF) ?></select><input name="q" placeholder="بحث بالاسم أو الباركود" value="<?= e($qs) ?>"></form>
   <a class="btn primary" href="?tab=edit<?= $catF ? '&cat=' . $catF : '' ?>">+ صنف جديد</a>
 </div>
+<details class="card"><summary><b>تعديل أسعار جماعي</b> <span class="muted small">(زيادة أو تخفيض بنسبة لفئة كاملة)</span></summary>
+  <form method="post" class="row" style="margin-top:12px" onsubmit="return confirm('هتتغير أسعار كل أصناف الفئة. متأكد؟')"><?= csrf_field() ?><input type="hidden" name="act" value="bulk">
+    <div><label>الفئة</label><select name="cat_id"><?= sel([0 => 'كل الأصناف'] + array_column($cats, 'name_ar', 'id'), $catF) ?></select></div>
+    <div><label>النسبة % (سالب = تخفيض)</label><input name="pct" inputmode="decimal" placeholder="10 أو -5"></div>
+    <div style="align-self:end"><button class="btn primary">تطبيق</button></div></form>
+</details>
 <div class="card tbl-wrap"><table class="t">
   <tr><th>الصنف</th><th>الفئة</th><th>البيع</th><th class="n">السعر</th><th class="n">التكلفة</th><th class="n">الهامش</th><th class="n">المخزون</th><th>باركود / PLU</th><th></th></tr>
   <?php foreach ($rows as $p): $s = $stock[(int)$p['id']] ?? 0; $m = (int)$p['price'] ? round(((int)$p['price'] - (int)$p['cost']) / (int)$p['price'] * 100) : null; ?>
   <tr style="<?= $p['active'] ? '' : 'opacity:.5' ?>">
-    <td><span class="line-dot line-<?= e($p['line'] ?? 'raw') ?>"></span><b><?= e($p['name_ar']) ?></b><?= $p['kind'] === 'raw' ? ' <span class="badge">خامة</span>' : '' ?><?= (json_decode($p['components'] ?: '[]', true)) ? ' <span class="badge info">علبة</span>' : '' ?><?= !$p['online'] && $p['kind'] !== 'raw' ? ' <span class="badge mute">مش على الموقع</span>' : '' ?></td>
+    <td><?php if ($p['image']): ?><img class="thumb" src="../<?= e($p['image']) ?>" alt=""><?php endif; ?><span class="line-dot line-<?= e($p['line'] ?? 'raw') ?>"></span><b><?= e($p['name_ar']) ?></b><?= sale_active($p) ? ' <span class="badge ok">عرض ' . money($p['sale_price']) . '</span>' : '' ?><?= (json_decode($p['tiers'] ?: '[]', true)) ? ' <span class="badge info">خصم كميات</span>' : '' ?><?= $p['kind'] === 'raw' ? ' <span class="badge">خامة</span>' : '' ?><?= (json_decode($p['components'] ?: '[]', true)) ? ' <span class="badge info">علبة</span>' : '' ?><?= !$p['online'] && $p['kind'] !== 'raw' ? ' <span class="badge mute">مش على الموقع</span>' : '' ?></td>
     <td class="muted"><?= e($p['cat']) ?></td><td><?= $p['unit'] === 'kg' ? 'بالوزن' : 'بالقطعة' ?></td>
-    <td class="n"><?= $p['kind'] === 'raw' ? '—' : money($p['price']) . ($p['unit'] === 'kg' ? '<span class="muted small">/كجم</span>' : '') ?></td>
+    <td class="n"><?php if ($p['kind'] === 'raw'): ?>—<?php else: ?><form method="post" class="qp"><?= csrf_field() ?><input type="hidden" name="act" value="quick"><input type="hidden" name="id" value="<?= (int)$p['id'] ?>"><input type="hidden" name="cat" value="<?= $catF ?>"><input name="price" title="السعر" value="<?= e((int)$p['price'] / 100) ?>"><input name="sale_price" title="سعر العرض" placeholder="عرض" value="<?= (int)$p['sale_price'] ? e((int)$p['sale_price'] / 100) : '' ?>"><button class="btn sm">✓</button></form><?php endif; ?></td>
     <td class="n muted"><?= money($p['cost']) ?></td><td class="n"><?= $m === null || $p['kind'] === 'raw' ? '—' : $m . '%' ?></td>
     <td class="n <?= $p['track'] && $s <= (float)$p['reorder'] ? 'neg' : '' ?>"><?= $p['track'] ? e(qty_fmt($s, $p['unit'])) : '—' ?></td>
     <td class="muted small" dir="ltr"><?= e($p['barcode'] ?: ($p['plu'] ? 'PLU ' . $p['plu'] : '')) ?></td>

@@ -19,11 +19,16 @@ $fields = [
     'instapay_handle' => ['عنوان InstaPay', 'text'], 'vfcash_number' => ['رقم فودافون كاش', 'text'],
     'delivery_fee' => ['رسوم التوصيل (ج.م)', 'money'], 'online_min' => ['أقل طلب أونلاين (ج.م)', 'money'], 'online_open' => ['استقبال طلبات الموقع', 'bool'],
     'points_per_egp' => ['نقاط لكل 1 ج.م (0.1 = نقطة كل 10 ج.م)', 'num'], 'point_value' => ['قيمة النقطة بالقرش', 'num'],
-    'scale_prefixes' => ['بادئة باركود الميزان (مثال: 20,21)', 'list'], 'scale_mode' => ['باركود الميزان فيه', 'mode'], 'max_discount_default' => ['حد الخصم الافتراضي للكاشير الجديد %', 'num'],
+    'scale_prefixes' => ['بادئة باركود ميزان خارجي (مثال: 20,21)', 'list'], 'scale_mode' => ['باركود الميزان الخارجي فيه', 'mode'], 'max_discount_default' => ['حد الخصم الافتراضي للكاشير الجديد %', 'num'],
+    'receipt_width' => ['مقاس الإيصال', ['58' => 'حراري 58 مم', '80' => 'حراري 80 مم', 'a4' => 'A4 (طابعة عادية)']], 'receipt_qr' => ['QR الفاتورة الإلكترونية على الإيصال', 'bool'], 'logo_receipt' => ['اللوجو على الإيصال', 'bool'],
+    'scale_label_mode' => ['باركود ستيكر محطة الميزان', ['serial' => 'رقم ستيكر فريد (موصى به: بيتتبع ويتباع مرة واحدة)', 'weight' => 'كود الصنف + الوزن (21)', 'price' => 'كود الصنف + السعر (22)']],
+    'scale_label_size' => ['مقاس ستيكر الميزان الافتراضي', ['30x20' => '30 × 20 مم', '40x30' => '40 × 30 مم', '50x30' => '50 × 30 مم', '58x40' => '58 × 40 مم', '60x40' => '60 × 40 مم', '70x50' => '70 × 50 مم', '100x50' => '100 × 50 مم', '100x70' => '100 × 70 مم']],
+    'denoms' => ['فئات العملة لعدّ الدرج (مفصولة بفاصلة)', 'list'],
 ];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach ($fields as $k => [$l, $type]) {
         $v = $_POST[$k] ?? null;
+        if (is_array($type)) { set_setting($k, array_key_exists((string)$v, $type) ? (string)$v : array_key_first($type)); continue; }
         $v = match ($type) { 'money' => to_cents($v), 'bool' => !empty($v), 'num' => (float)$v, 'list' => array_values(array_filter(array_map('trim', explode(',', (string)$v)))), default => trim((string)$v) };
         set_setting($k, $v);
     }
@@ -36,7 +41,8 @@ layout_head('الإعدادات', 'settings.php');
 <form method="post" class="card"><?= csrf_field() ?><div class="grid2">
 <?php foreach ($fields as $k => [$l, $type]): $v = setting($k); ?>
   <div><label><?= e($l) ?></label>
-  <?php if ($type === 'bool'): ?><label class="chk"><input type="checkbox" name="<?= $k ?>" value="1"<?= $v ? ' checked' : '' ?>> مفعّل</label>
+  <?php if (is_array($type)): ?><select name="<?= $k ?>"><?= sel($type, (string)$v) ?></select>
+  <?php elseif ($type === 'bool'): ?><label class="chk"><input type="checkbox" name="<?= $k ?>" value="1"<?= $v ? ' checked' : '' ?>> مفعّل</label>
   <?php elseif ($type === 'mode'): ?><select name="<?= $k ?>"><?= sel(['weight' => 'الوزن بالجرام', 'price' => 'السعر بالقرش'], $v) ?></select>
   <?php else: ?><input name="<?= $k ?>" value="<?= e($type === 'money' ? (int)$v / 100 : ($type === 'list' ? implode(',', (array)$v) : $v)) ?>"<?= in_array($type, ['money', 'num'], true) ? ' inputmode="decimal"' : '' ?>><?php endif; ?></div>
 <?php endforeach; ?>
@@ -47,6 +53,8 @@ layout_head('الإعدادات', 'settings.php');
   <li><b>ماسح الباركود:</b> أي ماسح USB أو بلوتوث بيشتغل ككيبورد. اضبطه يبعت Enter بعد الكود (الإعداد الافتراضي في أغلبها).</li>
   <li><b>طابعة الإيصالات 80مم:</b> عرّفها على الويندوز وخليها الطابعة الافتراضية. للطباعة من غير نافذة تأكيد شغّل Chrome بالخيار <code dir="ltr">--kiosk-printing</code>.</li>
   <li><b>درج الكاش:</b> بيتوصل بالطابعة (RJ11)، وفعّل «فتح الدرج مع كل طباعة» من إعدادات درايفر الطابعة.</li>
-  <li><b>الميزان:</b> ميزان بمنفذ USB/Serial بيتوصل من «القائمة ← توصيل الميزان». أو ميزان بيطبع ليبل باركود: خليه يطبع بالصيغة 20 + كود PLU (5) + الوزن بالجرام (5).</li>
+  <li><b>محطة الميزان:</b> جهاز (كمبيوتر أو تابلت ويندوز) جنب الميزان، عليه Chrome وطابعة ستيكرات حرارية (زي Xprinter أو Zebra أو TSC). افتح «محطة الميزان»، وصّل الميزان بـUSB/Serial، اختار الصنف، والوزن بيتقرا لوحده، اطبع الستيكر. الكاشير يمسح الستيكر والكيس بيتضاف بوزنه وسعره وخصمه.</li>
+  <li><b>ميزان بيطبع باركود لوحده:</b> خليه يطبع بالصيغة 21 + كود PLU (5) + الوزن بالجرام (5)، أو 22 + PLU + السعر بالجنيه.</li>
+  <li><b>أي طابعة:</b> الطباعة من المتصفح، فبتشتغل مع الحراري 58 و80 مم وطابعات A4 العادية. مقاس الإيصال من هنا، والكاشير يقدر يغيّره لجهازه من القائمة.</li>
 </ol></div>
 <?php layout_foot();

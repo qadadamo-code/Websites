@@ -4,7 +4,45 @@ declare(strict_types=1);
 require_once __DIR__ . '/../inc/logic.php';
 
 $a = $_GET['a'] ?? '';
+
+/** Price a website cart on the server: weights from the product presets, options/notes per line, tiers, best offer or coupon, free delivery. */
+function shop_quote(array $items, string $coupon, string $fulfil): array
+{
+    $raw = [];
+    foreach (array_slice($items, 0, 40) as $it) {
+        $p = product((int)($it['id'] ?? 0));
+        if (!$p || !(int)$p['active'] || !(int)$p['online'] || $p['kind'] === 'raw') continue;
+        $n = max(1, min(50, (int)($it['n'] ?? 1)));
+        $extra = trim(mb_substr(implode(' · ', array_filter([(string)($it['o'] ?? ''), (string)($it['note'] ?? '')])), 0, 100));
+        if ($p['unit'] === 'kg') {
+            $g = (int)($it['g'] ?? 0);
+            $allowed = json_decode($p['presets'] ?: '[]', true) ?: [100, 250, 500, 1000];
+            if (!in_array($g, $allowed, true)) continue;
+            $raw[] = ['product_id' => (int)$p['id'], 'qty' => round($g * $n / 1000, 3), 'note' => trim($n . ' × ' . ($g >= 1000 ? ($g / 1000) . ' كجم' : $g . ' جم') . ($extra ? ' · ' . $extra : ''))];
+        } else {
+            $raw[] = ['product_id' => (int)$p['id'], 'qty' => $n, 'note' => $extra];
+        }
+    }
+    $lines = build_lines($raw, false);
+    $sub = array_sum(array_column($lines, 'total'));
+    $of = apply_offers($lines, 'online', $coupon);
+    $fee = $fulfil === 'delivery' && !$of['free_delivery'] ? (int)setting('delivery_fee', 0) : 0;
+    return ['lines' => $lines, 'sub' => $sub, 'discount' => $of['discount'], 'offer_id' => $of['offer'] ? (int)$of['offer']['id'] : null,
+        'offer' => $of['offer'] ? ['name' => $of['offer']['name_ar'], 'name_en' => $of['offer']['name_en']] : null,
+        'coupon' => $of['offer'] && (string)$of['offer']['code'] !== '' ? strtoupper((string)$of['offer']['code']) : '', 'coupon_error' => $of['coupon_error'],
+        'free_delivery' => $of['free_delivery'], 'fee' => $fee, 'total' => $sub - $of['discount'] + $fee,
+        'saved' => array_sum(array_column($lines, 'discount')) + $of['discount']];
+}
+
 try {
+    if ($a === 'quote' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+        if (!rate_limit('quote:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 120, 600)) json_out(['ok' => false, 'error' => 'rate'], 429);
+        $q = shop_quote((array)($in['items'] ?? []), (string)($in['coupon'] ?? ''), ($in['fulfil'] ?? '') === 'delivery' ? 'delivery' : 'pickup');
+        unset($q['lines'], $q['offer_id']);
+        json_out(['ok' => true] + $q);
+    }
+
     if ($a === 'catalogue') json_out(['ok' => true] + catalogue(false));
 
     if ($a === 'track') {
@@ -30,26 +68,13 @@ try {
         if ($name === '' || !preg_match('/^(01\d{9}|20\d{10}|\d{8,15})$/', $phone)) json_out(['ok' => false, 'error' => 'contact'], 422);
         if ($fulfil === 'delivery' && mb_strlen($address) < 6) json_out(['ok' => false, 'error' => 'address'], 422);
 
-        $items = json_decode((string)($_POST['items'] ?? '[]'), true) ?: [];
-        $lines = [];
-        foreach (array_slice($items, 0, 40) as $it) {
-            $p = product((int)($it['id'] ?? 0));
-            if (!$p || !(int)$p['active'] || !(int)$p['online'] || $p['kind'] === 'raw') continue;
-            $n = max(1, min(50, (int)($it['n'] ?? 1)));
-            if ($p['unit'] === 'kg') {
-                $g = (int)($it['g'] ?? 0);
-                $allowed = json_decode($p['presets'] ?: '[]', true) ?: [100, 250, 500, 1000];
-                if (!in_array($g, $allowed, true)) continue;
-                $lines[] = ['product_id' => (int)$p['id'], 'qty' => round($g * $n / 1000, 3), 'note' => $n . ' × ' . ($g >= 1000 ? ($g / 1000) . ' كجم' : $g . ' جم')];
-            } else {
-                $lines[] = ['product_id' => (int)$p['id'], 'qty' => $n];
-            }
-        }
-        $lines = build_lines($lines, false);
+        $q = shop_quote(json_decode((string)($_POST['items'] ?? '[]'), true) ?: [], (string)($_POST['coupon'] ?? ''), $fulfil);
+        $lines = $q['lines'];
         if (!$lines) json_out(['ok' => false, 'error' => 'empty'], 422);
-        $sub = array_sum(array_column($lines, 'total'));
+        $sub = $q['sub'];
         if ($sub < (int)setting('online_min', 0)) json_out(['ok' => false, 'error' => 'min', 'min' => (int)setting('online_min', 0)], 422);
-        $fee = $fulfil === 'delivery' ? (int)setting('delivery_fee', 0) : 0;
+        $fee = $q['fee'];
+        $disc = $q['discount'];
 
         $proof = null;
         if ($method !== 'cash' && !empty($_FILES['proof']['tmp_name']) && is_uploaded_file($_FILES['proof']['tmp_name'])) {
@@ -71,14 +96,14 @@ try {
         $key = bin2hex(random_bytes(8));
         $oid = insert('orders', [
             'uuid' => uuid4(), 'code' => $code, 'source' => 'online', 'status' => 'pending', 'customer_id' => $cid, 'customer_name' => $name, 'customer_phone' => $phone,
-            'subtotal' => $sub, 'discount' => 0, 'delivery_fee' => $fee, 'total' => $sub + $fee, 'fulfil' => $fulfil, 'address' => $fulfil === 'delivery' ? $address : null,
+            'subtotal' => $sub, 'discount' => $disc, 'delivery_fee' => $fee, 'total' => $sub - $disc + $fee, 'offer_id' => $q['offer_id'], 'coupon' => $q['coupon'] ?: null, 'fulfil' => $fulfil, 'address' => $fulfil === 'delivery' ? $address : null,
             'note' => trim(mb_substr((string)($_POST['note'] ?? ''), 0, 300)), 'pay_method' => $method, 'pay_proof' => $proof, 'track_key' => $key,
             'created_at' => now(), 'updated_at' => now(),
         ]);
         foreach ($lines as $l) insert('order_lines', $l + ['order_id' => $oid]);
         $pdo->commit();
-        audit('online.new', 'order', $oid, ['total' => $sub + $fee]);
-        json_out(['ok' => true, 'code' => $code, 'k' => $key, 'total' => $sub + $fee]);
+        audit('online.new', 'order', $oid, ['total' => $sub - $disc + $fee]);
+        json_out(['ok' => true, 'code' => $code, 'k' => $key, 'total' => $sub - $disc + $fee]);
     }
     json_out(['ok' => false, 'error' => 'unknown'], 400);
 } catch (Throwable $e) {

@@ -2,6 +2,8 @@
 // Business logic: stock (FIFO lots, kits), orders, payments, refunds, shifts, customers, roasting.
 declare(strict_types=1);
 require_once __DIR__ . '/boot.php';
+require_once __DIR__ . '/pricing.php';
+require_once __DIR__ . '/finance.php';
 
 const KJ_MOVE_TYPES = [
     'sale' => 'بيع', 'refund' => 'مرتجع', 'purchase' => 'استلام', 'roast_in' => 'ناتج تحميص', 'roast_out' => 'خامة تحميص',
@@ -134,9 +136,13 @@ function build_lines(array $lines, bool $trustPrices): array
         if ($qty <= 0) continue;
         if (!$p && !$trustPrices) continue;
         $unit = $p['unit'] ?? ($l['unit'] ?? 'pc');
-        $price = $trustPrices ? (int)($l['price'] ?? ($p['price'] ?? 0)) : (int)$p['price'];
-        $disc = $trustPrices ? max(0, (int)($l['discount'] ?? 0)) : 0;
-        $gross = (int)round($price * $qty);
+        if ($trustPrices) {
+            $price = (int)($l['price'] ?? ($p ? unit_price($p) : 0));
+            $disc = max(0, (int)($l['discount'] ?? 0));
+            $gross = (int)round($price * $qty);
+        } else {
+            [$price, $gross, $disc] = price_line($p, $qty);
+        }
         $out[] = ['product_id' => $p ? (int)$p['id'] : null, 'name' => $p ? $p['name_ar'] : mb_substr((string)($l['name'] ?? 'صنف'), 0, 80),
             'unit' => $unit, 'qty' => $qty, 'price' => $price, 'discount' => min($disc, $gross), 'total' => $gross - min($disc, $gross), 'note' => mb_substr((string)($l['note'] ?? ''), 0, 120)];
     }
@@ -206,6 +212,12 @@ function save_pos_order(array $o, array $u): array
             }
             q('UPDATE orders SET cost=? WHERE id=?', [$cost, $oid]);
             if ($cid) customer_earn($cid, $total);
+            foreach (($o['lines'] ?? []) as $l) {
+                if (!empty($l['label'])) q("UPDATE scale_labels SET status='sold', order_id=?, used_at=? WHERE code=? AND status='printed'", [$oid, $at, (string)$l['label']]);
+            }
+            if (!empty($o['offer_id'])) q('UPDATE offers SET uses=uses+1 WHERE id=?', [(int)$o['offer_id']]);
+            if (!empty($o['offer_id']) || !empty($o['coupon'])) q('UPDATE orders SET offer_id=?, coupon=? WHERE id=?', [(int)($o['offer_id'] ?? 0) ?: null, mb_substr((string)($o['coupon'] ?? ''), 0, 30) ?: null, $oid]);
+            journal_order($oid);
         }
         $pdo->commit();
     } catch (Throwable $e) {
@@ -252,6 +264,7 @@ function refund_order(int $orderId, string $reason, string $method, ?int $shiftI
         }
         insert('payments', ['order_id' => $rid, 'method' => $method, 'amount' => -(int)$o['total'], 'ref' => 'refund', 'shift_id' => $shiftId, 'at' => now()]);
         q("UPDATE orders SET status='refunded', updated_at=? WHERE id=?", [now(), $orderId]);
+        journal_order($rid);
         if ($o['customer_id']) {
             $pts = (int)floor(((int)$o['total'] / 100) * (float)setting('points_per_egp', 0.1));
             q('UPDATE customers SET points=MAX(0,points-?), total_spent=total_spent-?, orders_count=MAX(0,orders_count-1) WHERE id=?', [$pts, (int)$o['total'], $o['customer_id']]);
@@ -272,7 +285,7 @@ function shift_expected(int $shiftId): int
     if (!$s) return 0;
     $cash = (int)qv("SELECT COALESCE(SUM(amount),0) FROM payments WHERE shift_id=? AND method='cash'", [$shiftId]);
     $in = (int)qv("SELECT COALESCE(SUM(amount),0) FROM cash_moves WHERE shift_id=? AND type='in'", [$shiftId]);
-    $out = (int)qv("SELECT COALESCE(SUM(amount),0) FROM cash_moves WHERE shift_id=? AND type='out'", [$shiftId]);
+    $out = (int)qv("SELECT COALESCE(SUM(amount),0) FROM cash_moves WHERE shift_id=? AND type IN ('out','expense')", [$shiftId]);
     return (int)$s['opening_cash'] + $cash + $in - $out;
 }
 
@@ -291,6 +304,8 @@ function shift_summary(int $shiftId): array
         'discounts' => (int)qv("SELECT COALESCE(SUM(discount),0)+COALESCE((SELECT SUM(l.discount) FROM order_lines l JOIN orders o2 ON o2.id=l.order_id WHERE o2.shift_id=? AND o2.status IN ('paid','refunded')),0) FROM orders WHERE shift_id=? AND status IN ('paid','refunded')", [$shiftId, $shiftId]),
         'cash_in' => (int)qv("SELECT COALESCE(SUM(amount),0) FROM cash_moves WHERE shift_id=? AND type='in'", [$shiftId]),
         'cash_out' => (int)qv("SELECT COALESCE(SUM(amount),0) FROM cash_moves WHERE shift_id=? AND type='out'", [$shiftId]),
+        'expenses' => (int)qv("SELECT COALESCE(SUM(amount),0) FROM cash_moves WHERE shift_id=? AND type='expense'", [$shiftId]),
+        'nosale' => (int)qv("SELECT COUNT(*) FROM cash_moves WHERE shift_id=? AND type='nosale'", [$shiftId]),
         'expected_now' => shift_expected($shiftId),
     ];
 }
@@ -313,6 +328,8 @@ function complete_online_order(int $orderId, string $method, ?int $shiftId): voi
         q("UPDATE orders SET status='paid', paid=total, cost=?, pay_method=?, shift_id=COALESCE(shift_id,?), cashier_id=?, paid_at=?, updated_at=? WHERE id=?",
             [$cost, $method, $shiftId, user()['id'] ?? null, now(), now(), $orderId]);
         if ($o['customer_id']) customer_earn((int)$o['customer_id'], (int)$o['total']);
+        if ($o['offer_id']) q('UPDATE offers SET uses=uses+1 WHERE id=?', [(int)$o['offer_id']]);
+        journal_order($orderId);
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();
@@ -334,7 +351,10 @@ function catalogue(bool $forPos): array
             'unit' => $p['unit'], 'price' => (int)$p['price'], 'barcode' => (string)$p['barcode'], 'plu' => (string)$p['plu'], 'origin' => $p['origin'], 'roast' => $p['roast'],
             'image' => $p['image'], 'presets' => json_decode($p['presets'] ?: '[]', true) ?: [], 'featured' => (int)$p['featured'],
             'stock' => $stock[(int)$p['id']] ?? 0, 'track' => (int)$p['track'], 'kit' => (json_decode($p['components'] ?: '[]', true) ?: []) ? 1 : 0,
+            'sale' => sale_active($p) ? (int)$p['sale_price'] : 0, 'sale_to' => sale_active($p) ? (string)$p['sale_to'] : '',
+            'tiers' => json_decode($p['tiers'] ?: '[]', true) ?: [], 'options' => json_decode($p['options'] ?: '[]', true) ?: [],
+            'badge' => (string)$p['badge'], 'hint' => (string)$p['note_hint'],
         ];
     }
-    return ['categories' => array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name_ar'], 'name_en' => $c['name_en'], 'line' => $c['line']], $cats), 'products' => $out];
+    return ['offers' => offers_public($forPos ? 'pos' : 'online'), 'categories' => array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name_ar'], 'name_en' => $c['name_en'], 'line' => $c['line']], $cats), 'products' => $out];
 }

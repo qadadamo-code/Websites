@@ -124,6 +124,8 @@ function kj_schema_steps(): array
                 $mv->execute([$p['id'], (int)$pdo->lastInsertId(), $qty, (int)$p['cost'], 'opening', 'رصيد تجريبي', $now]);
             }
         },
+        // 4: phase 2: offers, scale labels, handover, accounting, HR, product photos/options
+        fn(PDO $pdo) => kj_phase2($pdo),
     ];
 }
 
@@ -210,4 +212,113 @@ function kj_seed(PDO $pdo): void
         $ins('products', ['cat_id' => $catId['خامات'], 'kind' => 'raw', 'name_ar' => $ar, 'name_en' => $en, 'unit' => 'kg', 'price' => 0, 'cost' => $cost * 100,
             'pos' => 0, 'online' => 0, 'reorder' => 20, 'sort' => ++$sort, 'created_at' => $now, 'updated_at' => $now]);
     }
+}
+
+
+function kj_phase2(PDO $pdo): void
+{
+    $now = date('Y-m-d H:i:s');
+    $pdo->exec(<<<SQL
+    ALTER TABLE products ADD COLUMN sale_price INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE products ADD COLUMN sale_from TEXT;
+    ALTER TABLE products ADD COLUMN sale_to TEXT;
+    ALTER TABLE products ADD COLUMN tiers TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE products ADD COLUMN options TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE products ADD COLUMN badge TEXT NOT NULL DEFAULT '';
+    ALTER TABLE products ADD COLUMN note_hint TEXT NOT NULL DEFAULT '';
+    ALTER TABLE shifts ADD COLUMN denoms TEXT;
+    ALTER TABLE shifts ADD COLUMN handover_from TEXT;
+    ALTER TABLE shifts ADD COLUMN handover_amount INTEGER;
+    ALTER TABLE orders ADD COLUMN offer_id INTEGER;
+    ALTER TABLE orders ADD COLUMN coupon TEXT;
+    ALTER TABLE receipts_in ADD COLUMN paid_from INTEGER;
+    CREATE TABLE offers (
+        id INTEGER PRIMARY KEY, name_ar TEXT NOT NULL, name_en TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'pct', value REAL NOT NULL DEFAULT 0,
+        scope TEXT NOT NULL DEFAULT 'all', target_id INTEGER, min_total INTEGER NOT NULL DEFAULT 0, code TEXT, starts TEXT, ends TEXT,
+        pos INTEGER NOT NULL DEFAULT 1, online INTEGER NOT NULL DEFAULT 1, active INTEGER NOT NULL DEFAULT 1, max_uses INTEGER NOT NULL DEFAULT 0,
+        uses INTEGER NOT NULL DEFAULT 0, show_banner INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL
+    );
+    CREATE TABLE scale_labels (
+        id INTEGER PRIMARY KEY, code TEXT UNIQUE NOT NULL, product_id INTEGER NOT NULL, qty REAL NOT NULL, unit_price INTEGER NOT NULL,
+        discount INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL, note TEXT, user_id INTEGER, device TEXT, printed_at TEXT NOT NULL,
+        order_id INTEGER, used_at TEXT, status TEXT NOT NULL DEFAULT 'printed'
+    );
+    CREATE INDEX scale_labels_at ON scale_labels(printed_at);
+    CREATE TABLE accounts (
+        id INTEGER PRIMARY KEY, code TEXT UNIQUE NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, parent_code TEXT,
+        is_cash INTEGER NOT NULL DEFAULT 0, system INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE TABLE journal (id INTEGER PRIMARY KEY, at TEXT NOT NULL, ref_type TEXT, ref_id INTEGER, memo TEXT, user_id INTEGER, created_at TEXT NOT NULL);
+    CREATE INDEX journal_at ON journal(at);
+    CREATE INDEX journal_ref ON journal(ref_type, ref_id);
+    CREATE TABLE journal_lines (id INTEGER PRIMARY KEY, journal_id INTEGER NOT NULL, account_id INTEGER NOT NULL, debit INTEGER NOT NULL DEFAULT 0, credit INTEGER NOT NULL DEFAULT 0, note TEXT);
+    CREATE INDEX jl_account ON journal_lines(account_id);
+    CREATE INDEX jl_journal ON journal_lines(journal_id);
+    CREATE TABLE expenses (
+        id INTEGER PRIMARY KEY, at TEXT NOT NULL, account_id INTEGER NOT NULL, amount INTEGER NOT NULL, paid_from INTEGER NOT NULL,
+        supplier_id INTEGER, shift_id INTEGER, note TEXT, attachment TEXT, user_id INTEGER, journal_id INTEGER, created_at TEXT NOT NULL
+    );
+    CREATE TABLE supplier_payments (id INTEGER PRIMARY KEY, supplier_id INTEGER NOT NULL, amount INTEGER NOT NULL, paid_from INTEGER NOT NULL, note TEXT, at TEXT NOT NULL, user_id INTEGER, journal_id INTEGER);
+    CREATE TABLE employees (
+        id INTEGER PRIMARY KEY, name TEXT NOT NULL, phone TEXT, job TEXT, national_id TEXT, salary INTEGER NOT NULL DEFAULT 0, pay_type TEXT NOT NULL DEFAULT 'monthly',
+        work_hours REAL NOT NULL DEFAULT 8, hire_date TEXT, user_id INTEGER, clock_pin TEXT, active INTEGER NOT NULL DEFAULT 1, note TEXT, created_at TEXT NOT NULL
+    );
+    CREATE TABLE attendance (id INTEGER PRIMARY KEY, employee_id INTEGER NOT NULL, in_at TEXT NOT NULL, out_at TEXT, minutes INTEGER, source TEXT DEFAULT 'pos', note TEXT);
+    CREATE INDEX att_emp ON attendance(employee_id, in_at);
+    CREATE TABLE advances (id INTEGER PRIMARY KEY, employee_id INTEGER NOT NULL, amount INTEGER NOT NULL, at TEXT NOT NULL, note TEXT, paid_from INTEGER, payroll_id INTEGER, journal_id INTEGER, user_id INTEGER);
+    CREATE TABLE payroll (
+        id INTEGER PRIMARY KEY, month TEXT NOT NULL, employee_id INTEGER NOT NULL, base INTEGER NOT NULL DEFAULT 0, days REAL NOT NULL DEFAULT 0, hours REAL NOT NULL DEFAULT 0,
+        bonus INTEGER NOT NULL DEFAULT 0, deductions INTEGER NOT NULL DEFAULT 0, advances INTEGER NOT NULL DEFAULT 0, net INTEGER NOT NULL DEFAULT 0,
+        paid INTEGER NOT NULL DEFAULT 0, paid_at TEXT, paid_from INTEGER, journal_id INTEGER, note TEXT, UNIQUE(month, employee_id)
+    );
+    SQL);
+
+    $acc = $pdo->prepare('INSERT INTO accounts(code,name,type,parent_code,is_cash,system) VALUES(?,?,?,?,?,1)');
+    foreach ([
+        ['1000', 'الأصول', 'asset', null, 0], ['1100', 'نقدية الدرج (الكاشير)', 'asset', '1000', 1], ['1110', 'الخزنة الرئيسية', 'asset', '1000', 1],
+        ['1120', 'البنك', 'asset', '1000', 1], ['1130', 'محفظة InstaPay', 'asset', '1000', 1], ['1140', 'فودافون كاش', 'asset', '1000', 1],
+        ['1150', 'ماكينة الفيزا (تسويات)', 'asset', '1000', 1], ['1200', 'المخزون', 'asset', '1000', 0], ['1300', 'سلف الموظفين', 'asset', '1000', 0], ['1400', 'عملاء آجل', 'asset', '1000', 0],
+        ['2000', 'الخصوم', 'liability', null, 0], ['2100', 'الموردين', 'liability', '2000', 0], ['2200', 'رواتب مستحقة', 'liability', '2000', 0], ['2300', 'ضرائب مستحقة', 'liability', '2000', 0],
+        ['3000', 'حقوق الملكية', 'equity', null, 0], ['3100', 'رأس المال', 'equity', '3000', 0], ['3200', 'مسحوبات المالك', 'equity', '3000', 0], ['3300', 'أرباح محتجزة', 'equity', '3000', 0],
+        ['4000', 'الإيرادات', 'income', null, 0], ['4100', 'المبيعات', 'income', '4000', 0], ['4200', 'رسوم التوصيل', 'income', '4000', 0], ['4900', 'مرتجعات المبيعات', 'income', '4000', 0],
+        ['5000', 'تكلفة المبيعات', 'expense', null, 0], ['5100', 'تكلفة البضاعة المباعة', 'expense', '5000', 0], ['5200', 'هالك وتسويات جرد', 'expense', '5000', 0],
+        ['6000', 'المصروفات', 'expense', null, 0], ['6100', 'إيجار', 'expense', '6000', 0], ['6200', 'رواتب وأجور', 'expense', '6000', 0], ['6300', 'كهرباء ومياه وغاز', 'expense', '6000', 0],
+        ['6400', 'تغليف وأكياس وعلب', 'expense', '6000', 0], ['6500', 'تسويق وإعلانات', 'expense', '6000', 0], ['6600', 'صيانة', 'expense', '6000', 0], ['6700', 'مواصلات وتوصيل', 'expense', '6000', 0],
+        ['6800', 'عمولات بنكية ودفع إلكتروني', 'expense', '6000', 0], ['6850', 'عجز وزيادة الخزينة', 'expense', '6000', 0], ['6900', 'مصروفات متنوعة', 'expense', '6000', 0],
+    ] as $a) $acc->execute($a);
+
+    // Opening entry for the sample stock so the balance sheet balances.
+    $stockVal = (int)$pdo->query("SELECT COALESCE(SUM(qty_left*unit_cost),0) FROM lots")->fetchColumn();
+    if ($stockVal > 0) {
+        $pdo->prepare('INSERT INTO journal(at,ref_type,memo,created_at) VALUES(?,?,?,?)')->execute([$now, 'opening', 'رصيد المخزون الافتتاحي (تجريبي)', $now]);
+        $jid = (int)$pdo->lastInsertId();
+        $id = fn($c) => (int)$pdo->query("SELECT id FROM accounts WHERE code='$c'")->fetchColumn();
+        $l = $pdo->prepare('INSERT INTO journal_lines(journal_id,account_id,debit,credit) VALUES(?,?,?,?)');
+        $l->execute([$jid, $id('1200'), $stockVal, 0]);
+        $l->execute([$jid, $id('3100'), 0, $stockVal]);
+    }
+
+    // Real photos + options + sample offers/tiers.
+    $grind = json_encode([['name' => 'الطحن', 'name_en' => 'Grind', 'choices' => ['حبوب كاملة', 'إسبريسو', 'فلتر / V60', 'فرنساوي', 'تركي ناعم']]], JSON_UNESCAPED_UNICODE);
+    foreach ($pdo->query("SELECT p.id, p.plu, p.barcode, c.line, c.name_ar cat FROM products p LEFT JOIN categories c ON c.id=p.cat_id WHERE p.kind<>'raw'")->fetchAll(PDO::FETCH_ASSOC) as $p) {
+        $img = is_file(KJ_ROOT . '/assets/products/p' . $p['id'] . '.webp') ? 'assets/products/p' . $p['id'] . '.webp' : '';
+        $set = ['image' => $img];
+        if ($p['cat'] === 'بن محمص') { $set['options'] = $grind; $set['note_hint'] = 'مثلًا: طحن متوسط، تغليف هدية'; }
+        if ($p['line'] === 'nuts') $set['tiers'] = json_encode([['min' => 2, 'pct' => 5], ['min' => 5, 'pct' => 10]]);
+        $cols = implode(',', array_map(fn($k) => "$k=?", array_keys($set)));
+        $pdo->prepare("UPDATE products SET $cols WHERE id=? AND (image IS NULL OR image='')")->execute([...array_values($set), $p['id']]);
+    }
+    $pdo->exec("UPDATE products SET sale_price=1150*100, badge='عرض' WHERE plu='00301'");
+    $pdo->exec("UPDATE products SET badge='جديد' WHERE plu='00303'");
+    $o = $pdo->prepare('INSERT INTO offers(name_ar,name_en,kind,value,scope,target_id,min_total,code,pos,online,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)');
+    $o->execute(['توصيل مجاني للطلبات فوق 1,000 ج.م', 'Free delivery over EGP 1,000', 'free_delivery', 0, 'all', null, 100000, null, 0, 1, $now]);
+    $o->execute(['خصم 10% بكود KAJO10', '10% off with code KAJO10', 'pct', 10, 'all', null, 30000, 'KAJO10', 1, 1, $now]);
+    $pdo->prepare('INSERT INTO employees(name,phone,job,salary,hire_date,created_at) VALUES(?,?,?,?,?,?)')->execute(['موظف تجريبي', '01000000000', 'كاشير', 600000, date('Y-m-d'), $now]);
+
+    $set = $pdo->prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+    foreach ([
+        'scale_label_mode' => 'serial', 'scale_label_size' => '58x40', 'receipt_width' => '80', 'receipt_qr' => true,
+        'receipt_footer' => 'شكرًا لزيارتك · تاريخ التحميص على كل كيس', 'denoms' => [200, 100, 50, 20, 10, 5, 1, 0.5, 0.25],
+        'pay_accounts' => ['cash' => '1100', 'card' => '1150', 'instapay' => '1130', 'vfcash' => '1140'],
+    ] as $k => $v) $set->execute([$k, json_encode($v, JSON_UNESCAPED_UNICODE)]);
 }

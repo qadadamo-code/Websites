@@ -166,3 +166,22 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 }
 
 [hidden]{display:none!important}
+/* phase 2 */
+.prod .pbadge{position:absolute;top:10px;inset-inline-end:34px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--honey);color:var(--brown)}
+.prod .price s{font-weight:400;font-size:12px;color:var(--muted)}
+.prod .ptier{font-size:11px;color:var(--olive);font-weight:600}
+.line .n{font-size:12px;color:var(--honey-2)}
+.line .lbl{font-style:normal;color:var(--olive)}
+.sum .mini,.mini{height:24px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:11.5px;margin-inline-start:6px}
+.sum .cerr{display:flex;justify-content:space-between;color:var(--danger);font-size:13px}
+.denoms{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:10px 0}
+.dn{display:flex;align-items:center;gap:6px;background:var(--soft);border-radius:12px;padding:6px 8px}
+.dn span{min-width:34px;font-weight:700;font-variant-numeric:tabular-nums}
+.dn input{height:38px;margin:0;text-align:center;padding:0 4px}
+.info-box{background:#e6ecd8;color:#3f4a24;border-radius:12px;padding:12px 14px;margin:8px 0;line-height:1.7}
+[data-theme=dark] .info-box{background:#36401f;color:#dfe8c6}
+kbd{font-family:inherit;font-size:11px;padding:1px 6px;border-radius:6px;background:rgba(0,0,0,.12);margin-inline-start:4px;font-weight:600}
+.keys-hint{font-size:12px;color:var(--muted);white-space:nowrap}
+@media (max-width:1100px){.keys-hint{display:none}}
+.chk{display:flex;gap:8px;align-items:center;margin-top:10px}
+.chk input{width:auto;height:auto}

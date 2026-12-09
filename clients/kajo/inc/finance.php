@@ -1,0 +1,131 @@
+<?php
+// Double-entry accounting: every money event posts a balanced journal entry automatically.
+declare(strict_types=1);
+
+const KJ_ACC_TYPES = ['asset' => 'أصول', 'liability' => 'خصوم', 'equity' => 'حقوق ملكية', 'income' => 'إيرادات', 'expense' => 'مصروفات'];
+
+function acc_id(string $code): int
+{
+    static $cache = [];
+    if (!isset($cache[$code])) $cache[$code] = (int)qv('SELECT id FROM accounts WHERE code=?', [$code]);
+    return $cache[$code];
+}
+
+function pay_account(string $method): int
+{
+    $map = setting('pay_accounts', []) ?: [];
+    return acc_id((string)($map[$method] ?? '1100'));
+}
+
+function cash_accounts(): array { return qall('SELECT id, code, name FROM accounts WHERE is_cash=1 AND active=1 ORDER BY code'); }
+function expense_accounts(): array { return qall("SELECT id, code, name FROM accounts WHERE type='expense' AND active=1 AND parent_code IS NOT NULL AND code NOT IN ('5100') ORDER BY code"); }
+
+/**
+ * Post a balanced entry. $lines = [[account_id, debit, credit, note?], ...] (amounts in piastres).
+ * Zero lines are dropped; an unbalanced entry throws.
+ */
+function post_journal(string $memo, array $lines, ?string $refType = null, ?int $refId = null, ?string $at = null): ?int
+{
+    $lines = array_values(array_filter($lines, fn($l) => (int)$l[0] > 0 && ((int)$l[1] !== 0 || (int)$l[2] !== 0)));
+    // normalise negatives to the opposite side
+    foreach ($lines as &$l) {
+        if ($l[1] < 0) { $l[2] += -$l[1]; $l[1] = 0; }
+        if ($l[2] < 0) { $l[1] += -$l[2]; $l[2] = 0; }
+    }
+    unset($l);
+    if (!$lines) return null;
+    $dr = array_sum(array_column($lines, 1));
+    $cr = array_sum(array_column($lines, 2));
+    if ($dr !== $cr) throw new RuntimeException("قيد غير متزن ($memo): مدين $dr دائن $cr");
+    $jid = insert('journal', ['at' => $at ?: now(), 'ref_type' => $refType, 'ref_id' => $refId, 'memo' => mb_substr($memo, 0, 200), 'user_id' => user()['id'] ?? null, 'created_at' => now()]);
+    foreach ($lines as $l) insert('journal_lines', ['journal_id' => $jid, 'account_id' => (int)$l[0], 'debit' => (int)$l[1], 'credit' => (int)$l[2], 'note' => $l[3] ?? null]);
+    return $jid;
+}
+
+/** Sale (POS or website) after payment: cash/bank Dr, sales + delivery Cr, COGS Dr, inventory Cr. Refund documents have negative totals and reverse it. */
+function journal_order(int $orderId): void
+{
+    $o = q1('SELECT * FROM orders WHERE id=?', [$orderId]);
+    if (!$o || !in_array($o['status'], ['paid', 'refund'], true)) return;
+    if (qv("SELECT id FROM journal WHERE ref_type='order' AND ref_id=?", [$orderId])) return;
+    $lines = [];
+    foreach (qall('SELECT method, SUM(amount) a FROM payments WHERE order_id=? GROUP BY method', [$orderId]) as $p) $lines[] = [pay_account($p['method']), (int)$p['a'], 0];
+    $fee = (int)$o['delivery_fee'];
+    $net = (int)$o['total'] - $fee;
+    if ($o['status'] === 'refund') $lines[] = [acc_id('4900'), -$net, 0];
+    else $lines[] = [acc_id('4100'), 0, $net];
+    $lines[] = [acc_id('4200'), 0, $fee];
+    $paid = array_sum(array_map(fn($l) => $l[1], array_slice($lines, 0, -2)));
+    if ($paid !== (int)$o['total']) $lines[] = [acc_id('6850'), (int)$o['total'] - $paid, 0, 'فرق تقريب'];
+    $cost = (int)$o['cost'];
+    $lines[] = [acc_id('5100'), $cost, 0];
+    $lines[] = [acc_id('1200'), 0, $cost];
+    post_journal(($o['status'] === 'refund' ? 'مرتجع ' : 'مبيعات ') . $o['code'], $lines, 'order', $orderId, $o['paid_at'] ?: $o['created_at']);
+}
+
+function journal_purchase(int $receiptId, int $paidFromAcc = 0): void
+{
+    $r = q1('SELECT * FROM receipts_in WHERE id=?', [$receiptId]);
+    if (!$r || !(int)$r['total']) return;
+    $paid = min((int)$r['total'], (int)$r['paid']);
+    post_journal('استلام بضاعة #' . $receiptId . ($r['ref'] ? ' · ' . $r['ref'] : ''), [
+        [acc_id('1200'), (int)$r['total'], 0],
+        [$paidFromAcc ?: acc_id('1110'), 0, $paid],
+        [acc_id('2100'), 0, (int)$r['total'] - $paid],
+    ], 'receipt', $receiptId, $r['at']);
+}
+
+/** Stock value changes outside sales: waste, count adjustments. $value>0 = loss. */
+function journal_stock_adjust(int $value, string $memo, ?int $refId = null): void
+{
+    if (!$value) return;
+    post_journal($memo, [[acc_id('5200'), $value, 0], [acc_id('1200'), 0, $value]], 'stock', $refId);
+}
+
+/** Drawer moves: in = from safe to drawer, out = drawer to safe (drop). Expenses from the drawer go through expenses. */
+function journal_cash_move(string $type, int $amount, string $reason, int $moveId): void
+{
+    if ($amount <= 0 || !in_array($type, ['in', 'out'], true)) return;
+    $drawer = acc_id('1100'); $safe = acc_id('1110');
+    post_journal(($type === 'in' ? 'إيداع في الدرج: ' : 'سحب من الدرج: ') . $reason,
+        $type === 'in' ? [[$drawer, $amount, 0], [$safe, 0, $amount]] : [[$safe, $amount, 0], [$drawer, 0, $amount]], 'cash_move', $moveId);
+}
+
+function journal_shift_diff(int $shiftId, int $diff): void
+{
+    if (!$diff) return;
+    $drawer = acc_id('1100'); $acc = acc_id('6850');
+    post_journal(($diff < 0 ? 'عجز ' : 'زيادة ') . 'تقفيل وردية #' . $shiftId,
+        $diff < 0 ? [[$acc, -$diff, 0], [$drawer, 0, -$diff]] : [[$drawer, $diff, 0], [$acc, 0, $diff]], 'shift', $shiftId);
+}
+
+function record_expense(int $accountId, int $amount, int $paidFrom, string $note, ?int $supplierId = null, ?int $shiftId = null, ?string $at = null, ?string $file = null): int
+{
+    if ($amount <= 0) throw new RuntimeException('اكتب المبلغ');
+    $acc = q1("SELECT * FROM accounts WHERE id=? AND type='expense'", [$accountId]);
+    if (!$acc) throw new RuntimeException('اختار بند المصروف');
+    $eid = insert('expenses', ['at' => $at ?: now(), 'account_id' => $accountId, 'amount' => $amount, 'paid_from' => $paidFrom, 'supplier_id' => $supplierId, 'shift_id' => $shiftId,
+        'note' => $note, 'attachment' => $file, 'user_id' => user()['id'] ?? null, 'created_at' => now()]);
+    $jid = post_journal('مصروف: ' . $acc['name'] . ($note ? ' · ' . $note : ''), [[$accountId, $amount, 0], [$paidFrom, 0, $amount]], 'expense', $eid, $at);
+    update('expenses', $eid, ['journal_id' => $jid]);
+    audit('expense.add', 'expense', $eid, ['amount' => $amount]);
+    return $eid;
+}
+
+/** Balance per account up to a date (debit - credit), optionally from a date. */
+function account_balances(?string $from = null, ?string $to = null): array
+{
+    $w = '1=1'; $a = [];
+    if ($from) { $w .= ' AND j.at>=?'; $a[] = $from . ' 00:00:00'; }
+    if ($to) { $w .= ' AND j.at<=?'; $a[] = $to . ' 23:59:59'; }
+    $out = [];
+    foreach (qall("SELECT l.account_id, SUM(l.debit) d, SUM(l.credit) c FROM journal_lines l JOIN journal j ON j.id=l.journal_id WHERE $w GROUP BY l.account_id", $a) as $r) $out[(int)$r['account_id']] = ['d' => (int)$r['d'], 'c' => (int)$r['c']];
+    return $out;
+}
+
+function supplier_balance(int $sid): int
+{
+    $owed = (int)qv('SELECT COALESCE(SUM(total-paid),0) FROM receipts_in WHERE supplier_id=?', [$sid]);
+    $paid = (int)qv('SELECT COALESCE(SUM(amount),0) FROM supplier_payments WHERE supplier_id=?', [$sid]);
+    return $owed - $paid;
+}
