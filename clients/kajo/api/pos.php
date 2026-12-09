@@ -40,7 +40,12 @@ try {
                     'address' => setting('address_ar'), 'footer' => setting('receipt_footer'), 'tax_reg' => setting('tax_reg'),
                     'pay_methods' => setting('pay_methods'), 'scale_prefixes' => setting('scale_prefixes', ['20', '21']), 'scale_mode' => setting('scale_mode', 'weight'),
                     'points_per_egp' => (float)setting('points_per_egp', 0.1),
+                    'receipt_width' => (string)setting('receipt_width', '80'), 'receipt_qr' => (bool)setting('receipt_qr', true), 'denoms' => setting('denoms', [200, 100, 50, 20, 10, 5, 1]),
+                    'label_mode' => (string)setting('scale_label_mode', 'serial'), 'logo_receipt' => (bool)setting('logo_receipt', true),
+                    'expense_accounts' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name']], expense_accounts()),
                 ],
+                'labels' => array_map(fn($l) => ['code' => $l['code'], 'pid' => (int)$l['product_id'], 'qty' => (float)$l['qty'], 'price' => (int)$l['unit_price'], 'discount' => (int)$l['discount'], 'total' => (int)$l['total'], 'note' => (string)$l['note']],
+                    qall("SELECT * FROM scale_labels WHERE status='printed' AND printed_at>=? ORDER BY id DESC LIMIT 500", [date('Y-m-d H:i:s', time() - 3 * 86400)])),
                 'catalogue' => catalogue(true),
             ]);
         }
@@ -54,7 +59,8 @@ try {
                 $row = q1('SELECT * FROM shifts WHERE uuid=?', [$uuid]);
                 if (!$row) {
                     $id = insert('shifts', ['uuid' => $uuid, 'user_id' => $u['id'], 'device' => mb_substr((string)($s['device'] ?? ''), 0, 20),
-                        'opened_at' => $s['opened_at'] ?? now(), 'opening_cash' => max(0, (int)($s['opening_cash'] ?? 0))]);
+                        'opened_at' => $s['opened_at'] ?? now(), 'opening_cash' => max(0, (int)($s['opening_cash'] ?? 0)),
+                        'handover_from' => mb_substr((string)($s['handover_from'] ?? ''), 0, 60) ?: null, 'handover_amount' => isset($s['handover_amount']) ? (int)$s['handover_amount'] : null]);
                     audit('shift.open', 'shift', $id, ['opening' => (int)($s['opening_cash'] ?? 0)]);
                     $row = q1('SELECT * FROM shifts WHERE id=?', [$id]);
                 }
@@ -66,9 +72,22 @@ try {
                 if (!can('pos.drawer', $u)) { $res['errors'][] = 'مش عندك صلاحية حركة نقدية'; continue; }
                 $sid = (int)qv('SELECT id FROM shifts WHERE uuid=?', [$c['shift_uuid'] ?? '']);
                 if (!$sid) continue;
-                $id = insert('cash_moves', ['uuid' => $uuid, 'shift_id' => $sid, 'type' => ($c['type'] ?? '') === 'out' ? 'out' : 'in', 'amount' => abs((int)($c['amount'] ?? 0)),
-                    'reason' => mb_substr((string)($c['reason'] ?? ''), 0, 120), 'user_id' => $u['id'], 'at' => $c['at'] ?? now()]);
-                audit('cash.' . (($c['type'] ?? '') === 'out' ? 'out' : 'in'), 'shift', $sid, ['amount' => (int)($c['amount'] ?? 0), 'reason' => $c['reason'] ?? '']);
+                $type = in_array($c['type'] ?? '', ['in', 'out', 'nosale', 'expense'], true) ? $c['type'] : 'in';
+                $amt = $type === 'nosale' ? 0 : abs((int)($c['amount'] ?? 0));
+                $reason = mb_substr((string)($c['reason'] ?? ''), 0, 120);
+                try {
+                db()->beginTransaction();
+                $id = insert('cash_moves', ['uuid' => $uuid, 'shift_id' => $sid, 'type' => $type, 'amount' => $amt, 'reason' => $reason, 'user_id' => $u['id'], 'at' => $c['at'] ?? now()]);
+                if ($type === 'expense') record_expense((int)($c['account_id'] ?? 0) ?: acc_id('6900'), $amt, acc_id('1100'), $reason . ' (من درج الكاشير)', null, $sid, $c['at'] ?? null);
+                else journal_cash_move($type, $amt, $reason, $id);
+                db()->commit();
+                } catch (Throwable $e) {
+                    if (db()->inTransaction()) db()->rollBack();
+                    $res['errors'][] = 'حركة الدرج: ' . $e->getMessage();
+                    $res['cash'][] = $uuid;
+                    continue;
+                }
+                audit('cash.' . $type, 'shift', $sid, ['amount' => $amt, 'reason' => $reason]);
                 $res['cash'][] = $uuid;
             }
             foreach (($in['orders'] ?? []) as $o) {
@@ -85,13 +104,37 @@ try {
                 if ($s['closed_at']) { $res['closed'][] = $s['uuid']; continue; }
                 $exp = shift_expected((int)$s['id']);
                 $counted = (int)($c['counted_cash'] ?? 0);
-                q('UPDATE shifts SET closed_at=?, expected_cash=?, counted_cash=?, diff=?, note=?, closed_by=? WHERE id=?',
-                    [$c['closed_at'] ?? now(), $exp, $counted, $counted - $exp, mb_substr((string)($c['note'] ?? ''), 0, 300), $u['id'], $s['id']]);
+                q('UPDATE shifts SET closed_at=?, expected_cash=?, counted_cash=?, diff=?, note=?, closed_by=?, denoms=? WHERE id=?',
+                    [$c['closed_at'] ?? now(), $exp, $counted, $counted - $exp, mb_substr((string)($c['note'] ?? ''), 0, 300), $u['id'], json_encode($c['denoms'] ?? null), $s['id']]);
+                journal_shift_diff((int)$s['id'], $counted - $exp);
                 audit('shift.close', 'shift', (int)$s['id'], ['expected' => $exp, 'counted' => $counted]);
                 $res['closed'][] = $s['uuid'];
                 $res['summaries'][$s['uuid']] = shift_summary((int)$s['id']);
             }
             json_out($res);
+        }
+
+        case 'label': { // scale sticker lookup (serial labels)
+            $l = q1('SELECT * FROM scale_labels WHERE code=?', [(string)($_GET['code'] ?? '')]);
+            if (!$l) json_out(['ok' => false, 'error' => 'الستيكر ده مش متسجل']);
+            json_out(['ok' => true, 'label' => ['code' => $l['code'], 'pid' => (int)$l['product_id'], 'qty' => (float)$l['qty'], 'price' => (int)$l['unit_price'], 'discount' => (int)$l['discount'], 'total' => (int)$l['total'], 'note' => (string)$l['note'], 'status' => $l['status']]]);
+        }
+
+        case 'clock': { // attendance by employee PIN
+            $in = json_in();
+            $pin = preg_replace('/\D/', '', (string)($in['pin'] ?? ''));
+            if (!rate_limit('clock:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 20, 300)) json_out(['ok' => false, 'error' => 'محاولات كتير، استنى شوية']);
+            $emp = null;
+            foreach (qall('SELECT * FROM employees WHERE active=1 AND clock_pin IS NOT NULL') as $e) if (password_verify($pin, $e['clock_pin'])) { $emp = $e; break; }
+            if (!$emp) json_out(['ok' => false, 'error' => 'الرقم السري غلط']);
+            $open = q1('SELECT * FROM attendance WHERE employee_id=? AND out_at IS NULL ORDER BY id DESC LIMIT 1', [$emp['id']]);
+            if ($open) {
+                $min = (int)round((time() - strtotime($open['in_at'])) / 60);
+                q('UPDATE attendance SET out_at=?, minutes=? WHERE id=?', [now(), $min, $open['id']]);
+                json_out(['ok' => true, 'name' => $emp['name'], 'action' => 'out', 'minutes' => $min]);
+            }
+            insert('attendance', ['employee_id' => $emp['id'], 'in_at' => now(), 'source' => 'pos']);
+            json_out(['ok' => true, 'name' => $emp['name'], 'action' => 'in']);
         }
 
         case 'shift_summary': {

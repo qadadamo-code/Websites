@@ -39,7 +39,7 @@ header('Cache-Control: no-cache');
     <div class="cats" id="cats"></div>
     <div class="search-row">
       <div class="search"><svg viewBox="0 0 24 24"><path d="M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-4.3-4.3"/></svg><input id="search" placeholder="ابحث باسم الصنف أو امسح الباركود" autocomplete="off"></div>
-      <span class="scan-hint" id="scanHint"><svg viewBox="0 0 24 24"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>الماسح جاهز</span>
+      <span class="keys-hint">F2 بحث · F6 كوبون · F7 خصم · F8 الدرج · F9 تعليق</span><span class="scan-hint" id="scanHint"><svg viewBox="0 0 24 24"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>الماسح جاهز</span>
     </div>
     <div class="grid" id="grid"></div>
   </section>
@@ -53,7 +53,7 @@ header('Cache-Control: no-cache');
       <button class="btn ghost" id="btnHold" title="تعليق الطلب وفتح طلب جديد">تعليق</button>
       <button class="btn ghost" id="btnDisc">خصم</button>
       <button class="btn danger-ghost" id="btnVoid">إلغاء</button>
-      <button class="btn pay" id="btnPay"><span>دفع</span><b id="payAmt"></b></button>
+      <button class="btn pay" id="btnPay"><span>دفع <kbd>F4</kbd></span><b id="payAmt"></b></button>
     </div>
   </aside>
 </div>
@@ -62,6 +62,8 @@ header('Cache-Control: no-cache');
 <div id="toast" class="toast" hidden></div>
 <iframe id="printFrame" title="print" style="position:absolute;width:0;height:0;border:0;left:-9999px"></iframe>
 <script>window.KJ_CSRF = <?= json_encode(csrf_token()) ?>;</script>
+<script src="../assets/vendor/qrcode.js?v=<?= KJ_VERSION ?>"></script>
+<script src="print.js?v=<?= KJ_VERSION ?>"></script>
 <script src="pos.js?v=<?= KJ_VERSION ?>"></script>
 </body>
 </html>

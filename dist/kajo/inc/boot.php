@@ -2,7 +2,7 @@
 // Kajo & Bon «كاچو و بن» — core bootstrap: DB (SQLite via PDO), sessions, auth, permissions, audit, helpers.
 declare(strict_types=1);
 
-const KJ_VERSION = '1.0.0';
+const KJ_VERSION = '2.0.0';
 define('KJ_ROOT', dirname(__DIR__));
 define('KJ_STORAGE', KJ_ROOT . '/storage');
 
@@ -124,6 +124,8 @@ const KJ_PERMS = [
     'pos.drawer'       => 'فتح الدرج وإيداع/سحب نقدية',
     'online.manage'    => 'إدارة طلبات الموقع',
     'products.edit'    => 'إضافة وتعديل الأصناف والأسعار',
+    'offers.manage'    => 'العروض والكوبونات والأسعار المخفضة',
+    'scale.use'        => 'محطة الميزان وطباعة الستيكرات',
     'stock.manage'     => 'المخزون: استلام وجرد وتسوية',
     'roast.manage'     => 'أوامر التحميص والتعبئة',
     'orders.view'      => 'عرض كل الفواتير',
@@ -133,22 +135,27 @@ const KJ_PERMS = [
     'users.manage'     => 'المستخدمين والصلاحيات',
     'settings.manage'  => 'إعدادات النظام',
     'audit.view'       => 'سجل الحركات',
+    'finance.view'     => 'عرض الحسابات والقوائم المالية',
+    'finance.manage'   => 'تسجيل المصروفات والموردين والقيود',
+    'hr.manage'        => 'الموظفين والحضور والرواتب',
 ];
 
 const KJ_ROLES = [
     'owner'      => ['المالك', 'كل الصلاحيات'],
     'manager'    => ['مدير الفرع', 'الكاشير والمخزون والتقارير والمرتجعات'],
     'cashier'    => ['كاشير', 'البيع وطلبات الموقع ووردية نفسه'],
-    'roaster'    => ['محمّص / مخزن', 'المخزون والتحميص والتعبئة'],
+    'roaster'    => ['محمّص / مخزن', 'المخزون والتحميص والتعبئة والميزان'],
+    'scale'      => ['عامل الميزان', 'محطة الميزان وطباعة الستيكرات فقط'],
     'accountant' => ['محاسب', 'التقارير والفواتير والورديات وسجل الحركات'],
 ];
 
 const KJ_ROLE_PERMS = [
     'owner'      => ['*'],
-    'manager'    => ['pos.sell', 'pos.discount', 'pos.refund', 'pos.drawer', 'online.manage', 'products.edit', 'stock.manage', 'roast.manage', 'orders.view', 'reports.view', 'shifts.manage', 'customers.manage', 'audit.view'],
-    'cashier'    => ['pos.sell', 'pos.drawer', 'online.manage'],
-    'roaster'    => ['stock.manage', 'roast.manage'],
-    'accountant' => ['orders.view', 'reports.view', 'shifts.manage', 'audit.view'],
+    'manager'    => ['pos.sell', 'pos.discount', 'pos.refund', 'pos.drawer', 'online.manage', 'products.edit', 'offers.manage', 'scale.use', 'stock.manage', 'roast.manage', 'orders.view', 'reports.view', 'shifts.manage', 'customers.manage', 'audit.view', 'finance.view', 'finance.manage', 'hr.manage'],
+    'cashier'    => ['pos.sell', 'pos.drawer', 'online.manage', 'scale.use'],
+    'roaster'    => ['stock.manage', 'roast.manage', 'scale.use'],
+    'scale'      => ['scale.use'],
+    'accountant' => ['orders.view', 'reports.view', 'shifts.manage', 'audit.view', 'finance.view', 'finance.manage', 'hr.manage'],
 ];
 
 function user(): ?array
