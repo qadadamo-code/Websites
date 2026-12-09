@@ -1,4 +1,7 @@
 import { keywords } from '@/lib/images';
+import { genImage, signImg } from '@/lib/genimg';
+
+export const maxDuration = 60;
 
 /**
  * Najm image endpoint: /api/img?q=chicken shawarma&w=800&h=600&seed=3
@@ -34,11 +37,22 @@ function placeholder(w: number, h: number, label: string) {
 
 export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
-  const words = keywords(sp.get('q') || '', 5);
+  const desc = (sp.get('p') || '').trim();
+  const words = keywords(desc || sp.get('q') || '', 5);
   const w = Math.max(200, Math.min(2000, Number(sp.get('w')) || 800));
   const h = Math.max(200, Math.min(2000, Number(sp.get('h')) || 600));
   const seed = Math.abs(Number(sp.get('seed')) || 0);
-  if (!words.length) return placeholder(w, h, '');
+  if (!words.length && !desc) return placeholder(w, h, '');
+  // AI photo made for exactly this item (sites built before the save step, or images added by hand).
+  if (desc && sp.get('sig') && sp.get('sig') === signImg(desc, Number(sp.get('w')) || 800, Number(sp.get('h')) || 600, seed || 1)) {
+    try {
+      const img = await genImage(desc, w, h, seed || 1, 45_000);
+      return new Response(Buffer.from(img.bytes), { headers: { 'content-type': img.type, 'x-najm-img': 'ai', 'cache-control': 'public, max-age=31536000, s-maxage=31536000, immutable' } });
+    } catch (e) { console.error('najm img ai failed', String((e as Error)?.message || e).slice(0, 300)); }
+  } else if (desc) {
+    // still being built: a calm placeholder while the real photo is generated (never a wrong stock photo)
+    return placeholder(w, h, '');
+  }
   const wantWide = w >= h;
   // candidate queries: full phrase, then shorter windows (adjectives usually come first, the dish name later)
   const w4 = words.slice(0, 4), cands: string[][] = [];

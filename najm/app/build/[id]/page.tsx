@@ -337,6 +337,7 @@ function LivePlan({ stream, resuming, t, cost }: { stream: string; resuming: boo
   const code = stream.slice(Math.max(0, stream.search(/<!DOCTYPE html>/i)));
   const started = /<!DOCTYPE html>|<najm-patch>/i.test(stream);
   const finished = /<\/html>|<\/najm-patch>/i.test(stream);
+  const imgs = Number(stream.match(/<najm-imgs>(\d+)<\/najm-imgs>/)?.[1] || 0);
   const summary = stream.match(/<najm-note>([\s\S]*?)(<\/najm-note>|$)/)?.[1];
   const steps = plan?.steps || [];
   // a step is done once a later planned section has started; the current one is the last section found
@@ -359,6 +360,7 @@ function LivePlan({ stream, resuming, t, cost }: { stream: string; resuming: boo
           </ol>
           {!started && <span className="lp-think small">{t('بلّشنا نكتب الكود…', 'Starting to write the code…')}<i className="dots"><b /><b /><b /></i></span>}
           {cost > 0 && <span className="lp-cost">{t('الكلفة لهلأ', 'Cost so far')}: <b>{cost.toLocaleString('en-US')}</b> {t('كريدت', 'credits')}</span>}
+          {imgs > 0 && !/<najm-cost>/.test(stream) && <span className="lp-think small">{t(`عم نصوّر ${imgs} صورة خصيصاً لكل صنف وقسم…`, `Creating ${imgs} custom photos for each item…`)}<i className="dots"><b /><b /><b /></i></span>}
           {finished && <p className="lp-sum"><b>{t('الملخص', 'Summary')}</b>{summary || t('عم نجهّز الملخص…', 'Preparing the summary…')}</p>}
         </>
       )}

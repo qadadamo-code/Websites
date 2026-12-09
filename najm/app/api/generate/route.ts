@@ -6,6 +6,7 @@ import { modelChain, gatewayErrorCode, creditsFor, MODELS, usageCost } from '@/l
 import { creditGuard } from '@/lib/credits';
 import { extract, withSuggest, withPlan, parsePatches, applyPatches } from '@/lib/extract';
 import { rewriteImages } from '@/lib/images';
+import { findImgRefs, genImage, hashKey, pool, signedUrl, IMG_CREDITS } from '@/lib/genimg';
 import { cleanAttachments, attachmentParts, attachmentFooter } from '@/lib/attach';
 
 export const maxDuration = 800;
@@ -113,6 +114,29 @@ export async function POST(req: Request) {
       }
       if (!html) { lastErr = lastErr || new Error(timedOut ? 'TIMEOUT' : 'NO_HTML'); if (timedOut) break; if (text.length < 200) continue; break; }
       html = rewriteImages(html);
+      // Real photos made by AI for exactly each item, saved for good in storage (charged per image).
+      let imgCount = 0;
+      const refs = findImgRefs(html).slice(0, 36);
+      if (refs.length) {
+        push(`\n<najm-imgs>${refs.length}</najm-imgs>`);
+        const pairs = await pool(refs, 8, async (r): Promise<[string, string]> => {
+          const left = deadline - Date.now() - 15_000;
+          if (left < 20_000) return [r.url, signedUrl(r)];
+          try {
+            const img = await genImage(r.desc, r.w, r.h, r.seed, Math.min(55_000, left));
+            const ext = /png/.test(img.type) ? 'png' : /webp/.test(img.type) ? 'webp' : 'jpg';
+            const path = `${uid}/${project.id}/img/${hashKey(r.desc + '|' + r.w + 'x' + r.h + '|' + r.seed)}.${ext}`;
+            const up = await s.storage.from('najm-uploads').upload(path, img.bytes, { contentType: img.type, upsert: false });
+            if (up.error && !/exists|duplicate/i.test(up.error.message)) throw up.error;
+            imgCount++;
+            return [r.url, s.storage.from('najm-uploads').getPublicUrl(path).data.publicUrl];
+          } catch (e) {
+            console.error('najm gen image failed', String((e as Error)?.message || e).slice(0, 200));
+            return [r.url, signedUrl(r)];
+          }
+        });
+        for (const [a, b] of pairs) html = html.split(a).join(b);
+      }
       await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id);
       const usedKey = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m);
       const modelKey = usedKey || chosen;
@@ -122,9 +146,9 @@ export async function POST(req: Request) {
       const outTok = u?.outputTokens || Math.round(text.length / 3.6);
       // No cap: the owner pays exactly what was used (limited only by the balance left).
       const { data: bal } = await s.from('najm_profiles').select('credits').eq('id', uid).single();
-      const charge = Math.min(usageCost(modelKey, inTok, outTok), Math.max(0, bal?.credits ?? 0));
+      const charge = Math.min(usageCost(modelKey, inTok, outTok) + imgCount * IMG_CREDITS, Math.max(0, bal?.credits ?? 0));
       if (patched) console.log('najm patch edit', project.id, patched, charge);
-      const costLine = `\n\n${isEdit ? "كلفة هالتعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} كريدت`;
+      const costLine = `\n\n${isEdit ? "كلفة هالتعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} كريدت${imgCount ? ` (منها ${imgCount} صورة مولّدة خصيصاً)` : ''}`;
       await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: withSuggest(withPlan((note || 'تم.') + costLine, plan), suggest) });
       // najm_consume caps one call at 3,000 credits: split bigger charges (premium models) into parts
       for (let left = charge; left > 0; left -= 3000) {
