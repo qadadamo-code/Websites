@@ -8,9 +8,14 @@ import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { COST } from '@/lib/plans';
 import { WHATSAPP } from '@/lib/env';
+import { MODELS, MODEL_KEYS } from '@/lib/models';
+import { VoiceButton } from '@/components/VoiceButton';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
-type Project = { id: string; name: string; slug: string | null; published: boolean; html: string | null; prompt: string | null; kind: string };
+type Project = { id: string; name: string; slug: string | null; published: boolean; html: string | null; prompt: string | null; kind: string; model: string | null };
+
+// In the editor preview there is no server: fake najm.track and an in-memory najm.db so systems work while building.
+const PREVIEW_SHIM = `<script>(function(){var db={},n=1;window.najm={track:function(){},db:{list:function(c){return Promise.resolve((db[c]||[]).slice().reverse())},add:function(c,d){var r={id:n++,data:d,created_at:new Date().toISOString()};(db[c]=db[c]||[]).push(r);return Promise.resolve(r)},update:function(c,id,d){var r=(db[c]||[]).find(function(x){return x.id===id});if(r)r.data=d;return Promise.resolve(r)},remove:function(c,id){db[c]=(db[c]||[]).filter(function(x){return x.id!==id});return Promise.resolve({ok:true})}}};window.najmReady=true;setTimeout(function(){window.dispatchEvent(new Event('najm-ready'))},50)})()</script>`;
 
 export default function Builder() {
   const { t } = useUI();
@@ -32,6 +37,7 @@ export default function Builder() {
   const [note, setNote] = useState('');
   const [helpMsg, setHelpMsg] = useState('');
   const [helpPhone, setHelpPhone] = useState('');
+  const [model, setModel] = useState('auto');
   const autoRan = useRef(false);
   const msgsEnd = useRef<HTMLDivElement>(null);
 
@@ -40,13 +46,13 @@ export default function Builder() {
     const { data: u } = await s.auth.getUser();
     if (!u.user) { router.replace('/login?next=/build/' + id); return null; }
     const [{ data: p }, { data: m }, { data: prof }] = await Promise.all([
-      s.from('najm_projects').select('id,name,slug,published,html,prompt,kind').eq('id', id).single(),
+      s.from('najm_projects').select('id,name,slug,published,html,prompt,kind,model').eq('id', id).single(),
       s.from('najm_messages').select('id,role,content').eq('project_id', id).order('id'),
       s.from('najm_profiles').select('credits,plan,phone').eq('id', u.user.id).single(),
     ]);
     if (!p) { router.replace('/dashboard'); return null; }
     setProject(p); setMsgs((m as Msg[]) || []); setCredits(prof?.credits ?? 0); setPlan(prof?.plan || 'free');
-    setHelpPhone(prof?.phone || ''); setSlug(p.slug || '');
+    setHelpPhone(prof?.phone || ''); setSlug(p.slug || ''); setModel(p.model || 'auto');
     return p as Project;
   }, [id, router]);
 
@@ -55,7 +61,7 @@ export default function Builder() {
     setBusy(true); setStream(''); setLivePreview(''); setTab('preview');
     if (message) setMsgs((x) => [...x, { role: 'user', content: message }]);
     try {
-      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message }) });
+      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, model }) });
       if (res.status === 402) { setModal('credits'); setBusy(false); return; }
       if (!res.ok || !res.body) throw new Error(await res.text());
       const reader = res.body.getReader(); const dec = new TextDecoder(); let acc = ''; let last = 0;
@@ -65,12 +71,20 @@ export default function Builder() {
         const now = Date.now();
         if (now - last > 2500) { last = now; const i = acc.search(/<!DOCTYPE html>/i); if (i >= 0) setLivePreview(acc.slice(i)); }
       }
+      const errCode = acc.match(/<najm-error>(\w+)<\/najm-error>/)?.[1];
+      if (errCode) {
+        await load();
+        setMsgs((x) => [...x, { role: 'assistant', content: errCode === 'GATEWAY_CREDIT'
+          ? t('خدمة البناء متوقفة مؤقتاً من عنا (رصيد الذكاء الاصطناعي). ما انخصم منك أي كريدت، وفريقنا عم يصلحها. جرّب بعد شوي.', 'The builder is temporarily paused on our side. No credits were used. Please try again shortly.')
+          : t('ما زبط البناء هالمرة. ما انخصم منك كريدت، جرّب كمان مرة أو غيّر الموديل.', 'The build did not finish. No credits were used. Try again or switch model.') }]);
+        return;
+      }
       await new Promise((r) => setTimeout(r, 1200));
       await load();
     } catch (e) {
       setMsgs((x) => [...x, { role: 'assistant', content: t('صار خطأ بالاتصال، جرّب كمان مرة.', 'Connection error, please try again.') }]);
     } finally { setBusy(false); setStream(''); setLivePreview(''); }
-  }, [busy, id, load, t]);
+  }, [busy, id, load, t, model]);
 
   useEffect(() => { load().then((p) => { if (p && !p.html && p.prompt && sp.get('auto') === '1' && !autoRan.current) { autoRan.current = true; run(); } }); }, []); // eslint-disable-line
   useEffect(() => { msgsEnd.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs, busy]);
@@ -103,7 +117,8 @@ export default function Builder() {
   }
 
   const publicUrl = project?.slug ? `${typeof window !== 'undefined' ? window.location.origin : ''}/s/${project.slug}` : '';
-  const frameHtml = livePreview || project?.html || '';
+  const rawHtml = livePreview || project?.html || '';
+  const frameHtml = rawHtml ? rawHtml.replace(/<head>/i, '<head>' + PREVIEW_SHIM) : '';
   const noteText = stream.match(/<najm-note>([\s\S]*?)(<\/najm-note>|$)/)?.[1];
 
   return (
@@ -115,6 +130,7 @@ export default function Builder() {
         {project && <input className="name" defaultValue={project.name} onBlur={(e) => saveName(e.target.value)} />}
         <div className="end">
           <span className="credits hide-sm"><Star size={12} /> {credits ?? '…'} {t('كريدت', 'credits')}</span>
+          <Link className="btn btn-ghost sm hide-sm" href={'/p/' + id}>{t('إدارة البزنس', 'Business')}</Link>
           <button className="btn btn-ghost sm hide-sm" onClick={() => setModal('help')}>{t('فريق بلانت يكمّلها', 'Let Planet finish it')}</button>
           <Toggles />
           <button className="btn btn-mint sm" disabled={!project?.html || busy} onClick={() => { setNote(''); setModal('publish'); }}>{project?.published ? t('منشور', 'Live') : t('انشر', 'Publish')}</button>
@@ -135,6 +151,9 @@ export default function Builder() {
             <div ref={msgsEnd} />
           </div>
           <div className="composer">
+            <div className="model-pick" style={{ marginBottom: 10 }} title={t('اختار الموديل اللي بيبني', 'Choose the AI model')}>
+              {MODEL_KEYS.map((k) => <button key={k} className={model === k ? 'on' : ''} onClick={() => setModel(k)} disabled={busy}>{k === 'auto' ? t('تلقائي', 'Auto') : t(MODELS[k].ar, MODELS[k].en)}</button>)}
+            </div>
             {!project?.html && !busy && project?.prompt ? (
               <button className="btn btn-mint" style={{ width: '100%' }} onClick={() => run()}><Star size={14} color="#1A0B3D" /> {t(`ابنِ الموقع (${COST.create} كريدت)`, `Build the site (${COST.create} credits)`)}</button>
             ) : (
@@ -144,7 +163,10 @@ export default function Builder() {
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
                 <div className="row">
                   <span className="muted" style={{ fontSize: 12 }}>{project?.html ? t(`كل تعديل ${COST.edit} كريدت`, `${COST.edit} credits per edit`) : t(`البناء ${COST.create} كريدت`, `${COST.create} credits to build`)}</span>
-                  <button className="btn btn-mint sm" onClick={send} disabled={busy || !input.trim()}>{t('إرسال', 'Send')}</button>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />
+                    <button className="btn btn-mint sm" onClick={send} disabled={busy || !input.trim()}>{t('إرسال', 'Send')}</button>
+                  </div>
                 </div>
               </div>
             )}

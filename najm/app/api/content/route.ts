@@ -1,0 +1,47 @@
+import { generateObject } from 'ai';
+import { z } from 'zod';
+import { sbServer } from '@/lib/supabase/server';
+import { FAST_MODEL, gatewayErrorCode } from '@/lib/models';
+import { memoryBlock } from '@/lib/prompt';
+
+export const maxDuration = 90;
+
+const schema = z.object({
+  items: z.array(z.object({
+    title: z.string(),
+    caption: z.string(),
+    hashtags: z.array(z.string()),
+    image_prompt: z.string().describe('Detailed English description of a realistic photo for this post'),
+    format: z.enum(['post', 'story', 'ad', 'reel']),
+  })),
+});
+
+export async function POST(req: Request) {
+  const { projectId, kind, topic, count } = (await req.json()) as { projectId: string; kind: string; topic?: string; count?: number };
+  const s = await sbServer();
+  const { data: auth } = await s.auth.getUser();
+  if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
+  const { data: p } = await s.from('najm_projects').select('id,name,memory,prompt,kind').eq('id', projectId).eq('owner', auth.user.id).single();
+  if (!p) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const n = Math.min(Math.max(count || 3, 1), 6);
+  const kinds: Record<string, string> = { post: 'Instagram/Facebook feed posts', story: 'Instagram stories (very short text overlays + caption)', ad: 'Meta ads (primary text, headline in title, clear CTA)', reel: 'Reel/TikTok ideas (hook in title, scene-by-scene script in caption)' };
+  try {
+    const { object } = await generateObject({
+      model: FAST_MODEL,
+      schema,
+      prompt: `Create ${n} ${kinds[kind] || kinds.post} for the business "${p.name}".
+Business description: ${p.prompt || ''}
+${memoryBlock(p.memory)}
+Topic / goal from the owner: ${topic || 'general awareness and orders'}
+Write in natural Egyptian colloquial Arabic marketing copy (not translated), punchy, with a clear call to action (order on WhatsApp / visit the site). Western digits 0-9. 5-8 relevant hashtags (Arabic + English). Do not invent discounts or prices that are not in the business memory.`,
+    });
+    const items = object.items.map((it, i) => ({
+      ...it,
+      image: `https://image.pollinations.ai/prompt/${encodeURIComponent(it.image_prompt)}?width=${it.format === 'story' || it.format === 'reel' ? 720 : 1080}&height=${it.format === 'story' || it.format === 'reel' ? 1280 : 1080}&nologo=true&seed=${Date.now() % 100000 + i}`,
+    }));
+    await s.from('najm_content').insert({ project_id: p.id, owner: auth.user.id, kind: kind || 'post', content: { topic, items } });
+    return Response.json({ items });
+  } catch (e) {
+    return Response.json({ error: gatewayErrorCode(e) }, { status: 502 });
+  }
+}

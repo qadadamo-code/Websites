@@ -1,0 +1,36 @@
+import { streamText } from 'ai';
+import { sbServer } from '@/lib/supabase/server';
+import { FAST_MODEL } from '@/lib/models';
+import { memoryBlock } from '@/lib/prompt';
+import { stats } from '@/lib/report';
+
+export const maxDuration = 60;
+
+export async function POST(req: Request) {
+  const { projectId, messages, mode } = (await req.json()) as { projectId: string; messages: { role: 'user' | 'assistant'; content: string }[]; mode?: string };
+  const s = await sbServer();
+  const { data: auth } = await s.auth.getUser();
+  if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
+  const { data: p } = await s.from('najm_projects').select('id,name,memory,kind').eq('id', projectId).eq('owner', auth.user.id).single();
+  if (!p) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const since = new Date(Date.now() - 90 * 864e5).toISOString();
+  const { data: ev } = await s.from('najm_events').select('type,data,total,created_at').eq('project_id', p.id).gte('created_at', since).order('id', { ascending: false }).limit(1500);
+  const events = ev || [];
+  const compact = events.filter((e) => e.type !== 'visit').slice(0, 400).map((e) => ({ t: e.type, at: e.created_at.slice(0, 16), total: e.total, d: e.data }));
+  const visitsByDay: Record<string, number> = {};
+  events.filter((e) => e.type === 'visit').forEach((e) => { const d = e.created_at.slice(0, 10); visitsByDay[d] = (visitsByDay[d] || 0) + 1; });
+  const system = mode === 'reviews'
+    ? `You are "نور", the reviews specialist of "${p.name}". Help the owner understand customer reviews and draft short, polite public replies in the reviewer's language (Egyptian colloquial Arabic by default). Western digits.`
+    : `You are Najm's business analyst for "${p.name}". Answer the owner's questions using ONLY the data below (orders, bookings, reviews, WhatsApp hand-offs, visits from their published site, last 90 days, times are UTC; Cairo is UTC+2). Egyptian colloquial Arabic unless they write English. Be concrete: numbers, top items, trends, and one practical suggestion. If the data can't answer, say what is missing. Western digits 0-9.`;
+  const result = streamText({
+    model: FAST_MODEL,
+    system: `${system}
+${memoryBlock(p.memory)}
+Totals (90 days): ${JSON.stringify(stats(events))}
+Visits per day: ${JSON.stringify(visitsByDay)}
+Events newest first (JSON, t=type, d=data): ${JSON.stringify(compact).slice(0, 60000)}`,
+    messages: (messages || []).slice(-12).map((m) => ({ role: m.role === 'assistant' ? 'assistant' as const : 'user' as const, content: String(m.content).slice(0, 2000) })),
+    maxOutputTokens: 1200,
+  });
+  return result.toTextStreamResponse();
+}

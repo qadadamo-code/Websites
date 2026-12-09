@@ -50,7 +50,8 @@ export default function Dashboard() {
               <div className="thumb">{p.html ? <iframe srcDoc={p.html} sandbox="" loading="lazy" title={p.name} /> : <div className="gen"><Star size={30} /></div>}</div>
               <div className="proj-b"><b>{p.name}</b>
                 <span className={'badge' + (p.published ? ' live' : '')}>{p.published ? t('منشور', 'Live') : t('مسودة', 'Draft')}</span>
-                <span className="muted" style={{ fontSize: 13 }}>{new Date(p.updated_at).toLocaleDateString('en-GB')}</span></div>
+                <span className="muted" style={{ fontSize: 13 }}>{new Date(p.updated_at).toLocaleDateString('en-GB')}</span>
+                <span style={{ display: 'flex', gap: 6, marginTop: 4 }}><span className="btn btn-ghost sm" onClick={(e) => { e.preventDefault(); router.push('/p/' + p.id); }}>{t('إدارة البزنس', 'Business')}</span></span></div>
             </Link>
           ))}
         </div>

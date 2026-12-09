@@ -1,14 +1,24 @@
 import { sbAnon } from '@/lib/supabase/server';
 export const revalidate = 30;
-const BADGE = `<a href="/" target="_blank" style="position:fixed;bottom:14px;left:14px;z-index:2147483647;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;background:#1A0B3D;color:#F3EFFA;font:600 12px/1 'Inter Tight',system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.25)"><svg width="12" height="12" viewBox="-50 -50 100 100" fill="#FCBB00"><path d="M0-50C4-18 18-4 50 0 18 4 4 18 0 50-4 18-18 4-50 0-18-4-4-18 0-50Z"/></svg>Built with najm</a>`;
+const BADGE = `<a href="/" target="_blank" style="position:fixed;bottom:14px;left:14px;z-index:2147483646;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;background:#1A0B3D;color:#F3EFFA;font:600 12px/1 'Inter Tight',system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.25)"><svg width="12" height="12" viewBox="-50 -50 100 100" fill="#FCBB00"><path d="M0-50C4-18 18-4 50 0 18 4 4 18 0 50-4 18-18 4-50 0-18-4-4-18 0-50Z"/></svg>Built with najm</a>`;
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const { data } = await sbAnon().rpc('najm_public_site', { p_slug: slug.toLowerCase() });
+  const slug = (await params).slug.toLowerCase();
+  const sb = sbAnon();
+  const [{ data }, { data: brain }] = await Promise.all([sb.rpc('najm_public_site', { p_slug: slug }), sb.rpc('najm_site_brain', { p_slug: slug })]);
   const row = Array.isArray(data) ? data[0] : data;
+  const b = Array.isArray(brain) ? brain[0] : brain;
   if (!row?.html) {
     return new Response(`<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>najm</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0E0526;color:#F3EFFA;font-family:system-ui"><div style="text-align:center"><h1 style="font-size:28px">الموقع مش موجود</h1><p><a style="color:#FCBB00" href="/">ابنِ موقعك مع نجم</a></p></div></body></html>`, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
   }
   let html: string = row.html;
-  if (row.plan === 'free') html = html.replace(/<\/body>/i, BADGE + '</body>');
+  const kind = b?.kind || 'website';
+  const chat = b?.memory?.chat_enabled === false ? '0' : '1';
+  const head = `<link rel="manifest" href="/s/${slug}/manifest.webmanifest"><link rel="apple-touch-icon" href="/s/${slug}/icon"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="${esc(b?.name || 'najm')}">`;
+  const script = `<script src="/najm-runtime.js?v=1" defer data-slug="${slug}" data-kind="${kind}" data-chat="${kind === 'system' ? '0' : chat}" data-name="${esc(b?.name || '')}"></script>`;
+  html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, head + '</head>') : head + html;
+  html = html.replace(/<\/body>/i, script + (row.plan === 'free' ? BADGE : '') + '</body>');
+  if (!/<\/body>/i.test(row.html)) html += script;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, s-maxage=30, stale-while-revalidate=300' } });
 }

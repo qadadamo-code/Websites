@@ -61,7 +61,16 @@ function Billing() {
           <h3>{t('1. حوّل المبلغ', '1. Send the payment')}: {p.price.toLocaleString('en-US')} {t('جنيه', 'EGP')}</h3>
           <div className="kinds">{METHODS.map((x) => <button key={x.id} className={'kind' + (method === x.id ? ' on' : '')} onClick={() => setMethod(x.id)}>{t(x.ar, x.en)}</button>)}</div>
           <div className="card" style={{ background: 'var(--card-2)', padding: 18 }}>
-            {m.hint ? <p dir="auto" style={{ fontSize: 17, fontWeight: 600 }}>{m.hint}</p>
+            {m.id === 'instapay' && m.hint ? (
+              <div style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
+                <img src="/pay/instapay-qr.jpg" alt="InstaPay QR" style={{ width: 150, borderRadius: 12, background: '#fff' }} />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <p dir="ltr" style={{ fontSize: 17, fontWeight: 700 }}>{m.hint}</p>
+                  {process.env.NEXT_PUBLIC_PAY_INSTAPAY_LINK && <a className="btn btn-mint sm" href={process.env.NEXT_PUBLIC_PAY_INSTAPAY_LINK} target="_blank">{t('ادفع بانستاباي مباشرة', 'Pay with InstaPay')}</a>}
+                  <span className="muted" style={{ fontSize: 13 }}>{t('امسح الكود من تطبيق انستاباي أو افتح الرابط من موبايلك.', 'Scan the code in the InstaPay app or open the link on your phone.')}</span>
+                </div>
+              </div>
+            ) : m.hint ? <p dir="auto" style={{ fontSize: 17, fontWeight: 600, whiteSpace: 'pre-line' }}>{m.hint}</p>
               : <p className="muted">{t('لتفاصيل التحويل كلّمنا على الواتساب وبنبعتلك الرقم فوراً.', 'Message us on WhatsApp for transfer details.')} <a style={{ color: 'var(--mint)' }} target="_blank" href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent('مرحبا، بدي أشترك بباقة ' + p.ar + ' في نجم عن طريق ' + m.ar)}`}>WhatsApp</a></p>}
           </div>
           <h3>{t('2. ارفع الإيصال', '2. Upload the receipt')}</h3>
@@ -69,7 +78,7 @@ function Billing() {
           <label className="field">{t('صورة الإيصال', 'Receipt image')}<input className="input" style={{ paddingTop: 12 }} type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
           {err && <div className="err">{err}</div>}{msg && <div className="ok">{msg}</div>}
           <button className="btn btn-mint" onClick={submit} disabled={busy}>{busy ? '…' : t('ابعت الإيصال', 'Submit receipt')}</button>
-          <p className="muted" style={{ fontSize: 13 }}>{t('الدفع الأوتوماتيك بالفيزا وميزة وفوري جاي قريباً.', 'Automatic card, Meeza and Fawry payments are coming soon.')}</p>
+          <p className="muted" style={{ fontSize: 13 }}>{t('بنراجع الإيصال ونفعّل باقتك خلال وقت قصير.', 'We review the receipt and activate your plan shortly.')}</p>
         </div>
         {history.length > 0 && (
           <div className="card" style={{ marginTop: 18 }}>

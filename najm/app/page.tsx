@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Logo, Star } from '@/components/Logo';
+import { VoiceButton } from '@/components/VoiceButton';
 import { Toggles } from '@/components/Header';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
@@ -19,6 +20,8 @@ const KINDS = [
   { id: 'menu', ar: 'منيو مطعم', en: 'Menu' },
   { id: 'booking', ar: 'حجوزات', en: 'Bookings' },
   { id: 'landing', ar: 'صفحة إعلان', en: 'Landing page' },
+  { id: 'app', ar: 'تطبيق موبايل', en: 'Mobile app' },
+  { id: 'system', ar: 'سستم إدارة', en: 'Management system' },
 ];
 
 const BIZ = [
@@ -153,6 +156,7 @@ export default function Home() {
               <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={1}
                 placeholder={t('احكيلنا عن شغلك بجملة… مثلاً: محل حلويات في طنطا اسمه «سكّر»', 'Describe your business… e.g. a bakery in Cairo called “Sukkar”')}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } }} />
+              <VoiceButton className="go mic" onText={(v) => setPrompt((x) => (x ? x + ' ' : '') + v)} />
               <button className="go" onClick={go} disabled={prompt.trim().length < 8} aria-label={t('ابنِ', 'Build')}><Arrow /></button>
             </div>
           </div>
@@ -207,7 +211,7 @@ export default function Home() {
           <div className="biz-r" key={biz}>
             <h4>{t('شو بيتبنى', 'What gets built')}</h4>
             <div className="built">{BIZ[biz].built.map((b, i) => <div key={i} style={{ animationDelay: i * 0.08 + 's' }}><Check />{t(b[0], b[1])}</div>)}</div>
-            <h4>{t('فريقك الذكي', 'Your AI team')} <span className="soon-t">{t('قريباً', 'Soon')}</span></h4>
+            <h4>{t('فريقك الذكي', 'Your AI team')}</h4>
             <div className="team">{TEAM.map((m, i) => <div key={i} className="mate" style={{ animationDelay: 0.3 + i * 0.08 + 's' }}><span className="av" style={{ background: m.c }}>{t(m.n[0], m.n[1]).slice(0, 1)}</span><div><b>{t(m.n[0], m.n[1])}</b><span>{t(m.r[0], m.r[1])}</span></div></div>)}</div>
           </div>
         </div>
@@ -232,7 +236,7 @@ export default function Home() {
         <div className="ahead rv"><div className="eb">{t('شو بتقدر تبني', 'What you can build')}</div><h2>{t('من صفحة وحدة لنظام كامل.', 'From one page to a full system.')}</h2></div>
         <div className="fwp rv d1">
           <ul>{FEATS.map((f, i) => <li key={i} className={feat === i ? 'on' : ''} onClick={() => setFeat(i)} onMouseEnter={() => setFeat(i)}>
-            <div className="h"><span className="n">{i + 1}</span>{f.h}{f.soon && <span className="soon-t">{t('قريباً', 'Soon')}</span>}</div><p>{f.p}</p></li>)}</ul>
+            <div className="h"><span className="n">{i + 1}</span>{f.h}{f.soon &&}</div><p>{f.p}</p></li>)}</ul>
           <div className="panel"><div key={feat}>{FEATS[feat].panel}</div></div>
         </div>
       </div></section>
@@ -241,14 +245,14 @@ export default function Home() {
       <section className="asec" id="run"><div className="wrap">
         <div className="ahead rv"><div className="eb">{t('بعد النشر', 'After launch')}</div><h2>{t('شغلك ماشي، حتى وإنت نايم.', 'Your business runs, even while you sleep.')}</h2><p>{t('نجم ما بيوقف عند بناء الموقع. بيتابع، بيلخّص، وبيساعدك تكبر.', 'Najm does not stop at the website. It follows up, summarizes and helps you grow.')}</p></div>
         <div className="bento">
-          <div className="bx s4 rv"><h3>{t('تقرير كل ليلة على الواتساب.', 'A nightly report on WhatsApp.')} <span className="soon-t">{t('قريباً', 'Soon')}</span></h3><p>{t('شو انباع، مين حجز، وشو محتاج انتباهك. كله برسالة وحدة قبل ما تنام.', 'What sold, who booked and what needs you, in one message before bed.')}</p>
+          <div className="bx s4 rv"><h3>{t('تقرير كل ليلة.', 'A report every night.')}</h3><p>{t('شو انباع، مين حجز، وشو محتاج انتباهك. كله بتقرير واحد الساعة 10 بالليل، وبضغطة بتبعته لواتسابك.', 'What sold, who booked and what needs you, in one report at 10 PM, one tap to send it to your WhatsApp.')}</p>
             <div className="art"><div className="wa"><div className="hd"><i><Star size={14} color="#1A0B3D" /></i>najm</div><div className="m">{lang === 'ar' ? <>مسا الخير 👋 ملخص اليوم:<br />• <b>23</b> طلب جديد بقيمة <b>6,480</b> جنيه<br />• <b>4</b> حجوزات لبكرا<br />• تقييم جديد ⭐⭐⭐⭐⭐<br />محتاج قرارك: عرض نهاية الأسبوع؟</> : <>Good evening 👋 Today:<br />• <b>23</b> new orders worth <b>6,480</b> EGP<br />• <b>4</b> bookings tomorrow<br />• New 5-star review<br />Needs you: weekend offer?</>}</div></div></div></div>
-          <div className="bx s2 rv d1"><h3>{t('اسأل بزنسك.', 'Ask your business.')} <span className="soon-t">{t('قريباً', 'Soon')}</span></h3><p>{t('أسئلة عادية، وأجوبة من بياناتك إنت.', 'Plain questions, answers from your own data.')}</p>
+          <div className="bx s2 rv d1"><h3>{t('اسأل بزنسك.', 'Ask your business.')}</h3><p>{t('أسئلة عادية، وأجوبة من بياناتك إنت.', 'Plain questions, answers from your own data.')}</p>
             <div className="art ask"><div className="q">{t('شو أكتر صنف انباع الشهر هاد؟', 'Best seller this month?')}</div><div className="r">{t('الكنافة النابلسية: 412 طلب، يعني 31% من المبيعات.', 'Kunafa: 412 orders, 31% of sales.')}</div></div></div>
           <div className="bx s2 rv"><h3>{t('ادفع زي ما بتدفع كل يوم.', 'Pay the way you already pay.')}</h3><p>{t('بالجنيه، وبدون فيزا دولار.', 'In EGP, no dollar card needed.')}</p><div className="art pays"><span>InstaPay</span><span>Vodafone Cash</span><span>Fawry</span><span>Meeza</span><span>{t('تحويل بنكي', 'Bank')}</span></div></div>
           <div className="bx s2 rv d1"><h3>{t('عربي من أول حرف.', 'Arabic from the first letter.')}</h3><p>{t('نصوص بالعامية أو الفصحى، واتجاه صح، وأرقام واضحة.', 'Copy in dialect or standard Arabic, correct RTL, clear numbers.')}</p><div className="art type-art"><div className="ta1">{t('أهلاً بيك', 'أهلاً بيك')}</div><div className="ta2">Aa · 0123456789</div></div></div>
-          <div className="bx s2 rv d2"><h3>{t('محتوى بيكبّرك.', 'Content that grows you.')} <span className="soon-t">{t('قريباً', 'Soon')}</span></h3><p>{t('بوستات، مقالات وإعلانات جاهزة من خبرة بلانت بالتسويق.', 'Posts, articles and ads drafted with Planet’s marketing know-how.')}</p><div className="art posts"><div className="po p1"><i /><b>{t('بوست', 'Post')}</b></div><div className="po p2"><i /><b>{t('ستوري', 'Story')}</b></div><div className="po p3"><i /><b>{t('إعلان', 'Ad')}</b></div></div></div>
-          <div className="bx s3 rv"><h3>{t('علّمه مرة، بيتذكر دايماً.', 'Teach it once, it remembers.')} <span className="soon-t">{t('قريباً', 'Soon')}</span></h3><p>{t('أسعارك، طريقة شغلك وأسلوبك بالرد. ذاكرة وحدة مشتركة بين كل أجزاء نجم.', 'Your prices, process and tone. One shared memory across all of Najm.')}</p><div className="art pays"><span>{t('الأسعار', 'Prices')}</span><span>{t('سياسة التوصيل', 'Delivery policy')}</span><span>{t('أسلوب الرد', 'Reply tone')}</span><span>{t('ساعات العمل', 'Hours')}</span></div></div>
+          <div className="bx s2 rv d2"><h3>{t('محتوى بيكبّرك.', 'Content that grows you.')}</h3><p>{t('بوستات، مقالات وإعلانات جاهزة من خبرة بلانت بالتسويق.', 'Posts, articles and ads drafted with Planet’s marketing know-how.')}</p><div className="art posts"><div className="po p1"><i /><b>{t('بوست', 'Post')}</b></div><div className="po p2"><i /><b>{t('ستوري', 'Story')}</b></div><div className="po p3"><i /><b>{t('إعلان', 'Ad')}</b></div></div></div>
+          <div className="bx s3 rv"><h3>{t('علّمه مرة، بيتذكر دايماً.', 'Teach it once, it remembers.')}</h3><p>{t('أسعارك، طريقة شغلك وأسلوبك بالرد. ذاكرة وحدة مشتركة بين كل أجزاء نجم.', 'Your prices, process and tone. One shared memory across all of Najm.')}</p><div className="art pays"><span>{t('الأسعار', 'Prices')}</span><span>{t('سياسة التوصيل', 'Delivery policy')}</span><span>{t('أسلوب الرد', 'Reply tone')}</span><span>{t('ساعات العمل', 'Hours')}</span></div></div>
           <div className="bx s3 rv d1"><h3>{t('موبايل أولاً، حتى المحرر.', 'Mobile first, even the editor.')}</h3><p>{t('ابني وعدّل وانشر من تلفونك. مش لازم كمبيوتر.', 'Build, edit and publish from your phone. No laptop needed.')}</p><div className="art"><div className="mphone"><div className="mp-scr"><div className="mp-bar" /><div className="mp-hero" /><div className="mp-l w1" /><div className="mp-l w2" /><div className="mp-in">{t('غيّر اللون للأخضر', 'Make it green')}<span><Star size={10} color="#1A0B3D" /></span></div></div></div></div></div>
         </div>
       </div></section>

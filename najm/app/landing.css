@@ -42,7 +42,7 @@ html[lang=ar] .ahero h1{line-height:1.18}
 html[dir=rtl] .glow-wrap:before{background:linear-gradient(270deg,transparent,rgba(252,187,0,.8))}
 html[dir=rtl] .glow-wrap:after{background:linear-gradient(90deg,transparent,rgba(111,179,201,.8))}
 .glow-wrap:focus-within:before,.glow-wrap:focus-within:after{opacity:.9}
-.gbar{position:relative;display:flex;align-items:flex-end;gap:12px;padding:12px 12px 12px 22px;border-radius:30px;background:linear-gradient(180deg,#0f1a2c,#0a1220);border:1px solid rgba(255,255,255,.1);box-shadow:0 0 120px -30px rgba(252,187,0,.7),inset 0 1px 0 rgba(255,255,255,.06);text-align:start}
+.gbar{position:relative;display:flex;align-items:flex-end;gap:12px;padding:12px 12px 12px 22px;border-radius:30px;background:linear-gradient(180deg,#1a0f38,#0e0724);border:1px solid rgba(255,255,255,.1);box-shadow:0 0 120px -30px rgba(252,187,0,.7),inset 0 1px 0 rgba(255,255,255,.06);text-align:start}
 html[dir=rtl] .gbar{padding:12px 22px 12px 12px}
 [data-theme=day] .gbar{background:#fff;border-color:rgba(0,0,0,.08);box-shadow:0 30px 80px -30px rgba(40,15,90,.35),0 0 0 6px rgba(252,187,0,.18)}
 .gbar textarea{flex:1;min-height:56px;max-height:160px;border:0;outline:0;resize:none;background:transparent;font-size:19px;line-height:1.55;padding:12px 0;color:var(--ink)}
@@ -266,3 +266,5 @@ html[lang=ar] .final h2{line-height:1.2}
   .state{padding:110px 0}
   .built,.team{grid-template-columns:1fr}
 }
+
+.gbar .go.mic{box-shadow:none;background:transparent;border:1px solid var(--hair);color:var(--ink)}
