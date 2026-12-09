@@ -39,7 +39,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
         <form className="card" onSubmit={submit}>
           <Logo size={34} />
           <h1 style={{ fontSize: 26 }}>{mode === 'signup' ? t('افتح حسابك ببلاش', 'Create your free account') : t('أهلاً من جديد', 'Welcome back')}</h1>
-          <p className="muted">{mode === 'signup' ? t('600 كريدت هدية لتبني أول موقع.', '600 free credits to build your first site.') : t('سجّل دخول وكمّل مشاريعك.', 'Log in to continue your projects.')}</p>
+          <p className="muted">{mode === 'signup' ? t('1,000 كريدت هدية لتبني أول موقع.', '1,000 free credits to build your first site.') : t('سجّل دخول وكمّل مشاريعك.', 'Log in to continue your projects.')}</p>
           {mode === 'signup' && (<>
             <label className="field">{t('الاسم', 'Name')}<input className="input" value={name} onChange={(e) => setName(e.target.value)} required /></label>
             <label className="field">{t('رقم الواتساب', 'WhatsApp number')}<input className="input" dir="ltr" inputMode="tel" placeholder="01xxxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} required /></label>

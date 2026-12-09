@@ -1,9 +1,9 @@
 // Models available through Vercel AI Gateway. Order of ALL = fallback order.
 export const MODELS = {
-  claude: { id: 'anthropic/claude-sonnet-5.5', ar: 'Claude', en: 'Claude', note: 'تصميم وكتابة عربي ممتازين', credits: 750 },
-  gpt: { id: 'openai/gpt-5.5', ar: 'ChatGPT', en: 'ChatGPT', note: 'قوي بالمنطق والأنظمة', credits: 1800 },
-  gemini: { id: 'google/gemini-3.1-pro-preview', ar: 'Gemini', en: 'Gemini', note: 'قوي ومتوازن', credits: 750 },
-  fast: { id: 'google/gemini-3-flash', ar: 'سريع', en: 'Fast', note: 'الأسرع والأوفر', credits: 200 },
+  claude: { id: 'anthropic/claude-sonnet-5.5', ar: 'Claude', en: 'Claude', note: 'تصميم وكتابة عربي ممتازين', credits: 1300 },
+  gpt: { id: 'openai/gpt-5.5', ar: 'ChatGPT', en: 'ChatGPT', note: 'قوي بالمنطق والأنظمة', credits: 3000 },
+  gemini: { id: 'google/gemini-3.1-pro-preview', ar: 'Gemini', en: 'Gemini', note: 'قوي ومتوازن', credits: 1300 },
+  fast: { id: 'google/gemini-3-flash', ar: 'سريع', en: 'Fast', note: 'الأسرع والأوفر', credits: 350 },
 } as const;
 export type ModelKey = keyof typeof MODELS | 'auto';
 export const MODEL_KEYS: (keyof typeof MODELS)[] = ['fast', 'gemini', 'claude', 'gpt'];
@@ -25,7 +25,7 @@ export function modelChain(key: string | null | undefined): string[] {
   return [MODELS[k].id, ...rest, 'google/gemini-2.5-flash'].filter((m, i, a) => a.indexOf(m) === i);
 }
 // Credits for the light AI actions (Gemini Flash; ~70%+ margin at 10 credits = 0.83 EGP, 1 USD = 52 EGP)
-export const ACTION_CREDITS = { ask: 20, content: 50, chat: 10, report: 10 };
+export const ACTION_CREDITS = { ask: 35, content: 85, chat: 17, report: 17 };
 export const FAST_MODEL = MODELS.fast.id;
 export const VOICE_MODEL = 'google/gemini-2.5-flash';
 

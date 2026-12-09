@@ -163,7 +163,7 @@ export default function Home() {
           </div>
           <div className="gkinds rv d4">{KINDS.map((k) => <button key={k.id} className={'gk' + (kind === k.id ? ' on' : '')} onClick={() => setKind(k.id)}>{t(k.ar, k.en)}</button>)}</div>
           <div className="meta rv d4">
-            <span><Check /> {t('600 كريدت مجاناً', '600 free credits')}</span>
+            <span><Check /> {t('1,000 كريدت مجاناً', '1,000 free credits')}</span>
             <span><Check /> {t('بدون فيزا', 'No card needed')}</span>
             <span><Check /> {t('انستاباي وفودافون كاش', 'InstaPay & Vodafone Cash')}</span>
           </div>
@@ -290,7 +290,7 @@ export default function Home() {
       </div></section>
 
       <section className="asec" id="pricing"><div className="wrap">
-        <div className="ahead rv"><div className="eb">{t('الأسعار', 'Pricing')}</div><h2>{t('ابدأ ببلاش. ادفع لما تكبر.', 'Start free. Pay as you grow.')}</h2><p>{t('كل بناء أو تعديل بالموديل السريع 200 كريدت، وبـ Claude أو Gemini 750، وبـ ChatGPT 1,800.', 'Each build or edit: 200 credits with Fast, 750 with Claude or Gemini, 1,800 with ChatGPT.')}</p></div>
+        <div className="ahead rv"><div className="eb">{t('الأسعار', 'Pricing')}</div><h2>{t('ابدأ ببلاش. ادفع لما تكبر.', 'Start free. Pay as you grow.')}</h2><p>{t('كل بناء أو تعديل بالموديل السريع 350 كريدت، وبـ Claude أو Gemini 1,300، وبـ ChatGPT 3,000.', 'Each build or edit: 350 credits with Fast, 1,300 with Claude or Gemini, 3,000 with ChatGPT.')}</p></div>
         <div className="aprice">{PLANS.map((p, i) => (
           <div key={p.id} className={'ap rv d' + i + (p.highlight ? ' hl' : '')}>
             <div className="nm">{t(p.ar, p.en)}</div>
