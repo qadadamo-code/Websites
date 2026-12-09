@@ -39,6 +39,8 @@ export function modelChain(key: string | null | undefined): string[] {
 // Credits for the light AI actions (Gemini Flash; ~70%+ margin at 10 credits = 0.83 EGP, 1 USD = 52 EGP)
 export const ACTION_CREDITS = { ask: 35, content: 85, chat: 17, report: 17 };
 export const FAST_MODEL = MODELS.fast.id;
+/** Free accounts may only use models up to this listed price (fast, Haiku, DeepSeek, Qwen, GPT mini, Mistral, MiniMax, Gemini 3.8 Flash). */
+export const FREE_MAX_CREDITS = 450;
 export const VOICE_MODEL = 'google/gemini-2.5-flash';
 
 export function gatewayErrorCode(e: unknown): string {

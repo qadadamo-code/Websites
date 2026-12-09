@@ -3,7 +3,7 @@ import { qualityReview } from '@/lib/qa';
 import { after } from 'next/server';
 import { sbServer } from '@/lib/supabase/server';
 import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC, playbookFor } from '@/lib/prompt';
-import { modelChain, gatewayErrorCode, creditsFor, MODELS, usageCost } from '@/lib/models';
+import { modelChain, gatewayErrorCode, creditsFor, MODELS, usageCost, FREE_MAX_CREDITS } from '@/lib/models';
 import { creditGuard } from '@/lib/credits';
 import { extract, withSuggest, withPlan, parsePatches, applyPatches } from '@/lib/extract';
 import { rewriteImages } from '@/lib/images';
@@ -39,13 +39,17 @@ export async function POST(req: Request) {
 
   const { data: project } = await s.from('najm_projects').select('*').eq('id', projectId).eq('owner', uid).single();
   if (!project) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
-  const { data: profile } = await s.from('najm_profiles').select('credits,phone').eq('id', uid).single();
+  const { data: profile } = await s.from('najm_profiles').select('credits,phone,plan,plan_expires_at,is_admin').eq('id', uid).single();
 
   const isEdit = !!project.html;
   // A reported problem is fixed for free, once per reported build.
   const freeFix = !!(issueId && isEdit && (await s.rpc('najm_issue_claim', { p_issue: issueId, p_project: project.id })).data === true);
   const chosenKey = model || project.model || 'auto';
-  const cost = Math.max(30, Math.round(creditsFor(chosenKey) * 0.2)); // minimum balance to start; the real charge is usage based
+  // Free accounts use the economical models only, so a free account can never cost Planet more than a few pounds.
+  const paid = !!profile && (profile.is_admin || (profile.plan && profile.plan !== 'free' && (!profile.plan_expires_at || new Date(profile.plan_expires_at) > new Date())));
+  if (!paid && creditsFor(chosenKey) > FREE_MAX_CREDITS) return Response.json({ error: 'PLAN_MODEL' }, { status: 402 });
+  // Minimum balance to start = half the model's listed price (the real charge is usage based), so a build never runs far past the balance.
+  const cost = Math.max(30, Math.round(creditsFor(chosenKey) * 0.5));
   const blocked = freeFix ? null : await creditGuard(s, uid, cost);
   if (blocked || !profile) return blocked || Response.json({ error: 'NO_CREDITS' }, { status: 402 });
 

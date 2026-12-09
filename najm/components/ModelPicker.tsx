@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { MODELS, MODEL_KEYS, modelKey } from '@/lib/models';
+import { MODELS, MODEL_KEYS, modelKey, FREE_MAX_CREDITS } from '@/lib/models';
 import { useUI } from './providers';
 
 /** Price level vs. the default fast model: usage is billed live, so we show how pricey a model is, not a fixed price. */
@@ -10,7 +10,7 @@ function level(credits: number, t: (a: string, b: string) => string) {
   return { label, mult: x < 1 ? x.toFixed(1) : x < 10 ? x.toFixed(1).replace(/\.0$/, '') : Math.round(x).toString() };
 }
 
-export function ModelPicker({ value, onChange, disabled }: { value: string; onChange: (k: string) => void; disabled?: boolean }) {
+export function ModelPicker({ value, onChange, disabled, free }: { value: string; onChange: (k: string) => void; disabled?: boolean; free?: boolean }) {
   const { t } = useUI();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -31,12 +31,12 @@ export function ModelPicker({ value, onChange, disabled }: { value: string; onCh
         <div className="mp-menu" role="listbox">
           <div className="mp-head">{t('اختر النموذج الذي يبني مشروعك', 'Choose the AI model that builds your site')}</div>
           {MODEL_KEYS.map((k) => {
-            const m = MODELS[k]; const on = modelKey(value) === k;
+            const m = MODELS[k]; const on = modelKey(value) === k; const locked = !!free && m.credits > FREE_MAX_CREDITS;
             return (
-              <button key={k} type="button" role="option" aria-selected={on} className={'mp-item' + (on ? ' on' : '')} onClick={() => { onChange(k); setOpen(false); }}>
+              <button key={k} type="button" role="option" aria-selected={on} className={'mp-item' + (on ? ' on' : '')} disabled={locked} style={locked ? { opacity: .5 } : undefined} onClick={() => { if (locked) return; onChange(k); setOpen(false); }}>
                 <div className="mp-row">
                   <b>{t(m.ar, m.en)}</b>
-                  <span className="mp-tag">{t(m.tagAr, m.tagEn)}</span>
+                  <span className="mp-tag">{locked ? t('للباقات المدفوعة', 'Paid plans') : t(m.tagAr, m.tagEn)}</span>
                   <span className="mp-cr">{level(m.credits, t).label} · ×{level(m.credits, t).mult}</span>
                 </div>
                 <div className="mp-by">{m.by}</div>

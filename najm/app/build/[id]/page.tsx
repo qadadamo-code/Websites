@@ -74,10 +74,10 @@ export default function Builder() {
     const [{ data: p }, { data: m }, { data: prof }] = await Promise.all([
       s.from('najm_projects').select('id,name,slug,published,html,prompt,kind,model,building_since').eq('id', id).single(),
       s.from('najm_messages').select('id,role,content').eq('project_id', id).order('id'),
-      s.from('najm_profiles').select('credits,plan,phone').eq('id', u.user.id).single(),
+      s.from('najm_profiles').select('credits,plan,phone,is_admin').eq('id', u.user.id).single(),
     ]);
     if (!p) { router.replace('/dashboard'); return null; }
-    setProject(p); setMsgs((m as Msg[]) || []); setCredits(prof?.credits ?? 0); setPlan(prof?.plan || 'free');
+    setProject(p); setMsgs((m as Msg[]) || []); setCredits(prof?.credits ?? 0); setPlan(prof?.is_admin ? 'admin' : (prof?.plan || 'free'));
     setHelpPhone(prof?.phone || ''); setSlug(p.slug || ''); setModel(p.model || 'fast');
     const since = (p as { building_since?: string | null }).building_since;
     setResuming(!!since && Date.now() - new Date(since).getTime() < 6 * 60 * 1000);
@@ -276,7 +276,7 @@ export default function Builder() {
                 </div>))}
               </div>
             )}
-            <div style={{ marginBottom: 10 }}><ModelPicker value={model} onChange={setModel} disabled={busy} /></div>
+            <div style={{ marginBottom: 10 }}><ModelPicker value={model} onChange={setModel} disabled={busy} free={plan === 'free'} /></div>
             {!project?.html && !busy && project?.prompt ? (
               <div style={{ display: 'flex', gap: 8 }}>
                 <button className="chip" onClick={() => fileRef.current?.click()} title={t('أرفق شعاراً أو صوراً أو قائمة أو ملفات', 'Attach logo, photos, menu, files')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
