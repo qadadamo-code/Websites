@@ -106,19 +106,19 @@ export default function Builder() {
       if (errCode) {
         await load();
         setMsgs((x) => [...x, { role: 'assistant', content: errCode === 'GATEWAY_CREDIT'
-          ? t('خدمة البناء متوقفة مؤقتاً من عنا (رصيد الذكاء الاصطناعي). ما انخصم منك أي كريدت، وفريقنا عم يصلحها. جرّب بعد شوي.', 'The builder is temporarily paused on our side. No credits were used. Please try again shortly.')
+          ? t('خدمة البناء متوقفة مؤقتاً من جهتنا. لم تُخصم منك أي نجوم، وفريقنا يعمل على الإصلاح. حاول بعد قليل.', 'The builder is temporarily paused on our side. No stars were used. Please try again shortly.')
           : errCode === 'TIMEOUT'
-          ? t('الطلب طلع كبير كتير على هالموديل وما لحق يخلص بالوقت. ما انخصم منك كريدت. جرّب تقسم الطلب لخطوتين، أو استعمل موديل أسرع زي Gemini Flash.', 'This request was too big for this model to finish in time. No credits were used. Try splitting it, or use a faster model.')
-          : t('ما زبط البناء هالمرة. ما انخصم منك كريدت، جرّب كمان مرة أو غيّر الموديل.', 'The build did not finish. No credits were used. Try again or switch model.') }]);
+          ? t('الطلب أكبر من أن يكتمل بهذا النموذج في الوقت المتاح. لم تُخصم منك نجوم. قسّم الطلب إلى خطوتين أو اختر نموذجاً أسرع.', 'This request was too big for this model to finish in time. No stars were used. Try splitting it, or use a faster model.')
+          : t('لم يكتمل البناء هذه المرة. لم تُخصم منك نجوم، حاول مجدداً أو غيّر النموذج.', 'The build did not finish. No stars were used. Try again or switch model.') }]);
         return;
       }
       await new Promise((r) => setTimeout(r, 1200));
       await load();
       if (!/<\/html>/i.test(acc) && !/<!DOCTYPE html>/i.test(acc)) {
-        setMsgs((x) => [...x, { role: 'assistant', content: t('انقطع البناء قبل ما يخلص. ما انخصم منك كريدت، جرّب كمان مرة.', 'The build was interrupted. No credits were used, please try again.') }]);
+        setMsgs((x) => [...x, { role: 'assistant', content: t('انقطع البناء قبل اكتماله. لم تُخصم منك نجوم، حاول مجدداً.', 'The build was interrupted. No stars were used, please try again.') }]);
       }
     } catch (e) {
-      setMsgs((x) => [...x, { role: 'assistant', content: t('صار خطأ بالاتصال، جرّب كمان مرة.', 'Connection error, please try again.') }]);
+      setMsgs((x) => [...x, { role: 'assistant', content: t('حدث خطأ في الاتصال، حاول مجدداً.', 'Connection error, please try again.') }]);
     } finally { window.dispatchEvent(new CustomEvent('najm-live', { detail: 0 })); window.dispatchEvent(new Event('najm-credits')); setBusy(false); setStream(''); setLivePreview(''); delete document.body.dataset.busy; load(); }
   }, [running, id, load, t, model]);
 
@@ -142,11 +142,11 @@ export default function Builder() {
         try {
           const r = await fetch('/api/upload-url', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, name: f.name }) });
           const j = await r.json();
-          if (!r.ok) return fail(j.error === 'AUTH' ? t('سجّل دخول من جديد', 'Please sign in again') : t('ما زبط الرفع', 'Upload failed'));
+          if (!r.ok) return fail(j.error === 'AUTH' ? t('سجّل الدخول من جديد', 'Please sign in again') : t('تعذّر الرفع', 'Upload failed'));
           const { error } = await s.storage.from('najm-uploads').uploadToSignedUrl(j.path, j.token, f, { contentType: f.type || 'application/octet-stream' });
-          if (error) return fail(/size|large|exceed/i.test(error.message) ? t('الملف كبير كتير', 'File too large') : t('ما زبط الرفع', 'Upload failed'));
+          if (error) return fail(/size|large|exceed/i.test(error.message) ? t('الملف كبير جداً', 'File too large') : t('تعذّر الرفع', 'Upload failed'));
           setAtts((x) => x.map((a) => a.key === key ? { ...a, url: j.publicUrl } : a));
-        } catch { fail(t('مشكلة بالاتصال', 'Connection problem')); }
+        } catch { fail(t('مشكلة في الاتصال', 'Connection problem')); }
       })();
     }
   }
@@ -163,16 +163,16 @@ export default function Builder() {
   async function publish(on: boolean) {
     if (!project) return; setNote('');
     const clean = slug.toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/^-+|-+$/g, '');
-    if (on && clean.length < 3) { setNote(t('الرابط لازم يكون 3 حروف إنجليزي على الأقل', 'Use at least 3 latin letters')); return; }
+    if (on && clean.length < 3) { setNote(t('يجب أن يتكون الرابط من 3 أحرف إنجليزية على الأقل', 'Use at least 3 latin letters')); return; }
     const { error } = await sb().from('najm_projects').update({ published: on, slug: on ? clean : project.slug, published_at: on ? new Date().toISOString() : null }).eq('id', project.id);
-    if (error) { setNote(error.message.includes('duplicate') ? t('الرابط مستخدم، اختار غيره', 'That link is taken') : error.message); return; }
+    if (error) { setNote(error.message.includes('duplicate') ? t('الرابط مستخدم، اختر رابطاً آخر', 'That link is taken') : error.message); return; }
     setSlug(clean); await load(); setNote(on ? t('تم النشر', 'Published') : t('تم إيقاف النشر', 'Unpublished'));
   }
 
   async function sendHelp() {
     const { data: u } = await sb().auth.getUser(); if (!u.user || !project) return;
     await sb().from('najm_help_requests').insert({ user_id: u.user.id, project_id: project.id, phone: helpPhone, message: helpMsg });
-    const text = `مرحبا فريق بلانت، أنا من نجم وبدي مساعدة بمشروع «${project.name}».\n${helpMsg}`;
+    const text = `مرحباً فريق بلانت، أحتاج إلى مساعدة في مشروع «${project.name}» على نجم.\n${helpMsg}`;
     window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`, '_blank');
     setModal('');
   }
@@ -195,22 +195,22 @@ export default function Builder() {
         </Link>
         {project && <input className="name" defaultValue={project.name} onBlur={(e) => saveName(e.target.value)} />}
         <div className="end">
-          <Link className="btn btn-ghost sm hide-sm" href={'/p/' + id}>{t('إدارة البزنس', 'Business')}</Link>
-          <button className="btn btn-ghost sm hide-sm" onClick={() => setModal('help')}>{t('فريق بلانت يكمّلها', 'Let Planet finish it')}</button>
+          <Link className="btn btn-ghost sm hide-sm" href={'/p/' + id}>{t('إدارة النشاط', 'Business')}</Link>
+          <button className="btn btn-ghost sm hide-sm" onClick={() => setModal('help')}>{t('مساعدة فريق بلانت', 'Let Planet finish it')}</button>
           <Toggles />
-          <button className="btn btn-mint sm" disabled={!project?.html || busy} onClick={() => { setNote(''); setModal('publish'); }}>{project?.published ? t('منشور', 'Live') : t('انشر', 'Publish')}</button>
+          <button className="btn btn-mint sm" disabled={!project?.html || busy} onClick={() => { setNote(''); setModal('publish'); }}>{project?.published ? t('منشور', 'Live') : t('نشر', 'Publish')}</button>
           <AccountBar compact />
         </div>
       </div>
       <div className="tabs-m">
-        <button className={'btn sm ' + (tab === 'chat' ? 'btn-mint' : 'btn-ghost')} onClick={() => setTab('chat')}>{t('الشات', 'Chat')}</button>
+        <button className={'btn sm ' + (tab === 'chat' ? 'btn-mint' : 'btn-ghost')} onClick={() => setTab('chat')}>{t('المحادثة', 'Chat')}</button>
         <button className={'btn sm ' + (tab === 'preview' ? 'btn-mint' : 'btn-ghost')} onClick={() => setTab('preview')}>{t('المعاينة', 'Preview')}</button>
       </div>
       <div className="builder">
         <aside className={'chat' + (tab === 'chat' ? '' : ' hide')}>
           <div className="msgs">
             {project?.prompt && msgs.length === 0 && !busy && (
-              <div className="msg assistant">{t('جاهز! اضغط «ابنِ» وبنبلّش بوصفك.', 'Ready. Press “Build” to start from your description.')}</div>
+              <div className="msg assistant">{t('اضغط «ابنِ» ليبدأ نجم بناء مشروعك حسب وصفك.', 'Ready. Press “Build” to start from your description.')}</div>
             )}
             {msgs.map((m, i) => {
               const p = parseMsg(m.content); const last = i === msgs.length - 1 && m.role === 'assistant' && !busy;
@@ -218,7 +218,7 @@ export default function Builder() {
                 <div key={m.id ?? 'l' + i} className={'msg-wrap ' + m.role}>
                   <div className={'msg ' + m.role} dir="auto">
                     {p.plan && p.plan.steps.length > 0 && (
-                      <details className="plan-done"><summary>{t(`خطة البناء: ${p.plan.steps.length} خطوات تمّت`, `Build plan: ${p.plan.steps.length} steps done`)}</summary>
+                      <details className="plan-done"><summary>{t(`خطة البناء: اكتملت ${p.plan.steps.length} خطوات`, `Build plan: ${p.plan.steps.length} steps done`)}</summary>
                         {p.plan.intro && <p>{p.plan.intro}</p>}
                         <ul>{p.plan.steps.map((s) => <li key={s.id + s.text}><i>✓</i>{s.text}</li>)}</ul>
                       </details>
@@ -230,7 +230,7 @@ export default function Builder() {
                       : <a key={a.url} className="att-file" href={a.url} target="_blank">{a.name}</a>)}</div>}
                   </div>
                   {p.sug.length > 0 && last && (
-                    <div className="sugs"><span className="muted">{t('اقتراحات نجم لموقعك:', 'Najm suggests:')}</span>
+                    <div className="sugs"><span className="muted">{t('اقتراحات للخطوة التالية:', 'Najm suggests:')}</span>
                       {p.sug.map((x) => <button key={x} className="sug" onClick={() => applySuggestion(x)}><Star size={11} /> {x}</button>)}
                     </div>
                   )}
@@ -249,7 +249,7 @@ export default function Builder() {
                 <div key={a.key} className={'att-chip' + (a.err ? ' bad' : '')} title={a.err || a.name}>
                   {a.url && a.type.startsWith('image/') ? <img src={a.url} alt="" /> : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6" /></svg>}
                   <span className="nm">{a.name}</span>
-                  <small>{a.err ? a.err : a.url ? fmtSize(a.size) : t('عم يرفع…', 'uploading…')}</small>
+                  <small>{a.err ? a.err : a.url ? fmtSize(a.size) : t('جارٍ الرفع…', 'uploading…')}</small>
                   <button onClick={() => setAtts((x) => x.filter((y) => y.key !== a.key))} aria-label="remove">×</button>
                 </div>))}
               </div>
@@ -257,18 +257,18 @@ export default function Builder() {
             <div style={{ marginBottom: 10 }}><ModelPicker value={model} onChange={setModel} disabled={busy} /></div>
             {!project?.html && !busy && project?.prompt ? (
               <div style={{ display: 'flex', gap: 8 }}>
-                <button className="chip" onClick={() => fileRef.current?.click()} title={t('أرفق لوجو، صور، منيو، ملفات', 'Attach logo, photos, menu, files')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
-                <button className="btn btn-mint" style={{ flex: 1 }} disabled={uploading} onClick={buildFirst}><Star size={14} color="#1A0B3D" /> {t('ابنِ الموقع', 'Build the site')}</button>
+                <button className="chip" onClick={() => fileRef.current?.click()} title={t('أرفق شعاراً أو صوراً أو قائمة أو ملفات', 'Attach logo, photos, menu, files')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
+                <button className="btn btn-mint" style={{ flex: 1 }} disabled={uploading} onClick={buildFirst}><Star size={14} color="#1A0B3D" /> {t('ابنِ المشروع', 'Build the site')}</button>
               </div>
             ) : (
               <div className="box">
                 <textarea ref={taRef} dir="auto" value={input} onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); addFiles(e.clipboardData.files); } }} onChange={(e) => setInput(e.target.value)} disabled={busy}
-                  placeholder={project?.html ? t('شو بدك نغيّر؟ اكتب، احكي، الصق رابط، أو اسحب صور وملفات هون', 'What should change? e.g. make the main color green and add a reviews section') : t('احكيلنا عن مشروعك…', 'Tell us about your business…')}
+                  placeholder={project?.html ? t('ما التعديل المطلوب؟ اكتب، أو سجّل صوتك، أو الصق رابطاً، أو اسحب الصور والملفات هنا', 'What should change? e.g. make the main color green and add a reviews section') : t('صِف مشروعك…', 'Tell us about your business…')}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
                 <div className="row">
-                  <span className="muted" style={{ fontSize: 12 }}>{spent > 0 ? t(`انخصم ${spent.toLocaleString('en-US')} كريدت على هالطلب`, `${spent.toLocaleString('en-US')} credits used`) : t('بتدفع حسب الاستهلاك الفعلي، والكلفة بتبين وانت شغال', 'You pay for actual usage, shown live while it works')}</span>
+                  <span className="muted" style={{ fontSize: 12 }}>{spent > 0 ? t(`خُصمت ${spent.toLocaleString('en-US')} نجمة على هذا الطلب`, `${spent.toLocaleString('en-US')} stars used`) : t('تُحسب النجوم حسب الاستهلاك الفعلي، وتظهر الكلفة أثناء العمل', 'You pay for actual usage, shown live while it works')}</span>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <button className="chip" onClick={() => fileRef.current?.click()} disabled={busy} title={t('أرفق صور، ملفات، منيو، لوجو', 'Attach images, files, menu, logo')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
+                    <button className="chip" onClick={() => fileRef.current?.click()} disabled={busy} title={t('أرفق صوراً أو ملفات أو قائمة أو شعاراً', 'Attach images, files, menu, logo')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />
                     <button className="btn btn-mint sm" onClick={send} disabled={busy || uploading || (!input.trim() && !atts.some((a) => a.url))}>{t('إرسال', 'Send')}</button>
                   </div>
@@ -292,7 +292,7 @@ export default function Builder() {
           ) : frameHtml ? (
             <div className="pv-stage"><iframe className={'pv-frame ' + device} srcDoc={frameHtml} sandbox="allow-scripts allow-popups allow-forms" title="preview" /></div>
           ) : (
-            <div className="gen"><Star size={46} /><p className="muted">{t('المعاينة بتظهر هون', 'Your preview appears here')}</p></div>
+            <div className="gen"><Star size={46} /><p className="muted">{t('تظهر المعاينة هنا', 'Your preview appears here')}</p></div>
           )}
         </section>
       </div>
@@ -302,27 +302,27 @@ export default function Builder() {
           <div className="card modal" onClick={(e) => e.stopPropagation()}>
             {modal === 'publish' && (<>
               <h3>{t('انشر موقعك', 'Publish your site')}</h3>
-              <label className="field">{t('رابط الموقع (حروف إنجليزي)', 'Site link (latin letters)')}
+              <label className="field">{t('رابط الموقع (أحرف إنجليزية)', 'Site link (latin letters)')}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, direction: 'ltr' }}><span className="muted" style={{ fontSize: 13 }}>/s/</span><input className="input" style={{ flex: 1 }} value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="my-business" /></div>
               </label>
               {project?.published && <a href={publicUrl} target="_blank" className="ok" dir="ltr">{publicUrl}</a>}
               {note && <div className={note.includes('تم') || note.includes('ublished') ? 'ok' : 'err'}>{note}</div>}
               <div style={{ display: 'flex', gap: 8 }}>
-                <button className="btn btn-mint" onClick={() => publish(true)}>{project?.published ? t('حدّث النشر', 'Update') : t('انشر الآن', 'Publish now')}</button>
-                {project?.published && <button className="btn btn-ghost" onClick={() => publish(false)}>{t('أوقف النشر', 'Unpublish')}</button>}
+                <button className="btn btn-mint" onClick={() => publish(true)}>{project?.published ? t('تحديث النشر', 'Update') : t('انشر الآن', 'Publish now')}</button>
+                {project?.published && <button className="btn btn-ghost" onClick={() => publish(false)}>{t('إيقاف النشر', 'Unpublish')}</button>}
               </div>
-              <p className="muted" style={{ fontSize: 13 }}>{t('بدك دومين خاص مثل mybrand.com؟ متاح من باقة «بداية».', 'Want your own domain? Available from the Start plan.')} <Link href="/billing" style={{ color: 'var(--mint)' }}>{t('الباقات', 'Plans')}</Link></p>
+              <p className="muted" style={{ fontSize: 13 }}>{t('تريد نطاقاً خاصاً مثل mybrand.com؟ متاح من باقة «بداية».', 'Want your own domain? Available from the Start plan.')} <Link href="/billing" style={{ color: 'var(--mint)' }}>{t('الباقات', 'Plans')}</Link></p>
             </>)}
             {modal === 'help' && (<>
-              <h3>{t('خلّي فريق بلانت يكمّلها', 'Let Planet finish it')}</h3>
-              <p className="muted">{t('احكيلنا شو ناقص أو شو بدك، وفريقنا بيتواصل معك على الواتساب بعرض واضح.', 'Tell us what you need and our team will reach you on WhatsApp with a clear offer.')}</p>
-              <label className="field">{t('رقم الواتساب', 'WhatsApp')}<input className="input" dir="ltr" value={helpPhone} onChange={(e) => setHelpPhone(e.target.value)} /></label>
-              <label className="field">{t('شو بدك؟', 'What do you need?')}<textarea className="input" rows={4} value={helpMsg} onChange={(e) => setHelpMsg(e.target.value)} placeholder={t('مثلاً: بدي تصميم أقوى وربط دفع أونلاين ولوجو جديد', 'e.g. stronger design, online payments and a new logo')} /></label>
-              <button className="btn btn-mint" onClick={sendHelp} disabled={!helpPhone}>{t('ابعت للفريق', 'Send to the team')}</button>
+              <h3>{t('اطلب مساعدة فريق بلانت', 'Let Planet finish it')}</h3>
+              <p className="muted">{t('اكتب ما ينقص أو ما تريده، وسيتواصل معك فريقنا عبر واتساب بعرض واضح.', 'Tell us what you need and our team will reach you on WhatsApp with a clear offer.')}</p>
+              <label className="field">{t('رقم واتساب', 'WhatsApp')}<input className="input" dir="ltr" value={helpPhone} onChange={(e) => setHelpPhone(e.target.value)} /></label>
+              <label className="field">{t('ما الذي تحتاجه؟', 'What do you need?')}<textarea className="input" rows={4} value={helpMsg} onChange={(e) => setHelpMsg(e.target.value)} placeholder={t('مثال: تصميم أقوى، وربط الدفع الإلكتروني، وشعار جديد', 'e.g. stronger design, online payments and a new logo')} /></label>
+              <button className="btn btn-mint" onClick={sendHelp} disabled={!helpPhone}>{t('أرسل للفريق', 'Send to the team')}</button>
             </>)}
             {modal === 'credits' && (<>
-              <h3>{t('محتاج كريدت أو تجديد الباقة', 'You need credits or to renew your plan')}</h3>
-              <p className="muted">{t('يا الكريدت خلص، يا اشتراكك الشهري انتهى، يا الميزة هاي ضمن باقة برو. موقعك وداتاك محفوظين. جدّد بانستاباي أو فودافون كاش وبنفعّلك بسرعة.', 'You are out of credits, your monthly plan ended, or this is a Pro feature. Your site and data are safe. Renew with InstaPay or Vodafone Cash.')}</p>
+              <h3>{t('تحتاج إلى نجوم أو تجديد الباقة', 'You need stars or to renew your plan')}</h3>
+              <p className="muted">{t('نفد رصيد النجوم، أو انتهى اشتراكك، أو أن هذه الميزة ضمن باقة أعلى. مشاريعك وبياناتك محفوظة. جدّد عبر إنستاباي أو فودافون كاش وتُفعَّل باقتك بسرعة.', 'You are out of stars, your monthly plan ended, or this is a Pro feature. Your site and data are safe. Renew with InstaPay or Vodafone Cash.')}</p>
               <Link href="/billing" className="btn btn-mint">{t('الباقات والدفع', 'Plans & payment')}</Link>
             </>)}
           </div>
@@ -346,22 +346,22 @@ function LivePlan({ stream, resuming, t, cost }: { stream: string; resuming: boo
   return (
     <div className="msg assistant live-plan" dir="auto">
       {!plan ? (
-        <span className="lp-think"><Star size={12} /> {resuming ? t('البناء شغّال على السيرفر، رح يطلع هون أول ما يخلص…', 'Still building on the server, it will show here when done…') : t('نجم عم يقرأ طلبك ويخطط…', 'Najm is reading your request and planning…')}<i className="dots"><b /><b /><b /></i></span>
+        <span className="lp-think"><Star size={12} /> {resuming ? t('البناء مستمر على الخادم، وسيظهر هنا فور اكتماله…', 'Still building on the server, it will show here when done…') : t('نجم يحلل طلبك ويخطط…', 'Najm is reading your request and planning…')}<i className="dots"><b /><b /><b /></i></span>
       ) : (
         <>
           {plan.intro && <p className="lp-intro">{plan.intro}</p>}
-          {steps.length > 0 && <b className="lp-h">{t('خطة الشغل', 'The plan')}</b>}
+          {steps.length > 0 && <b className="lp-h">{t('خطة العمل', 'The plan')}</b>}
           <ol className="lp-steps">
             {steps.map((s, i) => {
               const done = finished || (i < lastSeen) || (seen[i] && i < lastSeen);
               const cur = !finished && started && (i === lastSeen || (lastSeen < 0 && i === 0));
-              return <li key={s.id + i} className={done ? 'done' : cur ? 'cur' : ''}><i>{done ? '✓' : cur ? '' : i + 1}</i><span>{s.text}</span>{cur && <em>{t('شغّال عليها', 'working')}</em>}</li>;
+              return <li key={s.id + i} className={done ? 'done' : cur ? 'cur' : ''}><i>{done ? '✓' : cur ? '' : i + 1}</i><span>{s.text}</span>{cur && <em>{t('قيد التنفيذ', 'working')}</em>}</li>;
             })}
           </ol>
-          {!started && <span className="lp-think small">{t('بلّشنا نكتب الكود…', 'Starting to write the code…')}<i className="dots"><b /><b /><b /></i></span>}
-          {cost > 0 && <span className="lp-cost">{t('الكلفة لهلأ', 'Cost so far')}: <b>{cost.toLocaleString('en-US')}</b> {t('كريدت', 'credits')}</span>}
-          {imgs > 0 && !/<najm-cost>/.test(stream) && <span className="lp-think small">{t(`عم نصوّر ${imgs} صورة خصيصاً لكل صنف وقسم…`, `Creating ${imgs} custom photos for each item…`)}<i className="dots"><b /><b /><b /></i></span>}
-          {finished && <p className="lp-sum"><b>{t('الملخص', 'Summary')}</b>{summary || t('عم نجهّز الملخص…', 'Preparing the summary…')}</p>}
+          {!started && <span className="lp-think small">{t('بدأت كتابة الكود…', 'Starting to write the code…')}<i className="dots"><b /><b /><b /></i></span>}
+          {cost > 0 && <span className="lp-cost">{t('الكلفة حتى الآن', 'Cost so far')}: <b>{cost.toLocaleString('en-US')}</b> {t('نجمة', 'stars')}</span>}
+          {imgs > 0 && !/<najm-cost>/.test(stream) && <span className="lp-think small">{t(`جارٍ إنشاء ${imgs} صورة خاصة بكل عنصر وقسم…`, `Creating ${imgs} custom photos for each item…`)}<i className="dots"><b /><b /><b /></i></span>}
+          {finished && <p className="lp-sum"><b>{t('الملخص', 'Summary')}</b>{summary || t('جارٍ إعداد الملخص…', 'Preparing the summary…')}</p>}
         </>
       )}
     </div>

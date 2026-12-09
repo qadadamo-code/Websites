@@ -46,13 +46,13 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
     router.replace(next); router.refresh();
   }
   function friendly(m: string) {
-    if (/Invalid login/i.test(m)) return t('الإيميل أو كلمة السر غلط', 'Wrong email or password');
-    if (/not confirmed/i.test(m)) return t('لازم تأكّد إيميلك أول. شوف بريدك (وكمان الـ Spam).', 'Please confirm your email first (check spam too).');
-    if (/already registered|already exists/i.test(m)) return t('هالإيميل عنده حساب. سجّل دخول بدل هيك.', 'This email already has an account. Log in instead.');
-    if (/provider is not enabled|Unsupported provider/i.test(m)) return t('الدخول بجوجل بيتفعّل قريباً. استعمل الإيميل هلأ.', 'Google sign-in is coming soon. Use email for now.');
-    if (/passkey_disabled|Passkey.*not enabled/i.test(m)) return t('الدخول بالبصمة بيتفعّل قريباً.', 'Fingerprint sign-in is coming soon.');
-    if (/credential_not_found/i.test(m)) return t('ما في بصمة مسجّلة على هالجهاز. ادخل بالإيميل وفعّلها من حسابك.', 'No passkey on this device. Log in with email and enable it in your account.');
-    if (/rate limit|too many/i.test(m)) return t('محاولات كتير. استنى دقيقة وجرّب.', 'Too many attempts. Wait a minute.');
+    if (/Invalid login/i.test(m)) return t('البريد الإلكتروني أو كلمة المرور غير صحيحة', 'Wrong email or password');
+    if (/not confirmed/i.test(m)) return t('يجب تأكيد بريدك الإلكتروني أولاً. تحقق من صندوق الوارد ومجلد الرسائل غير المرغوبة.', 'Please confirm your email first (check spam too).');
+    if (/already registered|already exists/i.test(m)) return t('هذا البريد مسجّل مسبقاً. سجّل الدخول بدلاً من ذلك.', 'This email already has an account. Log in instead.');
+    if (/provider is not enabled|Unsupported provider/i.test(m)) return t('الدخول بحساب Google غير مفعّل بعد. استخدم البريد الإلكتروني حالياً.', 'Google sign-in is coming soon. Use email for now.');
+    if (/passkey_disabled|Passkey.*not enabled/i.test(m)) return t('الدخول بمفتاح المرور غير مفعّل بعد.', 'Fingerprint sign-in is coming soon.');
+    if (/credential_not_found/i.test(m)) return t('لا يوجد مفتاح مرور على هذا الجهاز. سجّل الدخول بالبريد ثم فعّله من حسابك.', 'No passkey on this device. Log in with email and enable it in your account.');
+    if (/rate limit|too many/i.test(m)) return t('محاولات كثيرة. انتظر دقيقة ثم حاول مجدداً.', 'Too many attempts. Wait a minute.');
     return m;
   }
 
@@ -62,23 +62,23 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
     if (mode === 'forgot') {
       setBusy('mail');
       const { error } = await s.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/auth/callback?next=/auth/reset` });
-      setBusy(''); if (error) setErr(friendly(error.message)); else setOk(t('بعتنالك رابط لتغيير كلمة السر. شوف إيميلك.', 'We sent you a reset link. Check your inbox.'));
+      setBusy(''); if (error) setErr(friendly(error.message)); else setOk(t('أرسلنا رابطاً لتغيير كلمة المرور إلى بريدك.', 'We sent you a reset link. Check your inbox.'));
       return;
     }
     if (mode === 'magic') {
       setBusy('mail');
       const { error } = await s.auth.signInWithOtp({ email, options: { emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`, shouldCreateUser: false } });
-      setBusy(''); if (error) setErr(friendly(error.message)); else setOk(t('بعتنالك رابط دخول. افتحه من نفس الجهاز.', 'We emailed you a sign-in link. Open it on this device.'));
+      setBusy(''); if (error) setErr(friendly(error.message)); else setOk(t('أرسلنا رابط الدخول إلى بريدك. افتحه من الجهاز نفسه.', 'We emailed you a sign-in link. Open it on this device.'));
       return;
     }
     setBusy('pw');
     if (mode === 'signup') {
-      if (!terms) { setErr(t('لازم توافق على الشروط', 'Please accept the terms')); setBusy(''); return; }
+      if (!terms) { setErr(t('يجب الموافقة على الشروط', 'Please accept the terms')); setBusy(''); return; }
       const { data, error } = await s.auth.signUp({ email, password: pw, options: { data: { app: 'najm', full_name: name, phone }, emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` } });
       if (error) { setErr(friendly(error.message)); setBusy(''); return; }
       if (!data.session) {
         const r = await s.auth.signInWithPassword({ email, password: pw });
-        if (r.error) { setOk(t('انفتح حسابك! أكّد إيميلك من الرسالة اللي بعتناها، وبعدها سجّل دخول.', 'Account created! Confirm your email from the message we sent, then log in.')); setBusy(''); return; }
+        if (r.error) { setOk(t('أُنشئ حسابك. أكّد بريدك من الرسالة التي أرسلناها، ثم سجّل الدخول.', 'Account created! Confirm your email from the message we sent, then log in.')); setBusy(''); return; }
       }
       await done(true);
     } else {
@@ -102,8 +102,8 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
   }
 
   const st = strength(pw);
-  const title = mode === 'signup' ? t('افتح حسابك ببلاش', 'Create your free account') : mode === 'forgot' ? t('نسيت كلمة السر؟', 'Forgot your password?') : mode === 'magic' ? t('ادخل برابط على إيميلك', 'Sign in with an email link') : last?.name ? t(`أهلاً من جديد، ${last.name.split(' ')[0]}`, `Welcome back, ${last.name.split(' ')[0]}`) : t('أهلاً من جديد', 'Welcome back');
-  const sub = mode === 'signup' ? t('1,000 كريدت هدية تبني فيهم أول موقع، بدون بطاقة.', '1,000 free credits for your first site. No card needed.') : mode === 'forgot' ? t('اكتب إيميلك ومنبعتلك رابط تغيّر فيه كلمة السر.', 'Enter your email and we will send a reset link.') : mode === 'magic' ? t('بدون كلمة سر: منبعتلك رابط بيدخلك بكبسة.', 'No password: we send a link that signs you in.') : t('كمّل مشاريعك من وين ما وقفت.', 'Pick up your projects where you left off.');
+  const title = mode === 'signup' ? t('أنشئ حساباً مجانياً', 'Create your free account') : mode === 'forgot' ? t('نسيت كلمة المرور؟', 'Forgot your password?') : mode === 'magic' ? t('الدخول برابط عبر البريد', 'Sign in with an email link') : last?.name ? t(`مرحباً بعودتك، ${last.name.split(' ')[0]}`, `Welcome back, ${last.name.split(' ')[0]}`) : t('مرحباً بعودتك', 'Welcome back');
+  const sub = mode === 'signup' ? t('1,000 نجمة مجاناً لبناء أول موقع، بلا بطاقة دفع.', '1,000 free stars for your first site. No card needed.') : mode === 'forgot' ? t('أدخل بريدك وسنرسل لك رابطاً لتغيير كلمة المرور.', 'Enter your email and we will send a reset link.') : mode === 'magic' ? t('دون كلمة مرور: نرسل لك رابطاً للدخول مباشرة.', 'No password: we send a link that signs you in.') : t('تابع مشاريعك من حيث توقفت.', 'Pick up your projects where you left off.');
 
   return (
     <div className="au">
@@ -111,14 +111,14 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
         <Link href="/" className="au-logo"><Logo size={34} /></Link>
         <div className="au-art-in">
           <span className="au-chip"><Star size={12} /> {t('بلانت كرييتيف ماركتينج', 'Planet Creative Marketing')}</span>
-          <h2>{t('موقعك، متجرك أو سستم شغلك… بجملة وحدة.', 'Your website, store or business system… from one sentence.')}</h2>
+          <h2>{t('موقعك أو متجرك أو نظام عملك، بجملة واحدة.', 'Your website, store or business system… from one sentence.')}</h2>
           <ul>
-            <li><i>✓</i>{t('نجم بيكتب الكود قدامك وبيبني قسم ورا قسم', 'Najm writes the code live, section by section')}</li>
-            <li><i>✓</i>{t('أنظمة كاملة: كاشير، مخزون، فواتير، عملاء', 'Full systems: POS, stock, invoices, CRM')}</li>
-            <li><i>✓</i>{t('ادفع بانستاباي أو فودافون كاش', 'Pay with InstaPay or Vodafone Cash')}</li>
-            <li><i>✓</i>{t('فريق حقيقي بيساعدك على الواتساب', 'A real team on WhatsApp')}</li>
+            <li><i>✓</i>{t('يكتب نجم الكود أمامك ويبني الأقسام واحداً تلو الآخر', 'Najm writes the code live, section by section')}</li>
+            <li><i>✓</i>{t('أنظمة كاملة: نقاط بيع، مخزون، فواتير، عملاء', 'Full systems: POS, stock, invoices, CRM')}</li>
+            <li><i>✓</i>{t('الدفع عبر إنستاباي أو فودافون كاش', 'Pay with InstaPay or Vodafone Cash')}</li>
+            <li><i>✓</i>{t('فريق حقيقي للدعم عبر واتساب', 'A real team on WhatsApp')}</li>
           </ul>
-          <div className="au-quote"><p>{t('«عملت منيو مطعمي وطلبات الواتساب بنص ساعة.»', '“I built my restaurant menu with WhatsApp orders in half an hour.”')}</p><small>{t('صاحب مطعم، القاهرة', 'Restaurant owner, Cairo')}</small></div>
+          <div className="au-quote"><p>{t('«أنشأت قائمة مطعمي مع الطلب عبر واتساب في نصف ساعة.»', '“I built my restaurant menu with WhatsApp orders in half an hour.”')}</p><small>{t('صاحب مطعم، القاهرة', 'Restaurant owner, Cairo')}</small></div>
         </div>
         <div className="au-orb" />
       </aside>
@@ -127,7 +127,7 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
         <div className="au-top"><Link href="/" className="au-back">← {t('الرئيسية', 'Home')}</Link><Toggles /></div>
         <form className="au-form" onSubmit={submit}>
           {mode === 'login' && last?.email && (
-            <div className="au-last"><span className="ab-av">{last.avatar ? <img src={last.avatar} alt="" /> : <span>{(last.name || last.email).slice(0, 1).toUpperCase()}</span>}</span><div><b>{last.name || last.email.split('@')[0]}</b><small dir="ltr">{last.email}</small></div><button type="button" className="ab-link" onClick={() => { setLast(null); setEmail(''); localStorage.removeItem('najm-last'); }}>{t('مش أنا', 'Not me')}</button></div>
+            <div className="au-last"><span className="ab-av">{last.avatar ? <img src={last.avatar} alt="" /> : <span>{(last.name || last.email).slice(0, 1).toUpperCase()}</span>}</span><div><b>{last.name || last.email.split('@')[0]}</b><small dir="ltr">{last.email}</small></div><button type="button" className="ab-link" onClick={() => { setLast(null); setEmail(''); localStorage.removeItem('najm-last'); }}>{t('لست أنا', 'Not me')}</button></div>
           )}
           <h1>{title}</h1>
           <p className="muted">{sub}</p>
@@ -135,43 +135,43 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
           {(mode === 'login' || mode === 'signup') && (
             <>
               <div className="au-social">
-                <button type="button" className="au-sbtn" onClick={google} disabled={!!busy}>{busy === 'g' ? <span className="spin" /> : <G />} {t('كمّل بجوجل', 'Continue with Google')}</button>
-                {mode === 'login' && passkeyOk && <button type="button" className="au-sbtn" onClick={passkey} disabled={!!busy}>{busy === 'pk' ? <span className="spin" /> : <FP />} {t('ادخل بالبصمة / Face ID', 'Fingerprint / Face ID')}</button>}
+                <button type="button" className="au-sbtn" onClick={google} disabled={!!busy}>{busy === 'g' ? <span className="spin" /> : <G />} {t('المتابعة بحساب Google', 'Continue with Google')}</button>
+                {mode === 'login' && passkeyOk && <button type="button" className="au-sbtn" onClick={passkey} disabled={!!busy}>{busy === 'pk' ? <span className="spin" /> : <FP />} {t('الدخول بمفتاح المرور', 'Fingerprint / Face ID')}</button>}
               </div>
-              <div className="au-or"><span>{t('أو بالإيميل', 'or with email')}</span></div>
+              <div className="au-or"><span>{t('أو بالبريد الإلكتروني', 'or with email')}</span></div>
             </>
           )}
 
           {mode === 'signup' && (
             <div className="au-two">
               <label className="field">{t('الاسم', 'Name')}<input className="input" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required /></label>
-              <label className="field">{t('رقم الواتساب', 'WhatsApp')}<input className="input" dir="ltr" inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} required pattern="[0-9+ ]{8,16}" /></label>
+              <label className="field">{t('رقم واتساب', 'WhatsApp')}<input className="input" dir="ltr" inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} required pattern="[0-9+ ]{8,16}" /></label>
             </div>
           )}
-          <label className="field">{t('الإيميل', 'Email')}<input className="input" dir="ltr" type="email" autoComplete={mode === 'login' ? 'username webauthn' : 'email'} value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+          <label className="field">{t('البريد الإلكتروني', 'Email')}<input className="input" dir="ltr" type="email" autoComplete={mode === 'login' ? 'username webauthn' : 'email'} value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
           {(mode === 'login' || mode === 'signup') && (
             <label className="field">
-              <span className="au-lbl">{t('كلمة السر', 'Password')}{mode === 'login' && <button type="button" className="ab-link" onClick={() => setMode('forgot')}>{t('نسيتها؟', 'Forgot?')}</button>}</span>
+              <span className="au-lbl">{t('كلمة المرور', 'Password')}{mode === 'login' && <button type="button" className="ab-link" onClick={() => setMode('forgot')}>{t('نسيتها؟', 'Forgot?')}</button>}</span>
               <span className="au-pw"><input className="input" dir="ltr" type={show ? 'text' : 'password'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'signup' ? 8 : 6} value={pw} onChange={(e) => setPw(e.target.value)} required /><button type="button" onClick={() => setShow(!show)} aria-label="show"><Eye off={show} /></button></span>
               {mode === 'signup' && pw && <span className="au-meter"><i className={'s' + st} style={{ width: st * 25 + '%' }} /><em>{[t('ضعيفة', 'Weak'), t('ضعيفة', 'Weak'), t('مقبولة', 'Fair'), t('قوية', 'Strong'), t('قوية جداً', 'Very strong')][st]}</em></span>}
             </label>
           )}
-          {mode === 'login' && <label className="au-check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /><span>{t('تذكّرني على هالجهاز', 'Remember me on this device')}</span></label>}
-          {mode === 'signup' && <label className="au-check"><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>{t('موافق على شروط الاستخدام وسياسة الخصوصية', 'I agree to the terms and privacy policy')}</span></label>}
+          {mode === 'login' && <label className="au-check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /><span>{t('تذكّرني على هذا الجهاز', 'Remember me on this device')}</span></label>}
+          {mode === 'signup' && <label className="au-check"><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>{t('أوافق على شروط الاستخدام وسياسة الخصوصية', 'I agree to the terms and privacy policy')}</span></label>}
 
-          {err && <div className="au-err">{err === 'LINK' ? t('الرابط انتهى أو انستعمل قبل. اطلب رابط جديد.', 'The link expired or was used. Request a new one.') : err}</div>}
+          {err && <div className="au-err">{err === 'LINK' ? t('انتهت صلاحية الرابط أو استُخدم مسبقاً. اطلب رابطاً جديداً.', 'The link expired or was used. Request a new one.') : err}</div>}
           {ok && <div className="au-ok">{ok}</div>}
 
-          <button className="btn btn-mint au-go" disabled={!!busy}>{busy === 'pw' || busy === 'mail' ? <span className="spin" /> : mode === 'signup' ? t('افتح الحساب', 'Create account') : mode === 'forgot' ? t('ابعتلي الرابط', 'Send reset link') : mode === 'magic' ? t('ابعتلي رابط الدخول', 'Email me a link') : t('دخول', 'Log in')}</button>
+          <button className="btn btn-mint au-go" disabled={!!busy}>{busy === 'pw' || busy === 'mail' ? <span className="spin" /> : mode === 'signup' ? t('إنشاء الحساب', 'Create account') : mode === 'forgot' ? t('أرسل الرابط', 'Send reset link') : mode === 'magic' ? t('أرسل رابط الدخول', 'Email me a link') : t('تسجيل الدخول', 'Log in')}</button>
 
-          {mode === 'login' && <button type="button" className="au-alt" onClick={() => setMode('magic')}>{t('ادخل بدون كلمة سر (رابط على الإيميل)', 'Sign in without a password (email link)')}</button>}
-          {(mode === 'forgot' || mode === 'magic') && <button type="button" className="au-alt" onClick={() => setMode('login')}>← {t('رجوع للدخول', 'Back to log in')}</button>}
+          {mode === 'login' && <button type="button" className="au-alt" onClick={() => setMode('magic')}>{t('الدخول دون كلمة مرور (رابط عبر البريد)', 'Sign in without a password (email link)')}</button>}
+          {(mode === 'forgot' || mode === 'magic') && <button type="button" className="au-alt" onClick={() => setMode('login')}>← {t('العودة لتسجيل الدخول', 'Back to log in')}</button>}
 
           <p className="au-switch">
-            {mode === 'signup' ? <>{t('عندك حساب؟', 'Have an account?')} <Link href={'/login?next=' + encodeURIComponent(next)}>{t('سجّل دخول', 'Log in')}</Link></>
-              : <>{t('جديد على نجم؟', 'New to Najm?')} <Link href={'/signup?next=' + encodeURIComponent(next)}>{t('افتح حساب ببلاش', 'Create a free account')}</Link></>}
+            {mode === 'signup' ? <>{t('لديك حساب؟', 'Have an account?')} <Link href={'/login?next=' + encodeURIComponent(next)}>{t('سجّل الدخول', 'Log in')}</Link></>
+              : <>{t('جديد في نجم؟', 'New to Najm?')} <Link href={'/signup?next=' + encodeURIComponent(next)}>{t('أنشئ حساباً مجانياً', 'Create a free account')}</Link></>}
           </p>
-          <p className="au-secure">{t('اتصال مشفّر. ما منشارك بياناتك مع حدا.', 'Encrypted connection. We never share your data.')}</p>
+          <p className="au-secure">{t('اتصال مشفّر. لا نشارك بياناتك مع أي جهة.', 'Encrypted connection. We never share your data.')}</p>
         </form>
       </main>
     </div>

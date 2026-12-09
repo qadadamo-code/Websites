@@ -6,7 +6,7 @@ import { useUI } from './providers';
 /** Price level vs. the default fast model: usage is billed live, so we show how pricey a model is, not a fixed price. */
 function level(credits: number, t: (a: string, b: string) => string) {
   const x = credits / MODELS.fast.credits;
-  const label = x <= 0.75 ? t('رخيص', 'Cheap') : x <= 1.4 ? t('عادي', 'Standard') : x <= 4 ? t('غالي', 'Pricey') : t('غالي جداً', 'Very pricey');
+  const label = x <= 0.75 ? t('منخفض', 'Cheap') : x <= 1.4 ? t('متوسط', 'Standard') : x <= 4 ? t('مرتفع', 'Pricey') : t('مرتفع جداً', 'Very pricey');
   return { label, mult: x < 1 ? x.toFixed(1) : x < 10 ? x.toFixed(1).replace(/\.0$/, '') : Math.round(x).toString() };
 }
 
@@ -29,7 +29,7 @@ export function ModelPicker({ value, onChange, disabled }: { value: string; onCh
       </button>
       {open && (
         <div className="mp-menu" role="listbox">
-          <div className="mp-head">{t('اختار الموديل اللي بيبني موقعك', 'Choose the AI model that builds your site')}</div>
+          <div className="mp-head">{t('اختر النموذج الذي يبني مشروعك', 'Choose the AI model that builds your site')}</div>
           {MODEL_KEYS.map((k) => {
             const m = MODELS[k]; const on = modelKey(value) === k;
             return (
@@ -44,7 +44,7 @@ export function ModelPicker({ value, onChange, disabled }: { value: string; onCh
               </button>
             );
           })}
-          <div className="mp-foot">{t('الدفع حسب الاستهلاك الفعلي. الرقم (×) يعني قديش الموديل أغلى من نجم السريع لنفس الشغل. إذا الموديل مش متاح، نجم بيكمّل بموديل أرخص وبتدفع حسبه.', 'You pay for actual usage. (×) shows how much pricier a model is than Najm Fast for the same work. If a model is unavailable, Najm falls back to a cheaper one and bills that.')}</div>
+          <div className="mp-foot">{t('تُحسب النجوم حسب الاستهلاك الفعلي. الرقم (×) يوضح كلفة النموذج مقارنة بنجم السريع للعمل نفسه. إذا لم يتوفر النموذج، يكمل نجم بنموذج أقل كلفة وتدفع حسبه.', 'You pay for actual usage. (×) shows how much pricier a model is than Najm Fast for the same work. If a model is unavailable, Najm falls back to a cheaper one and bills that.')}</div>
         </div>
       )}
     </div>

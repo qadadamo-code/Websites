@@ -18,7 +18,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const b = Array.isArray(data) ? data[0] : data;
   if (!b) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
   const { data: paid } = await sbAnon().rpc('najm_charge_site', { p_slug: slug, p_cost: ACTION_CREDITS.chat });
-  if (!paid) return new Response('المساعد مش متاح هلق. تواصل معنا مباشرة من زر الواتساب بالموقع. / The assistant is unavailable right now, please use the WhatsApp button.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  if (!paid) return new Response('المساعد غير متاح حالياً. تواصل معنا مباشرة عبر زر واتساب في الموقع. / The assistant is unavailable right now, please use the WhatsApp button.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const clean = messages.slice(-12).map((m) => ({ role: m.role === 'assistant' ? 'assistant' as const : 'user' as const, content: String(m.content || '').slice(0, 1200) }));
   const result = streamText({
     model: FAST_MODEL,

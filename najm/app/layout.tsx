@@ -3,8 +3,8 @@ import './globals.css';
 import { Providers } from '@/components/providers';
 import { SupportChat } from '@/components/SupportChat';
 export const metadata: Metadata = {
-  title: 'najm نجم | ابنِ موقعك ومشروعك بكلمة',
-  description: 'نجم من بلانت كرييتيف ماركتينج: اكتب فكرتك بجملة وحدة، ونجم يبني موقعك أو متجرك أو منيو مطعمك وينشره فوراً. دفع بانستاباي وفودافون كاش ودعم حقيقي على الواتساب.',
+  title: 'نجم | منصة بناء المواقع والأنظمة بالذكاء الاصطناعي',
+  description: 'نجم منصة من بلانت كرييتيف ماركتينج تبني المواقع والمتاجر وقوائم المطاعم والأنظمة من وصف مكتوب أو صوتي، وتنشرها مباشرة.',
   icons: { icon: '/icon.svg' },
 };
 export const viewport: Viewport = { themeColor: '#1A0B3D', width: 'device-width', initialScale: 1 };

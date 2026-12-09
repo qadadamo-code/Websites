@@ -59,7 +59,7 @@ export default function Admin() {
       s.from('najm_help_requests').select('*').order('created_at', { ascending: false }).limit(300),
       s.from('najm_projects').select('id,name,slug,published,owner,kind,updated_at,created_at').order('updated_at', { ascending: false }).limit(2000),
       s.from('najm_credit_log').select('user_id,delta,reason,created_at').gte('created_at', since).limit(5000),
-      s.rpc('najm_admin_users'),
+      s.rpc('najm_admin_users_v5'),
       s.from('najm_support').select('id,user_id,sender,body,created_at,seen_by_admin').order('id').limit(3000),
     ]);
     setPays(a.data || []); setUsers((b.data as Prof[]) || []); setHelp(c.data || []); setProjs((d.data as Proj[]) || []); setLogs((e.data as Log[]) || []);
@@ -130,15 +130,15 @@ export default function Admin() {
     flash(error ? error.message : approve ? t('تم التفعيل', 'Approved') : t('انرفضت', 'Rejected')); load();
   }
   async function receipt(path: string) { const { data } = await sb().storage.from('najm-receipts').createSignedUrl(path, 300); if (data?.signedUrl) window.open(data.signedUrl, '_blank'); }
-  async function grant(u: Prof, n: number) { if (!n) return; const { error } = await sb().rpc('najm_admin_grant', { p_user: u.id, p_credits: n }); flash(error ? error.message : t(`انضاف ${n} كريدت`, `Added ${n} credits`)); load(); }
+  async function grant(u: Prof, n: number) { if (!n) return; const { error } = await sb().rpc('najm_admin_grant', { p_user: u.id, p_credits: n }); flash(error ? error.message : t(`أُضيفت ${n} نجمة`, `Added ${n} stars`)); load(); }
   async function setPlan(u: Prof, plan: string, daysN: number) {
     const credits = PLANS.find((x) => x.id === plan)?.credits || 0;
     const { error } = await sb().rpc('najm_admin_set_plan', { p_user: u.id, p_plan: plan, p_days: daysN, p_credits: plan === 'free' ? 0 : credits });
-    flash(error ? t('هالميزة بتشتغل بعد تحديث قاعدة البيانات', 'Needs the database update') : t('تم تحديث الباقة', 'Plan updated')); load();
+    flash(error ? t('تعمل هذه الميزة بعد تحديث قاعدة البيانات', 'Needs the database update') : t('تم تحديث الباقة', 'Plan updated')); load();
   }
   async function suspend(u: Prof, on: boolean) {
     const { error } = await sb().rpc('najm_admin_suspend', { p_user: u.id, p_on: on });
-    flash(error ? t('هالميزة بتشتغل بعد تحديث قاعدة البيانات', 'Needs the database update') : on ? t('انوقف الحساب', 'Suspended') : t('رجع الحساب', 'Restored')); load();
+    flash(error ? t('تعمل هذه الميزة بعد تحديث قاعدة البيانات', 'Needs the database update') : on ? t('انوقف الحساب', 'Suspended') : t('رجع الحساب', 'Restored')); load();
   }
   async function closeHelp(h: Help) { await sb().from('najm_help_requests').update({ status: 'done' }).eq('id', h.id); load(); }
   async function sendReply() {
@@ -152,14 +152,14 @@ export default function Admin() {
   }, [thread, sup]); // eslint-disable-line
   async function broadcast() {
     const { data, error } = await sb().rpc('najm_admin_broadcast', { p_title: bc.title, p_body: bc.body, p_link: bc.link, p_plan: bc.plan || null });
-    flash(error ? t('هالميزة بتشتغل بعد تحديث قاعدة البيانات', 'Needs the database update') : t(`انبعت لـ ${data} مستخدم`, `Sent to ${data} users`)); if (!error) setBc({ title: '', body: '', link: '', plan: '' });
+    flash(error ? t('تعمل هذه الميزة بعد تحديث قاعدة البيانات', 'Needs the database update') : t(`انبعت لـ ${data} مستخدم`, `Sent to ${data} users`)); if (!error) setBc({ title: '', body: '', link: '', plan: '' });
   }
   function exportCsv() {
     const rows = [['name', 'email', 'phone', 'plan', 'credits', 'projects', 'joined'], ...filtered.map((u) => [u.full_name || '', emails[u.id] || '', u.phone || '', eff(u), String(u.credits), String(projs.filter((p) => p.owner === u.id).length), u.created_at.slice(0, 10)])];
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + rows.map((r) => r.map((x) => `"${x.replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv' })); a.download = 'najm-users.csv'; a.click();
   }
 
-  if (ok === false) return (<><Header minimal /><main className="wrap"><div className="card empty" style={{ marginTop: 40 }}><h3>{t('هاي الصفحة لفريق بلانت بس', 'Planet team only')}</h3></div></main></>);
+  if (ok === false) return (<><Header minimal /><main className="wrap"><div className="card empty" style={{ marginTop: 40 }}><h3>{t('هذه الصفحة مخصّصة لفريق بلانت فقط', 'Planet team only')}</h3></div></main></>);
   const su = sel ? userOf(sel) : null;
   const threads = sup ? [...new Set(sup.map((m) => m.user_id))].map((id) => { const ms = sup.filter((m) => m.user_id === id); return { id, last: ms[ms.length - 1], unread: ms.filter((m) => m.sender === 'user' && !m.seen_by_admin).length }; }).sort((a, b) => +new Date(b.last.created_at) - +new Date(a.last.created_at)) : [];
   const NAV: [Tab, string, Parameters<typeof Ico>[0]['d'], number?][] = [
@@ -182,8 +182,8 @@ export default function Admin() {
           {tab === 'overview' && (
             <>
               <div className="ad-kpis">
-                {[[t('المشتركين', 'Users'), stats.users, `+${stats.new7} ${t('هالأسبوع', 'this week')}`], [t('مشتركين دافعين', 'Paying'), stats.paying, `${stats.conv}% ${t('تحويل', 'conversion')}`], [t('دخل هالشهر', 'Revenue this month'), stats.revenueMonth.toLocaleString('en-US') + ' EGP', `${t('الكل', 'All time')} ${stats.revenueAll.toLocaleString('en-US')}`], [t('نشطين 7 أيام', 'Active 7d'), stats.active7, `${stats.new30} ${t('جديد بـ30 يوم', 'new in 30d')}`],
-                  [t('المشاريع', 'Projects'), stats.projects, `${stats.published} ${t('منشور', 'live')}`], [t('بناء وتعديل 7 أيام', 'Builds 7d'), stats.builds7, `${stats.credits30.toLocaleString('en-US')} ${t('كريدت بـ30 يوم', 'credits in 30d')}`], [t('باقات بتخلص قريب', 'Expiring 7d'), stats.expiring7, t('تابعهم للتجديد', 'follow up to renew')], [t('بانتظارك', 'Waiting'), pendingCount, t('دفعات ودعم وطلبات', 'payments, support, requests')]].map(([l, v, s]) => (
+                {[[t('المشتركون', 'Users'), stats.users, `+${stats.new7} ${t('هذا الأسبوع', 'this week')}`], [t('مشتركون بباقات مدفوعة', 'Paying'), stats.paying, `${stats.conv}% ${t('تحويل', 'conversion')}`], [t('دخل هذا الشهر', 'Revenue this month'), stats.revenueMonth.toLocaleString('en-US') + ' EGP', `${t('الكل', 'All time')} ${stats.revenueAll.toLocaleString('en-US')}`], [t('نشطين 7 أيام', 'Active 7d'), stats.active7, `${stats.new30} ${t('جديد خلال 30 يوماً', 'new in 30d')}`],
+                  [t('المشاريع', 'Projects'), stats.projects, `${stats.published} ${t('منشور', 'live')}`], [t('البناء والتعديل خلال 7 أيام', 'Builds 7d'), stats.builds7, `${stats.credits30.toLocaleString('en-US')} ${t('نجمة في 30 يوماً', 'stars in 30d')}`], [t('باقات تنتهي قريباً', 'Expiring 7d'), stats.expiring7, t('تابعهم للتجديد', 'follow up to renew')], [t('بانتظارك', 'Waiting'), pendingCount, t('دفعات ودعم وطلبات', 'payments, support, requests')]].map(([l, v, s]) => (
                   <div key={String(l)} className="card ad-kpi"><span className="muted">{l}</span><b>{v}</b><small>{s}</small></div>))}
               </div>
               <div className="ad-charts">
@@ -194,7 +194,7 @@ export default function Admin() {
               <div className="ad-charts">
                 <div className="card"><div className="ad-ch-h"><b>{t('توزيع الباقات', 'Plans')}</b></div><Donut parts={['free', 'start', 'pro', 'business'].map((k, i) => ({ label: t(PLANS.find((p) => p.id === k)!.ar, PLANS.find((p) => p.id === k)!.en), value: stats.byPlan[k] || 0, color: ['#6B6380', '#FCBB00', '#B794FF', '#34D399'][i] }))} /></div>
                 <div className="card"><div className="ad-ch-h"><b>{t('الموديلات الأكثر استخداماً', 'Top models')}</b></div>
-                  <div className="ad-bars">{Object.entries(stats.models).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => { const max = Math.max(...Object.values(stats.models)); return <div key={k}><span>{k}</span><i style={{ width: (v / max) * 100 + '%' }} /><b>{v}</b></div>; })}{!Object.keys(stats.models).length && <p className="muted">{t('لسا ما في بيانات', 'No data yet')}</p>}</div></div>
+                  <div className="ad-bars">{Object.entries(stats.models).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => { const max = Math.max(...Object.values(stats.models)); return <div key={k}><span>{k}</span><i style={{ width: (v / max) * 100 + '%' }} /><b>{v}</b></div>; })}{!Object.keys(stats.models).length && <p className="muted">{t('لا توجد بيانات بعد', 'No data yet')}</p>}</div></div>
                 <div className="card"><div className="ad-ch-h"><b>{t('نوع المشاريع', 'Project types')}</b></div>
                   <div className="ad-bars">{Object.entries(stats.kinds).sort((a, b) => b[1] - a[1]).map(([k, v]) => { const max = Math.max(...Object.values(stats.kinds)); return <div key={k}><span>{k}</span><i style={{ width: (v / max) * 100 + '%', background: '#B794FF' }} /><b>{v}</b></div>; })}</div></div>
               </div>
@@ -211,7 +211,7 @@ export default function Admin() {
                 <div className="ad-filt">{['all', 'free', 'start', 'pro', 'business', 'suspended'].map((k) => <button key={k} className={planF === k ? 'on' : ''} onClick={() => setPlanF(k)}>{k === 'all' ? t('الكل', 'All') : k === 'suspended' ? t('موقوف', 'Suspended') : t(PLANS.find((p) => p.id === k)!.ar, PLANS.find((p) => p.id === k)!.en)} <small>{k === 'all' ? users.length : k === 'suspended' ? users.filter((u) => u.suspended).length : stats.byPlan[k] || 0}</small></button>)}</div>
                 <button className="btn btn-ghost sm" onClick={exportCsv}>CSV</button>
               </div>
-              <div style={{ overflowX: 'auto' }}><table className="table"><thead><tr><th>{t('المشترك', 'Subscriber')}</th><th>{t('الواتساب', 'WhatsApp')}</th><th>{t('الباقة', 'Plan')}</th><th>{t('الكريدت', 'Credits')}</th><th>{t('المشاريع', 'Projects')}</th><th>{t('دفع', 'Paid')}</th><th>{t('انضم', 'Joined')}</th><th>{t('آخر ظهور', 'Last seen')}</th></tr></thead>
+              <div style={{ overflowX: 'auto' }}><table className="table"><thead><tr><th>{t('المشترك', 'Subscriber')}</th><th>{t('الواتساب', 'WhatsApp')}</th><th>{t('الباقة', 'Plan')}</th><th>{t('النجوم', 'Stars')}</th><th>{t('المشاريع', 'Projects')}</th><th>{t('دفع', 'Paid')}</th><th>{t('انضم', 'Joined')}</th><th>{t('آخر ظهور', 'Last seen')}</th></tr></thead>
                 <tbody>{filtered.map((u) => <tr key={u.id} className="ad-click" onClick={() => setSel(u.id)}><td><b>{u.full_name || '—'}</b>{u.is_admin && <em className="pill approved" style={{ marginInlineStart: 6 }}>admin</em>}{u.suspended && <em className="pill rejected" style={{ marginInlineStart: 6 }}>{t('موقوف', 'suspended')}</em>}<br /><span className="muted" dir="ltr">{emails[u.id]}</span></td><td dir="ltr">{u.phone}</td><td><span className={'pill ' + eff(u)}>{eff(u)}</span></td><td>{u.credits.toLocaleString('en-US')}</td><td>{projs.filter((p) => p.owner === u.id).length}</td><td>{pays.filter((p) => p.user_id === u.id && p.status === 'approved').reduce((a, p) => a + p.amount_egp, 0).toLocaleString('en-US')}</td><td>{new Date(u.created_at).toLocaleDateString('en-GB')}</td><td>{u.last_seen_at ? new Date(u.last_seen_at).toLocaleDateString('en-GB') : '—'}</td></tr>)}</tbody></table></div>
             </div>
           )}
@@ -222,14 +222,14 @@ export default function Admin() {
                 <tbody>{pays.map((p) => { const u = userOf(p.user_id); return (
                   <tr key={p.id}><td>{new Date(p.created_at).toLocaleString('en-GB')}</td><td>{u?.full_name}<br /><span className="muted">{emails[p.user_id]}<br />{u?.phone}</span></td><td>{p.plan}</td><td>{p.amount_egp.toLocaleString('en-US')}</td><td>{p.method}</td><td dir="ltr">{p.reference}</td><td><span className={'pill ' + p.status}>{p.status}</span></td>
                     <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{p.receipt_path && <button className="btn btn-ghost sm" onClick={() => receipt(p.receipt_path!)}>{t('الإيصال', 'Receipt')}</button>}
-                      {p.status === 'pending' && <><button className="btn btn-mint sm" onClick={() => review(p, true)}>{t('فعّل', 'Approve')}</button><button className="btn btn-ghost sm" onClick={() => review(p, false)}>{t('ارفض', 'Reject')}</button></>}</td></tr>); })}</tbody></table>
+                      {p.status === 'pending' && <><button className="btn btn-mint sm" onClick={() => review(p, true)}>{t('تفعيل', 'Approve')}</button><button className="btn btn-ghost sm" onClick={() => review(p, false)}>{t('ارفض', 'Reject')}</button></>}</td></tr>); })}</tbody></table>
             </div>
           )}
 
           {tab === 'support' && (
-            sup === null ? <div className="card empty"><h3>{t('دردشة الدعم بتشتغل بعد تحديث قاعدة البيانات', 'Support chat goes live after the database update')}</h3></div> : (
+            sup === null ? <div className="card empty"><h3>{t('تعمل دردشة الدعم بعد تحديث قاعدة البيانات', 'Support chat goes live after the database update')}</h3></div> : (
               <div className="card ad-inbox">
-                <div className="ad-threads">{threads.length === 0 && <p className="muted" style={{ padding: 16 }}>{t('ما في محادثات لسا', 'No conversations yet')}</p>}
+                <div className="ad-threads">{threads.length === 0 && <p className="muted" style={{ padding: 16 }}>{t('لا توجد محادثات بعد', 'No conversations yet')}</p>}
                   {threads.map((th) => <button key={th.id} className={thread === th.id ? 'on' : ''} onClick={() => setThread(th.id)}><b>{nameOf(th.id)}</b><small className="muted">{th.last.body.slice(0, 60)}</small>{th.unread > 0 && <em className="ad-n">{th.unread}</em>}</button>)}</div>
                 <div className="ad-conv">
                   {!thread ? <p className="muted" style={{ margin: 'auto' }}>{t('اختار محادثة', 'Pick a conversation')}</p> : (
@@ -263,7 +263,7 @@ export default function Admin() {
           {tab === 'broadcast' && (
             <div className="card acc-card">
               <h2>{t('إشعار لكل المشتركين', 'Notify all subscribers')}</h2>
-              <p className="muted" style={{ marginBottom: 14 }}>{t('بيطلع بجرس الإشعارات عند كل مشترك (أو باقة معيّنة): عروض، مزايا جديدة، صيانة…', 'Shows in every subscriber’s bell (or one plan): offers, new features, maintenance…')}</p>
+              <p className="muted" style={{ marginBottom: 14 }}>{t('يظهر في جرس الإشعارات لدى كل مشترك (أو باقة محدّدة): عروض، مزايا جديدة، صيانة…', 'Shows in every subscriber’s bell (or one plan): offers, new features, maintenance…')}</p>
               <div className="acc-grid">
                 <label>{t('العنوان', 'Title')}<input className="input" value={bc.title} onChange={(e) => setBc({ ...bc, title: e.target.value })} /></label>
                 <label>{t('رابط (اختياري)', 'Link (optional)')}<input className="input" dir="ltr" value={bc.link} onChange={(e) => setBc({ ...bc, link: e.target.value })} placeholder="/billing" /></label>
@@ -281,14 +281,14 @@ export default function Admin() {
               <button className="ad-x" onClick={() => setSel(null)}>✕</button>
               <div className="acc-id"><span className="ab-av xl">{su.avatar_url ? <img src={su.avatar_url} alt="" /> : <span>{(su.full_name || emails[su.id] || '?').slice(0, 1).toUpperCase()}</span>}</span><b>{su.full_name || '—'}</b><small className="muted" dir="ltr">{emails[su.id]}</small><span className={'acc-plan' + (eff(su) !== 'free' ? ' on' : '')}>{eff(su)}{su.plan_expires_at && eff(su) !== 'free' ? ' · ' + new Date(su.plan_expires_at).toLocaleDateString('en-GB') : ''}</span></div>
               <div className="ad-dgrid">
-                <div><span className="muted">{t('الكريدت', 'Credits')}</span><b>{su.credits.toLocaleString('en-US')}</b></div>
+                <div><span className="muted">{t('النجوم', 'Stars')}</span><b>{su.credits.toLocaleString('en-US')}</b></div>
                 <div><span className="muted">{t('المشاريع', 'Projects')}</span><b>{projs.filter((p) => p.owner === su.id).length}</b></div>
                 <div><span className="muted">{t('دفع', 'Paid')}</span><b>{pays.filter((p) => p.user_id === su.id && p.status === 'approved').reduce((a, p) => a + p.amount_egp, 0).toLocaleString('en-US')}</b></div>
                 <div><span className="muted">{t('استهلك 30 يوم', 'Used 30d')}</span><b>{(-logs.filter((l) => l.user_id === su.id && l.delta < 0).reduce((a, l) => a + l.delta, 0)).toLocaleString('en-US')}</b></div>
               </div>
               <div className="ad-dsec"><b>{t('تواصل', 'Contact')}</b><div className="ad-dact">{su.phone && <a className="btn btn-mint sm" target="_blank" href={`https://wa.me/${su.phone.replace(/\D/g, '').replace(/^0/, '20')}`}>WhatsApp</a>}<a className="btn btn-ghost sm" href={`mailto:${emails[su.id]}`}>Email</a><button className="btn btn-ghost sm" onClick={() => { setThread(su.id); setTab('support'); setSel(null); }}>{t('دردشة الدعم', 'Support chat')}</button></div></div>
-              <div className="ad-dsec"><b>{t('أضف كريدت', 'Add credits')}</b><div className="ad-dact">{[500, 1000, 3000, 10000].map((n) => <button key={n} className="btn btn-ghost sm" onClick={() => grant(su, n)}>+{n.toLocaleString('en-US')}</button>)}<button className="btn btn-ghost sm" onClick={() => { const v = parseInt(prompt(t('كم كريدت؟', 'How many credits?'), '200') || '', 10); if (v) grant(su, v); }}>{t('رقم تاني', 'Other')}</button></div></div>
-              <div className="ad-dsec"><b>{t('الباقة', 'Plan')}</b><div className="ad-dact">{PLANS.map((p) => <button key={p.id} className={'btn sm ' + (eff(su) === p.id ? 'btn-mint' : 'btn-ghost')} onClick={() => setPlan(su, p.id, 30)}>{t(p.ar, p.en)}</button>)}</div><small className="muted">{t('بيفعّل 30 يوم وبيضيف كريدت الباقة', 'Activates 30 days and adds the plan credits')}</small></div>
+              <div className="ad-dsec"><b>{t('إضافة نجوم', 'Add stars')}</b><div className="ad-dact">{[500, 1000, 3000, 10000].map((n) => <button key={n} className="btn btn-ghost sm" onClick={() => grant(su, n)}>+{n.toLocaleString('en-US')}</button>)}<button className="btn btn-ghost sm" onClick={() => { const v = parseInt(prompt(t('كم نجمة؟', 'How many stars?'), '200') || '', 10); if (v) grant(su, v); }}>{t('عدد آخر', 'Other')}</button></div></div>
+              <div className="ad-dsec"><b>{t('الباقة', 'Plan')}</b><div className="ad-dact">{PLANS.map((p) => <button key={p.id} className={'btn sm ' + (eff(su) === p.id ? 'btn-mint' : 'btn-ghost')} onClick={() => setPlan(su, p.id, 30)}>{t(p.ar, p.en)}</button>)}</div><small className="muted">{t('يفعّل الباقة 30 يوماً ويضيف نجومها', 'Activates 30 days and adds the plan stars')}</small></div>
               <div className="ad-dsec"><b>{t('المشاريع', 'Projects')}</b>{projs.filter((p) => p.owner === su.id).slice(0, 8).map((p) => <div key={p.id} className="ad-dp"><span>{p.name}</span><em className="muted">{p.kind}</em>{p.published && p.slug ? <a href={'/s/' + p.slug} target="_blank" className="ab-link">{t('افتح', 'Open')}</a> : <span className="muted">{t('مسودة', 'Draft')}</span>}</div>)}</div>
               <div className="ad-dsec"><b>{t('آخر النشاط', 'Recent activity')}</b>{logs.filter((l) => l.user_id === su.id).slice(-8).reverse().map((l, i) => <div key={i} className="ad-dp"><span>{l.reason.split(' ')[0]}</span><em className={l.delta < 0 ? 'neg' : 'pos'} dir="ltr">{l.delta > 0 ? '+' : ''}{l.delta}</em><span className="muted">{new Date(l.created_at).toLocaleDateString('en-GB')}</span></div>)}</div>
               {!su.is_admin && <button className="btn btn-ghost" style={{ color: '#FF6B81', marginTop: 10 }} onClick={() => suspend(su, !su.suspended)}>{su.suspended ? t('رجّع الحساب', 'Restore account') : t('أوقف الحساب', 'Suspend account')}</button>}

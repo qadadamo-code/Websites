@@ -148,7 +148,7 @@ export async function POST(req: Request) {
       const { data: bal } = await s.from('najm_profiles').select('credits').eq('id', uid).single();
       const charge = Math.min(usageCost(modelKey, inTok, outTok) + imgCount * IMG_CREDITS, Math.max(0, bal?.credits ?? 0));
       if (patched) console.log('najm patch edit', project.id, patched, charge);
-      const costLine = `\n\n${isEdit ? "كلفة هالتعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} كريدت${imgCount ? ` (منها ${imgCount} صورة مولّدة خصيصاً)` : ''}`;
+      const costLine = `\n\n${isEdit ? "كلفة هذا التعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} نجمة${imgCount ? ` (منها ${imgCount} صورة مولّدة خصيصاً)` : ''}`;
       await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: withSuggest(withPlan((note || 'تم.') + costLine, plan), suggest) });
       // najm_consume caps one call at 3,000 credits: split bigger charges (premium models) into parts
       for (let left = charge; left > 0; left -= 3000) {

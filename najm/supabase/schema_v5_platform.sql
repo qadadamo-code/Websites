@@ -29,7 +29,7 @@ create or replace function public.najm_touch() returns void language sql securit
   update najm_profiles set last_seen_at = now() where id = auth.uid()
 $$;
 
--- consume cap raised for premium models (up to 5,000 credits per build)
+-- consume cap raised for premium models (up to 5,000 stars per call)
 create or replace function public.najm_consume(p_cost int, p_reason text)
 returns int language plpgsql security definer set search_path=public as $$
 declare left_ int;
@@ -79,7 +79,7 @@ create trigger najm_on_payment after insert on najm_payments for each row execut
 
 create or replace function public.najm_on_help() returns trigger language plpgsql security definer set search_path=public as $$
 begin
-  perform najm_notify_admins('help', 'طلب «فريق بلانت يكمّلها»', left(coalesce(new.message, ''), 140), '/admin?tab=help');
+  perform najm_notify_admins('help', 'طلب مساعدة من فريق بلانت', left(coalesce(new.message, ''), 140), '/admin?tab=help');
   return new;
 end $$;
 drop trigger if exists najm_on_help on najm_help_requests;
@@ -95,7 +95,7 @@ begin
   if pay.status <> 'pending' then raise exception 'already reviewed'; end if;
   update najm_payments set status = case when p_approve then 'approved' else 'rejected' end, reviewed_at = now() where id = p_id;
   if not p_approve then
-    perform najm_notify(pay.user_id, 'payment', 'ما قدرنا نأكد التحويل', 'راجعنا الإيصال وما لقينا التحويل. كلّمنا من الدعم الفني ومنحلّها سوا.', '/account?tab=payments');
+    perform najm_notify(pay.user_id, 'payment', 'تعذّر تأكيد التحويل', 'راجعنا الإيصال ولم نجد التحويل. تواصل معنا عبر الدعم الفني لحل المشكلة.', '/account?tab=payments');
     return;
   end if;
   if pay.plan = 'wa' then
@@ -110,7 +110,7 @@ begin
     update najm_projects set archived_at = null where owner = pay.user_id;
     insert into najm_credit_log(user_id, delta, reason) values (pay.user_id, p_credits, 'payment '||pay.plan);
   end if;
-  perform najm_notify(pay.user_id, 'payment', 'تم تفعيل باقتك', 'باقتك اشتغلت والكريدت انضاف لحسابك. يلا نبني.', '/account?tab=plan');
+  perform najm_notify(pay.user_id, 'payment', 'تم تفعيل باقتك', 'فُعّلت باقتك وأُضيفت النجوم إلى رصيدك.', '/account?tab=plan');
 end $$;
 
 -- support chat (one conversation per user)
@@ -188,7 +188,7 @@ begin
     insert into najm_rewards(user_id, kind, credits) values (me.referred_by, 'ref:' || me.id, 1000);
     update najm_profiles set credits = credits + 1000 where id = me.referred_by;
     insert into najm_credit_log(user_id, delta, reason) values (me.referred_by, 1000, 'referral');
-    perform najm_notify(me.referred_by, 'reward', 'كسبت 1,000 كريدت', 'صاحبك اللي دعيته بنى أول موقع له.', '/account?tab=referral');
+    perform najm_notify(me.referred_by, 'reward', 'حصلت على 1,000 نجمة', 'بنى الشخص الذي دعوته أول موقع له.', '/account?tab=referral');
   end if;
   return amt;
 end $$;

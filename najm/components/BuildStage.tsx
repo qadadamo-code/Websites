@@ -7,13 +7,13 @@ import { useUI } from './providers';
 
 // Live build view: the code being written on one side, the site assembling itself on the other.
 const SEC_NAMES: Record<string, [string, string]> = {
-  header: ['الهيدر', 'Header'], nav: ['القائمة', 'Navigation'], hero: ['الواجهة', 'Hero'], about: ['من نحن', 'About'], story: ['قصتنا', 'Story'],
-  menu: ['المنيو', 'Menu'], products: ['المنتجات', 'Products'], shop: ['المتجر', 'Shop'], services: ['الخدمات', 'Services'], why: ['ليش إحنا', 'Why us'],
+  header: ['الترويسة', 'Header'], nav: ['القائمة', 'Navigation'], hero: ['الواجهة', 'Hero'], about: ['من نحن', 'About'], story: ['قصتنا', 'Story'],
+  menu: ['القائمة', 'Menu'], products: ['المنتجات', 'Products'], shop: ['المتجر', 'Shop'], services: ['الخدمات', 'Services'], why: ['لماذا نحن', 'Why us'],
   features: ['المزايا', 'Features'], process: ['خطوات العمل', 'Process'], steps: ['الخطوات', 'Steps'], gallery: ['المعرض', 'Gallery'], offers: ['العروض', 'Offers'],
   packages: ['الباقات', 'Packages'], pricing: ['الأسعار', 'Pricing'], testimonials: ['آراء العملاء', 'Reviews'], reviews: ['التقييمات', 'Reviews'], team: ['الفريق', 'Team'],
   faq: ['الأسئلة', 'FAQ'], booking: ['الحجز', 'Booking'], contact: ['تواصل', 'Contact'], location: ['الموقع', 'Location'], stats: ['الأرقام', 'Stats'],
-  cart: ['السلة', 'Cart'], footer: ['الفوتر', 'Footer'], dashboard: ['لوحة التحكم', 'Dashboard'], orders: ['الطلبات', 'Orders'], customers: ['العملاء', 'Customers'],
-  inventory: ['المخزون', 'Inventory'], invoices: ['الفواتير', 'Invoices'], reports: ['التقارير', 'Reports'], pos: ['الكاشير', 'POS'], staff: ['الموظفين', 'Staff'],
+  cart: ['السلة', 'Cart'], footer: ['التذييل', 'Footer'], dashboard: ['لوحة التحكم', 'Dashboard'], orders: ['الطلبات', 'Orders'], customers: ['العملاء', 'Customers'],
+  inventory: ['المخزون', 'Inventory'], invoices: ['الفواتير', 'Invoices'], reports: ['التقارير', 'Reports'], pos: ['نقطة البيع', 'POS'], staff: ['الموظفون', 'Staff'],
 };
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 function paint(line: string) {
@@ -86,8 +86,8 @@ export function BuildStage({ stream, kind, resuming }: { stream: string; kind?: 
     return (
       <div className="bs-wait">
         <div className="orbit"><Star size={28} /></div>
-        <h3>{resuming ? t('البناء شغّال على السيرفر', 'Still building on the server') : t('نجم عم يخطط لموقعك', 'Najm is planning your site')}</h3>
-        <p className="muted">{resuming ? t('ما في داعي تستنى بالصفحة، رح يطلع الموقع هون أول ما يخلص.', 'No need to wait here, it will appear as soon as it is done.') : t('بيفهم الطلب، بيختار الأقسام والألوان والصور… بعد ثواني بيبلّش يكتب الكود قدامك.', 'Reading the brief and choosing sections, colors and images… code starts in a few seconds.')}</p>
+        <h3>{resuming ? t('البناء مستمر على الخادم', 'Still building on the server') : t('نجم يخطط لمشروعك', 'Najm is planning your site')}</h3>
+        <p className="muted">{resuming ? t('لا داعي للانتظار في الصفحة، سيظهر المشروع هنا فور اكتماله.', 'No need to wait here, it will appear as soon as it is done.') : t('يحلل الطلب ويختار الأقسام والألوان والصور، ثم يبدأ كتابة الكود أمامك خلال ثوانٍ.', 'Reading the brief and choosing sections, colors and images… code starts in a few seconds.')}</p>
         <div className="bs-steps">{steps.map((s, i) => <span key={i} className={i === 0 ? 'cur' : ''}><i />{t(s.ar, s.en)}</span>)}</div>
         <small className="muted" dir="ltr">{sec}s</small>
       </div>
@@ -99,7 +99,7 @@ export function BuildStage({ stream, kind, resuming }: { stream: string; kind?: 
       <div className="bs-top">
         <div className="bs-prog"><b>{pct}%</b><div className="bs-bar"><i style={{ width: pct + '%' }} /></div><small className="muted" dir="ltr">{lines.length.toLocaleString('en-US')} lines · {sec}s</small></div>
         <div className="bs-views">
-          {([['split', t('الاتنين', 'Split')], ['site', t('الموقع', 'Site')], ['code', t('الكود', 'Code')]] as const).map(([k, l]) => <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}</button>)}
+          {([['split', t('كلاهما', 'Split')], ['site', t('الموقع', 'Site')], ['code', t('الكود', 'Code')]] as const).map(([k, l]) => <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}</button>)}
         </div>
       </div>
       <div className="bs-steps row">{steps.map((s, i) => <span key={i} className={s.on ? 'ok' : i === doneSteps ? 'cur' : ''}><i />{t(s.ar, s.en)}</span>)}</div>

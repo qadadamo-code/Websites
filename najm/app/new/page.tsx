@@ -21,5 +21,5 @@ export default function NewProject() {
       router.replace('/build/' + data.id + (prompt ? '?auto=1' : ''));
     })();
   }, [router]);
-  return <div className="gen" style={{ minHeight: '100vh' }}><div className="orbit" /><p>{err || t('بنجهّز مشروعك…', 'Setting up your project…')}</p></div>;
+  return <div className="gen" style={{ minHeight: '100vh' }}><div className="orbit" /><p>{err || t('جارٍ تجهيز مشروعك…', 'Setting up your project…')}</p></div>;
 }

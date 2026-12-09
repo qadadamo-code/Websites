@@ -31,9 +31,9 @@ export const Ico = ({ d, s = 18 }: { d: keyof typeof I; s?: number }) => <svg wi
 
 function ago(iso: string, ar: boolean) {
   const m = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-  if (m < 60) return ar ? `قبل ${m} د` : `${m}m ago`;
-  const h = Math.round(m / 60); if (h < 24) return ar ? `قبل ${h} س` : `${h}h ago`;
-  const d = Math.round(h / 24); return ar ? `قبل ${d} يوم` : `${d}d ago`;
+  if (m < 60) return ar ? `منذ ${m} د` : `${m}m ago`;
+  const h = Math.round(m / 60); if (h < 24) return ar ? `منذ ${h} س` : `${h}h ago`;
+  const d = Math.round(h / 24); return ar ? `منذ ${d} يوم` : `${d}d ago`;
 }
 
 export function AccountBar({ compact = false }: { compact?: boolean } = {}) {
@@ -88,16 +88,16 @@ export function AccountBar({ compact = false }: { compact?: boolean } = {}) {
     setMsg('');
     const { data, error } = await sb().rpc('najm_claim_reward', { p_kind: kind });
     if (error) {
-      setMsg(/NOT_YET/.test(error.message) ? t('لسا ما كمّلت هالخطوة', 'Not completed yet') : /ALREADY/.test(error.message) ? t('أخدتها قبل', 'Already claimed') : t('العروض بتشتغل خلال وقت قصير', 'Rewards will be live shortly'));
+      setMsg(/NOT_YET/.test(error.message) ? t('لم تكمل هذه الخطوة بعد', 'Not completed yet') : /ALREADY/.test(error.message) ? t('حصلت عليها سابقاً', 'Already claimed') : t('المكافآت متاحة قريباً', 'Rewards will be live shortly'));
       return;
     }
-    setMsg(t(`مبروك! انضاف ${data} كريدت`, `Added ${data} credits!`)); load(); if (p) rewardProgress(p.id).then(setRw);
+    setMsg(t(`أُضيفت ${data} نجمة إلى رصيدك`, `Added ${data} stars!`)); load(); if (p) rewardProgress(p.id).then(setRw);
   }
   async function logout() { await sb().auth.signOut(); router.replace('/'); }
 
   return (
     <div className="abar" ref={box}>
-      {!active && !compact && <Link href="/billing" className="ab-up"><Ico d="bolt" s={15} /> <span>{t('رقّي باقتك', 'Upgrade')}</span><b>{t('من 499', 'from 499')}</b></Link>}
+      {!active && !compact && <Link href="/billing" className="ab-up"><Ico d="bolt" s={15} /> <span>{t('ترقية الباقة', 'Upgrade')}</span><b>{t('من 499 جنيهاً', 'from 499')}</b></Link>}
       {!compact && <button className={'ab-ic' + (open === 'offers' ? ' on' : '')} onClick={() => setOpen(open === 'offers' ? '' : 'offers')} aria-label="offers" title={t('العروض', 'Offers')}><Ico d="gift" /><i className="ab-pulse" /></button>}
       <button className={'ab-ic' + (open === 'notif' ? ' on' : '')} onClick={() => { setOpen(open === 'notif' ? '' : 'notif'); }} aria-label="notifications" title={t('الإشعارات', 'Notifications')}><Ico d="bell" />{unread > 0 && <b className="ab-badge">{unread > 9 ? '9+' : unread}</b>}</button>
       {!compact && <Link href="/dashboard" className="ab-ic hide-sm" aria-label="projects" title={t('مشاريعي', 'My projects')}><Ico d="folder" /></Link>}
@@ -107,7 +107,7 @@ export function AccountBar({ compact = false }: { compact?: boolean } = {}) {
 
       {open === 'notif' && (
         <div className="ab-pop ab-notif">
-          <div className="ab-pop-h"><b>{t('الإشعارات', 'Notifications')}</b>{unread > 0 && <button className="ab-link" onClick={markRead}>{t('علّم الكل مقروء', 'Mark all read')}</button>}</div>
+          <div className="ab-pop-h"><b>{t('الإشعارات', 'Notifications')}</b>{unread > 0 && <button className="ab-link" onClick={markRead}>{t('تحديد الكل كمقروء', 'Mark all read')}</button>}</div>
           {notifs && notifs.length > 0 ? (
             <div className="ab-list">{notifs.map((n) => (
               <a key={n.id} href={n.link || '#'} className={'ab-n' + (n.read_at ? '' : ' new')} onClick={(e) => { if (n.link === '#support') { e.preventDefault(); window.dispatchEvent(new Event('najm-support')); setOpen(''); } }}>
@@ -115,8 +115,8 @@ export function AccountBar({ compact = false }: { compact?: boolean } = {}) {
                 <span><b>{n.title}</b>{n.body && <small>{n.body}</small>}<em>{ago(n.created_at, lang === 'ar')}</em></span>
               </a>))}</div>
           ) : (
-            <div className="ab-empty"><div className="ab-empty-ic"><Ico d="bell" s={26} /></div><b>{t('ما في إشعارات لسا', 'No notifications yet')}</b><p className="muted">{t('هون بتوصلك تحديثات طلباتك ودفعاتك وردود الدعم. يلا نبلّش:', 'Updates on your builds, payments and support show up here. Start with:')}</p>
-              <div className="ab-quick"><Link href="/?kind=website" className="ab-q"><Ico d="globe" s={16} /> {t('موقع جديد', 'New website')}</Link><Link href="/?kind=system" className="ab-q"><Ico d="gear" s={16} /> {t('سستم جديد', 'New system')}</Link></div>
+            <div className="ab-empty"><div className="ab-empty-ic"><Ico d="bell" s={26} /></div><b>{t('لا توجد إشعارات', 'No notifications yet')}</b><p className="muted">{t('ستظهر هنا تحديثات مشاريعك ومدفوعاتك وردود الدعم الفني.', 'Updates on your builds, payments and support show up here. Start with:')}</p>
+              <div className="ab-quick"><Link href="/?kind=website" className="ab-q"><Ico d="globe" s={16} /> {t('موقع جديد', 'New website')}</Link><Link href="/?kind=system" className="ab-q"><Ico d="gear" s={16} /> {t('نظام جديد', 'New system')}</Link></div>
             </div>
           )}
         </div>
@@ -124,7 +124,7 @@ export function AccountBar({ compact = false }: { compact?: boolean } = {}) {
 
       {open === 'offers' && (
         <div className="ab-pop ab-offers">
-          <div className="ab-off-hero"><Ico d="gift" s={30} /><div><b>{t('اكسب كريدت ببلاش', 'Earn free credits')}</b><small>{t('كمّل الخطوات واستلم مكافأتك فوراً', 'Complete steps and claim instantly')}</small></div></div>
+          <div className="ab-off-hero"><Ico d="gift" s={30} /><div><b>{t('اكسب نجوماً مجانية', 'Earn free stars')}</b><small>{t('أكمل الخطوات لتحصل على المكافأة فوراً', 'Complete steps and claim instantly')}</small></div></div>
           <ol className="ab-steps">
             {REWARDS.map((r) => {
               const st = rw?.[r.kind]; const done = st === 'claimed'; const ready = st === 'ready';
@@ -138,7 +138,7 @@ export function AccountBar({ compact = false }: { compact?: boolean } = {}) {
             })}
           </ol>
           {msg && <p className="ab-msg">{msg}</p>}
-          <Link href="/account?tab=referral" className="ab-ref" onClick={() => setOpen('')}><Ico d="share" s={16} /> {t('ادعُ صاحبك واكسب 1,000 كريدت عن كل واحد', 'Invite a friend, earn 1,000 credits each')}</Link>
+          <Link href="/account?tab=referral" className="ab-ref" onClick={() => setOpen('')}><Ico d="share" s={16} /> {t('ادعُ صديقاً واحصل على 1,000 نجمة عن كل دعوة', 'Invite a friend, earn 1,000 stars each')}</Link>
         </div>
       )}
 
@@ -149,25 +149,25 @@ export function AccountBar({ compact = false }: { compact?: boolean } = {}) {
             <div><b>{name}</b><small>{t(planInfo.ar, planInfo.en)}{active ? '' : p.plan !== 'free' ? t(' (منتهية)', ' (expired)') : ''} · <span dir="ltr">{p.email}</span></small></div>
           </div>
           <Link href="/billing" className="ab-cr" onClick={() => setOpen('')}>
-            <div className="ab-cr-top"><span><Ico d="bolt" s={15} /> {t('الكريدت', 'Credits')}</span><b>{credits.toLocaleString('en-US')} <small>{live > 0 ? t(`(-${live.toLocaleString('en-US')} هلأ)`, `(-${live.toLocaleString('en-US')} now)`) : t('متبقي', 'left')}</small></b></div>
+            <div className="ab-cr-top"><span><Ico d="bolt" s={15} /> {t('النجوم', 'Stars')}</span><b>{credits.toLocaleString('en-US')} <small>{live > 0 ? t(`(-${live.toLocaleString('en-US')} الآن)`, `(-${live.toLocaleString('en-US')} now)`) : t('المتبقي', 'left')}</small></b></div>
             <div className="ab-dots">{Array.from({ length: dots }).map((_, i) => <i key={i} className={i < lit ? 'on' : ''} />)}</div>
           </Link>
           <div className="ab-row2">
-            <Link href="/billing#checkout" className="ab-tile" onClick={() => setOpen('')}><Ico d="plus" s={16} /><span>{t('اشحن كريدت', 'Top up credits')}</span><em>{t('اشحن', 'Get')}</em></Link>
-            <Link href="/billing" className="ab-tile" onClick={() => setOpen('')}><Ico d="bolt" s={16} /><span>{t('كل الموديلات القوية', 'Premium models')}</span><em>{active ? t('مفعّل', 'On') : t('رقّي', 'Get')}</em></Link>
+            <Link href="/billing#checkout" className="ab-tile" onClick={() => setOpen('')}><Ico d="plus" s={16} /><span>{t('شحن النجوم', 'Top up stars')}</span><em>{t('شحن', 'Get')}</em></Link>
+            <Link href="/billing" className="ab-tile" onClick={() => setOpen('')}><Ico d="bolt" s={16} /><span>{t('جميع النماذج المتقدمة', 'Premium models')}</span><em>{active ? t('مفعّل', 'On') : t('ترقية', 'Get')}</em></Link>
           </div>
           <nav className="ab-items">
-            <Link href="/account" onClick={() => setOpen('')}><Ico d="user" /> {t('البروفايل', 'View profile')}</Link>
+            <Link href="/account" onClick={() => setOpen('')}><Ico d="user" /> {t('الملف الشخصي', 'View profile')}</Link>
             <Link href="/account?tab=plan" onClick={() => setOpen('')}><Ico d="card" /> {t('الاشتراك والمدفوعات', 'Subscription & payments')}</Link>
             <Link href="/account?tab=usage" onClick={() => setOpen('')}><Ico d="bolt" /> {t('سجل الاستهلاك', 'Usage history')}</Link>
-            <Link href="/account?tab=referral" onClick={() => setOpen('')}><Ico d="share" /> {t('برنامج الدعوات', 'Affiliate program')}</Link>
+            <Link href="/account?tab=referral" onClick={() => setOpen('')}><Ico d="share" /> {t('الدعوات', 'Affiliate program')}</Link>
             <button onClick={() => { setOpen(''); window.dispatchEvent(new Event('najm-support')); }}><Ico d="chat" /> {t('الدعم الفني', 'Support chat')}</button>
             <Link href="/#faq" onClick={() => setOpen('')}><Ico d="help" /> {t('مركز المساعدة', 'Help center')}</Link>
             <a href="https://wa.me/201203101104" target="_blank" rel="noreferrer"><Ico d="globe" /> {t('مجتمع نجم', 'Join community')}</a>
             {p.is_admin && <Link href="/admin" onClick={() => setOpen('')}><Ico d="shield" /> {t('لوحة الإدارة', 'Admin console')}</Link>}
             <div className="ab-sep" />
             <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}><Ico d="globe" /> {t('اللغة', 'Language')}<em>{lang === 'ar' ? 'العربية' : 'English'}</em></button>
-            <button onClick={() => setTheme(theme === 'night' ? 'day' : 'night')}><Ico d="moon" /> {t('المظهر', 'Theme')}<em>{theme === 'night' ? t('ليلي', 'Night') : t('نهاري', 'Day')}</em></button>
+            <button onClick={() => setTheme(theme === 'night' ? 'day' : 'night')}><Ico d="moon" /> {t('المظهر', 'Theme')}<em>{theme === 'night' ? t('داكن', 'Night') : t('فاتح', 'Day')}</em></button>
             <button onClick={logout} className="danger"><Ico d="out" /> {t('تسجيل الخروج', 'Sign out')}</button>
           </nav>
         </div>

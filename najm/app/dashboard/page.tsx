@@ -29,21 +29,21 @@ export default function Dashboard() {
       <Header minimal />
       <main className="wrap">
         <div className="dash-head">
-          <div><span className="eyebrow">{t('لوحتك', 'Dashboard')}</span><h1>{t('أهلاً', 'Hi')}{profile?.full_name ? '، ' + profile.full_name : ''}</h1></div>
+          <div><span className="eyebrow">{t('لوحة التحكم', 'Dashboard')}</span><h1>{t('مرحباً', 'Hi')}{profile?.full_name ? '، ' + profile.full_name : ''}</h1></div>
           <Link href="/" className="btn btn-mint"><Star size={14} color="#1A0B3D" /> {t('مشروع جديد', 'New project')}</Link>
         </div>
         <div className="stat">
-          <div className="card"><span className="muted">{t('الكريدت', 'Credits')}</span><b>{profile?.credits ?? '…'}</b></div>
-          <div className="card"><span className="muted">{t('الباقة', 'Plan')}</span><b style={{ textTransform: 'capitalize' }}>{profile?.plan ?? '…'}</b>{profile?.plan_expires_at && profile.plan !== 'free' ? <small className="muted">{new Date(profile.plan_expires_at) > new Date() ? t('بتتجدد قبل ', 'Renew by ') : t('انتهت ', 'Ended ')}{new Date(profile.plan_expires_at).toLocaleDateString('en-GB')}</small> : null}</div>
+          <div className="card"><span className="muted">{t('النجوم', 'Stars')}</span><b>{profile?.credits ?? '…'}</b></div>
+          <div className="card"><span className="muted">{t('الباقة', 'Plan')}</span><b style={{ textTransform: 'capitalize' }}>{profile?.plan ?? '…'}</b>{profile?.plan_expires_at && profile.plan !== 'free' ? <small className="muted">{new Date(profile.plan_expires_at) > new Date() ? t('تتجدد قبل ', 'Renew by ') : t('انتهت ', 'Ended ')}{new Date(profile.plan_expires_at).toLocaleDateString('en-GB')}</small> : null}</div>
           <div className="card" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <Link href="/billing" className="btn btn-ghost sm">{t('اشحن كريدت', 'Top up')}</Link>
-            {profile?.is_admin && <Link href="/admin" className="btn btn-ghost sm">{t('الأدمن', 'Admin')}</Link>}
-            <button className="btn btn-ghost sm" onClick={logout}>{t('خروج', 'Log out')}</button>
+            <Link href="/billing" className="btn btn-ghost sm">{t('شحن النجوم', 'Top up')}</Link>
+            {profile?.is_admin && <Link href="/admin" className="btn btn-ghost sm">{t('الإدارة', 'Admin')}</Link>}
+            <button className="btn btn-ghost sm" onClick={logout}>{t('تسجيل الخروج', 'Log out')}</button>
           </div>
         </div>
         <h2 style={{ fontSize: 22, margin: '36px 0 16px' }}>{t('مشاريعك', 'Your projects')}</h2>
         {projects && projects.length === 0 && (
-          <div className="card empty"><Star size={40} /><h3>{t('لسا ما بنيت إشي', 'Nothing built yet')}</h3><p className="muted">{t('اكتب فكرتك بجملة ونجم بيبلّش.', 'Describe your idea and Najm starts.')}</p><Link href="/" className="btn btn-mint">{t('ابنِ أول موقع', 'Build your first site')}</Link></div>
+          <div className="card empty"><Star size={40} /><h3>{t('لا توجد مشاريع بعد', 'Nothing built yet')}</h3><p className="muted">{t('صِف فكرتك بجملة ليبدأ نجم البناء.', 'Describe your idea and Najm starts.')}</p><Link href="/" className="btn btn-mint">{t('ابنِ أول مشروع', 'Build your first site')}</Link></div>
         )}
         <div className="grid g3">
           {projects?.map((p) => (
@@ -52,7 +52,7 @@ export default function Dashboard() {
               <div className="proj-b"><b>{p.name}</b>
                 <span className={'badge' + (p.published ? ' live' : '')}>{p.published ? t('منشور', 'Live') : t('مسودة', 'Draft')}</span>
                 <span className="muted" style={{ fontSize: 13 }}>{new Date(p.updated_at).toLocaleDateString('en-GB')}</span>
-                <span style={{ display: 'flex', gap: 6, marginTop: 4 }}><span className="btn btn-ghost sm" onClick={(e) => { e.preventDefault(); router.push('/p/' + p.id); }}>{t('إدارة البزنس', 'Business')}</span></span></div>
+                <span style={{ display: 'flex', gap: 6, marginTop: 4 }}><span className="btn btn-ghost sm" onClick={(e) => { e.preventDefault(); router.push('/p/' + p.id); }}>{t('إدارة النشاط', 'Business')}</span></span></div>
             </Link>
           ))}
         </div>

@@ -47,7 +47,7 @@ export function SupportChat() {
     setSending(false);
     if (!error) { setText(''); load(); }
   }
-  const quick = [t('عندي مشكلة بالبناء', 'I have a build problem'), t('بدي أدفع أو أرقّي باقتي', 'I want to pay or upgrade'), t('بدي فريق بلانت يكمّل موقعي', 'I want the Planet team to finish my site'), t('سؤال عن الدومين والنشر', 'Domain and publishing question')];
+  const quick = [t('لدي مشكلة في البناء', 'I have a build problem'), t('أريد الدفع أو ترقية باقتي', 'I want to pay or upgrade'), t('أريد أن يكمل فريق بلانت موقعي', 'I want the Planet team to finish my site'), t('سؤال عن النطاق والنشر', 'Domain and publishing question')];
 
   return (
     <>
@@ -61,13 +61,13 @@ export function SupportChat() {
         <div className="sc-panel" role="dialog">
           <div className="sc-head">
             <span className="sc-logo"><Star size={18} /></span>
-            <div><b>{t('دعم نجم', 'Najm support')}</b><small><i />{t('فريق بلانت بيرد عادةً خلال دقائق', 'Planet team usually replies within minutes')}</small></div>
+            <div><b>{t('دعم نجم', 'Najm support')}</b><small><i />{t('يرد فريق بلانت عادةً خلال دقائق', 'Planet team usually replies within minutes')}</small></div>
             <button onClick={() => setOpen(false)} aria-label="close">✕</button>
           </div>
           <div className="sc-body">
-            <div className="sc-msg admin">{t('أهلاً فيك! احكيلنا شو صاير معك أو شو بدك، وإحنا معك خطوة بخطوة.', 'Hi! Tell us what is going on or what you need, we are with you step by step.')}</div>
+            <div className="sc-msg admin">{t('مرحباً بك. اكتب ما تحتاجه وسنساعدك خطوة بخطوة.', 'Hi! Tell us what is going on or what you need, we are with you step by step.')}</div>
             {ready === false && (
-              <div className="sc-msg admin">{t('الدردشة هون عم تتجهّز. لحد ما تخلص، كلّمنا مباشرة على واتساب وبنرد عليك فوراً.', 'Chat is being set up. Meanwhile message us on WhatsApp for an instant reply.')}<a className="btn btn-mint sm" style={{ marginTop: 8 }} href={WA} target="_blank" rel="noreferrer">WhatsApp</a></div>
+              <div className="sc-msg admin">{t('تواصل معنا عبر واتساب للحصول على رد فوري.', 'Chat is being set up. Meanwhile message us on WhatsApp for an instant reply.')}<a className="btn btn-mint sm" style={{ marginTop: 8 }} href={WA} target="_blank" rel="noreferrer">WhatsApp</a></div>
             )}
             {msgs.map((m) => <div key={m.id} className={'sc-msg ' + m.sender} dir="auto">{m.body}<em>{new Date(m.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</em></div>)}
             {ready && msgs.length === 0 && <div className="sc-quick">{quick.map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}</div>}
