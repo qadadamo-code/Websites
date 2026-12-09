@@ -1,12 +1,12 @@
 // Home page content: project types, "who are you" personas and the "surprise me" pool. Modern Standard Arabic, direct, no marketing tone.
 export const KINDS = [
-  { id: 'website', ar: 'موقع تعريفي', en: 'Website' },
-  { id: 'store', ar: 'متجر', en: 'Store' },
-  { id: 'menu', ar: 'قائمة مطعم', en: 'Menu' },
-  { id: 'booking', ar: 'حجوزات', en: 'Bookings' },
-  { id: 'landing', ar: 'صفحة هبوط', en: 'Landing page' },
-  { id: 'app', ar: 'تطبيق جوال', en: 'Mobile app' },
-  { id: 'system', ar: 'نظام إدارة', en: 'Business system' },
+  { id: 'website', ar: 'موقع تعريفي', en: 'Website', exAr: 'موقع تعريفي لعيادة أسنان في المعادي: الخدمات، الأطباء، صور العيادة، آراء المرضى، وحجز موعد عبر واتساب', exEn: 'A website for a dental clinic in Maadi: services, doctors, clinic photos, patient reviews and WhatsApp booking' },
+  { id: 'store', ar: 'متجر', en: 'Store', exAr: 'متجر لملابس الأطفال في الإسكندرية: أقسام حسب العمر، مقاسات وألوان، سلة مشتريات، وتوصيل مع دفع عند الاستلام', exEn: 'A kids clothing store in Alexandria: sections by age, sizes and colours, cart, delivery and cash on delivery' },
+  { id: 'menu', ar: 'قائمة مطعم', en: 'Menu', exAr: 'قائمة إلكترونية لمطعم مشويات في القاهرة: أقسام الأطباق بالصور والأسعار، عروض اليوم، وطلب عبر واتساب برمز QR على كل طاولة', exEn: 'A digital menu for a grill restaurant in Cairo: dishes with photos and prices, daily offers and WhatsApp ordering via a QR code on each table' },
+  { id: 'booking', ar: 'حجوزات', en: 'Bookings', exAr: 'نظام حجز لصالون تجميل: اختيار الخدمة والموظفة والموعد المتاح، تأكيد فوري، وتذكير قبل الموعد', exEn: 'A booking system for a beauty salon: choose service, stylist and available slot, instant confirmation and a reminder before the appointment' },
+  { id: 'landing', ar: 'صفحة هبوط', en: 'Landing page', exAr: 'صفحة هبوط لحملة خصم 30% على دورة تصميم جرافيك: محتوى الدورة، المدرّب، عدّاد تنازلي للعرض، ونموذج تسجيل', exEn: 'A landing page for a 30% off graphic design course: curriculum, instructor, countdown timer and a sign-up form' },
+  { id: 'app', ar: 'تطبيق جوال', en: 'Mobile app', exAr: 'تطبيق جوال لنادي رياضي: جدول الحصص، حجز مكان، متابعة الاشتراك، وإشعارات بالعروض', exEn: 'A mobile app for a gym: class schedule, spot booking, membership tracking and offer notifications' },
+  { id: 'system', ar: 'نظام إدارة', en: 'Business system', exAr: 'نظام إدارة لمحل قطع غيار سيارات: المخزون، فواتير البيع، العملاء والموردون، وتقرير يومي بالأرباح', exEn: 'A management system for a car parts shop: inventory, sales invoices, customers and suppliers, and a daily profit report' },
 ];
 
 type Idea = { short: string; shortEn: string; ar: string; en: string; kind: string };

@@ -23,6 +23,7 @@ export default function Home() {
   const [ready, setReady] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const auto = useRef('');
 
   useEffect(() => {
     const qs = new URLSearchParams(location.search);
@@ -37,12 +38,20 @@ export default function Home() {
 
   function typeIn(text: string) {
     if (timer.current) clearInterval(timer.current);
-    setTyping(true); setPrompt('');
+    auto.current = text; setTyping(true); setPrompt('');
     let i = 0;
     timer.current = setInterval(() => {
       i += 2; setPrompt(text.slice(0, i));
-      if (i >= text.length) { clearInterval(timer.current!); timer.current = null; setTyping(false); box.current?.focus(); }
+      if (i >= text.length) { clearInterval(timer.current!); timer.current = null; setTyping(false); if (!matchMedia('(pointer: coarse)').matches) box.current?.focus(); }
     }, 16);
+  }
+
+  // choosing a type replaces the text with an example of that type, unless the visitor wrote their own
+  function pickKind(id: string, el?: HTMLElement) {
+    setKind(id);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    const k = KINDS.find((x) => x.id === id);
+    if (k && (!prompt.trim() || prompt === auto.current || timer.current)) typeIn(lang === 'ar' ? k.exAr : k.exEn);
   }
 
   function surprise() {
@@ -84,11 +93,11 @@ export default function Home() {
 
             <div className="composer a3">
               <textarea ref={box} dir="auto" rows={2} value={prompt} onChange={(e) => setPrompt(e.target.value)}
-                placeholder={t('مثال: متجر لملابس الأطفال في الإسكندرية، فيه مقاسات وتوصيل ودفع عند الاستلام', 'e.g. A kids clothing store in Alexandria with sizes, delivery and cash on delivery')}
+                placeholder={(() => { const k = KINDS.find((x) => x.id === kind) || KINDS[0]; return t('مثال: ' + k.exAr, 'e.g. ' + k.exEn); })()}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } }} aria-label={t('وصف المشروع', 'Project description')} />
               <div className="cp-foot">
                 <div className="cp-kinds" role="radiogroup" aria-label={t('نوع المشروع', 'Project type')}>
-                  {KINDS.map((k) => <button key={k.id} role="radio" aria-checked={kind === k.id} className={kind === k.id ? 'on' : ''} onClick={() => setKind(k.id)}>{t(k.ar, k.en)}</button>)}
+                  {KINDS.map((k) => <button key={k.id} role="radio" aria-checked={kind === k.id} className={kind === k.id ? 'on' : ''} onClick={(e) => pickKind(k.id, e.currentTarget)}>{t(k.ar, k.en)}</button>)}
                 </div>
                 <div className="cp-act">
                   <VoiceButton className="cp-ic" onText={(v) => setPrompt((x) => (x ? x + ' ' : '') + v)} />
