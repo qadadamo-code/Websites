@@ -73,3 +73,15 @@ begin
   update najm_issues set status = case when p_ok then 'fixed' else 'fix_pending' end where id = p_issue and user_id = auth.uid() and status = 'fixing';
 end $$;
 grant execute on function public.najm_issue_finish(bigint, boolean) to authenticated;
+
+-- v7: free accounts cannot publish (preview only)
+create or replace function public.najm_publish_guard() returns trigger language plpgsql security definer set search_path=public as $$
+declare ok boolean;
+begin
+  if new.published is true and coalesce(old.published, false) is false then
+    select (is_admin or (plan is not null and plan <> 'free' and (plan_expires_at is null or plan_expires_at > now()))) into ok from najm_profiles where id = new.owner;
+    if not coalesce(ok, false) then raise exception 'PLAN_REQUIRED'; end if;
+  end if;
+  return new;
+end $$;
+create or replace trigger najm_publish_guard before update of published on public.najm_projects for each row execute function public.najm_publish_guard();

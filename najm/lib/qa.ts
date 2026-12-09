@@ -46,6 +46,22 @@ export function staticFix(input: string) {
   checks++;
   const body = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, '');
   if (/[\u0660-\u0669\u06F0-\u06F9]/.test(body)) { html = html.replace(AR_DIGITS, toLatin); fixed.push('وحّدت الأرقام إلى 0-9'); }
+  // Old copyright years.
+  checks++;
+  const yr = String(new Date().getFullYear());
+  const before0 = html;
+  html = html.replace(/(©|&copy;)(\s*)(20[12]\d)(?!\s*[-–]\s*20)/g, (m, c, sp, y) => (y === yr ? m : c + sp + yr));
+  if (html !== before0) fixed.push('حدّثت سنة حقوق النشر');
+  // Phone numbers inside Arabic text show reversed unless isolated as LTR.
+  checks++;
+  let phones = 0;
+  html = html.replace(/(<body[\s\S]*$)/i, (bodyPart) => bodyPart.replace(/(<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>)|(\+?\d[\d\s-]{8,}\d)/g, (m, tag, num, off, all) => {
+    if (tag) return tag;
+    const prev = all.slice(Math.max(0, off - 40), off);
+    if (/dir=["']ltr["'][^>]*>\s*$/.test(prev) || /<a[^>]+href=["']tel:[^>]*>\s*$/.test(prev)) return m;
+    phones++; return `<span dir="ltr" style="unicode-bidi:isolate">${num}</span>`;
+  }));
+  if (phones) fixed.push(`ضبطت اتجاه ${phones} رقم هاتف`);
   // Leftover placeholder text.
   checks++;
   if (/lorem ipsum|\bTODO\b|\{\{[^}]+\}\}|\bundefined\b(?![\w-])|\bNaN\b/i.test(body)) left.push('placeholder');

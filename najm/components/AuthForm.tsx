@@ -139,7 +139,7 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
 
   const st = strength(pw);
   const title = mode === 'signup' ? t('أنشئ حساباً مجانياً', 'Create your free account') : mode === 'forgot' ? t('نسيت كلمة المرور؟', 'Forgot your password?') : mode === 'magic' ? t('الدخول برابط عبر البريد', 'Sign in with an email link') : last?.name ? t(`مرحباً بعودتك، ${last.name.split(' ')[0]}`, `Welcome back, ${last.name.split(' ')[0]}`) : t('مرحباً بعودتك', 'Welcome back');
-  const sub = mode === 'signup' ? t('1,000 نجمة مجاناً لبناء أول موقع، بلا بطاقة دفع.', '1,000 free stars for your first site. No card needed.') : mode === 'forgot' ? t('أدخل بريدك وسنرسل لك رابطاً لتغيير كلمة المرور.', 'Enter your email and we will send a reset link.') : mode === 'magic' ? t('دون كلمة مرور: نرسل لك رابطاً للدخول مباشرة.', 'No password: we send a link that signs you in.') : t('تابع مشاريعك من حيث توقفت.', 'Pick up your projects where you left off.');
+  const sub = mode === 'signup' ? t('شاهد شكل موقعك مجاناً، ثم اختر باقتك لإكماله. بلا بطاقة دفع.', 'See your site’s look for free, then pick a plan to finish it. No card needed.') : mode === 'forgot' ? t('أدخل بريدك وسنرسل لك رابطاً لتغيير كلمة المرور.', 'Enter your email and we will send a reset link.') : mode === 'magic' ? t('دون كلمة مرور: نرسل لك رابطاً للدخول مباشرة.', 'No password: we send a link that signs you in.') : t('تابع مشاريعك من حيث توقفت.', 'Pick up your projects where you left off.');
 
   return (
     <div className="au">

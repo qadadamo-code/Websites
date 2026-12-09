@@ -110,7 +110,7 @@ export default function Home() {
               <button className="idea surprise" onClick={surprise}><Sparkles size={15} />{t('فاجئني', 'Surprise me')}</button>
               {ideas.map((x) => <button key={x.ar} className="idea" onClick={() => { setKind(x.kind); typeIn(lang === 'ar' ? x.ar : x.en); }}>{t(x.short, x.shortEn)}</button>)}
             </div>
-            <p className="stage-meta a4"><span><Check size={14} />{t('1,000 نجمة مجاناً عند التسجيل', '1,000 free stars on sign-up')}</span><span><Check size={14} />{t('بلا بطاقة دفع', 'No card required')}</span><span><Check size={14} />{t('العربية والإنجليزية', 'Arabic and English')}</span></p>
+            <p className="stage-meta a4"><span><Check size={14} />{t('معاينة مجانية لشكل موقعك', 'Free preview of your site')}</span><span><Check size={14} />{t('بلا بطاقة دفع', 'No card required')}</span><span><Check size={14} />{t('العربية والإنجليزية', 'Arabic and English')}</span></p>
           </div>
         </section>
 

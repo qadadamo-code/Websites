@@ -23,7 +23,7 @@ export default function Pricing() {
             {p.highlight && <span className="tag">{t('الأكثر اختياراً', 'Most chosen')}</span>}
             <h3>{t(p.ar, p.en)}</h3>
             <div className="plan-pr"><b>{p.price ? p.price.toLocaleString('en-US') : '0'}</b><small>{p.price ? t('جنيه شهرياً', 'EGP / month') : t('مجاناً', 'free')}</small></div>
-            <div className="plan-st"><StarIcon size={16} fill="currentColor" />{p.credits.toLocaleString('en-US')} {t('نجمة', 'stars')}</div>
+            <div className="plan-st"><StarIcon size={16} fill="currentColor" />{p.id === 'free' ? t('معاينة مجانية', 'Free preview') : <>{p.credits.toLocaleString('en-US')} {t('نجمة', 'stars')}</>}</div>
             <ul>{(lang === 'ar' ? p.featuresAr : p.featuresEn).slice(1).map((f) => <li key={f}><Check size={16} strokeWidth={2.4} />{f}</li>)}</ul>
             <Link href={p.id === 'free' ? '/signup' : '/billing?plan=' + p.id} className={'sb sb-lg ' + (p.highlight ? 'sb-pri' : 'sb-ghost')}>{p.id === 'free' ? t('أنشئ حساباً', 'Create account') : t('اشترك', 'Subscribe')}</Link>
           </div>))}</div>
@@ -46,7 +46,7 @@ export default function Pricing() {
           <div className="blk-head"><h2>{t('أسئلة عن الدفع', 'Payment questions')}</h2></div>
           <div className="faq">{[
             [t('كيف أدفع؟', 'How do I pay?'), t('عبر إنستاباي أو فودافون كاش أو تحويل بنكي. ترفع صورة الإيصال من صفحة الفوترة، وتُفعَّل باقتك بعد المراجعة.', 'Via InstaPay, Vodafone Cash or bank transfer. Upload the receipt on the billing page and your plan is activated after review.')],
-            [t('ماذا يحدث عند انتهاء الباقة؟', 'What happens when a plan ends?'), t('تعود إلى الباقة المجانية وتبقى مشاريعك محفوظة. بعد 90 يوماً دون تجديد تُؤرشف المشاريع، وتعود عند التجديد.', 'You return to the free plan and your projects stay saved. After 90 days without renewal projects are archived, and restored on renewal.')],
+            [t('ماذا يحدث عند انتهاء الباقة؟', 'What happens when a plan ends?'), t('تبقى مشاريعك محفوظة ويتوقف التعديل والنشر حتى التجديد. بعد 90 يوماً دون تجديد تُؤرشف المشاريع، وتعود عند التجديد.', 'You return to the free plan and your projects stay saved. After 90 days without renewal projects are archived, and restored on renewal.')],
             [t('هل تنتقل النجوم المتبقية إلى الشهر التالي؟', 'Do unused stars roll over?'), t('نعم، يبقى رصيدك كما هو وتُضاف إليه نجوم الباقة عند التجديد.', 'Yes, your balance stays and the plan’s stars are added on renewal.')],
             [t('هل يُخصم شيء إذا فشل الطلب؟', 'Am I charged if a request fails?'), t('لا. يُخصم الطلب فقط عند اكتماله وحفظه.', 'No. A request is charged only when it completes and is saved.')],
             [t('هل يمكنني الحصول على نجوم إضافية مجاناً؟', 'Can I earn free stars?'), t('نعم، عبر إكمال ملفك الشخصي، ونشر أول موقع، ودعوة أصدقائك. تجد المكافآت في صفحة حسابك.', 'Yes: complete your profile, publish your first site and invite friends. Rewards are on your account page.')],

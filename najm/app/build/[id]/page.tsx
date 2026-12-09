@@ -49,6 +49,7 @@ export default function Builder() {
   const [tab, setTab] = useState<'chat' | 'preview'>('chat');
   const [modal, setModal] = useState<'' | 'publish' | 'help' | 'credits' | 'issue'>('');
   const [issueText, setIssueText] = useState('');
+  const [planBlock, setPlanBlock] = useState('');
   const [issueNote, setIssueNote] = useState('');
   const [issueBusy, setIssueBusy] = useState(false);
   const [slug, setSlug] = useState('');
@@ -91,7 +92,7 @@ export default function Builder() {
     if (message || files.length) setMsgs((x) => [...x, { role: 'user', content: (message || '') + (files.length ? '[[att]]' + JSON.stringify(files) : '') }]);
     try {
       const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, model, attachments: files, issueId }) });
-      if (res.status === 402) { setModal('credits'); setBusy(false); load(); return; }
+      if (res.status === 402) { const j = await res.json().catch(() => ({})); setPlanBlock(['PLAN_REQUIRED', 'PLAN_MODEL'].includes(j?.error) ? j.error : ''); setModal('credits'); setBusy(false); load(); return; }
       if (!res.ok || !res.body) throw new Error(await res.text());
       const reader = res.body.getReader(); const dec = new TextDecoder(); let acc = ''; let last = 0;
       while (true) {
@@ -220,7 +221,7 @@ export default function Builder() {
           <Link className="btn btn-ghost sm hide-sm" href={'/p/' + id}>{t('إدارة النشاط', 'Business')}</Link>
           <button className="btn btn-ghost sm hide-sm" onClick={() => setModal('help')}>{t('مساعدة فريق بلانت', 'Let Planet finish it')}</button>
           <Toggles />
-          <button className="btn btn-mint sm" disabled={!project?.html || busy} onClick={() => { setNote(''); setModal('publish'); }}>{project?.published ? t('منشور', 'Live') : t('نشر', 'Publish')}</button>
+          <button className="btn btn-mint sm" disabled={!project?.html || busy} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setNote(''); setModal('publish'); }}>{project?.published ? t('منشور', 'Live') : t('نشر', 'Publish')}</button>
           <AccountBar compact />
         </div>
       </div>
@@ -307,8 +308,8 @@ export default function Builder() {
             </button>
             <div className="url">{publicUrl || 'najm · preview'}</div>
             {project?.published && <a className="chip" href={publicUrl} target="_blank" aria-label="open"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 3h7v7M10 14L21 3M21 14v7H3V3h7" /></svg></a>}
-            <button className="chip" onClick={() => { setIssueNote(''); setModal('issue'); }} disabled={!project?.html || running} aria-label="report" title={t('الإبلاغ عن خطأ', 'Report a problem')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 22V4a1 1 0 0 1 1-1h11l-2 4 2 4H5" /></svg></button>
-            <button className="chip" onClick={download} disabled={!project?.html} aria-label="download" title={t('تنزيل الكود', 'Download code')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg></button>
+            {plan !== 'free' && <button className="chip" onClick={() => { setIssueNote(''); setModal('issue'); }} disabled={!project?.html || running} aria-label="report" title={t('الإبلاغ عن خطأ', 'Report a problem')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 22V4a1 1 0 0 1 1-1h11l-2 4 2 4H5" /></svg></button>}
+            <button className="chip" onClick={() => plan === 'free' ? (setPlanBlock('PLAN_REQUIRED'), setModal('credits')) : download()} disabled={!project?.html} aria-label="download" title={t('تنزيل الكود', 'Download code')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg></button>
           </div>
           {busy ? (
             <BuildStage stream={stream} kind={project?.kind} resuming={resuming && !running} />
@@ -354,9 +355,15 @@ export default function Builder() {
               </div>
             </>)}
             {modal === 'credits' && (<>
+              {planBlock ? (<>
+                <h3>{planBlock === 'PLAN_MODEL' ? t('هذا النموذج للباقات المدفوعة', 'This model is for paid plans') : t('أكمل موقعك بباقة مدفوعة', 'Finish your site with a paid plan')}</h3>
+                <p className="muted">{planBlock === 'PLAN_MODEL' ? t('الحساب المجاني يستخدم النماذج الاقتصادية فقط. اشترك لاستخدام Claude وGemini Pro وChatGPT وغيرها.', 'Free accounts use the economical models only. Subscribe to use Claude, Gemini Pro, ChatGPT and more.') : t('الحساب المجاني يعرض شكل موقعك العام فقط. بالاشتراك يكمل نجم باقي الأقسام، ويفعّل الحجز والطلب والنماذج واللغتين، وتستطيع التعديل والنشر على رابطك.', 'The free account shows the general look only. Subscribe to complete all sections, enable booking, ordering, forms and both languages, edit and publish.')}</p>
+                <Link href="/billing" className="btn btn-mint">{t('اختر باقتك', 'Choose a plan')}</Link>
+              </>) : (<>
               <h3>{t('تحتاج إلى نجوم أو تجديد الباقة', 'You need stars or to renew your plan')}</h3>
               <p className="muted">{t('نفد رصيد النجوم، أو انتهى اشتراكك، أو أن هذه الميزة ضمن باقة أعلى. مشاريعك وبياناتك محفوظة. جدّد عبر إنستاباي أو فودافون كاش وتُفعَّل باقتك بسرعة.', 'You are out of stars, your monthly plan ended, or this is a Pro feature. Your site and data are safe. Renew with InstaPay or Vodafone Cash.')}</p>
               <Link href="/billing" className="btn btn-mint">{t('الباقات والدفع', 'Plans & payment')}</Link>
+              </>)}
             </>)}
           </div>
         </div>

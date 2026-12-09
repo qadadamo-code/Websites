@@ -12,6 +12,11 @@ import { cleanAttachments, attachmentParts, attachmentFooter } from '@/lib/attac
 
 export const maxDuration = 800;
 
+const STARTER_RULE = `
+
+FREE STARTER PREVIEW (strict, overrides the section list above): build ONLY the general look so the owner sees the direction: (1) sticky header with logo wordmark and nav links, (2) a complete, beautiful hero with headline, subline and the two main buttons, (3) ONE short teaser section of max 3 cards, (4) a slim footer. NO other sections, NO working features (no cart, booking, forms, calculators, search, dashboards, language/theme toggles or JS logic beyond the mobile menu); buttons may link to #. Max 2 images. Keep the whole page under 350 lines.`;
+const STARTER_NOTE = '\n\nهذه معاينة مجانية لشكل موقعك العام: الهيدر والواجهة الرئيسية وقسم واحد. لإكمال باقي الأقسام وتفعيل المزايا (الحجز، الطلب، النماذج، اللغتين، الوضع الليلي) والتعديل والنشر، اشترك في إحدى الباقات.';
+
 /** A build cut off by the time limit: keep every finished section and close the page cleanly. */
 function salvage(text: string): string {
   const start = text.search(/<!DOCTYPE html>/i);
@@ -42,12 +47,15 @@ export async function POST(req: Request) {
   const { data: profile } = await s.from('najm_profiles').select('credits,phone,plan,plan_expires_at,is_admin').eq('id', uid).single();
 
   const isEdit = !!project.html;
-  // A reported problem is fixed for free, once per reported build.
-  const freeFix = !!(issueId && isEdit && (await s.rpc('najm_issue_claim', { p_issue: issueId, p_project: project.id })).data === true);
   const chosenKey = model || project.model || 'auto';
   // Free accounts use the economical models only, so a free account can never cost Planet more than a few pounds.
   const paid = !!profile && (profile.is_admin || (profile.plan && profile.plan !== 'free' && (!profile.plan_expires_at || new Date(profile.plan_expires_at) > new Date())));
   if (!paid && creditsFor(chosenKey) > FREE_MAX_CREDITS) return Response.json({ error: 'PLAN_MODEL' }, { status: 402 });
+  // Free accounts get a look-and-feel preview only: one starter build, no edits, no features.
+  if (!paid && project.html) return Response.json({ error: 'PLAN_REQUIRED' }, { status: 402 });
+  const starter = !paid && !isEdit;
+  // A reported problem is fixed for free, once per reported build.
+  const freeFix = !!(issueId && isEdit && (await s.rpc('najm_issue_claim', { p_issue: issueId, p_project: project.id })).data === true);
   // Minimum balance to start = half the model's listed price (the real charge is usage based), so a build never runs far past the balance.
   const cost = Math.max(30, Math.round(creditsFor(chosenKey) * 0.5));
   const blocked = freeFix ? null : await creditGuard(s, uid, cost);
@@ -65,7 +73,7 @@ export async function POST(req: Request) {
   const mem = memoryBlock(project.memory);
   const brief = isEdit
     ? `${playbookFor(project.kind)}\n\nCurrent website HTML:\n${project.html}\n${mem}${project.kind === 'system' ? SYSTEM_DB_DOC : ''}\n${freeFix ? 'The owner REPORTED A DEFECT in the current page. Find its root cause and fix it completely without changing anything else. Defect report:' : 'Requested change from the owner:'}\n"""${userText}"""`
-    : briefMessage(userText, project.kind, profile.phone, project.memory);
+    : briefMessage(userText, project.kind, profile.phone, project.memory) + (starter ? STARTER_RULE : '');
   const extra = await attachmentParts(atts, userText);
   const messages = [{ role: 'user' as const, content: [{ type: 'text' as const, text: brief }, ...extra] }];
 
@@ -94,7 +102,7 @@ export async function POST(req: Request) {
       const ac = new AbortController();
       const timer = setTimeout(() => { timedOut = true; ac.abort(); }, Math.max(1000, deadline - Date.now()));
       try {
-        const result = streamText({ model: m, system: SYSTEM, messages, maxOutputTokens: 48000, abortSignal: ac.signal });
+        const result = streamText({ model: m, system: SYSTEM, messages, maxOutputTokens: starter ? 9000 : 48000, abortSignal: ac.signal });
         for await (const part of result.fullStream) {
           if (part.type === 'text-delta') { text += part.text; push(part.text); }
           else if (part.type === 'error') { lastErr = part.error; failed = true; break; }
@@ -123,7 +131,7 @@ export async function POST(req: Request) {
       html = rewriteImages(html);
       // Real photos made by AI for exactly each item, saved for good in storage (charged per image).
       let imgCount = 0;
-      const refs = findImgRefs(html).slice(0, 36);
+      const refs = findImgRefs(html).slice(0, starter ? 2 : 36);
       if (refs.length) {
         push(`\n<najm-imgs>${refs.length}</najm-imgs>`);
         const pairs = await pool(refs, 8, async (r): Promise<[string, string]> => {
@@ -167,7 +175,7 @@ export async function POST(req: Request) {
       if (patched) console.log('najm patch edit', project.id, patched, charge);
       if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: true });
       const costLine = freeFix ? '\n\nإصلاح البلاغ مجاني، ولم تُخصم أي نجوم.' : `\n\n${isEdit ? "كلفة هذا التعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} نجمة${imgCount ? ` (منها ${imgCount} صورة مولّدة خصيصاً)` : ''}`;
-      await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: withSuggest(withPlan((note || 'تم.') + qaLine + costLine, plan), suggest) });
+      await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + costLine, plan), suggest) });
       // najm_consume caps one call at 3,000 credits: split bigger charges (premium models) into parts
       for (let left = charge; left > 0; left -= 3000) {
         await s.rpc('najm_consume', { p_cost: Math.min(left, 3000), p_reason: (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m });

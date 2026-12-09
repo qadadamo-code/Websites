@@ -89,7 +89,7 @@ export default function Features() {
           </section>
         ))}
         <div className="box row-split" style={{ marginBottom: 48 }}>
-          <div><h3>{t('جاهز للبدء؟', 'Ready to start?')}</h3><p>{t('تحصل على 1,000 نجمة مجاناً عند التسجيل، تكفي لبناء أول موقع وتعديله.', 'You get 1,000 free stars on sign-up, enough to build and edit your first site.')}</p></div>
+          <div><h3>{t('جاهز للبدء؟', 'Ready to start?')}</h3><p>{t('ابدأ بمعاينة مجانية لشكل موقعك، ثم اختر الباقة المناسبة لإكماله ونشره.', 'Start with a free preview of your site’s look, then pick a plan to finish and publish it.')}</p></div>
           <Link href="/" className="sb sb-pri sb-lg">{t('ابدأ مشروعاً', 'Start a project')}</Link>
         </div>
       </main>
