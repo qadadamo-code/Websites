@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="sv"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:IT;src:url(fonts/InterTight-300_700n-latin.woff2) format('woff2');font-weight:300 700}
+@font-face{font-family:MR;src:url(fonts/Manrope-300_800n-latin.woff2) format('woff2');font-weight:300 800}
+:root{--navy:#143659;--mint:#92C5B4;--mint2:#b9ddd0;--gold:#E9C46A;--ink:#0a1a2c}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000;font-family:MR,sans-serif;color:#fff}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:#081628}
+.sc{position:absolute;inset:0;opacity:0}
+.bg{position:absolute;inset:-40px;background-size:cover;background-position:center}
+.shade{position:absolute;inset:0}
+h1{font-family:IT;font-weight:700;letter-spacing:-.025em;line-height:1.03}
+h1 em{font-style:normal;color:var(--mint)}
+.pill{display:inline-flex;align-items:center;gap:12px;padding:12px 24px;border-radius:999px;background:rgba(146,197,180,.16);border:1.5px solid rgba(146,197,180,.55);color:var(--mint2);font-weight:700;font-size:28px;letter-spacing:.06em;text-transform:uppercase}
+.pill i{width:12px;height:12px;border-radius:50%;background:var(--gold);box-shadow:0 0 14px var(--gold)}
+.logo{position:absolute;top:110px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:16px;white-space:nowrap;z-index:20}
+.logo img{height:60px}.logo .t{font-family:IT;font-weight:700;font-size:30px;line-height:1}.logo .t small{display:block;font-family:MR;font-weight:600;font-size:17px;color:var(--mint);letter-spacing:.08em;margin-top:4px}
+.w{display:inline-block;opacity:0;transform:translateY(30px)}
+.browser{position:absolute;border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 40px 90px rgba(0,0,0,.6)}
+.browser .bar{height:44px;background:#eef1f4;display:flex;align-items:center;gap:9px;padding:0 16px}
+.browser .bar i{width:13px;height:13px;border-radius:50%;background:#ff5f57}.browser .bar i:nth-child(2){background:#febc2e}.browser .bar i:nth-child(3){background:#28c840}
+.browser .bar u{text-decoration:none;margin-left:14px;flex:1;height:28px;border-radius:8px;background:#fff;color:#4a5568;font-size:17px;font-weight:600;display:flex;align-items:center;padding-left:14px}
+.browser .scr{width:100%;background-size:100% auto;background-repeat:no-repeat}
+.phone{position:absolute;border-radius:50px;background:#0d0d0f;padding:12px;box-shadow:0 40px 80px rgba(0,0,0,.65),0 0 0 2px #2a2a2e}
+.phone .scr{width:100%;height:100%;border-radius:38px;background-size:100% auto;background-repeat:no-repeat}
+.phone:before{content:"";position:absolute;top:22px;left:50%;transform:translateX(-50%);width:30%;height:24px;border-radius:20px;background:#0d0d0f;z-index:2}
+.chip{position:absolute;font-weight:700;font-size:30px;padding:14px 24px;border-radius:16px;background:rgba(10,26,44,.75);border:1.5px solid rgba(146,197,180,.6);backdrop-filter:blur(10px);display:flex;align-items:center;gap:12px}
+.chip:before{content:"";width:30px;height:30px;border-radius:50%;background:var(--mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230a1a2c' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/18px no-repeat}
+.search{position:absolute;left:90px;right:90px;height:120px;border-radius:60px;background:#fff;color:#1a1a1a;display:flex;align-items:center;padding:0 44px;gap:24px;font-size:42px;font-weight:600;box-shadow:0 30px 70px rgba(0,0,0,.45)}
+.cursor{display:inline-block;width:3px;height:48px;background:#1a73e8;margin-left:4px;vertical-align:middle}
+.price{display:flex;align-items:flex-end;gap:26px;justify-content:center}
+.price .now{font-family:IT;font-weight:700;letter-spacing:-.03em;line-height:.9;font-size:200px}
+.price .now span{font-size:84px;letter-spacing:0;margin-left:10px;color:var(--mint)}
+.price .was{font-family:IT;font-weight:500;color:rgba(255,255,255,.75);position:relative;line-height:1;margin-bottom:46px;font-size:64px}
+.price .was b{position:absolute;left:-6px;top:52%;height:5px;background:#ff6b6b;transform:rotate(-8deg);transform-origin:left;width:0}
+.cta{display:inline-flex;align-items:center;gap:16px;background:var(--mint);color:var(--ink);font-weight:800;border-radius:999px;padding:26px 46px;font-size:38px;box-shadow:0 14px 50px rgba(146,197,180,.4)}
+.cta svg{width:38px;height:38px}
+.lab{position:absolute;left:80px;right:80px}
+.lab .k{font-family:IT;font-weight:600;font-size:26px;letter-spacing:.12em;color:rgba(255,255,255,.65)}
+.lab .n{font-family:IT;font-weight:700;font-size:64px;letter-spacing:-.02em;margin-top:8px}
+.lab .d{font-size:30px;color:var(--mint2);font-weight:600;margin-top:6px}
+.lab .u{font-size:28px;font-weight:700;margin-top:4px}
+#snow{position:absolute;inset:0;pointer-events:none;z-index:15}
+.flake{position:absolute;border-radius:50%;background:#fff}
+</style></head><body>
+<div id="stage">
+ <div class="logo" id="logo"><img src="a/mark-light.png"><div class="t">PLANET<small>Creative Marketing</small></div></div>
+
+ <!-- S1 hook -->
+ <div class="sc" id="s1"><div class="bg" id="s1bg" style="background-image:url(a/bg1.jpg)"></div>
+  <div class="shade" style="background:linear-gradient(180deg,rgba(8,22,40,.85),rgba(8,22,40,.35) 45%,rgba(8,22,40,.85))"></div>
+  <div style="position:absolute;left:80px;right:80px;top:560px"><h1 style="font-size:132px" id="h1"></h1></div></div>
+
+ <!-- S2 problem -->
+ <div class="sc" id="s2"><div class="bg" id="s2bg" style="background-image:url(a/bg4.jpg)"></div>
+  <div class="shade" style="background:linear-gradient(180deg,rgba(8,22,40,.9),rgba(8,22,40,.5) 40%,rgba(8,22,40,.92))"></div>
+  <div style="position:absolute;left:80px;right:80px;top:330px"><h1 style="font-size:86px" id="h2a"></h1></div>
+  <div class="search" id="srch" style="top:800px"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#5f6368" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span id="q"></span><span class="cursor" id="cur"></span></div>
+  <div style="position:absolute;left:80px;right:80px;top:1180px"><h1 style="font-size:92px" id="h2b"></h1></div></div>
+
+ <!-- S3 portfolio -->
+ <div class="sc" id="s3"><div class="bg" id="s3bg" style="background-image:url(a/bg0.jpg);filter:blur(8px) brightness(.7)"></div>
+  <div class="shade" style="background:linear-gradient(180deg,rgba(8,22,40,.9),rgba(8,22,40,.55) 45%,rgba(8,22,40,.9))"></div>
+  <div class="lab" id="lab" style="top:260px"><div class="k">VÅRA SVENSKA WEBBPLATSER</div><div class="n" id="ln"></div><div class="d" id="ld"></div></div>
+  <div class="browser" id="br" style="left:60px;top:580px;width:820px"><div class="bar"><i></i><i></i><i></i><u id="bu"></u></div><div class="scr" id="bs" style="height:513px"></div></div>
+  <div class="phone" id="ph" style="left:740px;top:520px;width:290px;height:626px"><div class="scr" id="ps"></div></div>
+  <div class="chip" id="c1" style="left:80px;top:1300px">Svenska & engelska</div>
+  <div class="chip" id="c2" style="left:80px;top:1400px">Mobilanpassad</div>
+  <div class="chip" id="c3" style="left:80px;top:1500px">Optimerad för Google</div>
+  <div style="position:absolute;right:80px;top:1320px;text-align:right;font-family:IT;font-weight:700;font-size:40px;line-height:1.15" id="byg">Byggd av<br><span style="color:var(--mint)">Planet</span></div></div>
+
+ <!-- S4 offer -->
+ <div class="sc" id="s4"><div class="bg" id="s4bg" style="background-image:url(a/bg0.jpg)"></div>
+  <div class="shade" style="background:linear-gradient(180deg,rgba(8,22,40,.88),rgba(8,22,40,.55) 50%,rgba(8,22,40,.92))"></div>
+  <div style="position:absolute;left:0;right:0;top:420px;text-align:center"><div class="pill" id="jp"><i></i>Julerbjudande</div>
+  <h1 style="font-size:96px;margin-top:40px" id="h4">En komplett hemsida<br>för ert <em>företag</em></h1>
+  <div class="price" style="margin-top:60px" id="pr"><div class="now" id="pnow">9 999<span>kr</span></div><div class="was" id="pwas">13 500 kr<b id="strike"></b></div></div>
+  <div style="margin-top:60px;display:flex;justify-content:center"><div class="chip" id="kl" style="position:static;font-size:40px;padding:20px 34px">Klar på 7–10 dagar</div></div></div></div>
+
+ <!-- S5 CTA -->
+ <div class="sc" id="s5"><div class="bg" id="s5bg" style="background-image:url(a/bg3.jpg)"></div>
+  <div class="shade" style="background:linear-gradient(180deg,rgba(8,22,40,.92),rgba(8,22,40,.7) 50%,rgba(8,22,40,.95))"></div>
+  <div style="position:absolute;left:0;right:0;top:300px;text-align:center"><img id="lk" src="a/lockup-light.png" style="height:340px"></div>
+  <div style="position:absolute;left:80px;right:80px;top:760px;text-align:center"><h1 style="font-size:80px" id="h5">Skicka er logotyp – få ett <em>kostnadsfritt</em> designförslag.</h1>
+  <div style="margin-top:60px" id="ctaw"><div class="cta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>Skicka ett meddelande</div></div>
+  <div style="margin-top:40px;font-size:30px;font-weight:600;color:rgba(255,255,255,.85)" id="chn">Messenger · Instagram · WhatsApp</div>
+  <div style="margin-top:14px;font-size:30px;font-weight:700;color:var(--mint)" id="web">theplanetco.com · info@theplanetco.com</div></div></div>
+ <div id="snow"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease=x=>1-Math.pow(1-cl(x),3);
+const seg=(t,a,b)=>ease((t-a)/(b-a));
+function words(el,txt){el.innerHTML=txt.split(' ').map(w=>`<span class="w">${w}</span>`).join(' ')}
+words($('h1'),'Är er hemsida redo för det <em>nya året?</em>');
+words($('h2a'),'I dag googlar kunderna ert företag först.');
+words($('h2b'),'En föråldrad hemsida kostar <em>förtroende.</em>');
+function wordsIn(el,t,t0,step){[...el.querySelectorAll('.w')].forEach((w,i)=>{const k=seg(t,t0+i*step,t0+i*step+.35);w.style.opacity=k;w.style.transform=`translateY(${(1-k)*30}px)`})}
+const sites=[['gms','GMS Säkerhet','Säkerhetsföretag · Umeå','gmsakerhet.com'],['dantel','Ateljé Dantel','Brud- & festmode · Umeå','ateljedantel.se'],['alashi','Alashi','Skomakare & skrädderi · Umeå','alashi.se'],['norraid','NorrAid Africa','Humanitär organisation · Sverige','norraid.com']];
+// preload
+sites.forEach(s=>{[s[0]+'-dfull.jpg',s[0]+'-mfull.jpg'].forEach(f=>{const i=new Image();i.src='a/'+f})});
+const T=[[0,3.0],[3.0,11.5],[11.5,23.2],[23.2,35.2],[35.2,45]];
+// snow
+const fl=[];for(let i=0;i<70;i++){const d=document.createElement('div');d.className='flake';const r=2+Math.random()*4;d.style.width=d.style.height=r+'px';d.style.opacity=.25+Math.random()*.5;$('snow').appendChild(d);fl.push({d,x:Math.random()*1080,y:Math.random()*1920,v:40+Math.random()*80,a:Math.random()*6})}
+let cur='';
+function render(t){
+ fl.forEach(f=>{const y=(f.y+t*f.v)%1960-20;const x=f.x+Math.sin(t*.6+f.a)*30;f.d.style.transform=`translate(${x}px,${y}px)`});
+ T.forEach(([a,b],i)=>{const el=$('s'+(i+1));const o=i==0?cl((b+.3-t)/.4):cl((t-a)/.4)*cl((b+.3-t)/.4);el.style.opacity=i==4?cl((t-a)/.4):o;
+   const bg=$('s'+(i+1)+'bg');const k=cl((t-a)/(b-a+1));bg.style.transform=`scale(${1.05+k*.08}) translateY(${-k*30}px)`});
+ $('logo').style.opacity=t<35?1:cl((35.6-t)/.4);
+ // S1
+ wordsIn($('h1'),t,0.15,.28);
+ // S2
+ wordsIn($('h2a'),t,3.0,.16);
+ const q='hemsida för företag i Stockholm';const n=Math.floor(cl((t-4.4)/2.2)*q.length);$('q').textContent=q.slice(0,n);$('cur').style.opacity=(Math.floor(t*2.5)%2)?1:0;
+ const sk=seg(t,3.8,4.4);$('srch').style.opacity=sk;$('srch').style.transform=`translateY(${(1-sk)*40}px)`;
+ wordsIn($('h2b'),t,6.9,.22);
+ // S3: 4 sites ~2.9s each
+ const st=11.5, dur=2.92; const idx=cl(Math.floor((t-st)/dur),0,3); const lt=t-st-idx*dur; const s=sites[idx];
+ if(cur!==s[0]){cur=s[0];$('ln').textContent=s[1];$('ld').textContent=s[2];$('bu').textContent=s[3];$('bs').style.backgroundImage=`url(a/${s[0]}-dfull.jpg)`;$('ps').style.backgroundImage=`url(a/${s[0]}-mfull.jpg)`}
+ const sw=seg(lt,0,.45);const out=idx<3?cl((dur-lt)/.3):1;
+ $('br').style.transform=`translateX(${(1-sw)*-120}px)`;$('br').style.opacity=sw*out;
+ $('ph').style.transform=`translateY(${(1-sw)*120}px)`;$('ph').style.opacity=sw*out;
+ $('lab').style.opacity=sw*out;
+ const scrollK=cl((lt-.4)/(dur-.6));const ez=scrollK<.5?2*scrollK*scrollK:1-Math.pow(-2*scrollK+2,2)/2;
+ $('bs').style.backgroundPosition=`center ${-ez*1100}px`;$('ps').style.backgroundPosition=`center ${-ez*1500}px`;
+ [['c1',18.0],['c2',19.3],['c3',21.2]].forEach(([id,a])=>{const k=seg(t,a,a+.4);$(id).style.opacity=k;$(id).style.transform=`translateX(${(1-k)*-60}px)`});
+ const bk=seg(t,12.2,12.8);$('byg').style.opacity=bk;
+ // S4
+ const jp=seg(t,23.5,24.0);$('jp').style.opacity=jp;$('jp').style.transform=`scale(${.8+.2*jp})`;
+ const h4=seg(t,24.6,25.2);$('h4').style.opacity=h4;$('h4').style.transform=`translateY(${(1-h4)*40}px)`;
+ const pn=seg(t,26.4,26.9);$('pnow').style.opacity=pn;$('pnow').style.transform=`scale(${.7+.3*pn})`;
+ const pw=seg(t,29.6,30.0);$('pwas').style.opacity=pw;$('strike').style.width=(seg(t,30.4,31.0)*110)+'%';
+ const kl=seg(t,32.6,33.1);$('kl').style.opacity=kl;$('kl').style.transform=`translateY(${(1-kl)*40}px)`;
+ // S5
+ const lk=seg(t,35.4,36.1);$('lk').style.opacity=lk;$('lk').style.transform=`scale(${.85+.15*lk})`;
+ const h5=seg(t,36.0,36.6);$('h5').style.opacity=h5;$('h5').style.transform=`translateY(${(1-h5)*40}px)`;
+ const ct=seg(t,36.9,37.4);$('ctaw').style.opacity=ct;$('ctaw').style.transform=`scale(${.85+.15*ct+.02*Math.sin(t*5)*cl(t-37.5)})`;
+ $('chn').style.opacity=seg(t,38.6,39.1);$('web').style.opacity=seg(t,39.4,39.9);
+}
+render(0);
+</script></body></html>

@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 83;
+const DATA_VERSION = 95;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1350,6 +1350,282 @@ function migrate(array &$t): void {
             if (!empty($x['photo']) && strpos((string)($x['title'] ?? ''), 'المرحوم') === false) { $x['title'] = 'الحاج المرحوم'; $x['deceased'] = true; }
         }
         unset($x);
+    }
+    if ($v < 84) {
+        // 2026-12-05 (طلب الوالد): رجوع أسماء البنات في فرع الحاج مصطفى غطاس فقط (ماجدة + بنات نبيل، سمير، أمين، تحسين، محمد، نضال، جلال)
+        $add(array (
+  'id' => 'y75_1',
+  'parent' => 'm30',
+  'name' => 'ماجدة',
+  'gender' => 'f',
+  'branch' => 'غزة',
+  'status' => 'confirmed',
+), 'm36');
+        $add(array (
+  'id' => 'y55_1',
+  'parent' => 'n33x2',
+  'name' => 'تالا',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y52_14');
+        $add(array (
+  'id' => 'y55_2',
+  'parent' => 'n33x2',
+  'name' => 'تاليا',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y55_1');
+        $add(array (
+  'id' => 'y55_3',
+  'parent' => 'n33x2',
+  'name' => 'تيا',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y55_2');
+        $add(array (
+  'id' => 'y56_1',
+  'parent' => 'm35',
+  'name' => 'صابرين',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y55_3');
+        $add(array (
+  'id' => 'y56_2',
+  'parent' => 'm35',
+  'name' => 'مريم',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y56_1');
+        $add(array (
+  'id' => 'y56_3',
+  'parent' => 'm35',
+  'name' => 'ياسمين',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y56_2');
+        $add(array (
+  'id' => 'y57_1',
+  'parent' => 'm34',
+  'name' => 'يارا',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y56_3');
+        $add(array (
+  'id' => 'y57_2',
+  'parent' => 'm34',
+  'name' => 'أميرة',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y57_1');
+        $add(array (
+  'id' => 'y57_3',
+  'parent' => 'm34',
+  'name' => 'دانا',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y57_2');
+        $add(array (
+  'id' => 'y57_4',
+  'parent' => 'm34',
+  'name' => 'سجى',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y57_3');
+        $add(array (
+  'id' => 'y63_1',
+  'parent' => 'n33x1',
+  'name' => 'يمنى',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y62_1');
+        $add(array (
+  'id' => 'y63_2',
+  'parent' => 'm37',
+  'name' => 'هبة',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y63_1');
+        $add(array (
+  'id' => 'y63_3',
+  'parent' => 'm36',
+  'name' => 'سالي',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y63_2');
+        $add(array (
+  'id' => 'y63_4',
+  'parent' => 'm36',
+  'name' => 'سارة',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y63_3');
+        $add(array (
+  'id' => 'y64_1',
+  'parent' => 'm32',
+  'name' => 'أسماء',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y63_4');
+        $add(array (
+  'id' => 'y64_2',
+  'parent' => 'm32',
+  'name' => 'نور',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y64_1');
+        $add(array (
+  'id' => 'y64_3',
+  'parent' => 'm32',
+  'name' => 'فرح',
+  'gender' => 'f',
+  'status' => 'confirmed',
+  'branch' => 'غزة',
+), 'y64_2');
+    }
+    if ($v < 85) {
+        // 2026-12-05 (طلب الوالد): حذف أسماء البنات من الموقع مرة ثانية (بتضل بالرسمة فقط)
+        $hasKid = []; foreach ($M as $x) if (!empty($x['parent'])) $hasKid[$x['parent']] = true;
+        $M = array_values(array_filter($M, fn($x) => !((($x['gender'] ?? 'm') === 'f') && empty($hasKid[$x['id']]))));
+    }
+    if ($v < 86) {
+        // 2026-12-06 (طلب الوالد): صورة الحاج المرحوم إسماعيل سعيد أحمد وابنه المرحوم جمال
+        if (($i = find_index($M, 'y34_1')) >= 0) { $M[$i]['photo'] = 'assets/img/ismail-saeed.webp'; $M[$i]['featured'] = true; $M[$i]['title'] = 'الحاج المرحوم'; $M[$i]['deceased'] = true; }
+        if (($i = find_index($M, 'y34_3')) >= 0) { $M[$i]['photo'] = 'assets/img/jamal-ismail.webp'; $M[$i]['featured'] = true; $M[$i]['title'] = 'المرحوم'; $M[$i]['deceased'] = true; }
+    }
+    if ($v < 87) {
+        // 2026-12-07 (طلب الوالد): صورة المرحوم الحاج جوهر سعيد أحمد
+        if (($i = find_index($M, 'y35_1')) >= 0) { $M[$i]['photo'] = 'assets/img/jawhar-saeed.webp'; $M[$i]['featured'] = true; $M[$i]['title'] = 'الحاج المرحوم'; $M[$i]['deceased'] = true; }
+    }
+    if ($v < 88) {
+        // 2026-12-07 (تصحيح الوالد): صورة الكنزة الزرقا هي للحاج إسماعيل؛ صورة جوهر الصحيحة = الصورة القديمة بالبدلة (ملف جديد عشان الكاش)
+        if (($i = find_index($M, 'y35_1')) >= 0) { $M[$i]['photo'] = 'assets/img/jawhar-saeed-2.webp'; $M[$i]['featured'] = true; $M[$i]['title'] = 'الحاج المرحوم'; $M[$i]['deceased'] = true; }
+    }
+    if ($v < 89) {
+        // 2026-12-07 (طلب الوالد): ترتيب أبناء سعيد بن أحمد: جوهر، يوسف، إسماعيل، رمضان
+        $want = ['y35_1' => 0]; $nm = ['يوسف' => 1, 'إسماعيل' => 2, 'رمضان' => 3];
+        $slots = []; $rows = [];
+        foreach ($M as $i => $x) if (($x['parent'] ?? '') === 'y30s') { $slots[] = $i; $rows[] = $x; }
+        $rank = function ($x) use ($want, $nm) { return $want[$x['id']] ?? ($nm[str_replace(['أ','إ'], ['ا','ا'], $x['name'])] ?? $nm[$x['name']] ?? 9); };
+        usort($rows, fn($a, $b) => $rank($a) <=> $rank($b));
+        foreach ($slots as $k => $i) $M[$i] = $rows[$k];
+    }
+    if ($v < 90) {
+        // 2026-12-07 (طلب الوالد): الابن الرابع لمصطفى بن محمد (غزة): حسن الجخيم وأبناؤه وأحفاده
+        $seq = 0;
+        $grow = function (string $parent, array $spec) use (&$grow, &$seq, $add) {
+            foreach ($spec as $k => $v) {
+                $name = is_int($k) ? $v : $k;
+                $id = 'j90_' . (++$seq);
+                $add(['id' => $id, 'parent' => $parent, 'name' => $name, 'branch' => 'غزة', 'place' => 'غزة']);
+                if (!is_int($k) && is_array($v)) $grow($id, $v);
+            }
+        };
+        if (find_index($M, 'm10') >= 0) $grow('m10', [
+            'حسن الجخيم' => [
+                'أحمد',
+                'مصطفى' => [
+                    'أحمد' => [
+                        'خالد' => [
+                            'أحمد' => ['خالد', 'يوسف', 'عيسى'],
+                            'وليد',
+                            'محمود' => ['أحمد', 'محمد', 'زيد'],
+                            'سعد' => ['وليد'],
+                        ],
+                        'إبراهيم' => [
+                            'خليل' => ['إبراهيم', 'محمد'],
+                            'زياد' => ['طارق', 'أحمد', 'زيد'],
+                            'عماد' => ['عماد', 'علاء', 'أيمن'],
+                            'فؤاد' => ['شادي', 'رامي', 'عمر'],
+                        ],
+                    ],
+                    'حسن' => [
+                        'مصطفى',
+                        'خميس' => [
+                            'حسن' => ['خميس', 'علي', 'بكر'],
+                            'مصطفى' => ['ليث', 'عبد الرحمن'],
+                            'محمد' => ['عزيز', 'وسيم', 'وسام'],
+                            'خلدون' => ['خلدون', 'زيد'],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+    }
+    if ($v < 91) {
+        // 2026-12-07 (تصحيح الوالد): عماد إبراهيم أبناؤه علاء وأيمن فقط؛ خلدون خميس ابنه زيد فقط
+        $M = array_values(array_filter($M, fn($x) => !in_array($x['id'] ?? '', ['j90_26', 'j90_48'], true)));
+    }
+    if ($v < 92) {
+        // 2026-12-07 (طلب الوالد): صور فرع حسن الجخيم + فادي بدل شادي
+        $ph = ['j90_5' => 'khalid-ahmad-jakhim', 'j90_17' => 'ibrahim-ahmad-jakhim', 'j90_35' => 'khamis-hassan-jakhim'];
+        foreach ($ph as $id => $f) if (($i = find_index($M, $id)) >= 0) { $M[$i]['photo'] = "assets/img/$f.webp"; $M[$i]['featured'] = true; $M[$i]['title'] = 'الحاج المرحوم'; $M[$i]['deceased'] = true; }
+        if (($i = find_index($M, 'j90_30')) >= 0 && $M[$i]['name'] === 'شادي') $M[$i]['name'] = 'فادي';
+    }
+    if ($v < 93) {
+        // 2026-12-09 (طلب الوالد): أحفاد أبناء الحج سعيد بن محمد مصطفى (m15)
+        $norm = fn(string $x) => str_replace(['أ', 'إ', 'آ', ' '], ['ا', 'ا', 'ا', ''], trim($x));
+        $seq = 0;
+        $child = function (string $parent, string $name) use (&$M, &$seq, $add, $norm): string {
+            foreach ($M as $m) if (($m['parent'] ?? '') === $parent && $norm($m['name'] ?? '') === $norm($name)) return $m['id'];
+            $id = 's93_' . (++$seq);
+            $add(['id' => $id, 'parent' => $parent, 'name' => $name, 'branch' => 'غزة', 'place' => 'غزة']);
+            return $id;
+        };
+        $spec = [
+            'm17' => ['سعيد' => ['غالب', 'محمد', 'عبد الحي'], 'محمود' => ['نور', 'أحمد']],
+            's3' => ['محمد' => ['زهير', 'عبد الرحمن', 'زكي'], 'أحمد' => ['زهير', 'محمود'], 'سميح' => ['عمر'], 'أكرم' => ['محمود']],
+            's15h' => ['سعيد' => ['هاني']],
+            's5' => ['فاروق' => ['سعد', 'محمد'], 'محمد' => ['سعد', 'علي'], 'جهاد' => ['ورد'], 'سعيد' => ['سعد', 'محمد', 'فاروق'], 'مهند' => ['سند', 'سعد'], 'أنس' => []],
+            's7' => ['أحمد' => ['نافذ', 'سعد الدين', 'محمد'], 'منذر' => ['نافذ'], 'سامي' => ['سعد الدين']],
+            's8' => ['نائل' => ['ناصر'], 'سعيد' => [], 'سهيل' => []],
+            's9' => ['مؤمن' => [], 'يوسف' => []],
+        ];
+        foreach ($spec as $son => $grand) {
+            if (find_index($M, $son) < 0) continue;
+            foreach ($grand as $g => $kids) {
+                $gid = $child($son, $g);
+                if (find_index($M, $gid) < 0) continue;
+                foreach ($kids as $k) $child($gid, $k);
+            }
+        }
+    }
+    if ($v < 94) {
+        // 2026-12-09 (طلب الوالد): حذف البنات نور بنت محمود، ورد بنت جهاد، سند بنت مهند
+        $M = array_values(array_filter($M, fn($x) => !in_array($x['id'] ?? '', ['s93_4', 's93_19', 's93_24'], true)));
+    }
+    if ($v < 95) {
+        // 2026-12-09 (تصحيح الوالد): مصطفى الأول ابن الجد محمد قدادة، أبناؤه أحمد ومحمد ومحمود وحسن الجخيم؛
+        // ومصطفى الثاني (m10) ابن محمد بن مصطفى الأول، أبناؤه موسى ومحمد وحسين
+        if (find_index($M, 'm10') >= 0 && find_index($M, 'k95_m') < 0) {
+            $j = find_index($M, 'm10');
+            $title = $M[$j]['title'] ?? '';
+            array_splice($M, $j, 0, [
+                ['id' => 'k95_m', 'parent' => 'm1', 'name' => 'مصطفى', 'title' => $title, 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة', 'place' => 'غزة'],
+                ['id' => 'k95_a', 'parent' => 'k95_m', 'name' => 'أحمد', 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة', 'place' => 'غزة'],
+                ['id' => 'k95_h', 'parent' => 'k95_m', 'name' => 'محمد', 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة', 'place' => 'غزة'],
+                ['id' => 'k95_d', 'parent' => 'k95_m', 'name' => 'محمود', 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة', 'place' => 'غزة'],
+            ]);
+            $j = find_index($M, 'm10');
+            $M[$j]['parent'] = 'k95_h';
+            unset($M[$j]['title']);
+            if (($i = find_index($M, 'j90_1')) >= 0) $M[$i]['parent'] = 'k95_m';
+        }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;

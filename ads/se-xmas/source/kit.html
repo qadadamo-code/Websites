@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="sv"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:IT;src:url(fonts/InterTight-300_700n-latin.woff2) format('woff2');font-weight:300 700}
+@font-face{font-family:MR;src:url(fonts/Manrope-300_800n-latin.woff2) format('woff2');font-weight:300 800}
+:root{--navy:#143659;--navy2:#0b2340;--mint:#92C5B4;--mint2:#b9ddd0;--gold:#E9C46A;--ink:#0a1a2c}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000;font-family:MR,sans-serif;color:#fff}
+.stage{position:relative;overflow:hidden;background:var(--navy2)}
+.bg{position:absolute;inset:0;background-size:cover;background-position:center}
+.shade{position:absolute;inset:0}
+.logo{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;white-space:nowrap}
+.logo img{height:52px}
+.logo .t{font-family:IT;font-weight:700;font-size:26px;letter-spacing:.02em;line-height:1}
+.logo .t small{display:block;font-family:MR;font-weight:600;font-size:15px;color:var(--mint);letter-spacing:.08em;margin-top:4px}
+.pill{display:inline-flex;align-items:center;gap:10px;padding:10px 20px;border-radius:999px;background:rgba(146,197,180,.16);border:1.5px solid rgba(146,197,180,.55);color:var(--mint2);font-weight:700;font-size:22px;letter-spacing:.06em;text-transform:uppercase;backdrop-filter:blur(8px)}
+.pill i{width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 14px var(--gold)}
+h1{font-family:IT;font-weight:700;letter-spacing:-.025em;line-height:1.02}
+h1 em{font-style:normal;color:var(--mint)}
+.price{display:flex;align-items:flex-end;gap:22px}
+.price .now{font-family:IT;font-weight:700;letter-spacing:-.03em;line-height:.9;color:#fff}
+.price .now span{font-size:.42em;letter-spacing:0;margin-left:8px;color:var(--mint)}
+.price .was{font-family:IT;font-weight:500;color:rgba(255,255,255,.7);position:relative;line-height:1;margin-bottom:.35em}
+.price .was:after{content:"";position:absolute;left:-4px;right:-4px;top:52%;height:3px;background:#ff6b6b;transform:rotate(-8deg)}
+.feats{display:flex;flex-wrap:wrap;gap:10px}
+.feats b{font-weight:600;font-size:21px;padding:9px 16px;border-radius:12px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px)}
+.cta{display:inline-flex;align-items:center;gap:14px;background:var(--mint);color:var(--ink);font-weight:800;border-radius:999px;padding:20px 34px;font-size:26px;box-shadow:0 14px 40px rgba(146,197,180,.35)}
+.cta svg{width:26px;height:26px}
+/* mockups */
+.browser{position:absolute;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 40px 90px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.12)}
+.browser .bar{height:38px;background:#eef1f4;display:flex;align-items:center;gap:8px;padding:0 14px}
+.browser .bar i{width:11px;height:11px;border-radius:50%;background:#ff5f57}.browser .bar i:nth-child(2){background:#febc2e}.browser .bar i:nth-child(3){background:#28c840}
+.browser .bar u{text-decoration:none;margin-left:14px;flex:1;height:24px;border-radius:7px;background:#fff;color:#4a5568;font-size:14px;font-weight:600;display:flex;align-items:center;padding-left:12px;gap:6px}
+.browser .bar u:before{content:"🔒";font-size:11px}
+.browser .scr{width:100%;background-size:100% auto;background-position:top center;background-repeat:no-repeat}
+.phone{position:absolute;border-radius:44px;background:#0d0d0f;padding:11px;box-shadow:0 40px 80px rgba(0,0,0,.6),0 0 0 2px #2a2a2e}
+.phone .scr{width:100%;height:100%;border-radius:34px;background-size:100% auto;background-position:top;background-repeat:no-repeat}
+.phone:before{content:"";position:absolute;top:20px;left:50%;transform:translateX(-50%);width:30%;height:22px;border-radius:20px;background:#0d0d0f;z-index:2}
+.tag{position:absolute;display:flex;flex-direction:column;gap:6px}
+.tag .n{font-family:IT;font-weight:700;font-size:44px;letter-spacing:-.02em;line-height:1}
+.tag .d{font-size:22px;color:var(--mint2);font-weight:600}
+.tag .u{font-size:20px;color:rgba(255,255,255,.75);font-weight:600}
+.snow{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(2px 2px at 20% 30%,rgba(255,255,255,.8),transparent),radial-gradient(1.5px 1.5px at 70% 20%,rgba(255,255,255,.7),transparent),radial-gradient(2.5px 2.5px at 40% 70%,rgba(255,255,255,.6),transparent),radial-gradient(1.5px 1.5px at 85% 60%,rgba(255,255,255,.7),transparent),radial-gradient(2px 2px at 10% 85%,rgba(255,255,255,.6),transparent),radial-gradient(1.5px 1.5px at 55% 45%,rgba(255,255,255,.5),transparent);background-size:340px 340px;opacity:.55}
+.foot{position:absolute;left:0;right:0;display:flex;justify-content:center;gap:26px;font-size:20px;font-weight:600;color:rgba(255,255,255,.8)}
+.list{display:flex;flex-direction:column;gap:18px}
+.list div{display:flex;align-items:center;gap:18px;font-size:30px;font-weight:600}
+.list div:before{content:"";flex:0 0 38px;height:38px;border-radius:50%;background:var(--mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230a1a2c' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/22px no-repeat}
+.idx{position:absolute;font-family:IT;font-weight:600;font-size:20px;color:rgba(255,255,255,.6);letter-spacing:.1em}
+.swipe{position:absolute;display:flex;align-items:center;gap:10px;font-weight:700;font-size:22px;color:var(--mint2)}
+</style></head><body>
+<script>
+const Q=new URLSearchParams(location.search).get('s')||'postA';
+const arrow='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const chat='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>';
+const logo=(top)=>`<div class="logo" style="top:${top}px"><img src="a/mark-light.png"><div class="t">PLANET<small>Creative Marketing</small></div></div>`;
+const browser=(site,url,x,y,w,h)=>`<div class="browser" style="left:${x}px;top:${y}px;width:${w}px"><div class="bar"><i></i><i></i><i></i><u>${url}</u></div><div class="scr" style="height:${h}px;background-image:url(a/${site}-d.jpg)"></div></div>`;
+const phone=(site,x,y,w)=>`<div class="phone" style="left:${x}px;top:${y}px;width:${w}px;height:${w*2.16}px"><div class="scr" style="background-image:url(a/${site}-m.jpg)"></div></div>`;
+const price=(fs)=>`<div class="price"><div class="now" style="font-size:${fs}px">9 999<span>kr</span></div><div class="was" style="font-size:${fs*.36}px">13 500 kr</div></div>`;
+const SITES={gms:['GMS Säkerhet','Säkerhetsföretag · Umeå','gmsakerhet.com',['Svenska & engelska','22 sidor','Offertförfrågan']],dantel:['Ateljé Dantel','Brud- & festmode · Umeå','ateljedantel.se',['Webbshop','Onlinebokning','Adminpanel']],alashi:['Alashi','Skomakare & skrädderi · Umeå','alashi.se',['Svenska & engelska','Lokal SEO i Umeå','Mobil först']],norraid:['NorrAid Africa','Humanitär organisation · Sverige','norraid.com',['13 språk','Gåvor via PayPal','Adminpanel']]};
+const S={
+postA:[1080,1350,`<div class="bg" style="background-image:url(a/bg0.jpg);background-position:center 60%"></div>
+<div class="shade" style="background:linear-gradient(180deg,rgba(8,22,40,.92) 0%,rgba(8,22,40,.55) 42%,rgba(8,22,40,.25) 62%,rgba(8,22,40,.85) 100%)"></div><div class="snow"></div>
+${logo(44)}
+<div style="position:absolute;left:70px;right:70px;top:150px">
+<div class="pill"><i></i>Julerbjudande</div>
+<h1 style="font-size:84px;margin-top:26px">En ny hemsida<br>för ert <em>företag</em>.</h1>
+<div style="margin-top:26px">${price(118)}</div>
+<div class="feats" style="margin-top:22px"><b>Klar på 7–10 dagar</b><b>Svenska & engelska</b><b>Mobil & Google</b></div></div>
+${browser('gms','gmsakerhet.com',70,690,720,430)}
+${phone('dantel',800,630,215)}
+<div style="position:absolute;left:0;right:0;bottom:44px;text-align:center"><div class="cta" style="font-size:25px">${chat}Skicka ett meddelande – få ett gratis designförslag</div></div>`],
+
+story:[1080,1920,`<div class="bg" style="background-image:url(a/bg1.jpg)"></div>
+<div class="shade" style="background:linear-gradient(180deg,rgba(8,22,40,.93) 0%,rgba(8,22,40,.6) 36%,rgba(8,22,40,.3) 55%,rgba(8,22,40,.9) 88%)"></div><div class="snow"></div>
+${logo(150)}
+<div style="position:absolute;left:80px;right:80px;top:290px">
+<div class="pill"><i></i>Julerbjudande · Begränsad tid</div>
+<h1 style="font-size:96px;margin-top:30px">Ge ert företag<br>en hemsida som<br><em>säljer</em>.</h1>
+<div style="margin-top:34px">${price(140)}</div>
+<div class="feats" style="margin-top:26px"><b>Klar på 7–10 dagar</b><b>Svenska & engelska</b><b>Mobilanpassad</b><b>Google-optimerad</b></div></div>
+${browser('dantel','ateljedantel.se',80,1070,700,438)}
+${phone('gms',770,990,230)}
+<div style="position:absolute;left:0;right:0;bottom:200px;text-align:center"><div class="cta">${chat}Skicka ett meddelande</div>
+<div style="margin-top:20px;font-size:24px;font-weight:600;color:rgba(255,255,255,.85)">Kostnadsfritt designförslag innan ni bestämmer er</div></div>`],
+
+postB:[1080,1350,`<div class="bg" style="background-image:url(a/bg2.jpg);background-position:30% center"></div>
+<div class="shade" style="background:linear-gradient(90deg,rgba(8,22,40,.25) 0%,rgba(8,22,40,.55) 40%,rgba(8,22,40,.94) 62%),linear-gradient(0deg,rgba(8,22,40,.9),transparent 40%)"></div><div class="snow"></div>
+${logo(44)}
+<div style="position:absolute;right:60px;top:150px;width:470px">
+<div class="pill" style="font-size:19px"><i></i>Julerbjudande</div>
+<h1 style="font-size:56px;margin-top:22px">Svenska företag som redan <em>valt oss</em>.</h1>
+<div style="margin-top:20px;font-size:23px;line-height:1.45;color:rgba(255,255,255,.85)">Moderna webbplatser för säkerhetsbolag, butiker och organisationer – från Umeå till hela Sverige.</div></div>
+<div style="position:absolute;right:60px;top:600px;width:470px;display:grid;grid-template-columns:1fr 1fr;gap:16px">
+${['gms','dantel','alashi','norraid'].map(s=>`<div style="border-radius:12px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.5);background:#fff"><div style="height:20px;background:#eef1f4;display:flex;gap:5px;align-items:center;padding:0 8px"><i style="width:7px;height:7px;border-radius:50%;background:#ff5f57"></i><i style="width:7px;height:7px;border-radius:50%;background:#febc2e"></i><i style="width:7px;height:7px;border-radius:50%;background:#28c840"></i></div><div style="height:142px;background:url(a/${s}-d.jpg) top/100% auto no-repeat"></div><div style="background:#0f2a48;padding:9px 12px;font-size:16px;font-weight:700">${SITES[s][2]}</div></div>`).join('')}
+</div>
+<div style="position:absolute;left:60px;right:60px;bottom:48px;display:flex;align-items:center;justify-content:space-between">
+${price(96)}<div class="cta" style="font-size:23px;padding:18px 28px">${chat}Skicka meddelande</div></div>`],
+};
+// carousel 1080x1080
+const C={
+c1:`<div class="bg" style="background-image:url(a/bg3.jpg)"></div>
+<div class="shade" style="background:linear-gradient(180deg,rgba(8,22,40,.92),rgba(8,22,40,.45) 55%,rgba(8,22,40,.9))"></div><div class="snow"></div>
+${logo(40)}
+<div style="position:absolute;left:70px;right:70px;top:170px">
+<div class="pill"><i></i>Julerbjudande</div>
+<h1 style="font-size:92px;margin-top:28px">Är er hemsida<br>redo för <em>2027</em>?</h1>
+<div style="margin-top:24px;font-size:28px;line-height:1.45;color:rgba(255,255,255,.88);max-width:820px">Kunderna googlar ert företag innan de hör av sig. Se vad vi har byggt för svenska företag.</div></div>
+<div style="position:absolute;left:70px;bottom:60px">${price(110)}</div>
+<div class="swipe" style="right:70px;bottom:78px">Svep ${arrow.replace('<svg','<svg width="26" height="26"')}</div>`,
+c6:`<div class="bg" style="background-image:url(a/bg4.jpg);background-position:center 70%"></div>
+<div class="shade" style="background:linear-gradient(90deg,rgba(8,22,40,.95) 0%,rgba(8,22,40,.85) 55%,rgba(8,22,40,.45))"></div><div class="snow"></div>
+${logo(40)}
+<div style="position:absolute;left:80px;top:170px;right:80px">
+<div class="pill"><i></i>Det här ingår</div>
+<h1 style="font-size:66px;margin-top:22px">Allt ert företag behöver – <em>till fast pris</em>.</h1>
+<div class="list" style="margin-top:38px">
+<div>Svenska & engelska</div><div>Mobilanpassad design</div><div>Google-optimerad (SEO)</div><div>Ljust & mörkt läge</div><div>Kontaktformulär, karta & sociala medier</div><div>Klar på 7–10 dagar</div></div></div>`,
+c7:`<div class="bg" style="background-image:url(a/bg0.jpg);background-position:center 55%"></div>
+<div class="shade" style="background:linear-gradient(180deg,rgba(8,22,40,.9),rgba(8,22,40,.62) 50%,rgba(8,22,40,.92))"></div><div class="snow"></div>
+<div style="position:absolute;left:0;right:0;top:110px;text-align:center"><img src="a/lockup-light.png" style="height:230px"></div>
+<div style="position:absolute;left:70px;right:70px;top:400px;text-align:center">
+<h1 style="font-size:64px">Skicka er logotyp – vi tar fram ett <em>kostnadsfritt</em> designförslag.</h1>
+<div style="display:flex;justify-content:center;margin-top:30px">${price(104)}</div>
+<div style="margin-top:34px"><div class="cta">${chat}Skicka ett meddelande</div></div>
+<div style="margin-top:22px;font-size:21px;font-weight:600;color:rgba(255,255,255,.8)">Messenger · Instagram · WhatsApp · info@theplanetco.com</div></div>`,
+};
+['gms','dantel','alashi','norraid'].forEach((s,i)=>{const [n,d,u,f]=SITES[s];const bgs=['bg0','bg1','bg2','bg3'];
+C['c'+(i+2)]=`<div class="bg" style="background-image:url(a/${bgs[i]}.jpg);filter:blur(6px) brightness(.8);transform:scale(1.08)"></div>
+<div class="shade" style="background:linear-gradient(180deg,rgba(8,22,40,.88),rgba(8,22,40,.5) 45%,rgba(8,22,40,.9))"></div>
+<div class="idx" style="left:70px;top:56px">0${i+1} / 04 · VÅRA SVENSKA WEBBPLATSER</div>
+<div class="tag" style="left:70px;top:104px"><div class="n">${n}</div><div class="d">${d}</div></div>
+${browser(s,u,70,270,790,494)}
+${phone(s,800,225,236)}
+<div class="feats" style="position:absolute;left:70px;top:845px">${f.map(x=>`<b>${x}</b>`).join('')}</div>
+<div style="position:absolute;left:70px;right:70px;bottom:58px;display:flex;justify-content:space-between;align-items:center"><div style="font-size:24px;font-weight:700;color:#fff">Byggd av Planet · <span style="color:var(--mint)">${u}</span></div><div class="swipe" style="position:static">${arrow.replace('<svg','<svg width="26" height="26"')}</div></div>`;});
+let W,H,html;
+if(S[Q]){[W,H,html]=S[Q]}else{W=1080;H=1080;html=C[Q]}
+document.write(`<div class="stage" id="stage" style="width:${W}px;height:${H}px">${html}</div>`);
+</script></body></html>
