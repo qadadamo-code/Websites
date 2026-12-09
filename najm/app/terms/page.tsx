@@ -1,15 +1,15 @@
 'use client';
-import { SiteHeader, SiteFooter, PageHead } from '@/components/SiteChrome';
+import { SiteHeader, SiteFooter, PageHero } from '@/components/SiteChrome';
 import { useUI } from '@/components/providers';
 
 export default function Terms() {
   const { t, lang } = useUI();
   return (
-    <div className="site">
+    <div className="site pg">
       <SiteHeader />
-      <main className="sx">
-        <PageHead eyebrow={t('قانوني', 'Legal')} title={t('شروط الاستخدام', 'Terms of use')} sub={t('باستخدامك نجم فإنك توافق على الشروط التالية.', 'By using Najm you agree to the following terms.')} />
-        <article className="prose">
+      <main>
+        <PageHero pill={t('قانوني', 'Legal')} title={t('شروط الاستخدام', 'Terms of use')} sub={t('باستخدامك نجم فإنك توافق على الشروط التالية.', 'By using Najm you agree to the following terms.')} />
+        <article className="prose sx lgp">
           <p className="upd">{t('آخر تحديث: 9 ديسمبر 2026', 'Last updated: 9 December 2026')}</p>
           {lang === 'ar' ? <>
             <h2>الحساب</h2><p>أنت مسؤول عن سرية بيانات دخولك وعن كل ما يتم عبر حسابك. يجب أن تكون المعلومات التي تقدمها صحيحة.</p>

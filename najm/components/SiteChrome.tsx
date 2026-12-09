@@ -1,5 +1,6 @@
 'use client';
 import '@/app/site.css';
+import '@/app/inner.css';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -83,5 +84,53 @@ export function PageHead({ eyebrow, title, sub }: { eyebrow?: string; title: str
       <h1>{title}</h1>
       {sub && <p>{sub}</p>}
     </div>
+  );
+}
+
+/** Centered page hero used by the inner pages. */
+export function PageHero({ pill, title, sub, children }: { pill?: string; title: React.ReactNode; sub?: string; children?: React.ReactNode }) {
+  return (
+    <section className="pg-hero">
+      <div className="sx">
+        {pill && <span className="pg-pill"><i />{pill}</span>}
+        <h1>{title}</h1>
+        {sub && <p>{sub}</p>}
+        {children && <div className="pg-cta">{children}</div>}
+      </div>
+    </section>
+  );
+}
+
+/** Section heading: kicker, title, subtitle. */
+export function SecHead({ k, title, sub, start }: { k?: string; title: string; sub?: string; start?: boolean }) {
+  return (
+    <div className={'pg-h rv' + (start ? ' start' : '')}>
+      {k && <span className="pg-k">{k}</span>}
+      <h2>{title}</h2>
+      {sub && <p>{sub}</p>}
+    </div>
+  );
+}
+
+/** Fades .rv elements in as they enter the viewport (with a failsafe so nothing stays hidden). */
+export function useReveal(dep?: unknown) {
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>('.rv:not(.in)'));
+    if (!('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('in')); return; }
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+    els.forEach((e) => io.observe(e));
+    const fs = setTimeout(() => els.forEach((e) => e.classList.add('in')), 4000);
+    return () => { io.disconnect(); clearTimeout(fs); };
+  }, [dep]);
+}
+
+/** Closing call-to-action band. */
+export function CtaBand({ title, sub }: { title: string; sub?: string }) {
+  const { t } = useUI();
+  return (
+    <section className="pg-sec"><div className="sx"><div className="band rv">
+      <h2>{title}</h2>{sub && <p>{sub}</p>}
+      <div className="pg-cta"><Link href="/" className="sb sb-gold sb-lg">{t('ابدأ مشروعك الآن', 'Start your project')}</Link><Link href="/pricing" className="sb sb-ghost sb-lg">{t('اطّلع على الأسعار', 'See pricing')}</Link></div>
+    </div></div></section>
   );
 }

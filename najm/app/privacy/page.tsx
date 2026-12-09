@@ -1,16 +1,16 @@
 'use client';
-import { SiteHeader, SiteFooter, PageHead } from '@/components/SiteChrome';
+import { SiteHeader, SiteFooter, PageHero } from '@/components/SiteChrome';
 import { useUI } from '@/components/providers';
 
 export default function Privacy() {
   const { t, lang } = useUI();
   const ar = lang === 'ar';
   return (
-    <div className="site">
+    <div className="site pg">
       <SiteHeader />
-      <main className="sx">
-        <PageHead eyebrow={t('قانوني', 'Legal')} title={t('سياسة الخصوصية', 'Privacy policy')} sub={t('توضح هذه الصفحة البيانات التي نجمعها، وسبب جمعها، وكيف نحميها.', 'What data we collect, why, and how we protect it.')} />
-        <article className="prose">
+      <main>
+        <PageHero pill={t('قانوني', 'Legal')} title={t('سياسة الخصوصية', 'Privacy policy')} sub={t('توضح هذه الصفحة البيانات التي نجمعها، وسبب جمعها، وكيف نحميها.', 'What data we collect, why, and how we protect it.')} />
+        <article className="prose sx lgp">
           <p className="upd">{t('آخر تحديث: 9 ديسمبر 2026', 'Last updated: 9 December 2026')}</p>
           {ar ? <>
             <h2>من نحن</h2><p>نجم منصة تديرها بلانت كرييتيف ماركتينج في القاهرة، مصر. للتواصل بخصوص الخصوصية: info@theplanetco.com.</p>
