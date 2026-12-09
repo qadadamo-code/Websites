@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 93;
+const DATA_VERSION = 94;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1604,6 +1604,10 @@ function migrate(array &$t): void {
                 foreach ($kids as $k) $child($gid, $k);
             }
         }
+    }
+    if ($v < 94) {
+        // 2026-12-09 (طلب الوالد): حذف البنات نور بنت محمود، ورد بنت جهاد، سند بنت مهند
+        $M = array_values(array_filter($M, fn($x) => !in_array($x['id'] ?? '', ['s93_4', 's93_19', 's93_24'], true)));
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
