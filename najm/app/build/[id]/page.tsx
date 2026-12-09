@@ -1,5 +1,6 @@
 'use client';
 import { withSafeHead, PREVIEW_NAV } from '@/lib/safeRuntime';
+import { rewriteImages } from '@/lib/images';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -174,12 +175,12 @@ export default function Builder() {
   function download() {
     if (!project?.html) return;
     if (plan !== 'pro' && plan !== 'business') { setModal('credits'); return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([project.html], { type: 'text/html' })); a.download = (project.slug || 'najm-site') + '.html'; a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rewriteImages(project.html)], { type: 'text/html' })); a.download = (project.slug || 'najm-site') + '.html'; a.click();
   }
 
   const publicUrl = project?.slug ? `${typeof window !== 'undefined' ? window.location.origin : ''}/s/${project.slug}` : '';
   const rawHtml = livePreview || project?.html || '';
-  const frameHtml = rawHtml ? withSafeHead(rawHtml).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV) : '';
+  const frameHtml = rawHtml ? withSafeHead(rewriteImages(rawHtml)).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV) : '';
 
   return (
     <div>

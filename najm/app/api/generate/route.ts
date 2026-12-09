@@ -5,6 +5,7 @@ import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC, playbookFor } from '@
 import { modelChain, gatewayErrorCode, creditsFor, MODELS, usageCost } from '@/lib/models';
 import { creditGuard } from '@/lib/credits';
 import { extract, withSuggest, withPlan, parsePatches, applyPatches } from '@/lib/extract';
+import { rewriteImages } from '@/lib/images';
 import { cleanAttachments, attachmentParts, attachmentFooter } from '@/lib/attach';
 
 export const maxDuration = 800;
@@ -111,6 +112,7 @@ export async function POST(req: Request) {
         }
       }
       if (!html) { lastErr = lastErr || new Error(timedOut ? 'TIMEOUT' : 'NO_HTML'); if (timedOut) break; if (text.length < 200) continue; break; }
+      html = rewriteImages(html);
       await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id);
       const usedKey = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m);
       const modelKey = usedKey || chosen;
