@@ -35,6 +35,8 @@ const GROUPS: G[] = [
       { I: Cpu, ar: 'اختيار النموذج', en: 'Model choice', dAr: 'نموذج سريع واقتصادي للتعديلات، ونماذج أقوى مثل Claude وGPT للمشاريع الكبيرة.', dEn: 'A fast, economical model for edits, and stronger models like Claude and GPT for big projects.' },
       { I: Eye, ar: 'مشاهدة البناء مباشرة', en: 'Watch it build', dAr: 'خطة العمل أولاً، ثم الأقسام وهي تُبنى، ثم ملخص بما تم وكلفته.', dEn: 'The plan first, then sections as they are built, then a summary with the cost.' },
       { I: Languages, ar: 'لغتان ووضعان', en: 'Two languages, two modes', dAr: 'كل موقع بالعربية والإنجليزية، مع الوضع الفاتح والداكن.', dEn: 'Every site in Arabic and English, with light and dark modes.' },
+      { I: History, ar: 'سجل النسخ', en: 'Version history', dAr: 'كل تعديل يُحفظ نسخة مستقلة، وتعود إلى أي نسخة سابقة بضغطة.', dEn: 'Every edit is saved as a version, and you can go back to any of them in one click.' },
+      { I: Palette, ar: 'هوية من الشعار', en: 'Brand from your logo', dAr: 'ارفع شعارك فيستخرج نجم ألوانه ويطبقها على الموقع كله.', dEn: 'Upload your logo and Najm extracts its colours and applies them across the site.' },
     ] },
   { id: 'quality', I: BadgeCheck, ar: 'الجودة', en: 'Quality', dAr: 'كل نسخة تمر بفحص قبل أن تصلك، وإن فاتنا خطأ فإصلاحه على حسابنا.', dEn: 'Every version is checked before you see it, and if we miss an error, fixing it is on us.',
     items: [
@@ -77,8 +79,6 @@ const GROUPS: G[] = [
 
 const NEXT: { I: LucideIcon; ar: string; en: string; dAr: string; dEn: string; wip?: boolean }[] = [
   { I: Globe, ar: 'شراء النطاق من داخل نجم', en: 'Buy a domain inside Najm', dAr: 'ابحث عن اسم نطاقك واعرف سعره واشترِه، ويُربط بموقعك تلقائياً.', dEn: 'Search a domain, see its price, buy it, and it connects to your site automatically.', wip: true },
-  { I: History, ar: 'سجل النسخ', en: 'Version history', dAr: 'كل تعديل يُحفظ نسخة مستقلة، وتعود إلى أي نسخة سابقة بضغطة.', dEn: 'Every edit is saved as a version, and you can go back to any of them in one click.' },
-  { I: Palette, ar: 'هوية من الشعار', en: 'Brand from your logo', dAr: 'ارفع شعارك، فيستخرج نجم الألوان والخطوط المناسبة ويطبقها على كل صفحاتك.', dEn: 'Upload your logo and Najm extracts matching colours and fonts for every page.' },
   { I: FileSpreadsheet, ar: 'استيراد المنتجات', en: 'Import products', dAr: 'من ملف Excel أو صورة قائمة الطعام، تتحول البنود إلى منتجات بأسعارها وصورها.', dEn: 'From an Excel file or a photo of your menu, items become products with prices and photos.' },
   { I: LineChart, ar: 'تحليلات الزوار', en: 'Visitor analytics', dAr: 'الزيارات ومصادرها والصفحات الأكثر مشاهدة ونسبة الطلبات، داخل لوحة المشروع.', dEn: 'Visits, sources, top pages and order rate, inside the project panel.' },
   { I: Search, ar: 'الظهور في جوجل', en: 'Google visibility', dAr: 'عنوان ووصف وصورة مشاركة لكل صفحة، مع معاينة لشكل موقعك في نتائج البحث.', dEn: 'Title, description and share image per page, with a preview of your search result.' },
