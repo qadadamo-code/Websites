@@ -34,7 +34,7 @@ export default function Admin() {
   useEffect(() => { load(); }, []); // eslint-disable-line
   const userOf = (id: string) => users.find((u) => u.id === id);
   async function review(p: Pay, approve: boolean) {
-    const credits = PLANS.find((x) => x.id === p.plan)?.credits || 0;
+    const credits = p.plan === 'wa' ? 0 : PLANS.find((x) => x.id === p.plan)?.credits || 0;
     const { error } = await sb().rpc('najm_review_payment', { p_id: p.id, p_approve: approve, p_credits: credits });
     if (error) alert(error.message); load();
   }

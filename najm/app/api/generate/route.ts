@@ -4,16 +4,10 @@ import { sbServer } from '@/lib/supabase/server';
 import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC } from '@/lib/prompt';
 import { modelChain, gatewayErrorCode, creditsFor, MODELS } from '@/lib/models';
 import { creditGuard } from '@/lib/credits';
+import { extract } from '@/lib/extract';
 
 export const maxDuration = 300;
 
-function extract(text: string) {
-  const note = (text.match(/<najm-note>([\s\S]*?)<\/najm-note>/) || [])[1]?.trim() || '';
-  const start = text.search(/<!DOCTYPE html>/i);
-  const end = text.toLowerCase().lastIndexOf('</html>');
-  const html = start >= 0 && end > start ? text.slice(start, end + 7) : '';
-  return { note, html };
-}
 
 export async function POST(req: Request) {
   const { projectId, message, model } = (await req.json()) as { projectId: string; message?: string; model?: string };

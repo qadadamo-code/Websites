@@ -8,7 +8,7 @@ import { VoiceButton } from '@/components/VoiceButton';
 import { Toggles } from '@/components/Header';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
-import { PLANS, DFY_PRICE } from '@/lib/plans';
+import { PLANS, DFY_PRICE, WA_ADDON } from '@/lib/plans';
 import WorkShowcase from '@/components/WorkShowcase';
 import { WHATSAPP } from '@/lib/env';
 
@@ -163,7 +163,7 @@ export default function Home() {
           </div>
           <div className="gkinds rv d4">{KINDS.map((k) => <button key={k.id} className={'gk' + (kind === k.id ? ' on' : '')} onClick={() => setKind(k.id)}>{t(k.ar, k.en)}</button>)}</div>
           <div className="meta rv d4">
-            <span><Check /> {t('60 كريدت مجاناً', '60 free credits')}</span>
+            <span><Check /> {t('600 كريدت مجاناً', '600 free credits')}</span>
             <span><Check /> {t('بدون فيزا', 'No card needed')}</span>
             <span><Check /> {t('انستاباي وفودافون كاش', 'InstaPay & Vodafone Cash')}</span>
           </div>
@@ -258,8 +258,39 @@ export default function Home() {
       </div></section>
 
       {/* PRICING */}
+      <section className="asec" id="whatsapp"><div className="wrap">
+        <div className="wa-sec rv">
+          <div className="wa-copy">
+            <div className="eb">{t('جديد: فريق نجم على واتساب', 'New: Najm team on WhatsApp')}</div>
+            <h2>{t('بزنسك كله بجيبك، على واتساب.', 'Your whole business, on WhatsApp.')}</h2>
+            <p>{t('فريق كامل بيشتغل معك من نفس الشات: بتسأل، بيردوا بأرقامك الحقيقية. بتطلب إعلان، بيوصلك مصمم. بتبعت فويس بأي لهجة، بيتعدّل موقعك.', 'A whole team in one chat: ask and get your real numbers, request an ad and get a design, send a voice note in any dialect and your site changes.')}</p>
+            <ul className="wa-list">
+              <li><b>{t('ثريا', 'Thuraya')}</b>{t('تنبيه فوري بكل طلب وحجز، مع اسم الزبون ورقمه', 'Instant alert for every order and booking')}</li>
+              <li><b>{t('شهاب', 'Shehab')}</b>{t('تقرير كل ليلة الساعة 10 على واتسابك، والأسبوعي كل خميس', 'Nightly report at 10 PM, weekly on Thursdays')}</li>
+              <li><b>{t('سُهى', 'Suha')}</b>{t('بتصمملك إعلانات وبوستات بالصورة والكلام، بالعربي أو الإنجليزي أو الفرانكو', 'Designs ads and posts in Arabic, English or Franco')}</li>
+              <li><b>{t('زهرة', 'Zahra')}</b>{t('بتتابع التقييمات وبتكتبلك الرد المناسب', 'Follows reviews and drafts replies')}</li>
+              <li><b>{t('نجم', 'Najm')}</b>{t('«غيّر سعر الكنافة لـ 130» وخلص، الموقع اتعدّل', '"Change the kunafa price to 130" and it is done')}</li>
+            </ul>
+            <div className="wa-price"><span>{WA_ADDON.price} <small>{t('جنيه / شهر', 'EGP / mo')}</small></span><em>{t(`إضافة على أي باقة: ${WA_ADDON.msgs} رسالة و${WA_ADDON.designs} تصميم`, `Add-on to any plan: ${WA_ADDON.msgs} messages, ${WA_ADDON.designs} designs`)}</em></div>
+            <Link href="/billing?plan=wa" className="btn btn-mint">{t('فعّل فريقك على واتساب', 'Get your WhatsApp team')}</Link>
+          </div>
+          <div className="wa-phone" dir="rtl">
+            <div className="wa-top"><span className="wa-av">N</span><div><b>{t('فريق نجم', 'Najm team')}</b><small>{t('ثريا، شهاب، سُهى، زهرة، نجم', 'Thuraya, Shehab, Suha, Zahra, Najm')}</small></div></div>
+            <div className="wa-body">
+              <div className="wm in"><b className="c1">{t('ثريا', 'Thuraya')}</b>{t('طلب جديد على سكّر: 2 كنافة نابلسية وعلبة رمضان، الإجمالي 590 جنيه. الزبون: أحمد، 0101xxxxxxx', 'New order: 2 kunafa + Ramadan box, total 590 EGP. Customer: Ahmed')}</div>
+              <div className="wm out">{t('شو أكتر صنف انباع هالأسبوع؟', 'Best seller this week?')}</div>
+              <div className="wm in"><b className="c2">{t('شهاب', 'Shehab')}</b>{t('الكنافة النابلسية: 46 طلب، يعني 38% من المبيعات. والجمعة أعلى يوم.', 'Nabulsi kunafa: 46 orders, 38% of sales. Friday is the peak.')}</div>
+              <div className="wm out voice"><i /><span>0:07</span></div>
+              <div className="wm in"><b className="c3">{t('سُهى', 'Suha')}</b>{t('جهّزتلك إعلان عرض الجمعة، شوفه:', 'Your Friday offer ad is ready:')}<div className="wa-ad" /></div>
+              <div className="wm out">{t('حلو! وغيّر سعر الكنافة لـ 130', 'Nice! Change the kunafa price to 130')}</div>
+              <div className="wm in"><b className="c4">{t('نجم', 'Najm')}</b>{t('تم، السعر الجديد صار على الموقع.', 'Done, the new price is live.')}</div>
+            </div>
+          </div>
+        </div>
+      </div></section>
+
       <section className="asec" id="pricing"><div className="wrap">
-        <div className="ahead rv"><div className="eb">{t('الأسعار', 'Pricing')}</div><h2>{t('ابدأ ببلاش. ادفع لما تكبر.', 'Start free. Pay as you grow.')}</h2><p>{t('بناء موقع جديد 10 كريدت، وكل تعديل 3 كريدت.', 'A new build is 10 credits, each edit is 3.')}</p></div>
+        <div className="ahead rv"><div className="eb">{t('الأسعار', 'Pricing')}</div><h2>{t('ابدأ ببلاش. ادفع لما تكبر.', 'Start free. Pay as you grow.')}</h2><p>{t('كل بناء أو تعديل بالموديل السريع 200 كريدت، وبـ Claude أو Gemini 750، وبـ ChatGPT 1,800.', 'Each build or edit: 200 credits with Fast, 750 with Claude or Gemini, 1,800 with ChatGPT.')}</p></div>
         <div className="aprice">{PLANS.map((p, i) => (
           <div key={p.id} className={'ap rv d' + i + (p.highlight ? ' hl' : '')}>
             <div className="nm">{t(p.ar, p.en)}</div>

@@ -12,7 +12,8 @@ type Ev = { id: number; type: string; data: Record<string, unknown>; total: numb
 type Proj = { id: string; name: string; slug: string | null; published: boolean; kind: string; memory: Record<string, unknown>; report_enabled: boolean; system_pin_hash?: string | null };
 type Rep = { id: number; period: string; body: string; created_at: string };
 type Item = { title: string; caption: string; hashtags: string[]; image: string; format: string };
-type Tab = 'orders' | 'ask' | 'content' | 'memory' | 'reports' | 'team';
+type Tab = 'orders' | 'ask' | 'content' | 'memory' | 'reports' | 'team' | 'wa';
+type Wa = { phone: string | null; verified: boolean; addon_until: string | null; msgs_left: number; designs_left: number; alerts: boolean };
 type Msg = { role: 'user' | 'assistant'; content: string };
 
 const TYPE_AR: Record<string, string> = { order: 'طلب', booking: 'حجز', review: 'تقييم', contact: 'رسالة', whatsapp: 'واتساب', visit: 'زيارة' };
@@ -44,6 +45,22 @@ export default function BusinessHub() {
   const [p, setP] = useState<Proj | null>(null);
   const [phone, setPhone] = useState('');
   const [tab, setTab] = useState<Tab>('orders');
+  const [wa, setWa] = useState<Wa | null>(null);
+  const [waPhone, setWaPhone] = useState('');
+  const [waCode, setWaCode] = useState('');
+  const NAJM_WA = process.env.NEXT_PUBLIC_NAJM_WA || '';
+  const loadWa = useCallback(async () => {
+    const { data } = await sb().from('najm_wa').select('phone,verified,addon_until,msgs_left,designs_left,alerts').maybeSingle();
+    setWa((data as Wa) || null); if (data?.phone) setWaPhone('0' + String(data.phone).replace(/^20/, ''));
+  }, []);
+  useEffect(() => { if (tab === 'wa') loadWa(); }, [tab, loadWa]);
+  async function waLink() {
+    setErr(''); setWaCode('');
+    const { data, error } = await sb().rpc('najm_wa_start', { p_phone: waPhone, p_project: id });
+    if (error) { setErr(error.message.includes('phone used') ? t('الرقم مربوط بحساب تاني.', 'This number is linked to another account.') : t('اكتب رقم واتساب صحيح، مثلاً 01012345678', 'Enter a valid WhatsApp number')); return; }
+    setWaCode(String(data)); loadWa();
+  }
+  async function waAlerts(v: boolean) { await sb().from('najm_wa').update({ alerts: v }).neq('user_id', '00000000-0000-0000-0000-000000000000'); loadWa(); }
   const [events, setEvents] = useState<Ev[]>([]);
   const [filter, setFilter] = useState('all');
   const [reports, setReports] = useState<Rep[]>([]);
@@ -129,7 +146,7 @@ export default function BusinessHub() {
   async function toggleReports() { if (!p) return; await sb().from('najm_projects').update({ report_enabled: !p.report_enabled }).eq('id', p.id); load(); }
   const toMe = (text: string) => `https://wa.me/${phone ? '2' + phone.replace(/^\+?2?/, '') : ''}?text=${encodeURIComponent(text)}`;
 
-  const TABS: [Tab, string, string][] = [['orders', 'الطلبات', 'Orders'], ['ask', 'اسأل بزنسك', 'Ask'], ['content', 'المحتوى', 'Content'], ['memory', 'الذاكرة', 'Memory'], ['reports', 'التقارير', 'Reports'], ['team', 'الفريق الذكي', 'AI team']];
+  const TABS: [Tab, string, string][] = [['orders', 'الطلبات', 'Orders'], ['ask', 'اسأل بزنسك', 'Ask'], ['content', 'المحتوى', 'Content'], ['memory', 'الذاكرة', 'Memory'], ['reports', 'التقارير', 'Reports'], ['team', 'الفريق الذكي', 'AI team'], ['wa', 'واتساب', 'WhatsApp']];
 
   return (
     <>
@@ -241,12 +258,43 @@ export default function BusinessHub() {
           </div>
         )}
 
+        {tab === 'wa' && (() => {
+          const active = !!wa?.addon_until && new Date(wa.addon_until) > new Date();
+          return (
+          <div className="grid g2">
+            <div className="card">
+              <h3>{t('فريقك على الواتساب', 'Your team on WhatsApp')}</h3>
+              <p className="muted">{t('ثريا وزهرة وشهاب وسُهى ونجم بيشتغلوا معك من واتسابك: اسأل عن الطلبات، اطلب تصميم إعلان، عدّل موقعك برسالة أو فويس بأي لهجة، وبيوصلك تنبيه بكل طلب وحجز، والتقرير كل ليلة الساعة 10.', 'Thuraya, Zahra, Shehab, Suha and Najm work with you on WhatsApp: ask about orders, get ad designs, edit your site by text or voice, instant alerts and a nightly report.')}</p>
+              <div className="stat s4" style={{ margin: '14px 0' }}>
+                <div className="card"><span className="muted">{t('الحالة', 'Status')}</span><b>{active ? t('مفعّل', 'Active') : t('مش مفعّل', 'Inactive')}</b></div>
+                <div className="card"><span className="muted">{t('رسائل باقية', 'Messages left')}</span><b>{wa?.msgs_left ?? 0}</b></div>
+                <div className="card"><span className="muted">{t('تصاميم باقية', 'Designs left')}</span><b>{wa?.designs_left ?? 0}</b></div>
+                <div className="card"><span className="muted">{t('لحد', 'Until')}</span><b style={{ fontSize: 15 }}>{wa?.addon_until ? new Date(wa.addon_until).toLocaleDateString('en-GB') : '-'}</b></div>
+              </div>
+              {!active && <Link href="/billing?plan=wa" className="btn btn-mint">{t('فعّل الإضافة: 1,199 جنيه شهرياً', 'Activate: 1,199 EGP / month')}</Link>}
+              {wa?.verified && <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12 }}><input type="checkbox" checked={wa.alerts} onChange={(e) => waAlerts(e.target.checked)} /> {t('ابعتلي تنبيه بكل طلب وحجز وتقييم', 'Alert me for every order, booking and review')}</label>}
+            </div>
+            <div className="card">
+              <h3>{wa?.verified ? t('رقمك مربوط', 'Your number is linked') : t('اربط رقمك', 'Link your number')}</h3>
+              <label className="field">{t('رقم واتسابك', 'Your WhatsApp number')}<input className="input" dir="ltr" value={waPhone} onChange={(e) => setWaPhone(e.target.value)} placeholder="01012345678" /></label>
+              <button className="btn btn-ghost sm" style={{ marginTop: 10 }} onClick={waLink}>{wa?.verified ? t('غيّر الرقم', 'Change number') : t('ابعتلي كود الربط', 'Get link code')}</button>
+              {waCode && <div className="card" style={{ marginTop: 12, background: 'var(--card-2)' }}>
+                <p>{t('ابعت هالكود من رقمك لواتساب نجم خلال 30 دقيقة:', 'Send this code from your number to Najm on WhatsApp within 30 minutes:')}</p>
+                <b dir="ltr" style={{ fontSize: 28, letterSpacing: 4 }}>{waCode}</b>
+                {NAJM_WA ? <a className="btn btn-mint sm" style={{ marginTop: 10 }} target="_blank" href={`https://wa.me/${NAJM_WA}?text=${encodeURIComponent('نجم ' + waCode)}`}>{t('افتح الواتساب وابعت الكود', 'Open WhatsApp and send')}</a>
+                  : <p className="muted" style={{ marginTop: 8 }}>{t('رقم واتساب نجم رح يتفعّل قريباً.', 'Najm WhatsApp number is coming soon.')}</p>}
+              </div>}
+              {err && <div className="err" style={{ marginTop: 10 }}>{err}</div>}
+            </div>
+          </div>);
+        })()}
         {tab === 'team' && (
           <div className="grid g2">
             {[
               { n: t('ثريا', 'Thuraya'), c: '#9B6BFF', r: t('مسؤولة الحجوزات والطلبات', 'Bookings & orders'), d: t(`${events.filter((e) => (e.type === 'booking' || e.type === 'order') && e.status !== 'done').length} طلب وحجز مستني رد. بتجمعلك كل شي بمكان واحد وبتجهّزلك رسالة التأكيد للزبون.`, 'Collects every order and booking and prepares the confirmation message.'), a: () => { setTab('orders'); setFilter('booking'); }, b: t('افتح الحجوزات', 'Open bookings') },
               { n: t('سهيل', 'Suhail'), c: '#FCBB00', r: t('بيرد على زباين موقعك 24 ساعة', 'Answers your site visitors 24/7'), d: t('شات ذكي جوّا موقعك المنشور، بيجاوب عن الأسعار والمواعيد والتوصيل من ذاكرة البزنس.', 'Smart chat on your published site, answering from your business memory.'), a: () => setTab('memory'), b: mem.chat_enabled === 'false' ? t('متوقف: شغّله من الذاكرة', 'Off: enable in memory') : t('شغّال. عدّل معلوماته', 'On. Edit his knowledge') },
               { n: t('زهرة', 'Zahra'), c: '#5EE0B5', r: t('التقييمات والسمعة', 'Reviews & reputation'), d: t(`${reviews.length} تقييم، المتوسط ${avg} من 5. بتلخّصلك شو بيحكوا الزباين وبتكتبلك ردود.`, `${reviews.length} reviews, avg ${avg}/5. Summarizes and drafts replies.`), a: () => { setTab('ask'); setChatMode('reviews'); setChat([]); }, b: t('اسأل نور', 'Ask Zahra') },
+              { n: t('سُهى', 'Suha'), c: '#FF6FB5', r: t('التصاميم والإعلانات', 'Designs & ads'), d: t('بتصمملك بوستات وستوريات وإعلانات بصورها وكلامها، من هون أو من الواتساب.', 'Designs posts, stories and ads with images and copy, here or on WhatsApp.'), b: t('صمّم محتوى', 'Create content'), a: () => setTab('content') },
               { n: t('شهاب', 'Shehab'), c: '#FF8A65', r: t('التقارير والأرقام', 'Reports & numbers'), d: t('كل ليلة الساعة 10 تقرير يومي، وكل خميس تقرير أسبوعي فيه أهم الأرقام واقتراح لبكرا.', 'Nightly report at 10 PM and a weekly summary every Thursday.'), a: () => setTab('reports'), b: t('شوف التقارير', 'See reports') },
             ].map((m) => (
               <div key={m.n} className="card team-c">

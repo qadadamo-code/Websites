@@ -4,7 +4,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
-import { PLANS } from '@/lib/plans';
+import { PLANS as BASE, WA_ADDON } from '@/lib/plans';
+const PLANS = [...BASE, { id: WA_ADDON.id, ar: WA_ADDON.ar, en: WA_ADDON.en, price: WA_ADDON.price, credits: 0,
+  featuresAr: ['إضافة على أي باقة', `${WA_ADDON.msgs} رسالة شهرياً مع فريقك على الواتساب`, `${WA_ADDON.designs} تصميم إعلان`, 'تنبيه فوري بكل طلب وحجز وتقييم', 'التقرير الليلي على واتسابك', 'تعديل موقعك برسالة أو فويس'],
+  featuresEn: ['Add-on to any plan', `${WA_ADDON.msgs} WhatsApp messages / month`, `${WA_ADDON.designs} ad designs`, 'Instant alerts for orders, bookings, reviews', 'Nightly report on WhatsApp', 'Edit your site by text or voice'] }];
 import { WHATSAPP } from '@/lib/env';
 
 const METHODS = [
