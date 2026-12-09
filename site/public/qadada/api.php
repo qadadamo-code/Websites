@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 92;
+const DATA_VERSION = 93;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1576,6 +1576,34 @@ function migrate(array &$t): void {
         $ph = ['j90_5' => 'khalid-ahmad-jakhim', 'j90_17' => 'ibrahim-ahmad-jakhim', 'j90_35' => 'khamis-hassan-jakhim'];
         foreach ($ph as $id => $f) if (($i = find_index($M, $id)) >= 0) { $M[$i]['photo'] = "assets/img/$f.webp"; $M[$i]['featured'] = true; $M[$i]['title'] = 'الحاج المرحوم'; $M[$i]['deceased'] = true; }
         if (($i = find_index($M, 'j90_30')) >= 0 && $M[$i]['name'] === 'شادي') $M[$i]['name'] = 'فادي';
+    }
+    if ($v < 93) {
+        // 2026-12-09 (طلب الوالد): أحفاد أبناء الحج سعيد بن محمد مصطفى (m15)
+        $norm = fn(string $x) => str_replace(['أ', 'إ', 'آ', ' '], ['ا', 'ا', 'ا', ''], trim($x));
+        $seq = 0;
+        $child = function (string $parent, string $name) use (&$M, &$seq, $add, $norm): string {
+            foreach ($M as $m) if (($m['parent'] ?? '') === $parent && $norm($m['name'] ?? '') === $norm($name)) return $m['id'];
+            $id = 's93_' . (++$seq);
+            $add(['id' => $id, 'parent' => $parent, 'name' => $name, 'branch' => 'غزة', 'place' => 'غزة']);
+            return $id;
+        };
+        $spec = [
+            'm17' => ['سعيد' => ['غالب', 'محمد', 'عبد الحي'], 'محمود' => ['نور', 'أحمد']],
+            's3' => ['محمد' => ['زهير', 'عبد الرحمن', 'زكي'], 'أحمد' => ['زهير', 'محمود'], 'سميح' => ['عمر'], 'أكرم' => ['محمود']],
+            's15h' => ['سعيد' => ['هاني']],
+            's5' => ['فاروق' => ['سعد', 'محمد'], 'محمد' => ['سعد', 'علي'], 'جهاد' => ['ورد'], 'سعيد' => ['سعد', 'محمد', 'فاروق'], 'مهند' => ['سند', 'سعد'], 'أنس' => []],
+            's7' => ['أحمد' => ['نافذ', 'سعد الدين', 'محمد'], 'منذر' => ['نافذ'], 'سامي' => ['سعد الدين']],
+            's8' => ['نائل' => ['ناصر'], 'سعيد' => [], 'سهيل' => []],
+            's9' => ['مؤمن' => [], 'يوسف' => []],
+        ];
+        foreach ($spec as $son => $grand) {
+            if (find_index($M, $son) < 0) continue;
+            foreach ($grand as $g => $kids) {
+                $gid = $child($son, $g);
+                if (find_index($M, $gid) < 0) continue;
+                foreach ($kids as $k) $child($gid, $k);
+            }
+        }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
