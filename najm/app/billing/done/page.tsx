@@ -1,0 +1,40 @@
+'use client';
+import { Suspense } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Header } from '@/components/Header';
+import { useUI } from '@/components/providers';
+import { Star } from '@/components/Logo';
+import { PLANS, WA_ADDON } from '@/lib/plans';
+import { WHATSAPP } from '@/lib/env';
+
+function Done() {
+  const { t } = useUI(); const sp = useSearchParams();
+  const id = sp.get('plan') || 'start';
+  const p = id === 'wa' ? { ar: WA_ADDON.ar, en: WA_ADDON.en, price: WA_ADDON.price } : PLANS.find((x) => x.id === id) || PLANS[1];
+  const steps = [
+    { ar: 'وصلنا إيصالك', en: 'Receipt received', done: true },
+    { ar: 'فريق بلانت بيراجع التحويل', en: 'Planet team reviews the transfer', done: false },
+    { ar: 'بنفعّل باقتك ويوصلك تأكيد على الواتساب', en: 'Plan activated, confirmation on WhatsApp', done: false },
+  ];
+  return (
+    <>
+      <Header minimal />
+      <main className="wrap done-page">
+        <div className="card done-card">
+          <div className="done-ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M20 6L9 17l-5-5" /></svg></div>
+          <span className="eyebrow">{t('تم الإرسال', 'Sent')}</span>
+          <h1>{t('شكراً! إيصالك عندنا', 'Thanks! We got your receipt')}</h1>
+          <p className="muted">{t(`باقة ${p.ar}، ${p.price.toLocaleString('en-US')} جنيه. التفعيل عادة خلال ساعة بأوقات العمل.`, `${p.en} plan, ${p.price.toLocaleString('en-US')} EGP. Activation usually within an hour during working hours.`)}</p>
+          <ol className="done-steps">{steps.map((s, i) => <li key={i} className={s.done ? 'on' : ''}><span>{s.done ? <Star size={12} color="#1A0B3D" /> : i + 1}</span>{t(s.ar, s.en)}</li>)}</ol>
+          <div className="done-actions">
+            <Link href="/dashboard" className="btn btn-mint">{t('ارجع لمشاريعي', 'Back to my projects')}</Link>
+            <Link href="/billing" className="btn btn-ghost">{t('شوف حالة الدفعة', 'Payment status')}</Link>
+            <a className="btn btn-ghost" target="_blank" href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent('مرحبا، بعتت إيصال اشتراك باقة ' + p.ar + ' في نجم')}`}>{t('استعجلنا على الواتساب', 'Ping us on WhatsApp')}</a>
+          </div>
+        </div>
+      </main>
+    </>
+  );
+}
+export default function P() { return <Suspense><Done /></Suspense>; }

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { useUI } from '@/components/providers';
@@ -17,6 +17,7 @@ export default function Admin() {
   const [pays, setPays] = useState<Pay[]>([]); const [users, setUsers] = useState<User[]>([]);
   const [help, setHelp] = useState<Help[]>([]); const [projs, setProjs] = useState<Proj[]>([]);
   const [ok, setOk] = useState<boolean | null>(null);
+  const [loaded, setLoaded] = useState(false);
   async function load() {
     const s = sb();
     const { data: u } = await s.auth.getUser();
@@ -29,9 +30,26 @@ export default function Admin() {
       s.from('najm_help_requests').select('*').order('created_at', { ascending: false }).limit(200),
       s.from('najm_projects').select('id,name,slug,published,owner,updated_at').order('updated_at', { ascending: false }).limit(300),
     ]);
-    setPays(a.data || []); setUsers(b.data || []); setHelp(c.data || []); setProjs(d.data || []);
+    setPays(a.data || []); setUsers(b.data || []); setHelp(c.data || []); setProjs(d.data || []); setLoaded(true);
   }
-  useEffect(() => { load(); }, []); // eslint-disable-line
+  useEffect(() => { load(); const iv = setInterval(load, 20000); return () => clearInterval(iv); }, []); // eslint-disable-line
+  const seen = useRef<Set<string> | null>(null);
+  const [fresh, setFresh] = useState<string[]>([]);
+  useEffect(() => {
+    const ids = [...pays.filter((p) => p.status === 'pending').map((p) => 'p' + p.id), ...help.filter((h) => h.status === 'new').map((h) => 'h' + h.id)];
+    if (seen.current === null) { if (loaded) seen.current = new Set(ids); return; }
+    const added = ids.filter((x) => !seen.current!.has(x));
+    if (added.length) {
+      added.forEach((x) => seen.current!.add(x));
+      setFresh((f) => [...f, ...added]);
+      try { const c = new AudioContext(); const o = c.createOscillator(); const g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.setValueAtTime(.15, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + .6); o.start(); o.stop(c.currentTime + .6); } catch { /* no audio */ }
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification('Najm', { body: t('في دفعة أو طلب جديد بلوحة الإدارة', 'New payment or request in the admin console') });
+    }
+  }, [pays, help, loaded]); // eslint-disable-line
+  const pendingCount = pays.filter((p) => p.status === 'pending').length + help.filter((h) => h.status === 'new').length;
+  useEffect(() => { document.title = (pendingCount ? `(${pendingCount}) ` : '') + 'Najm Admin'; }, [pendingCount]);
+  const [notif, setNotif] = useState<string>('default');
+  useEffect(() => { if (typeof Notification !== 'undefined') setNotif(Notification.permission); }, []);
   const userOf = (id: string) => users.find((u) => u.id === id);
   async function review(p: Pay, approve: boolean) {
     const credits = p.plan === 'wa' ? 0 : PLANS.find((x) => x.id === p.plan)?.credits || 0;
@@ -55,6 +73,14 @@ export default function Admin() {
       <Header minimal />
       <main className="wrap" style={{ paddingBottom: 60 }}>
         <div className="dash-head"><div><span className="eyebrow">Najm Admin</span><h1>{t('لوحة بلانت', 'Planet console')}</h1></div></div>
+        {(pendingCount > 0 || notif === 'default') && (
+          <div className="card admin-alert">
+            {pendingCount > 0
+              ? <b>{t(`عندك ${pendingCount} بانتظارك: دفعات للتفعيل أو طلبات مساعدة`, `${pendingCount} waiting: payments to approve or help requests`)}{fresh.length > 0 && <span className="badge-dot" style={{ marginInlineStart: 8 }}>{t('جديد', 'new')}</span>}</b>
+              : <span className="muted">{t('فعّل إشعارات المتصفح عشان يطلعلك تنبيه بكل دفعة جديدة وهالصفحة مفتوحة.', 'Enable browser notifications to get an alert for each new payment while this page is open.')}</span>}
+            {notif === 'default' && <button className="btn btn-mint sm" onClick={() => Notification.requestPermission().then(setNotif)}>{t('فعّل الإشعارات', 'Enable notifications')}</button>}
+          </div>
+        )}
         <div className="stat" style={{ marginBottom: 20 }}>
           <div className="card"><span className="muted">{t('المستخدمين', 'Users')}</span><b>{users.length}</b></div>
           <div className="card"><span className="muted">{t('المشاريع', 'Projects')}</span><b>{projs.length}</b></div>
