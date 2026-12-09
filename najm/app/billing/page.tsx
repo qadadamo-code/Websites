@@ -22,7 +22,7 @@ function Billing() {
   const [history, setHistory] = useState<{ id: string; plan: string; amount_egp: number; status: string; created_at: string }[]>([]);
   async function loadHistory() {
     const { data: u } = await sb().auth.getUser();
-    if (!u.user) { router.replace('/login?next=/billing'); return; }
+    if (!u.user) { router.replace('/login?next=' + encodeURIComponent('/billing' + window.location.search)); return; }
     const { data } = await sb().from('najm_payments').select('id,plan,amount_egp,status,created_at').eq('user_id', u.user.id).order('created_at', { ascending: false });
     setHistory(data || []);
   }
