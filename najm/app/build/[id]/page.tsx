@@ -283,7 +283,18 @@ export default function Builder() {
                       ? <a key={a.url} href={a.url} target="_blank"><img src={a.url} alt={a.name} /></a>
                       : <a key={a.url} className="att-file" href={a.url} target="_blank">{a.name}</a>)}</div>}
                   </div>
-                  {p.sug.length > 0 && last && (
+                  {last && plan === 'free' && !!project?.html && !busy && m.role === 'assistant' ? (
+                    <div className="nx">
+                      <span className="nx-k"><Star size={12} /> {t('الخطوة التالية', 'Next step')}</span>
+                      <h4>{t('تصميمك جاهز. هل نكمل موقعك؟', 'Your design is ready. Shall we finish your site?')}</h4>
+                      <p>{t('الهوية والواجهة الرئيسية اكتملتا. يبني نجم بعدها بقية موقعك بالتصميم نفسه:', 'The identity and main screen are done. Najm then builds the rest of your site in the same design:')}</p>
+                      <ul>{(p.sug.length ? p.sug : [t('بقية أقسام موقعك بمحتواها وصورها', 'The rest of your sections with content and images'), t('الحجز والطلبات ونماذج التواصل', 'Booking, orders and contact forms')]).map((x) => <li key={x}>{x}</li>)}
+                        <li>{t('التعديل بالمحادثة متى شئت', 'Edit by chat whenever you like')}</li>
+                        <li>{t('النشر على رابط خاص بك', 'Publish on your own link')}</li></ul>
+                      <Link href="/billing" className="btn btn-mint">{t('أكمل موقعي', 'Finish my site')}</Link>
+                      <small>{t('الباقات تبدأ من 499 جنيهاً، وتصميمك محفوظ في حسابك.', 'Plans start at 499 EGP, and your design stays saved in your account.')}</small>
+                    </div>
+                  ) : p.sug.length > 0 && last && (
                     <div className="sugs"><span className="muted">{t('اقتراحات للخطوة التالية:', 'Najm suggests:')}</span>
                       {p.sug.map((x) => <button key={x} className="sug" onClick={() => applySuggestion(x)}><Star size={11} /> {x}</button>)}
                     </div>
@@ -406,8 +417,8 @@ export default function Builder() {
             </>)}
             {modal === 'credits' && (<>
               {planBlock ? (<>
-                <h3>{planBlock === 'PLAN_MODEL' ? t('هذا النموذج للباقات المدفوعة', 'This model is for paid plans') : t('أكمل موقعك بباقة مدفوعة', 'Finish your site with a paid plan')}</h3>
-                <p className="muted">{planBlock === 'PLAN_MODEL' ? t('الحساب المجاني يستخدم النماذج الاقتصادية فقط. اشترك لاستخدام Claude وGemini Pro وChatGPT وغيرها.', 'Free accounts use the economical models only. Subscribe to use Claude, Gemini Pro, ChatGPT and more.') : t('الحساب المجاني يعرض شكل موقعك العام فقط. بالاشتراك يكمل نجم باقي الأقسام، ويفعّل الحجز والطلب والنماذج واللغتين، وتستطيع التعديل والنشر على رابطك.', 'The free account shows the general look only. Subscribe to complete all sections, enable booking, ordering, forms and both languages, edit and publish.')}</p>
+                <h3>{planBlock === 'PLAN_MODEL' ? t('هذا النموذج للباقات المدفوعة', 'This model is for paid plans') : t('تصميمك محفوظ وجاهز للإكمال', 'Your design is saved and ready to finish')}</h3>
+                <p className="muted">{planBlock === 'PLAN_MODEL' ? t('الحساب المجاني يستخدم النماذج الاقتصادية فقط. اشترك لاستخدام Claude وGemini Pro وChatGPT وغيرها.', 'Free accounts use the economical models only. Subscribe to use Claude, Gemini Pro, ChatGPT and more.') : t('اختر باقتك ليكمل نجم بقية الأقسام بالتصميم نفسه، ويفعّل الحجز والطلبات واللغتين، ثم عدّل وانشر على رابطك متى شئت.', 'Choose a plan and Najm completes the remaining sections in the same design, enables booking, orders and both languages, then edit and publish whenever you like.')}</p>
                 <Link href="/billing" className="btn btn-mint">{t('اختر باقتك', 'Choose a plan')}</Link>
               </>) : (<>
               <h3>{t('تحتاج إلى نجوم أو تجديد الباقة', 'You need stars or to renew your plan')}</h3>

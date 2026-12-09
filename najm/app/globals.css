@@ -178,7 +178,10 @@ html[dir=ltr] .msg.assistant{align-self:flex-start}
   .tabs-m{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line-2)}
   .tabs-m button{flex:1}
   .builder .chat.hide,.builder .preview.hide{display:none}
-  .b-top .name{max-width:120px}
+  .b-top{gap:6px;padding:0 10px}
+  .b-top .name{flex:1 1 0;min-width:0;width:0;max-width:none}
+  .b-top .end{gap:6px;flex:none}
+  .builder{overflow-x:clip}
   .b-top .hide-sm{display:none}
 }
 html[dir=rtl]{--flip:rotate(180deg)}
@@ -636,3 +639,14 @@ html[dir=rtl] .pf-txt b.mono{text-align:right}
 .att-brand.on{border-style:solid !important;border-color:var(--mint) !important;color:var(--text) !important;background:color-mix(in srgb,var(--mint) 12%,transparent) !important}
 @media(max-width:430px){.ab-up b{display:none}.ab-up{width:38px;justify-content:center;padding:0}.abar{gap:6px}.header .brand img{max-width:96px;height:auto}}
 .pf-txt b.mono.grp{white-space:normal;overflow:visible;word-spacing:.1em}
+
+/* next-step card after the first design (free accounts) */
+.nx{margin-top:12px;padding:18px;border-radius:18px;background:linear-gradient(160deg,#24104F,#160833);color:#F3EFFA;display:flex;flex-direction:column;gap:10px;box-shadow:0 18px 40px -24px rgba(26,11,61,.7)}
+.nx-k{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:4px 10px;border-radius:99px;background:rgba(252,187,0,.14);color:#FCBB00;font-size:12px;font-weight:700}
+.nx h4{margin:0;font-family:var(--font-display);font-size:18px;line-height:1.4;color:#fff}
+.nx p{margin:0;font-size:14px;line-height:1.7;color:#C9BFE3}
+.nx ul{list-style:none;margin:2px 0 4px;padding:0;display:grid;gap:8px}
+.nx li{position:relative;padding-inline-start:24px;font-size:14px;line-height:1.6}
+.nx li::before{content:"";position:absolute;inset-inline-start:0;top:6px;width:14px;height:14px;border-radius:50%;background:#FCBB00 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3 4.9 8.6 9.5 3.6' fill='none' stroke='%231A0B3D' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center/10px no-repeat}
+.nx .btn{width:100%;justify-content:center}
+.nx small{font-size:12px;color:#A99BD0;text-align:center}

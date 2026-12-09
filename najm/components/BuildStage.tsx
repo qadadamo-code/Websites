@@ -39,7 +39,8 @@ export function BuildStage({ stream, kind, resuming }: { stream: string; kind?: 
 
   const htmlStart = stream.search(/<!DOCTYPE html>/i);
   const patchStart = stream.search(/<najm-patch>/i);
-  const code = htmlStart >= 0 ? stream.slice(htmlStart) : patchStart >= 0 ? stream.slice(patchStart) : '';
+  // keep only the page itself: the summary and suggestions that follow </html> must never render inside the site
+  const code = htmlStart >= 0 ? stream.slice(htmlStart).replace(/(<\/html>)[\s\S]*$/i, '$1').replace(/<najm-(note|suggest)>[\s\S]*$/i, '') : patchStart >= 0 ? stream.slice(patchStart).replace(/<najm-(note|suggest)>[\s\S]*$/i, '') : '';
   const styled = htmlStart >= 0 && /<\/style>/i.test(code);
 
   // repaint the live site at most every 1.4s, once the CSS is complete
