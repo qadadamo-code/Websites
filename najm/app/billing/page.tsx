@@ -11,6 +11,20 @@ const PLANS = [...BASE, { id: WA_ADDON.id, ar: WA_ADDON.ar, en: WA_ADDON.en, pri
   featuresEn: ['Add-on to any plan', `${WA_ADDON.msgs} WhatsApp messages / month`, `${WA_ADDON.designs} ad designs`, 'Instant alerts for orders, bookings, reviews', 'Nightly report on WhatsApp', 'Edit your site by text or voice'] }];
 import { WHATSAPP } from '@/lib/env';
 import { Star } from '@/components/Logo';
+import { PADDLE_ENV, PADDLE_TOKEN, PADDLE_PRICES, paddleReady } from '@/lib/paddle';
+
+declare global { interface Window { Paddle?: any } }
+let paddleLoad: Promise<any> | null = null;
+function loadPaddle(onEvent: (e: any) => void): Promise<any> {
+  if (paddleLoad) return paddleLoad;
+  paddleLoad = new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = 'https://cdn.paddle.com/paddle/v2/paddle.js'; sc.async = true;
+    sc.onload = () => { const P = window.Paddle; if (!P) return rej(new Error('paddle')); if (PADDLE_ENV === 'sandbox') P.Environment.set('sandbox'); P.Initialize({ token: PADDLE_TOKEN, eventCallback: onEvent }); res(P); };
+    sc.onerror = () => { paddleLoad = null; rej(new Error('paddle')); };
+    document.head.appendChild(sc);
+  });
+  return paddleLoad;
+}
 
 const DESC: Record<string, [string, string]> = {
   start: ['لمشروعك الأول، بنطاقك الخاص', 'Your first site, on your own domain'],
@@ -21,10 +35,12 @@ const Check = () => <svg width="13" height="13" viewBox="0 0 12 12" aria-hidden=
 const METHOD_ICON: Record<string, React.ReactNode> = {
   instapay: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>,
   vodafone: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M11 18h2" /></svg>,
+  card: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19M6 15h4" /></svg>,
   bank: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 21h18" /></svg>,
 };
 
 const METHODS = [
+  { id: 'card', ar: 'بطاقة أو PayPal', en: 'Card or PayPal', hint: '' },
   { id: 'instapay', ar: 'إنستاباي', en: 'InstaPay', hint: process.env.NEXT_PUBLIC_PAY_INSTAPAY || '' },
   { id: 'vodafone', ar: 'فودافون كاش', en: 'Vodafone Cash', hint: process.env.NEXT_PUBLIC_PAY_VODAFONE || '' },
   { id: 'bank', ar: 'تحويل بنكي', en: 'Bank transfer', hint: process.env.NEXT_PUBLIC_PAY_BANK || '' },
@@ -67,19 +83,32 @@ function CopyRow({ f, t }: { f: Field; t: (a: string, b: string) => string }) {
 function Billing() {
   const { t, lang } = useUI(); const router = useRouter(); const sp = useSearchParams();
   const [plan, setPlan] = useState(sp.get('plan') || 'start');
-  const [method, setMethod] = useState('instapay');
+  const [method, setMethod] = useState(paddleReady() ? 'card' : 'instapay');
+  const [me, setMe] = useState<{ id: string; email?: string } | null>(null);
   const [ref, setRef] = useState(''); const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
   const [history, setHistory] = useState<{ id: string; plan: string; amount_egp: number; status: string; created_at: string }[]>([]);
   async function loadHistory() {
     const { data: u } = await sb().auth.getUser();
     if (!u.user) { router.replace('/login?next=' + encodeURIComponent('/billing' + window.location.search)); return; }
+    setMe({ id: u.user.id, email: u.user.email || undefined });
     const { data } = await sb().from('najm_payments').select('id,plan,amount_egp,status,created_at').eq('user_id', u.user.id).order('created_at', { ascending: false });
     setHistory(data || []);
   }
   useEffect(() => { loadHistory(); }, []); // eslint-disable-line
   const p = PLANS.find((x) => x.id === plan) || PLANS[1];
-  const m = METHODS.find((x) => x.id === method)!;
+  const methods = METHODS.filter((x) => x.id !== 'card' || paddleReady(p.id));
+  const m = methods.find((x) => x.id === method) || methods[0];
+  const isCard = m.id === 'card';
+  async function payCard() {
+    setErr(''); if (!me) return;
+    setBusy(true);
+    try {
+      const P = await loadPaddle((e) => { if (e?.name === 'checkout.closed') setBusy(false); if (e?.name === 'checkout.completed') { setBusy(false); router.push('/billing/done?plan=' + p.id + '&paid=card'); } });
+      P.Checkout.open({ items: [{ priceId: PADDLE_PRICES[p.id], quantity: 1 }], customer: me.email ? { email: me.email } : undefined, customData: { uid: me.id, plan: p.id },
+        settings: { displayMode: 'overlay', theme: 'light', locale: lang === 'ar' ? 'ar' : 'en', allowLogout: false } });
+    } catch { setBusy(false); setErr(t('تعذّر فتح صفحة الدفع. حاول مرة أخرى.', 'Could not open checkout. Try again.')); }
+  }
   async function submit() {
     setErr(''); setMsg(''); if (!file) { setErr(t('ارفع صورة الإيصال', 'Upload the receipt')); return; }
     setBusy(true);
@@ -158,13 +187,25 @@ function Billing() {
         <section id="checkout" className="wrap pay-checkout">
           <div className="pc-main">
             <div className="card pc-step">
-              <div className="pc-head"><span className="pc-num">1</span><div><h3>{t('اختر طريقة الدفع وحوّل المبلغ', 'Choose a method and pay')}</h3><p className="muted">{t('انسخ البيانات بضغطة، وحوّل المبلغ من تطبيقك.', 'Copy the details in one tap and pay from your app.')}</p></div></div>
-              <div className="pc-methods" role="tablist">{METHODS.map((x) => (
+              <div className="pc-head"><span className="pc-num">1</span><div><h3>{t('اختر طريقة الدفع', 'Choose how to pay')}</h3><p className="muted">{isCard ? t('ادفع ببطاقتك أو حساب PayPal، وتُفعَّل الباقة فوراً.', 'Pay by card or PayPal and your plan activates instantly.') : t('انسخ البيانات بضغطة، وحوّل المبلغ من تطبيقك.', 'Copy the details in one tap and pay from your app.')}</p></div></div>
+              <div className="pc-methods" role="tablist">{methods.map((x) => (
                 <button key={x.id} role="tab" aria-selected={method === x.id} className={'pc-method' + (method === x.id ? ' on' : '')} onClick={() => setMethod(x.id)}>
                   {METHOD_ICON[x.id]}<span>{t(x.ar, x.en)}</span>
                 </button>))}
               </div>
               <div className="pc-detail">
+                {isCard ? (
+                  <div className="pf-card">
+                    <div className="pf-amount"><span>{t('اشتراك شهري يتجدد تلقائياً', 'Monthly, renews automatically')}</span><b dir="ltr">{p.price.toLocaleString('en-US')} <small>EGP</small></b></div>
+                    <ul className="pf-card-list">
+                      <li>{t('فيزا وماستركارد وPayPal وApple Pay وGoogle Pay', 'Visa, Mastercard, PayPal, Apple Pay, Google Pay')}</li>
+                      <li>{t('تُضاف النجوم إلى حسابك فور نجاح الدفع، دون انتظار مراجعة', 'Stars are added the moment payment succeeds, no review')}</li>
+                      <li>{t('يتجدد كل 30 يوماً، ويمكنك إلغاؤه من حسابك في أي وقت', 'Renews every 30 days; cancel anytime from your account')}</li>
+                      <li>{t('الدفع عبر Paddle، ولا تمر بيانات بطاقتك على خوادم نجم', 'Processed by Paddle; your card never touches Najm servers')}</li>
+                    </ul>
+                    <small className="muted">{t('قد يظهر المبلغ في صفحة الدفع بعملة بلدك.', 'Checkout may show the amount in your local currency.')}</small>
+                  </div>
+                ) : <>
                 <div className="pf-amount"><span>{t('المبلغ المطلوب', 'Amount to send')}</span><b dir="ltr">{p.price.toLocaleString('en-US')} <small>EGP</small></b></div>
                 {m.hint ? (
                   <div className={'pf' + (m.id === 'instapay' ? ' with-qr' : '')}>
@@ -175,9 +216,10 @@ function Billing() {
                     </div>
                   </div>
                 ) : <p className="muted">{t('لتفاصيل التحويل، تواصل معنا عبر واتساب وسنرسل لك البيانات فوراً.', 'Message us on WhatsApp for transfer details.')} <a style={{ color: 'var(--mint)' }} target="_blank" rel="noopener" href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent('مرحباً، أريد الاشتراك في باقة ' + p.ar + ' على نجم عبر ' + m.ar)}`}>WhatsApp</a></p>}
+                </>}
               </div>
             </div>
-            <div className="card pc-step">
+            {!isCard && <div className="card pc-step">
               <div className="pc-head"><span className="pc-num">2</span><div><h3>{t('ارفع الإيصال', 'Upload the receipt')}</h3><p className="muted">{t('لقطة شاشة من التطبيق تكفي.', 'A screenshot from the app is enough.')}</p></div></div>
               <div className="pc-body">
                 <label className={'pc-drop' + (file ? ' has' : '')}>
@@ -188,7 +230,7 @@ function Billing() {
                 </label>
                 <label className="field">{t('رقم العملية أو الرقم الذي حوّلت منه (اختياري)', 'Transaction ID or sender number (optional)')}<input className="input" dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></label>
               </div>
-            </div>
+            </div>}
           </div>
           <aside className="pc-summary card">
             <span className="eyebrow">{t('ملخص الطلب', 'Order summary')}</span>
@@ -198,8 +240,13 @@ function Billing() {
             <div className="ps-row"><span className="muted">{t('طريقة الدفع', 'Method')}</span><b>{t(m.ar, m.en)}</b></div>
             <div className="ps-total"><span>{t('الإجمالي', 'Total')}</span><b>{p.price.toLocaleString('en-US')} <small>{t('جنيه', 'EGP')}</small></b></div>
             {err && <div className="err">{err}</div>}{msg && <div className="ok">{msg}</div>}
-            <button className="btn btn-mint" style={{ width: '100%' }} onClick={submit} disabled={busy}>{busy ? t('جارٍ الرفع…', 'Uploading…') : t('أرسل الإيصال', 'Submit receipt')}</button>
-            <p className="muted" style={{ fontSize: 12.5 }}>{t('نراجع التحويل ونفعّل باقتك، ويصلك تأكيد عبر واتساب.', 'We verify and activate, confirmation on WhatsApp.')}</p>
+            {isCard ? <>
+              <button className="btn btn-mint" style={{ width: '100%' }} onClick={payCard} disabled={busy || !me}>{busy ? t('جارٍ فتح صفحة الدفع…', 'Opening checkout…') : t('ادفع الآن', 'Pay now')}</button>
+              <p className="muted" style={{ fontSize: 12.5 }}>{t('تُفعَّل الباقة وتُضاف النجوم فور نجاح الدفع.', 'Plan and stars activate as soon as payment succeeds.')}</p>
+            </> : <>
+              <button className="btn btn-mint" style={{ width: '100%' }} onClick={submit} disabled={busy}>{busy ? t('جارٍ الرفع…', 'Uploading…') : t('أرسل الإيصال', 'Submit receipt')}</button>
+              <p className="muted" style={{ fontSize: 12.5 }}>{t('نراجع التحويل ونفعّل باقتك، ويصلك تأكيد عبر واتساب.', 'We verify and activate, confirmation on WhatsApp.')}</p>
+            </>}
           </aside>
         </section>
 

@@ -301,7 +301,7 @@ html[dir=ltr] .msg-wrap.user{align-items:flex-end}html[dir=ltr] .msg-wrap.assist
 .pc-head p{font-size:14px;margin-top:4px}
 .pc-num{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--mint);color:#1A0B3D;font-weight:800;font-family:var(--font-en)}
 .pc-body{display:flex;flex-direction:column;gap:16px;min-width:0}
-.pc-methods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:5px;border-radius:16px;background:var(--card-2);border:1px solid var(--line-2)}
+.pc-methods{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:8px;padding:5px;border-radius:16px;background:var(--card-2);border:1px solid var(--line-2)}
 .pc-method{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 10px;border-radius:12px;border:1px solid transparent;background:transparent;color:var(--muted);font:inherit;font-size:14.5px;font-weight:700;cursor:pointer;transition:.2s;white-space:nowrap}
 .pc-method svg{flex:none;width:19px;height:19px}
 .pc-method:hover{color:var(--text)}
@@ -311,6 +311,10 @@ html[dir=ltr] .msg-wrap.user{align-items:flex-end}html[dir=ltr] .msg-wrap.assist
 .pf-amount{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,#24104F,#160833);color:#F3EFFA}
 .pf-amount span{font-size:14px;color:#C9BFE3}
 .pf-amount b{font-family:var(--font-display);font-size:24px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.pf-card{display:flex;flex-direction:column;gap:14px}
+.pf-card-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.pf-card-list li{position:relative;padding-inline-start:26px;font-size:14.5px;line-height:1.6}
+.pf-card-list li::before{content:"";position:absolute;inset-inline-start:0;top:4px;width:16px;height:16px;border-radius:50%;background:#FCBB00 url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 12 12%27%3E%3Cpath d=%27M2.5 6.3 4.9 8.6 9.5 3.6%27 fill=%27none%27 stroke=%27%231A0B3D%27 stroke-width=%271.8%27 stroke-linecap=%27round%27/%3E%3C/svg%3E") center/11px no-repeat}
 .pf-amount small{font-size:13px;color:#C9BFE3;font-weight:600}
 .pf{display:flex;gap:16px;align-items:stretch;min-width:0}
 .pf-qr{flex:none;width:170px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;border-radius:16px;background:#fff;border:1px solid var(--line-2);text-align:center}
@@ -331,6 +335,7 @@ html[dir=rtl] .pf-txt b.mono{text-align:right}
 .pf-open{margin:12px 14px 14px;justify-content:center}
 @media(max-width:640px){
   .pc-step{padding:18px 16px;gap:16px}
+  .pc-methods{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
   .pc-method{flex-direction:column;gap:4px;font-size:13px;min-height:62px}
   .pf{flex-direction:column}
   .pf-qr{width:100%;flex-direction:row;text-align:start}

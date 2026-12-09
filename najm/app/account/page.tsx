@@ -10,7 +10,7 @@ import { PLANS } from '@/lib/plans';
 import { MODELS } from '@/lib/models';
 import { PasskeyBox } from '@/components/PasskeyBox';
 
-type Prof = { id: string; full_name: string | null; phone: string | null; company?: string | null; avatar_url?: string | null; credits: number; plan: string; plan_expires_at: string | null; created_at: string; ref_code?: string | null };
+type Prof = { id: string; full_name: string | null; phone: string | null; company?: string | null; avatar_url?: string | null; credits: number; plan: string; plan_expires_at: string | null; created_at: string; ref_code?: string | null; paddle_customer_id?: string | null; paddle_status?: string | null };
 type Log = { id: number; delta: number; reason: string; created_at: string };
 type Pay = { id: string; plan: string; amount_egp: number; method: string; status: string; created_at: string };
 const TABS = ['profile', 'plan', 'usage', 'referral'] as const;
@@ -137,10 +137,10 @@ function AccountInner() {
           <>
             <div className="card acc-card acc-sub">
               <div><span className="eyebrow">{t('باقتك الحالية', 'Current plan')}</span><h2>{t(plan.ar, plan.en)}</h2>
-                <p className="muted">{active ? t(`فعّالة حتى ${new Date(p.plan_expires_at!).toLocaleDateString('en-GB')} (متبقٍ ${daysLeft} يوماً)`, `Active until ${new Date(p.plan_expires_at!).toLocaleDateString('en-GB')} (${daysLeft} days left)`) : t('أنت على الباقة المجانية. رقِّ باقتك لتحصل على نجوم أكثر، وربط نطاقك، وإزالة شارة نجم.', 'You are on the free plan. Upgrade for more stars, your domain, and no badge.')}</p>
+                <p className="muted">{active ? t(`فعّالة حتى ${new Date(p.plan_expires_at!).toLocaleDateString('en-GB')} (متبقٍ ${daysLeft} يوماً)${p.paddle_status === 'active' ? '، تجديد تلقائي' : p.paddle_status === 'canceled' ? '، أُلغي التجديد' : ''}`, `Active until ${new Date(p.plan_expires_at!).toLocaleDateString('en-GB')} (${daysLeft} days left)`) : t('أنت على الباقة المجانية. رقِّ باقتك لتحصل على نجوم أكثر، وربط نطاقك، وإزالة شارة نجم.', 'You are on the free plan. Upgrade for more stars, your domain, and no badge.')}</p>
                 {active && <div className="acc-bar"><i style={{ width: Math.max(4, Math.min(100, (daysLeft / 30) * 100)) + '%' }} /></div>}
               </div>
-              <div className="acc-sub-act"><Link href="/billing" className="btn btn-mint">{active ? t('تجديد أو ترقية', 'Renew or upgrade') : t('ترقية الباقة', 'Upgrade')}</Link><Link href="/billing#checkout" className="btn btn-ghost">{t('شحن النجوم', 'Top up')}</Link></div>
+              <div className="acc-sub-act"><Link href="/billing" className="btn btn-mint">{active ? t('تجديد أو ترقية', 'Renew or upgrade') : t('ترقية الباقة', 'Upgrade')}</Link><Link href="/billing#checkout" className="btn btn-ghost">{t('شحن النجوم', 'Top up')}</Link>{p.paddle_customer_id && <button className="btn btn-ghost" onClick={async () => { const r = await fetch('/api/paddle/portal', { method: 'POST' }); const j = await r.json().catch(() => ({})); if (j.url) window.open(j.url, '_blank', 'noopener'); else alert(t('تعذّر فتح صفحة الاشتراك، حاول لاحقاً.', 'Could not open the subscription page.')); }}>{t('إدارة الاشتراك والبطاقة', 'Manage subscription & card')}</button>}</div>
             </div>
             <div className="card acc-card">
               <h3>{t('سجل المدفوعات', 'Payment history')}</h3>

@@ -12,7 +12,12 @@ function Done() {
   const { t } = useUI(); const sp = useSearchParams();
   const id = sp.get('plan') || 'start';
   const p = id === 'wa' ? { ar: WA_ADDON.ar, en: WA_ADDON.en, price: WA_ADDON.price } : PLANS.find((x) => x.id === id) || PLANS[1];
-  const steps = [
+  const card = sp.get('paid') === 'card';
+  const steps = card ? [
+    { ar: 'نجح الدفع', en: 'Payment succeeded', done: true },
+    { ar: 'تُضاف النجوم وتُفعَّل الباقة تلقائياً خلال ثوانٍ', en: 'Stars and plan activate automatically within seconds', done: true },
+    { ar: 'يتجدد الاشتراك كل 30 يوماً، ويمكنك إلغاؤه من حسابك', en: 'Renews every 30 days; cancel from your account', done: false },
+  ] : [
     { ar: 'استلمنا إيصالك', en: 'Receipt received', done: true },
     { ar: 'يراجع فريق بلانت التحويل', en: 'Planet team reviews the transfer', done: false },
     { ar: 'تُفعَّل باقتك ويصلك تأكيد عبر واتساب', en: 'Plan activated, confirmation on WhatsApp', done: false },
@@ -23,9 +28,9 @@ function Done() {
       <main className="wrap done-page">
         <div className="card done-card">
           <div className="done-ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M20 6L9 17l-5-5" /></svg></div>
-          <span className="eyebrow">{t('تم الإرسال', 'Sent')}</span>
-          <h1>{t('شكراً لك، استلمنا إيصالك', 'Thanks! We got your receipt')}</h1>
-          <p className="muted">{t(`باقة ${p.ar}، ${p.price.toLocaleString('en-US')} جنيه. يتم التفعيل عادةً خلال ساعة في أوقات العمل.`, `${p.en} plan, ${p.price.toLocaleString('en-US')} EGP. Activation usually within an hour during working hours.`)}</p>
+          <span className="eyebrow">{card ? t('تم الدفع', 'Paid') : t('تم الإرسال', 'Sent')}</span>
+          <h1>{card ? t('شكراً لك، تم تفعيل اشتراكك', 'Thanks! Your subscription is active') : t('شكراً لك، استلمنا إيصالك', 'Thanks! We got your receipt')}</h1>
+          {card ? <p className="muted">{t(`باقة ${p.ar}. إن لم يظهر رصيدك الجديد فوراً، حدّث الصفحة بعد دقيقة.`, `${p.en} plan. If your new balance is not visible yet, refresh in a minute.`)}</p> : <p className="muted">{t(`باقة ${p.ar}، ${p.price.toLocaleString('en-US')} جنيه. يتم التفعيل عادةً خلال ساعة في أوقات العمل.`, `${p.en} plan, ${p.price.toLocaleString('en-US')} EGP. Activation usually within an hour during working hours.`)}</p>}
           <ol className="done-steps">{steps.map((s, i) => <li key={i} className={s.done ? 'on' : ''}><span>{s.done ? <Star size={12} color="#1A0B3D" /> : i + 1}</span>{t(s.ar, s.en)}</li>)}</ol>
           <div className="done-actions">
             <Link href="/dashboard" className="btn btn-mint">{t('العودة إلى مشاريعي', 'Back to my projects')}</Link>
