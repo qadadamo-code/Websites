@@ -47,3 +47,25 @@ export function gatewayErrorCode(e: unknown): string {
   if (/free tier|credit|top-up|insufficient|payment|quota/i.test(s)) return 'GATEWAY_CREDIT';
   return 'FAILED';
 }
+
+/** Smallest share of the model price an edit can cost (a tiny text change). */
+export const EDIT_MIN_SHARE = 0.2;
+export function editMinFor(key: string | null | undefined): number {
+  return Math.max(30, Math.round((creditsFor(key) * EDIT_MIN_SHARE) / 10) * 10);
+}
+/** How much of the page an edit really changed, 0..1 (line based, cheap). */
+export function changeRatio(before: string, after: string): number {
+  const norm = (h: string) => h.split('\n').map((l) => l.trim()).filter(Boolean);
+  const a = norm(before), b = norm(after);
+  const setA = new Set(a), setB = new Set(b);
+  let changed = 0, total = 0;
+  for (const l of b) { total += l.length; if (!setA.has(l)) changed += l.length; }
+  for (const l of a) { if (!setB.has(l)) changed += l.length * 0.5; }
+  return total ? Math.min(1, changed / total) : 1;
+}
+/** Edits are billed by the size of the change: min share for tiny edits, full price once ~45% of the page changed. */
+export function editCost(key: string | null | undefined, ratio: number): number {
+  const full = creditsFor(key), min = editMinFor(key);
+  const c = min + (full - min) * Math.min(1, ratio / 0.45);
+  return Math.min(full, Math.max(min, Math.round(c / 10) * 10));
+}

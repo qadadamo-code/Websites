@@ -1,5 +1,5 @@
 'use client';
-import { withSafeHead } from '@/lib/safeRuntime';
+import { withSafeHead, PREVIEW_NAV } from '@/lib/safeRuntime';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -8,7 +8,7 @@ import { Star } from '@/components/Logo';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { WHATSAPP } from '@/lib/env';
-import { creditsFor } from '@/lib/models';
+import { creditsFor, editMinFor } from '@/lib/models';
 import { ModelPicker } from '@/components/ModelPicker';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
@@ -175,7 +175,7 @@ export default function Builder() {
 
   const publicUrl = project?.slug ? `${typeof window !== 'undefined' ? window.location.origin : ''}/s/${project.slug}` : '';
   const rawHtml = livePreview || project?.html || '';
-  const frameHtml = rawHtml ? withSafeHead(rawHtml).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM) : '';
+  const frameHtml = rawHtml ? withSafeHead(rawHtml).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV) : '';
 
   return (
     <div>
@@ -256,7 +256,7 @@ export default function Builder() {
                   placeholder={project?.html ? t('شو بدك نغيّر؟ اكتب، احكي، الصق رابط، أو اسحب صور وملفات هون', 'What should change? e.g. make the main color green and add a reviews section') : t('احكيلنا عن مشروعك…', 'Tell us about your business…')}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
                 <div className="row">
-                  <span className="muted" style={{ fontSize: 12 }}>{project?.html ? t(`هالتعديل ${creditsFor(model)} كريدت`, `${creditsFor(model)} credits per edit`) : t(`البناء ${creditsFor(model)} كريدت`, `${creditsFor(model)} credits to build`)}</span>
+                  <span className="muted" style={{ fontSize: 12 }}>{project?.html ? t(`التعديل من ${editMinFor(model)} لـ ${creditsFor(model)} كريدت حسب حجمه`, `Edits ${editMinFor(model)}–${creditsFor(model)} credits by size`) : t(`البناء ${creditsFor(model)} كريدت`, `${creditsFor(model)} credits to build`)}</span>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     <button className="chip" onClick={() => fileRef.current?.click()} disabled={busy} title={t('أرفق صور، ملفات، منيو، لوجو', 'Attach images, files, menu, logo')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />

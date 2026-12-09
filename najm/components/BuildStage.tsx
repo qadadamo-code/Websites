@@ -1,5 +1,5 @@
 'use client';
-import { withSafeHead } from '@/lib/safeRuntime';
+import { withSafeHead, PREVIEW_NAV } from '@/lib/safeRuntime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Star } from './Logo';
 import { useUI } from './providers';
@@ -51,7 +51,7 @@ export function BuildStage({ stream, kind, resuming }: { stream: string; kind?: 
       // drop an unfinished trailing tag so half-written markup does not show as text
       const safe = code.replace(/<[^>]*$/, '');
       const cut = safe.replace(/<script\b[^>]*>[\s\S]*$/i, (m) => (/<\/script>/i.test(m) ? m : ''));
-      setFrame(withSafeHead(cut + follow));
+      setFrame(withSafeHead(cut + follow).replace(/<head[^>]*>/i, (m) => m + PREVIEW_NAV));
     }, wait);
     return () => clearTimeout(id);
   }, [code, styled]);
