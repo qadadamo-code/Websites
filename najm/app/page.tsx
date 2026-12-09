@@ -9,6 +9,7 @@ import { Toggles } from '@/components/Header';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { PLANS, DFY_PRICE } from '@/lib/plans';
+import WorkShowcase from '@/components/WorkShowcase';
 import { WHATSAPP } from '@/lib/env';
 
 const Check = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
@@ -169,27 +170,7 @@ export default function Home() {
         </div>
         <div className="shot-stage">
           <div className="shot" ref={shotRef}>
-            <div className="shot-top"><i /><i /><i /><span className="u">sukkar.najm.site</span></div>
-            <div className="shot-body">
-              <div className="shot-chat">
-                <div className="bub u">عندي محل حلويات في طنطا اسمه «سكّر»، بدي موقع فيه المنيو وطلب على الواتساب</div>
-                <div className="bub a"><b>✦ نجم:</b> جهّزتلك موقع دافي بألوان الكراميل، فيه منيو بالأسعار وسلة بتبعت الطلب على واتسابك مباشرة.</div>
-                <div className="bub u">حلو! زيد قسم عروض رمضان</div>
-                <div className="bub a"><b>✦ نجم:</b> تم. زدت قسم «عروض رمضان» فوق المنيو بثلاث علب مميزة.</div>
-                <div className="typebox">شو بدك نغيّر؟</div>
-              </div>
-              <div className="shot-site"><div className="ms"><div className="ms-hero">
-                <div className="ms-nav"><b>سكّر</b><span><i>المنيو</i><i>العروض</i><i>من نحن</i><i>تواصل</i></span></div>
-                <div className="ms-h">حلويات طازة <em>من فرن طنطا</em> لباب بيتك</div>
-                <div className="ms-p">كنافة، بسبوسة وجاتوهات بتنعمل كل يوم الصبح. اطلب أونلاين وبيوصلك خلال ساعة.</div>
-                <div className="ms-cta"><span>اطلب الآن</span><span>شوف المنيو</span></div>
-                <div className="ms-cards">
-                  <div className="ms-card"><i /><b>كنافة نابلسية <em>120</em></b></div>
-                  <div className="ms-card"><i /><b>بسبوسة بالقشطة <em>85</em></b></div>
-                  <div className="ms-card"><i /><b>علبة رمضان <em>350</em></b></div>
-                </div>
-              </div></div><div className="scan" /></div>
-            </div>
+            <WorkShowcase />
           </div>
         </div>
       </section>

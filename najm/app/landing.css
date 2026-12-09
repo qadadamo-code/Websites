@@ -268,3 +268,20 @@ html[lang=ar] .final h2{line-height:1.2}
 }
 
 .gbar .go.mic{box-shadow:none;background:transparent;border:1px solid var(--hair);color:var(--ink)}
+/* real work showcase */
+.shot-body:has(.ws-site){height:auto}
+.ws-site{background:#0a0614;aspect-ratio:16/10}
+.ws-site img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top center;opacity:0;transform:scale(1.04);transition:opacity .9s ease,transform 4.6s ease}
+.ws-site img.on{opacity:1;transform:scale(1)}
+.ws-tag{font:600 11px 'IBM Plex Sans Arabic';color:#FCBB00;letter-spacing:.02em;opacity:.85}
+.ws-open{align-self:flex-end;font:600 12.5px 'IBM Plex Sans Arabic';color:#B794FF;text-decoration:none;border:1px solid rgba(183,148,255,.35);padding:7px 12px;border-radius:99px}
+.ws-open:hover{background:rgba(183,148,255,.12)}
+.shot-chat .bub{animation:wsIn .5s ease both}
+.shot-chat .bub.a{animation-delay:.35s}
+@keyframes wsIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.ws-rail{display:flex;gap:10px;overflow-x:auto;padding:14px 16px;background:#0a0f1a;border-top:1px solid rgba(255,255,255,.06);scrollbar-width:thin}
+.ws-rail button{flex:0 0 132px;background:none;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:0;overflow:hidden;cursor:pointer;opacity:.6;transition:opacity .2s,border-color .2s}
+.ws-rail button.on,.ws-rail button:hover{opacity:1;border-color:#FCBB00}
+.ws-rail img{display:block;width:100%;height:80px;object-fit:cover;object-position:top}
+.ws-rail span{display:block;font:500 11px 'IBM Plex Sans Arabic';color:#c9c3dd;padding:5px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:760px){.shot-body{grid-template-columns:1fr;height:auto}.shot-chat{display:none}.ws-site{height:56vw}}
