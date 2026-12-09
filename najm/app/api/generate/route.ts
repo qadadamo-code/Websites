@@ -1,4 +1,5 @@
 import { streamText } from 'ai';
+import { qualityReview } from '@/lib/qa';
 import { after } from 'next/server';
 import { sbServer } from '@/lib/supabase/server';
 import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC, playbookFor } from '@/lib/prompt';
@@ -29,7 +30,7 @@ function salvage(text: string): string {
 
 
 export async function POST(req: Request) {
-  const { projectId, message, model, attachments } = (await req.json()) as { projectId: string; message?: string; model?: string; attachments?: unknown };
+  const { projectId, message, model, attachments, issueId } = (await req.json()) as { projectId: string; message?: string; model?: string; attachments?: unknown; issueId?: number };
   const atts = cleanAttachments(attachments);
   const s = await sbServer();
   const { data: auth } = await s.auth.getUser();
@@ -41,9 +42,11 @@ export async function POST(req: Request) {
   const { data: profile } = await s.from('najm_profiles').select('credits,phone').eq('id', uid).single();
 
   const isEdit = !!project.html;
+  // A reported problem is fixed for free, once per reported build.
+  const freeFix = !!(issueId && isEdit && (await s.rpc('najm_issue_claim', { p_issue: issueId, p_project: project.id })).data === true);
   const chosenKey = model || project.model || 'auto';
   const cost = Math.max(30, Math.round(creditsFor(chosenKey) * 0.2)); // minimum balance to start; the real charge is usage based
-  const blocked = await creditGuard(s, uid, cost);
+  const blocked = freeFix ? null : await creditGuard(s, uid, cost);
   if (blocked || !profile) return blocked || Response.json({ error: 'NO_CREDITS' }, { status: 402 });
 
   const userText = (message || '').trim() || project.prompt || (atts.length ? 'استخدم المرفقات' : '');
@@ -57,7 +60,7 @@ export async function POST(req: Request) {
 
   const mem = memoryBlock(project.memory);
   const brief = isEdit
-    ? `${playbookFor(project.kind)}\n\nCurrent website HTML:\n${project.html}\n${mem}${project.kind === 'system' ? SYSTEM_DB_DOC : ''}\nRequested change from the owner:\n"""${userText}"""`
+    ? `${playbookFor(project.kind)}\n\nCurrent website HTML:\n${project.html}\n${mem}${project.kind === 'system' ? SYSTEM_DB_DOC : ''}\n${freeFix ? 'The owner REPORTED A DEFECT in the current page. Find its root cause and fix it completely without changing anything else. Defect report:' : 'Requested change from the owner:'}\n"""${userText}"""`
     : briefMessage(userText, project.kind, profile.phone, project.memory);
   const extra = await attachmentParts(atts, userText);
   const messages = [{ role: 'user' as const, content: [{ type: 'text' as const, text: brief }, ...extra] }];
@@ -137,6 +140,16 @@ export async function POST(req: Request) {
         });
         for (const [a, b] of pairs) html = html.split(a).join(b);
       }
+      // Quality review before the owner sees anything (free for the owner).
+      push('\n<najm-qa>start</najm-qa>');
+      let qaLine = '';
+      try {
+        const qa = await qualityReview(html, { request: userText, kind: project.kind, phone: profile.phone, timeoutMs: Math.min(90_000, deadline - Date.now() - 20_000) });
+        html = qa.html;
+        push(`\n<najm-qa>${qa.checks}|${qa.fixed.length}</najm-qa>`);
+        qaLine = `\nمراجعة الجودة: ${qa.checks} فحصاً${qa.fixed.length ? `، وأصلحتُ ${qa.fixed.length}: ${qa.fixed.slice(0, 4).join('، ')}` : '، بلا ملاحظات'}.`;
+        if (qa.left.length) console.log('najm qa left', project.id, qa.left.join(' | ').slice(0, 300));
+      } catch (e) { console.error('najm qa crashed', String((e as Error)?.message || e).slice(0, 200)); }
       await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id);
       const usedKey = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m);
       const modelKey = usedKey || chosen;
@@ -146,10 +159,11 @@ export async function POST(req: Request) {
       const outTok = u?.outputTokens || Math.round(text.length / 3.6);
       // No cap: the owner pays exactly what was used (limited only by the balance left).
       const { data: bal } = await s.from('najm_profiles').select('credits').eq('id', uid).single();
-      const charge = Math.min(usageCost(modelKey, inTok, outTok) + imgCount * IMG_CREDITS, Math.max(0, bal?.credits ?? 0));
+      const charge = freeFix ? 0 : Math.min(usageCost(modelKey, inTok, outTok) + imgCount * IMG_CREDITS, Math.max(0, bal?.credits ?? 0));
       if (patched) console.log('najm patch edit', project.id, patched, charge);
-      const costLine = `\n\n${isEdit ? "كلفة هذا التعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} نجمة${imgCount ? ` (منها ${imgCount} صورة مولّدة خصيصاً)` : ''}`;
-      await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: withSuggest(withPlan((note || 'تم.') + costLine, plan), suggest) });
+      if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: true });
+      const costLine = freeFix ? '\n\nإصلاح البلاغ مجاني، ولم تُخصم أي نجوم.' : `\n\n${isEdit ? "كلفة هذا التعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} نجمة${imgCount ? ` (منها ${imgCount} صورة مولّدة خصيصاً)` : ''}`;
+      await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: withSuggest(withPlan((note || 'تم.') + qaLine + costLine, plan), suggest) });
       // najm_consume caps one call at 3,000 credits: split bigger charges (premium models) into parts
       for (let left = charge; left > 0; left -= 3000) {
         await s.rpc('najm_consume', { p_cost: Math.min(left, 3000), p_reason: (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m });
@@ -160,6 +174,7 @@ export async function POST(req: Request) {
     }
     } catch (e) { lastErr = e; console.error('najm job crashed', String((e as Error)?.message || e).slice(0, 300)); }
     await s.from('najm_projects').update({ building_since: null }).eq('id', project.id);
+    if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: false });
     const code = gatewayErrorCode(lastErr);
     if (userMsg?.id) await s.from('najm_messages').delete().eq('id', userMsg.id);
     push(`\n<najm-error>${code}</najm-error>`);

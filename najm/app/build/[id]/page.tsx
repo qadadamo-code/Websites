@@ -47,7 +47,10 @@ export default function Builder() {
   const [livePreview, setLivePreview] = useState('');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [tab, setTab] = useState<'chat' | 'preview'>('chat');
-  const [modal, setModal] = useState<'' | 'publish' | 'help' | 'credits'>('');
+  const [modal, setModal] = useState<'' | 'publish' | 'help' | 'credits' | 'issue'>('');
+  const [issueText, setIssueText] = useState('');
+  const [issueNote, setIssueNote] = useState('');
+  const [issueBusy, setIssueBusy] = useState(false);
   const [slug, setSlug] = useState('');
   const [note, setNote] = useState('');
   const [helpMsg, setHelpMsg] = useState('');
@@ -81,13 +84,13 @@ export default function Builder() {
     return p as Project;
   }, [id, router]);
 
-  const run = useCallback(async (message?: string, files: { url: string; name: string; type: string; size: number }[] = []) => {
+  const run = useCallback(async (message?: string, files: { url: string; name: string; type: string; size: number }[] = [], issueId?: number) => {
     if (running) return;
     setBusy(true); setStream(''); setLivePreview(''); setTab('preview');
     document.body.dataset.busy = '1';
     if (message || files.length) setMsgs((x) => [...x, { role: 'user', content: (message || '') + (files.length ? '[[att]]' + JSON.stringify(files) : '') }]);
     try {
-      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, model, attachments: files }) });
+      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, model, attachments: files, issueId }) });
       if (res.status === 402) { setModal('credits'); setBusy(false); load(); return; }
       if (!res.ok || !res.body) throw new Error(await res.text());
       const reader = res.body.getReader(); const dec = new TextDecoder(); let acc = ''; let last = 0;
@@ -167,6 +170,25 @@ export default function Builder() {
     const { error } = await sb().from('najm_projects').update({ published: on, slug: on ? clean : project.slug, published_at: on ? new Date().toISOString() : null }).eq('id', project.id);
     if (error) { setNote(error.message.includes('duplicate') ? t('الرابط مستخدم، اختر رابطاً آخر', 'That link is taken') : error.message); return; }
     setSlug(clean); await load(); setNote(on ? t('تم النشر', 'Published') : t('تم إيقاف النشر', 'Unpublished'));
+  }
+
+  async function report(want: 'fix' | 'refund') {
+    if (!project || issueText.trim().length < 3) { setIssueNote(t('صف المشكلة باختصار أولاً.', 'Describe the problem first.')); return; }
+    setIssueBusy(true); setIssueNote('');
+    const { data, error } = await sb().rpc('najm_report_issue', { p_project: project.id, p_body: issueText.trim(), p_want: want });
+    setIssueBusy(false);
+    const r = (data || {}) as { ok?: boolean; status?: string; error?: string; id?: number; amount?: number };
+    if (error || !r.ok) {
+      const code = r.error || '';
+      setIssueNote(code === 'ALREADY' ? t('سبق أن أبلغت عن هذه النسخة. اختر الخيار الآخر أو تواصل مع الدعم.', 'You already reported this version.') : code === 'NO_CHARGE' ? t('لا توجد عملية مخصومة في هذا المشروع بعد.', 'Nothing was charged on this project yet.') : code === 'TOO_OLD' ? t('مرّ أكثر من 72 ساعة على آخر عملية. تواصل مع الدعم وسنراجعها.', 'More than 72 hours passed. Contact support and we will review it.') : t('تعذّر إرسال البلاغ. حاول مرة أخرى.', 'Could not send the report. Try again.'));
+      return;
+    }
+    if (want === 'refund') {
+      setIssueNote(r.status === 'refunded' ? t(`أُعيدت ${Number(r.amount || 0).toLocaleString('en-US')} نجمة إلى رصيدك.`, `${r.amount} stars returned to your balance.`) : t('وصل طلبك إلى الفريق وسيُراجع خلال 24 ساعة.', 'Your request reached the team and will be reviewed within 24 hours.'));
+      load(); return;
+    }
+    const text = issueText.trim(); setIssueText(''); setModal('');
+    run(t('بلاغ خطأ: ', 'Problem report: ') + text, [], r.id);
   }
 
   async function sendHelp() {
@@ -285,6 +307,7 @@ export default function Builder() {
             </button>
             <div className="url">{publicUrl || 'najm · preview'}</div>
             {project?.published && <a className="chip" href={publicUrl} target="_blank" aria-label="open"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 3h7v7M10 14L21 3M21 14v7H3V3h7" /></svg></a>}
+            <button className="chip" onClick={() => { setIssueNote(''); setModal('issue'); }} disabled={!project?.html || running} aria-label="report" title={t('الإبلاغ عن خطأ', 'Report a problem')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 22V4a1 1 0 0 1 1-1h11l-2 4 2 4H5" /></svg></button>
             <button className="chip" onClick={download} disabled={!project?.html} aria-label="download" title={t('تنزيل الكود', 'Download code')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg></button>
           </div>
           {busy ? (
@@ -320,6 +343,16 @@ export default function Builder() {
               <label className="field">{t('ما الذي تحتاجه؟', 'What do you need?')}<textarea className="input" rows={4} value={helpMsg} onChange={(e) => setHelpMsg(e.target.value)} placeholder={t('مثال: تصميم أقوى، وربط الدفع الإلكتروني، وشعار جديد', 'e.g. stronger design, online payments and a new logo')} /></label>
               <button className="btn btn-mint" onClick={sendHelp} disabled={!helpPhone}>{t('أرسل للفريق', 'Send to the team')}</button>
             </>)}
+            {modal === 'issue' && (<>
+              <h3>{t('الإبلاغ عن خطأ', 'Report a problem')}</h3>
+              <p className="muted">{t('إذا ظهر في آخر نسخة خطأ في التصميم أو الكود أو المعلومات، صفه هنا واختر: نصلحه مجاناً، أو تُعاد إليك النجوم التي خُصمت على هذه النسخة.', 'If the latest version has a design, code or content error, describe it and choose: a free fix, or the stars charged for that version back.')}</p>
+              <label className="field">{t('ما المشكلة؟', 'What is wrong?')}<textarea className="input" rows={4} value={issueText} onChange={(e) => setIssueText(e.target.value)} placeholder={t('مثال: صورة الكنافة تظهر طبق مكرونة، وزر الطلب لا يعمل على الجوال', 'e.g. the kunafa photo shows pasta and the order button does nothing on mobile')} /></label>
+              {issueNote && <p className="muted" role="status">{issueNote}</p>}
+              <div className="row" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button className="btn btn-mint" onClick={() => report('fix')} disabled={issueBusy || running}>{t('أصلحه مجاناً', 'Fix it for free')}</button>
+                <button className="btn btn-ghost" onClick={() => report('refund')} disabled={issueBusy}>{t('أعد لي النجوم', 'Give my stars back')}</button>
+              </div>
+            </>)}
             {modal === 'credits' && (<>
               <h3>{t('تحتاج إلى نجوم أو تجديد الباقة', 'You need stars or to renew your plan')}</h3>
               <p className="muted">{t('نفد رصيد النجوم، أو انتهى اشتراكك، أو أن هذه الميزة ضمن باقة أعلى. مشاريعك وبياناتك محفوظة. جدّد عبر إنستاباي أو فودافون كاش وتُفعَّل باقتك بسرعة.', 'You are out of stars, your monthly plan ended, or this is a Pro feature. Your site and data are safe. Renew with InstaPay or Vodafone Cash.')}</p>
@@ -338,6 +371,7 @@ function LivePlan({ stream, resuming, t, cost }: { stream: string; resuming: boo
   const started = /<!DOCTYPE html>|<najm-patch>/i.test(stream);
   const finished = /<\/html>|<\/najm-patch>/i.test(stream);
   const imgs = Number(stream.match(/<najm-imgs>(\d+)<\/najm-imgs>/)?.[1] || 0);
+  const qa = [...stream.matchAll(/<najm-qa>([^<]*)<\/najm-qa>/g)].map((m) => m[1]).pop();
   const summary = stream.match(/<najm-note>([\s\S]*?)(<\/najm-note>|$)/)?.[1];
   const steps = plan?.steps || [];
   // a step is done once a later planned section has started; the current one is the last section found
@@ -360,7 +394,9 @@ function LivePlan({ stream, resuming, t, cost }: { stream: string; resuming: boo
           </ol>
           {!started && <span className="lp-think small">{t('بدأت كتابة الكود…', 'Starting to write the code…')}<i className="dots"><b /><b /><b /></i></span>}
           {cost > 0 && <span className="lp-cost">{t('الكلفة حتى الآن', 'Cost so far')}: <b>{cost.toLocaleString('en-US')}</b> {t('نجمة', 'stars')}</span>}
-          {imgs > 0 && !/<najm-cost>/.test(stream) && <span className="lp-think small">{t(`جارٍ إنشاء ${imgs} صورة خاصة بكل عنصر وقسم…`, `Creating ${imgs} custom photos for each item…`)}<i className="dots"><b /><b /><b /></i></span>}
+          {imgs > 0 && !qa && !/<najm-cost>/.test(stream) && <span className="lp-think small">{t(`جارٍ إنشاء ${imgs} صورة خاصة بكل عنصر وقسم…`, `Creating ${imgs} custom photos for each item…`)}<i className="dots"><b /><b /><b /></i></span>}
+          {qa === 'start' && <span className="lp-think small">{t('أراجع الموقع قبل تسليمه: الكود والصور والنصوص والأرقام…', 'Reviewing the site before delivery: code, images, text, numbers…')}<i className="dots"><b /><b /><b /></i></span>}
+          {qa && qa !== 'start' && <span className="lp-cost">{t('مراجعة الجودة', 'Quality review')}: <b>{qa.split('|')[0]}</b> {t('فحصاً', 'checks')}{Number(qa.split('|')[1]) ? t(`، أُصلحت ${qa.split('|')[1]} ملاحظة`, `, ${qa.split('|')[1]} fixed`) : t('، بلا ملاحظات', ', all clear')}</span>}
           {finished && <p className="lp-sum"><b>{t('الملخص', 'Summary')}</b>{summary || t('جارٍ إعداد الملخص…', 'Preparing the summary…')}</p>}
         </>
       )}

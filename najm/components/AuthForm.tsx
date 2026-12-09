@@ -87,10 +87,35 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
       await done();
     }
   }
-  async function google() {
-    setBusy('g'); setErr('');
+  async function googleRedirect() {
     const { error } = await sb().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`, queryParams: { prompt: 'select_account' } } });
     if (error) { setErr(friendly(error.message)); setBusy(''); }
+  }
+  // Google sign-in inside Najm's own page (shows Najm's domain, not the database address).
+  // Falls back to the redirect flow when the client id is not set or Google does not show the prompt.
+  async function google() {
+    setBusy('g'); setErr('');
+    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    if (!clientId) return googleRedirect();
+    try {
+      type Gsi = { accounts: { id: { initialize: (o: Record<string, unknown>) => void; prompt: (cb?: (n: { isNotDisplayed?: () => boolean; isSkippedMoment?: () => boolean }) => void) => void } } };
+      const w = window as unknown as { google?: Gsi };
+      if (!w.google?.accounts?.id) {
+        await new Promise<void>((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = () => res(); sc.onerror = () => rej(new Error('gsi')); document.head.appendChild(sc); });
+      }
+      const raw = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
+      const hashed = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw))), (b) => b.toString(16).padStart(2, '0')).join('');
+      w.google!.accounts.id.initialize({
+        client_id: clientId, nonce: hashed, use_fedcm_for_prompt: true, cancel_on_tap_outside: true, context: mode === 'signup' ? 'signup' : 'signin',
+        callback: async (r: { credential?: string }) => {
+          if (!r.credential) { setBusy(''); return; }
+          const { error } = await sb().auth.signInWithIdToken({ provider: 'google', token: r.credential, nonce: raw });
+          if (error) { setErr(friendly(error.message)); setBusy(''); return; }
+          await done(true);
+        },
+      });
+      w.google!.accounts.id.prompt((n) => { if (n.isNotDisplayed?.()) googleRedirect(); else if (n.isSkippedMoment?.()) setBusy(''); });
+    } catch { googleRedirect(); }
   }
   async function passkey() {
     setBusy('pk'); setErr('');
