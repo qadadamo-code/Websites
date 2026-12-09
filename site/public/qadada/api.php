@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 94;
+const DATA_VERSION = 95;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1608,6 +1608,24 @@ function migrate(array &$t): void {
     if ($v < 94) {
         // 2026-12-09 (طلب الوالد): حذف البنات نور بنت محمود، ورد بنت جهاد، سند بنت مهند
         $M = array_values(array_filter($M, fn($x) => !in_array($x['id'] ?? '', ['s93_4', 's93_19', 's93_24'], true)));
+    }
+    if ($v < 95) {
+        // 2026-12-09 (تصحيح الوالد): مصطفى الأول ابن الجد محمد قدادة، أبناؤه أحمد ومحمد ومحمود وحسن الجخيم؛
+        // ومصطفى الثاني (m10) ابن محمد بن مصطفى الأول، أبناؤه موسى ومحمد وحسين
+        if (find_index($M, 'm10') >= 0 && find_index($M, 'k95_m') < 0) {
+            $j = find_index($M, 'm10');
+            $title = $M[$j]['title'] ?? '';
+            array_splice($M, $j, 0, [
+                ['id' => 'k95_m', 'parent' => 'm1', 'name' => 'مصطفى', 'title' => $title, 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة', 'place' => 'غزة'],
+                ['id' => 'k95_a', 'parent' => 'k95_m', 'name' => 'أحمد', 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة', 'place' => 'غزة'],
+                ['id' => 'k95_h', 'parent' => 'k95_m', 'name' => 'محمد', 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة', 'place' => 'غزة'],
+                ['id' => 'k95_d', 'parent' => 'k95_m', 'name' => 'محمود', 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة', 'place' => 'غزة'],
+            ]);
+            $j = find_index($M, 'm10');
+            $M[$j]['parent'] = 'k95_h';
+            unset($M[$j]['title']);
+            if (($i = find_index($M, 'j90_1')) >= 0) $M[$i]['parent'] = 'k95_m';
+        }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
