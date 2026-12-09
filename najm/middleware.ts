@@ -16,4 +16,4 @@ export async function middleware(req: NextRequest) {
   await s.auth.getUser();
   return res;
 }
-export const config = { matcher: ['/dashboard/:path*', '/p/:path*', '/build/:path*', '/billing/:path*', '/admin/:path*', '/api/:path*'] };
+export const config = { matcher: ['/dashboard/:path*', '/p/:path*', '/build/:path*', '/billing/:path*', '/admin/:path*', '/account/:path*', '/api/:path*'] };

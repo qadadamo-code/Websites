@@ -69,7 +69,7 @@ export default function Home() {
   const [lit, setLit] = useState(0);
   useReveal();
 
-  useEffect(() => { sb().auth.getUser().then(({ data }) => setAuthed(!!data.user)); }, []);
+  useEffect(() => { sb().auth.getUser().then(({ data }) => setAuthed(!!data.user)); const qs = new URLSearchParams(location.search); const rf = qs.get('ref'); if (rf) localStorage.setItem('najm-ref', rf); const k = qs.get('kind'); if (k) { setKind(k); setTimeout(() => document.getElementById('build')?.scrollIntoView({ behavior: 'smooth' }), 300); } }, []);
 
   // typing demo
   useEffect(() => {

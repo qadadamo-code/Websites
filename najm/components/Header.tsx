@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Logo } from './Logo';
 import { useUI } from './providers';
 import { sb } from '@/lib/supabase/client';
+import { AccountBar } from './AccountBar';
 export function Toggles() {
   const { lang, setLang, theme, setTheme } = useUI();
   return (
@@ -55,7 +56,7 @@ export function Header({ minimal = false }: { minimal?: boolean }) {
           </nav>
         )}
         <div className="header-end">
-          <Toggles />
+          {!authed && <Toggles />}
           {admin && (
             <Link href="/admin" className="btn btn-ghost sm admin-link" title={t('لوحة الإدارة', 'Admin')}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0" /></svg>
@@ -64,7 +65,7 @@ export function Header({ minimal = false }: { minimal?: boolean }) {
             </Link>
           )}
           {authed ? (
-            <Link href="/dashboard" className="btn btn-mint sm">{t('مشاريعي', 'My projects')}</Link>
+            <><Link href="/dashboard" className="btn btn-mint sm hide-sm">{t('مشاريعي', 'My projects')}</Link><AccountBar /></>
           ) : authed === false ? (
             <>
               <Link href="/login" className="btn btn-ghost sm hide-sm">{t('دخول', 'Log in')}</Link>

@@ -1,0 +1,185 @@
+'use client';
+import { Suspense, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Header } from '@/components/Header';
+import { Ico } from '@/components/AccountBar';
+import { useUI } from '@/components/providers';
+import { sb } from '@/lib/supabase/client';
+import { PLANS } from '@/lib/plans';
+import { MODELS } from '@/lib/models';
+
+type Prof = { id: string; full_name: string | null; phone: string | null; company?: string | null; avatar_url?: string | null; credits: number; plan: string; plan_expires_at: string | null; created_at: string; ref_code?: string | null };
+type Log = { id: number; delta: number; reason: string; created_at: string };
+type Pay = { id: string; plan: string; amount_egp: number; method: string; status: string; created_at: string };
+const TABS = ['profile', 'plan', 'usage', 'referral'] as const;
+type Tab = (typeof TABS)[number];
+
+function reasonLabel(r: string, t: (a: string, b: string) => string) {
+  const [kind, , model] = r.split(' ');
+  const m = Object.values(MODELS).find((x) => x.id === model);
+  const map: Record<string, string> = { build: t('بناء موقع', 'Site build'), edit: t('تعديل', 'Edit'), payment: t('تفعيل باقة', 'Plan activated'), reward: t('مكافأة', 'Reward'), referral: t('دعوة صديق', 'Referral'), admin: t('من الإدارة', 'From admin'), signup: t('رصيد ترحيبي', 'Welcome credits') };
+  return (map[kind] || r) + (m ? ' · ' + m.en : '');
+}
+
+function AccountInner() {
+  const { t } = useUI(); const router = useRouter(); const sp = useSearchParams();
+  const [tab, setTab] = useState<Tab>((TABS as readonly string[]).includes(sp.get('tab') || '') ? (sp.get('tab') as Tab) : 'profile');
+  const [p, setP] = useState<Prof | null>(null); const [email, setEmail] = useState('');
+  const [logs, setLogs] = useState<Log[]>([]); const [pays, setPays] = useState<Pay[]>([]);
+  const [projects, setProjects] = useState(0); const [published, setPublished] = useState(0);
+  const [form, setForm] = useState({ name: '', phone: '', company: '', avatar: '' });
+  const [note, setNote] = useState(''); const [saving, setSaving] = useState(false);
+  const [refs, setRefs] = useState<{ joined: number; earned: number } | null>(null);
+  const [pw, setPw] = useState('');
+
+  async function load() {
+    const s = sb();
+    const { data: u } = await s.auth.getUser();
+    if (!u.user) { router.replace('/login?next=/account'); return; }
+    setEmail(u.user.email || '');
+    const [a, b, c, d, r] = await Promise.all([
+      s.from('najm_profiles').select('*').eq('id', u.user.id).single(),
+      s.from('najm_credit_log').select('*').eq('user_id', u.user.id).order('created_at', { ascending: false }).limit(200),
+      s.from('najm_payments').select('id,plan,amount_egp,method,status,created_at').eq('user_id', u.user.id).order('created_at', { ascending: false }),
+      s.from('najm_projects').select('published').eq('owner', u.user.id),
+      s.rpc('najm_my_referrals'),
+    ]);
+    const prof = a.data as Prof; setP(prof);
+    setForm({ name: prof?.full_name || '', phone: prof?.phone || '', company: prof?.company || '', avatar: prof?.avatar_url || '' });
+    setLogs((b.data as Log[]) || []); setPays((c.data as Pay[]) || []);
+    setProjects(d.data?.length || 0); setPublished((d.data || []).filter((x) => x.published).length);
+    const rr = Array.isArray(r.data) ? r.data[0] : r.data; setRefs(r.error ? null : { joined: Number(rr?.joined || 0), earned: Number(rr?.earned || 0) });
+  }
+  useEffect(() => { load(); }, []); // eslint-disable-line
+  function go(k: Tab) { setTab(k); setNote(''); router.replace('/account?tab=' + k, { scroll: false }); }
+
+  async function uploadAvatar(f: File) {
+    if (!p) return;
+    const path = `${p.id}/avatar-${Date.now()}.${(f.name.split('.').pop() || 'jpg').toLowerCase()}`;
+    const { error } = await sb().storage.from('najm-uploads').upload(path, f, { contentType: f.type, upsert: false });
+    if (error) { setNote(t('ما زبط رفع الصورة', 'Upload failed')); return; }
+    setForm((x) => ({ ...x, avatar: sb().storage.from('najm-uploads').getPublicUrl(path).data.publicUrl }));
+  }
+  async function save() {
+    setSaving(true); setNote('');
+    const s = sb();
+    let { error } = await s.rpc('najm_update_profile', { p_name: form.name, p_phone: form.phone, p_company: form.company, p_avatar: form.avatar });
+    if (error) ({ error } = await s.rpc('najm_ensure_profile', { p_name: form.name || null, p_phone: form.phone || null }));
+    setSaving(false); setNote(error ? t('ما انحفظ، جرّب كمان مرة', 'Not saved, try again') : t('انحفظ', 'Saved')); load();
+  }
+  async function changePassword() {
+    if (pw.length < 8) { setNote(t('كلمة السر لازم 8 أحرف أو أكتر', 'Password must be 8+ characters')); return; }
+    const { error } = await sb().auth.updateUser({ password: pw });
+    setPw(''); setNote(error ? error.message : t('تغيّرت كلمة السر', 'Password changed'));
+  }
+
+  if (!p) return <main className="wrap"><div className="acc-skel" /></main>;
+  const plan = PLANS.find((x) => x.id === p.plan) || PLANS[0];
+  const active = p.plan !== 'free' && p.plan_expires_at && new Date(p.plan_expires_at) > new Date();
+  const daysLeft = active ? Math.ceil((new Date(p.plan_expires_at!).getTime() - Date.now()) / 86400000) : 0;
+  const spent30 = logs.filter((l) => l.delta < 0 && Date.now() - new Date(l.created_at).getTime() < 30 * 86400000).reduce((a, l) => a - l.delta, 0);
+  const builds = logs.filter((l) => /^(build|edit)/.test(l.reason)).length;
+  const refLink = p.ref_code ? `https://najm.theplanetco.com/?ref=${p.ref_code}` : '';
+  // last 14 days spend bars
+  const days = Array.from({ length: 14 }).map((_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 13 + i); return d; });
+  const perDay = days.map((d) => logs.filter((l) => l.delta < 0 && new Date(l.created_at) >= d && new Date(l.created_at) < new Date(d.getTime() + 86400000)).reduce((a, l) => a - l.delta, 0));
+  const maxDay = Math.max(1, ...perDay);
+  const initials = (p.full_name || email).slice(0, 1).toUpperCase();
+
+  return (
+    <main className="wrap acc">
+      <aside className="acc-side card">
+        <div className="acc-id">
+          <span className="ab-av big">{form.avatar ? <img src={form.avatar} alt="" /> : <span>{initials}</span>}</span>
+          <b>{p.full_name || email.split('@')[0]}</b><small className="muted" dir="ltr">{email}</small>
+          <span className={'acc-plan' + (active ? ' on' : '')}>{t(plan.ar, plan.en)}{active ? ` · ${daysLeft} ${t('يوم', 'days')}` : ''}</span>
+        </div>
+        <nav>
+          {([['profile', t('البروفايل', 'Profile'), 'user'], ['plan', t('الاشتراك والمدفوعات', 'Subscription'), 'card'], ['usage', t('الاستهلاك', 'Usage'), 'bolt'], ['referral', t('الدعوات', 'Referrals'), 'share']] as const).map(([k, l, ic]) => (
+            <button key={k} className={tab === k ? 'on' : ''} onClick={() => go(k)}><Ico d={ic} s={17} /> {l}</button>
+          ))}
+          <button onClick={() => window.dispatchEvent(new Event('najm-support'))}><Ico d="chat" s={17} /> {t('الدعم الفني', 'Support')}</button>
+        </nav>
+      </aside>
+
+      <section className="acc-main">
+        <div className="acc-kpis">
+          <div className="card"><span className="muted">{t('الكريدت', 'Credits')}</span><b>{p.credits.toLocaleString('en-US')}</b><Link href="/billing" className="ab-link">{t('اشحن', 'Top up')}</Link></div>
+          <div className="card"><span className="muted">{t('استهلاك 30 يوم', 'Used, 30 days')}</span><b>{spent30.toLocaleString('en-US')}</b><small className="muted">{builds} {t('بناء وتعديل', 'builds & edits')}</small></div>
+          <div className="card"><span className="muted">{t('المشاريع', 'Projects')}</span><b>{projects}</b><small className="muted">{published} {t('منشور', 'live')}</small></div>
+          <div className="card"><span className="muted">{t('عضو من', 'Member since')}</span><b style={{ fontSize: 20 }}>{new Date(p.created_at).toLocaleDateString('en-GB')}</b></div>
+        </div>
+
+        {tab === 'profile' && (
+          <div className="card acc-card">
+            <h2>{t('بياناتك', 'Your details')}</h2>
+            <div className="acc-avatar">
+              <span className="ab-av xl">{form.avatar ? <img src={form.avatar} alt="" /> : <span>{initials}</span>}</span>
+              <label className="btn btn-ghost sm">{t('غيّر الصورة', 'Change photo')}<input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && uploadAvatar(e.target.files[0])} /></label>
+            </div>
+            <div className="acc-grid">
+              <label>{t('الاسم', 'Name')}<input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+              <label>{t('رقم الواتساب', 'WhatsApp')}<input className="input" dir="ltr" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="01xxxxxxxxx" /></label>
+              <label>{t('اسم الشركة / البزنس', 'Company / business')}<input className="input" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} /></label>
+              <label>{t('الإيميل', 'Email')}<input className="input" dir="ltr" value={email} disabled /></label>
+            </div>
+            <button className="btn btn-mint" onClick={save} disabled={saving}>{saving ? <span className="spin" /> : t('احفظ', 'Save')}</button>
+            <h3 style={{ marginTop: 28 }}>{t('الأمان', 'Security')}</h3>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><input className="input" style={{ maxWidth: 320 }} type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={t('كلمة سر جديدة', 'New password')} /><button className="btn btn-ghost" onClick={changePassword}>{t('غيّر كلمة السر', 'Change password')}</button></div>
+            {note && <p className="ab-msg">{note}</p>}
+          </div>
+        )}
+
+        {tab === 'plan' && (
+          <>
+            <div className="card acc-card acc-sub">
+              <div><span className="eyebrow">{t('باقتك الحالية', 'Current plan')}</span><h2>{t(plan.ar, plan.en)}</h2>
+                <p className="muted">{active ? t(`فعّالة لحد ${new Date(p.plan_expires_at!).toLocaleDateString('en-GB')} (باقي ${daysLeft} يوم)`, `Active until ${new Date(p.plan_expires_at!).toLocaleDateString('en-GB')} (${daysLeft} days left)`) : t('إنت على الباقة المجانية. رقّي وخد كريدت أكتر، ودومينك، وبدون شارة نجم.', 'You are on the free plan. Upgrade for more credits, your domain, and no badge.')}</p>
+                {active && <div className="acc-bar"><i style={{ width: Math.max(4, Math.min(100, (daysLeft / 30) * 100)) + '%' }} /></div>}
+              </div>
+              <div className="acc-sub-act"><Link href="/billing" className="btn btn-mint">{active ? t('جدّد أو رقّي', 'Renew or upgrade') : t('رقّي باقتك', 'Upgrade')}</Link><Link href="/billing#checkout" className="btn btn-ghost">{t('اشحن كريدت', 'Top up')}</Link></div>
+            </div>
+            <div className="card acc-card">
+              <h3>{t('سجل المدفوعات', 'Payment history')}</h3>
+              {pays.length === 0 ? <p className="muted">{t('ما في مدفوعات لسا.', 'No payments yet.')}</p> : (
+                <table className="table"><thead><tr><th>{t('التاريخ', 'Date')}</th><th>{t('الباقة', 'Plan')}</th><th>{t('المبلغ', 'Amount')}</th><th>{t('الطريقة', 'Method')}</th><th>{t('الحالة', 'Status')}</th></tr></thead>
+                  <tbody>{pays.map((x) => <tr key={x.id}><td>{new Date(x.created_at).toLocaleDateString('en-GB')}</td><td>{x.plan}</td><td>{x.amount_egp.toLocaleString('en-US')} EGP</td><td>{x.method}</td><td><span className={'pill ' + x.status}>{x.status === 'approved' ? t('مفعّلة', 'Approved') : x.status === 'pending' ? t('قيد المراجعة', 'In review') : t('مرفوضة', 'Rejected')}</span></td></tr>)}</tbody></table>
+              )}
+            </div>
+          </>
+        )}
+
+        {tab === 'usage' && (
+          <div className="card acc-card">
+            <h2>{t('استهلاك الكريدت', 'Credit usage')}</h2>
+            <div className="acc-chart">{perDay.map((v, i) => <div key={i} title={`${days[i].toLocaleDateString('en-GB')}: ${v}`}><i style={{ height: Math.max(3, (v / maxDay) * 100) + '%' }} /><small>{days[i].getDate()}</small></div>)}</div>
+            <table className="table"><thead><tr><th>{t('التاريخ', 'Date')}</th><th>{t('العملية', 'Activity')}</th><th>{t('الكريدت', 'Credits')}</th></tr></thead>
+              <tbody>{logs.map((l) => <tr key={l.id}><td>{new Date(l.created_at).toLocaleString('en-GB')}</td><td>{reasonLabel(l.reason, t)}</td><td dir="ltr" className={l.delta < 0 ? 'neg' : 'pos'}>{l.delta > 0 ? '+' : ''}{l.delta.toLocaleString('en-US')}</td></tr>)}</tbody></table>
+          </div>
+        )}
+
+        {tab === 'referral' && (
+          <div className="card acc-card">
+            <span className="eyebrow">{t('برنامج الدعوات', 'Affiliate program')}</span>
+            <h2>{t('ادعُ صحابك واكسب 1,000 كريدت عن كل واحد', 'Invite friends, earn 1,000 credits each')}</h2>
+            <p className="muted">{t('صاحبك بيسجّل من رابطك، وأول ما يبني أول موقع إله، بينضافلك 1,000 كريدت تلقائياً.', 'Your friend signs up with your link; when they build their first site you get 1,000 credits automatically.')}</p>
+            {refLink ? (
+              <div className="acc-ref"><input className="input" dir="ltr" readOnly value={refLink} /><button className="btn btn-mint" onClick={() => { navigator.clipboard.writeText(refLink); setNote(t('انسخ الرابط', 'Copied')); }}>{t('انسخ', 'Copy')}</button>
+                <a className="btn btn-ghost" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(t('ابنِ موقعك بالذكاء الاصطناعي مع نجم: ', 'Build your website with AI on Najm: ') + refLink)}`}>WhatsApp</a></div>
+            ) : <p className="muted">{t('رابطك الخاص بيجهز خلال وقت قصير.', 'Your personal link will be ready shortly.')}</p>}
+            {note && <p className="ab-msg">{note}</p>}
+            <div className="acc-kpis" style={{ marginTop: 18 }}>
+              <div className="card"><span className="muted">{t('سجّلوا من رابطك', 'Joined')}</span><b>{refs?.joined ?? 0}</b></div>
+              <div className="card"><span className="muted">{t('كسبت', 'Earned')}</span><b>{(refs?.earned ?? 0).toLocaleString('en-US')}</b></div>
+            </div>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+export default function Account() {
+  return (<><Header minimal /><Suspense fallback={null}><AccountInner /></Suspense></>);
+}

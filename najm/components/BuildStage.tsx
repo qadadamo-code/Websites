@@ -1,0 +1,116 @@
+'use client';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Star } from './Logo';
+import { useUI } from './providers';
+
+// Live build view: the code being written on one side, the site assembling itself on the other.
+const SEC_NAMES: Record<string, [string, string]> = {
+  header: ['الهيدر', 'Header'], nav: ['القائمة', 'Navigation'], hero: ['الواجهة', 'Hero'], about: ['من نحن', 'About'], story: ['قصتنا', 'Story'],
+  menu: ['المنيو', 'Menu'], products: ['المنتجات', 'Products'], shop: ['المتجر', 'Shop'], services: ['الخدمات', 'Services'], why: ['ليش إحنا', 'Why us'],
+  features: ['المزايا', 'Features'], process: ['خطوات العمل', 'Process'], steps: ['الخطوات', 'Steps'], gallery: ['المعرض', 'Gallery'], offers: ['العروض', 'Offers'],
+  packages: ['الباقات', 'Packages'], pricing: ['الأسعار', 'Pricing'], testimonials: ['آراء العملاء', 'Reviews'], reviews: ['التقييمات', 'Reviews'], team: ['الفريق', 'Team'],
+  faq: ['الأسئلة', 'FAQ'], booking: ['الحجز', 'Booking'], contact: ['تواصل', 'Contact'], location: ['الموقع', 'Location'], stats: ['الأرقام', 'Stats'],
+  cart: ['السلة', 'Cart'], footer: ['الفوتر', 'Footer'], dashboard: ['لوحة التحكم', 'Dashboard'], orders: ['الطلبات', 'Orders'], customers: ['العملاء', 'Customers'],
+  inventory: ['المخزون', 'Inventory'], invoices: ['الفواتير', 'Invoices'], reports: ['التقارير', 'Reports'], pos: ['الكاشير', 'POS'], staff: ['الموظفين', 'Staff'],
+};
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function paint(line: string) {
+  // one pass tokenizer so inserted spans are never re-matched
+  return line.replace(/("[^"]*")|(<\/?)([a-zA-Z0-9-]+)|([a-zA-Z-:@]+)(?==)|(--[a-z0-9-]+)|([&<>])/g, (_m, str, lt, tag, attr, cssVar, ch) => {
+    if (str) return '<span class="ck-str">' + esc(str) + '</span>';
+    if (tag) return esc(lt) + '<span class="ck-tag">' + tag + '</span>';
+    if (attr) return '<span class="ck-attr">' + attr + '</span>';
+    if (cssVar) return '<span class="ck-var">' + cssVar + '</span>';
+    return esc(ch);
+  });
+}
+
+export function BuildStage({ stream, kind, resuming }: { stream: string; kind?: string; resuming?: boolean }) {
+  const { t, lang } = useUI();
+  const [frame, setFrame] = useState('');
+  const [view, setView] = useState<'split' | 'site' | 'code'>('split');
+  const codeRef = useRef<HTMLDivElement>(null);
+  const lastPaint = useRef(0);
+  const start = useRef(Date.now());
+  const [sec, setSec] = useState(0);
+  useEffect(() => { const iv = setInterval(() => setSec(Math.round((Date.now() - start.current) / 1000)), 1000); return () => clearInterval(iv); }, []);
+
+  const htmlStart = stream.search(/<!DOCTYPE html>/i);
+  const code = htmlStart >= 0 ? stream.slice(htmlStart) : '';
+  const styled = /<\/style>/i.test(code);
+
+  // repaint the live site at most every 1.4s, once the CSS is complete
+  useEffect(() => {
+    if (!styled) return;
+    const now = Date.now();
+    const wait = Math.max(0, 1400 - (now - lastPaint.current));
+    const id = setTimeout(() => {
+      lastPaint.current = Date.now();
+      const follow = '<script>addEventListener("load",function(){document.documentElement.classList.remove("js");document.querySelectorAll("*").forEach(function(e){if(getComputedStyle(e).opacity==="0")e.style.opacity=1});setTimeout(function(){scrollTo({top:document.body.scrollHeight,behavior:"smooth"})},60)})<\/script>';
+      // drop an unfinished trailing tag so half-written markup does not show as text
+      const safe = code.replace(/<[^>]*$/, '');
+      const cut = safe.replace(/<script\b[^>]*>[\s\S]*$/i, (m) => (/<\/script>/i.test(m) ? m : ''));
+      setFrame(cut + follow);
+    }, wait);
+    return () => clearTimeout(id);
+  }, [code, styled]);
+
+  useEffect(() => { if (codeRef.current) codeRef.current.scrollTop = codeRef.current.scrollHeight; }, [code]);
+
+  const lines = useMemo(() => code.split('\n'), [code]);
+  const shown = lines.slice(-140);
+  const offset = lines.length - shown.length;
+
+  const found = useMemo(() => {
+    const out: string[] = [];
+    const re = /<(header|nav|footer)\b|<(?:section|div|main|aside)\b[^>]*\bid=["']([a-z0-9_-]+)["']/gi;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(code))) { const k = (m[1] || m[2] || '').toLowerCase(); const key = Object.keys(SEC_NAMES).find((x) => k.includes(x)) || k; if (key && !out.includes(key)) out.push(key); }
+    return out.slice(0, 18);
+  }, [code]);
+
+  const steps = [
+    { on: /<najm-note>/.test(stream) || !!code, ar: 'فهم الطلب', en: 'Understanding the brief' },
+    { on: /<style/i.test(code), ar: 'نظام التصميم والألوان', en: 'Design system & colors' },
+    { on: found.length > 1, ar: kind === 'system' ? 'بناء الوحدات' : 'بناء الأقسام', en: kind === 'system' ? 'Building modules' : 'Building sections' },
+    { on: /<script/i.test(code.slice(-20000)) && found.length > 3, ar: 'التفاعل والبرمجة', en: 'Interactions & logic' },
+    { on: /<\/html>/i.test(code), ar: 'اللمسات الأخيرة', en: 'Final touches' },
+  ];
+  const doneSteps = steps.filter((s) => s.on).length;
+  const pct = code ? Math.min(97, Math.round(8 + (code.length / (kind === 'system' ? 70000 : 55000)) * 89)) : Math.min(8, sec);
+
+  if (!code) {
+    return (
+      <div className="bs-wait">
+        <div className="orbit"><Star size={28} /></div>
+        <h3>{resuming ? t('البناء شغّال على السيرفر', 'Still building on the server') : t('نجم عم يخطط لموقعك', 'Najm is planning your site')}</h3>
+        <p className="muted">{resuming ? t('ما في داعي تستنى بالصفحة، رح يطلع الموقع هون أول ما يخلص.', 'No need to wait here, it will appear as soon as it is done.') : t('بيفهم الطلب، بيختار الأقسام والألوان والصور… بعد ثواني بيبلّش يكتب الكود قدامك.', 'Reading the brief and choosing sections, colors and images… code starts in a few seconds.')}</p>
+        <div className="bs-steps">{steps.map((s, i) => <span key={i} className={i === 0 ? 'cur' : ''}><i />{t(s.ar, s.en)}</span>)}</div>
+        <small className="muted" dir="ltr">{sec}s</small>
+      </div>
+    );
+  }
+
+  return (
+    <div className={'bs v-' + view}>
+      <div className="bs-top">
+        <div className="bs-prog"><b>{pct}%</b><div className="bs-bar"><i style={{ width: pct + '%' }} /></div><small className="muted" dir="ltr">{lines.length.toLocaleString('en-US')} lines · {sec}s</small></div>
+        <div className="bs-views">
+          {([['split', t('الاتنين', 'Split')], ['site', t('الموقع', 'Site')], ['code', t('الكود', 'Code')]] as const).map(([k, l]) => <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}</button>)}
+        </div>
+      </div>
+      <div className="bs-steps row">{steps.map((s, i) => <span key={i} className={s.on ? 'ok' : i === doneSteps ? 'cur' : ''}><i />{t(s.ar, s.en)}</span>)}</div>
+      {found.length > 0 && <div className="bs-secs">{found.map((k, i) => <span key={k} style={{ animationDelay: i * 40 + 'ms' }}>{SEC_NAMES[k] ? (lang === 'ar' ? SEC_NAMES[k][0] : SEC_NAMES[k][1]) : k}</span>)}</div>}
+      <div className="bs-body">
+        <div className="bs-code" ref={codeRef} dir="ltr">
+          <div className="bs-code-h"><i /><i /><i /><span>index.html</span></div>
+          <pre>{shown.map((l, i) => <div key={offset + i} className="ck-line"><em>{offset + i + 1}</em><span dangerouslySetInnerHTML={{ __html: paint(l) || ' ' }} /></div>)}<div className="ck-line"><em>{lines.length + 1}</em><span className="ck-caret" /></div></pre>
+        </div>
+        <div className="bs-site">
+          {frame ? <iframe srcDoc={frame} sandbox="allow-scripts" title="live" /> : <div className="bs-skel"><i /><i /><i /><i /></div>}
+          <span className="bs-live"><b />{t('مباشر', 'Live')}</span>
+        </div>
+      </div>
+    </div>
+  );
+}

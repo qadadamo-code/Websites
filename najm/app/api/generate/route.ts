@@ -4,7 +4,7 @@ import { sbServer } from '@/lib/supabase/server';
 import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC, playbookFor } from '@/lib/prompt';
 import { modelChain, gatewayErrorCode, creditsFor, MODELS } from '@/lib/models';
 import { creditGuard } from '@/lib/credits';
-import { extract, withSuggest } from '@/lib/extract';
+import { extract, withSuggest, withPlan } from '@/lib/extract';
 import { cleanAttachments, attachmentParts, attachmentFooter } from '@/lib/attach';
 
 export const maxDuration = 300;
@@ -67,13 +67,16 @@ export async function POST(req: Request) {
         }
       } catch (e) { lastErr = e; failed = true; }
       if (failed && text.length < 200) { console.error('najm model failed', m, String((lastErr as Error)?.message || lastErr).slice(0, 300)); continue; }
-      const { note, suggest, html } = extract(text);
+      const { note, suggest, html, plan } = extract(text);
       if (!html) { lastErr = new Error('NO_HTML'); break; }
       await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id);
-      await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: withSuggest(note || 'تم.', suggest) });
+      await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: withSuggest(withPlan(note || 'تم.', plan), suggest) });
       const usedKey = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m);
       const charge = Math.min(cost, usedKey ? MODELS[usedKey].credits : cost);
-      await s.rpc('najm_consume', { p_cost: charge, p_reason: (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m });
+      // najm_consume caps one call at 3,000 credits: split bigger charges (premium models) into parts
+      for (let left = charge; left > 0; left -= 3000) {
+        await s.rpc('najm_consume', { p_cost: Math.min(left, 3000), p_reason: (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m });
+      }
       close();
       return;
     }

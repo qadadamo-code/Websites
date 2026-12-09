@@ -9,6 +9,8 @@ import { sb } from '@/lib/supabase/client';
 import { WHATSAPP } from '@/lib/env';
 import { creditsFor } from '@/lib/models';
 import { ModelPicker } from '@/components/ModelPicker';
+import { BuildStage } from '@/components/BuildStage';
+import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
@@ -17,7 +19,9 @@ function parseMsg(content: string) {
   let text = content; let atts: { url: string; name: string; type: string }[] = []; let sug: string[] = [];
   const a = text.indexOf('[[att]]'); if (a >= 0) { try { atts = JSON.parse(text.slice(a + 7)); } catch { /* ignore */ } text = text.slice(0, a); }
   const g = text.indexOf('[[sug]]'); if (g >= 0) { try { sug = JSON.parse(text.slice(g + 7)); } catch { /* ignore */ } text = text.slice(0, g); }
-  return { text: text.trim(), atts, sug };
+  let plan: Plan | null = null;
+  const pl = text.indexOf('[[plan]]'); if (pl >= 0) { try { plan = JSON.parse(text.slice(pl + 8)); } catch { /* ignore */ } text = text.slice(0, pl); }
+  return { text: text.trim(), atts, sug, plan };
 }
 const fmtSize = (n: number) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 type Project = { id: string; name: string; slug: string | null; published: boolean; html: string | null; prompt: string | null; kind: string; model: string | null };
@@ -166,7 +170,6 @@ export default function Builder() {
   const publicUrl = project?.slug ? `${typeof window !== 'undefined' ? window.location.origin : ''}/s/${project.slug}` : '';
   const rawHtml = livePreview || project?.html || '';
   const frameHtml = rawHtml ? rawHtml.replace(/<head>/i, '<head>' + PREVIEW_SHIM) : '';
-  const noteText = stream.match(/<najm-note>([\s\S]*?)(<\/najm-note>|$)/)?.[1];
 
   return (
     <div>
@@ -198,6 +201,13 @@ export default function Builder() {
               return (
                 <div key={m.id ?? 'l' + i} className={'msg-wrap ' + m.role}>
                   <div className={'msg ' + m.role} dir="auto">
+                    {p.plan && p.plan.steps.length > 0 && (
+                      <details className="plan-done"><summary>{t(`خطة البناء: ${p.plan.steps.length} خطوات تمّت`, `Build plan: ${p.plan.steps.length} steps done`)}</summary>
+                        {p.plan.intro && <p>{p.plan.intro}</p>}
+                        <ul>{p.plan.steps.map((s) => <li key={s.id + s.text}><i>✓</i>{s.text}</li>)}</ul>
+                      </details>
+                    )}
+                    {p.plan && <b className="sum-h">{t('الملخص', 'Summary')}</b>}
                     {p.text}
                     {p.atts.length > 0 && <div className="msg-atts">{p.atts.map((a) => a.type.startsWith('image/')
                       ? <a key={a.url} href={a.url} target="_blank"><img src={a.url} alt={a.name} /></a>
@@ -211,7 +221,7 @@ export default function Builder() {
                 </div>
               );
             })}
-            {busy && <div className="msg assistant"><Star size={12} /> {noteText || t('نجم عم يبني… هاي بتاخد دقيقة أو دقيقتين', 'Najm is building… this takes a minute or two')}</div>}
+            {busy && <LivePlan stream={stream} resuming={resuming && !running} t={t} />}
             <div ref={msgsEnd} />
           </div>
           <div className={'composer' + (drag ? ' drag' : '')}
@@ -261,8 +271,8 @@ export default function Builder() {
             {project?.published && <a className="chip" href={publicUrl} target="_blank" aria-label="open"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 3h7v7M10 14L21 3M21 14v7H3V3h7" /></svg></a>}
             <button className="chip" onClick={download} disabled={!project?.html} aria-label="download" title={t('تنزيل الكود', 'Download code')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg></button>
           </div>
-          {busy && !livePreview ? (
-            <div className="gen"><div className="orbit"><Star size={28} /></div><h3>{t('نجم عم يبني موقعك', 'Najm is building your site')}</h3><p className="muted">{t('بنكتب التصميم والنصوص وبنختار الصور…', 'Writing the design, copy and picking images…')}</p>{stream && <pre className="code-peek">{stream.slice(-600)}</pre>}</div>
+          {busy ? (
+            <BuildStage stream={stream} kind={project?.kind} resuming={resuming && !running} />
           ) : frameHtml ? (
             <div className="pv-stage"><iframe className={'pv-frame ' + device} srcDoc={frameHtml} sandbox="allow-scripts allow-popups allow-forms" title="preview" /></div>
           ) : (
@@ -301,6 +311,39 @@ export default function Builder() {
             </>)}
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+function LivePlan({ stream, resuming, t }: { stream: string; resuming: boolean; t: (a: string, b: string) => string }) {
+  const plan = parsePlan(stream);
+  const code = stream.slice(Math.max(0, stream.search(/<!DOCTYPE html>/i)));
+  const started = /<!DOCTYPE html>/i.test(stream);
+  const finished = /<\/html>/i.test(stream);
+  const summary = stream.match(/<najm-note>([\s\S]*?)(<\/najm-note>|$)/)?.[1];
+  const steps = plan?.steps || [];
+  // a step is done once a later planned section has started; the current one is the last section found
+  const seen = steps.map((s) => started && new RegExp(`id=["']${s.id}["']`, 'i').test(code));
+  const lastSeen = seen.lastIndexOf(true);
+  return (
+    <div className="msg assistant live-plan" dir="auto">
+      {!plan ? (
+        <span className="lp-think"><Star size={12} /> {resuming ? t('البناء شغّال على السيرفر، رح يطلع هون أول ما يخلص…', 'Still building on the server, it will show here when done…') : t('نجم عم يقرأ طلبك ويخطط…', 'Najm is reading your request and planning…')}<i className="dots"><b /><b /><b /></i></span>
+      ) : (
+        <>
+          {plan.intro && <p className="lp-intro">{plan.intro}</p>}
+          {steps.length > 0 && <b className="lp-h">{t('خطة الشغل', 'The plan')}</b>}
+          <ol className="lp-steps">
+            {steps.map((s, i) => {
+              const done = finished || (i < lastSeen) || (seen[i] && i < lastSeen);
+              const cur = !finished && started && (i === lastSeen || (lastSeen < 0 && i === 0));
+              return <li key={s.id + i} className={done ? 'done' : cur ? 'cur' : ''}><i>{done ? '✓' : cur ? '' : i + 1}</i><span>{s.text}</span>{cur && <em>{t('شغّال عليها', 'working')}</em>}</li>;
+            })}
+          </ol>
+          {!started && <span className="lp-think small">{t('بلّشنا نكتب الكود…', 'Starting to write the code…')}<i className="dots"><b /><b /><b /></i></span>}
+          {finished && <p className="lp-sum"><b>{t('الملخص', 'Summary')}</b>{summary || t('عم نجهّز الملخص…', 'Preparing the summary…')}</p>}
+        </>
       )}
     </div>
   );

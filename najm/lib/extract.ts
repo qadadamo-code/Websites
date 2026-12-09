@@ -5,10 +5,29 @@ export function extract(text: string) {
   const start = text.search(/<!DOCTYPE html>/i);
   const end = text.toLowerCase().lastIndexOf('</html>');
   const html = start >= 0 && end > start ? text.slice(start, end + 7) : '';
-  return { note, suggest, html };
+  const plan = parsePlan(text);
+  return { note, suggest, html, plan };
 }
 
 /** Assistant messages keep their suggestions after a marker so the chat can render them as buttons. */
 export function withSuggest(note: string, suggest: string[]) {
   return suggest.length ? `${note}\n\n[[sug]]${JSON.stringify(suggest)}` : note;
+}
+
+export type Plan = { intro: string; steps: { id: string; text: string }[] };
+/** Reads the <najm-plan> block (works on a partial stream too). */
+export function parsePlan(text: string): Plan | null {
+  const m = text.match(/<najm-plan>([\s\S]*?)(<\/najm-plan>|<!DOCTYPE|$)/i);
+  if (!m) return null;
+  const lines = m[1].split('\n').map((x) => x.trim()).filter(Boolean);
+  const intro: string[] = []; const steps: { id: string; text: string }[] = [];
+  for (const l of lines) {
+    const s = l.match(/^[-*•\d.)\s]*([a-z][a-z0-9_-]{1,30})\s*[:：]\s*(.+)$/i);
+    if (s) steps.push({ id: s[1].toLowerCase(), text: s[2].trim() }); else if (!steps.length) intro.push(l.replace(/^[-*•]\s*/, ''));
+  }
+  return { intro: intro.join(' '), steps: steps.slice(0, 10) };
+}
+
+export function withPlan(content: string, plan: Plan | null) {
+  return plan && plan.steps.length ? `${content}\n\n[[plan]]${JSON.stringify(plan)}` : content;
 }
