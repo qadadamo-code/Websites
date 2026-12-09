@@ -43,6 +43,7 @@ export const VOICE_MODEL = 'google/gemini-2.5-flash';
 
 export function gatewayErrorCode(e: unknown): string {
   const s = String((e as { message?: string })?.message || e);
+  if (/TIMEOUT|aborted|timed out/i.test(s)) return 'TIMEOUT';
   if (/free tier|credit|top-up|insufficient|payment|quota/i.test(s)) return 'GATEWAY_CREDIT';
   return 'FAILED';
 }

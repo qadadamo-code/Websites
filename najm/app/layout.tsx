@@ -10,12 +10,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: '#1A0B3D', width: 'device-width', initialScale: 1 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" data-theme="night" suppressHydrationWarning>
+    <html lang="ar" dir="rtl" data-theme="day" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter+Tight:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
-        <script dangerouslySetInnerHTML={{ __html: `try{var l=localStorage.getItem('najm-lang')||'ar',t=localStorage.getItem('najm-theme')||'night';document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';document.documentElement.dataset.theme=t}catch(e){}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `try{var l=localStorage.getItem('najm-lang')||'ar',t=localStorage.getItem('najm-theme')||'day';document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';document.documentElement.dataset.theme=t}catch(e){}` }} />
       </head>
       <body><Providers>{children}<SupportChat /></Providers></body>
     </html>

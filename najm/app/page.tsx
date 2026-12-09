@@ -290,13 +290,15 @@ export default function Home() {
       </div></section>
 
       <section className="asec" id="pricing"><div className="wrap">
-        <div className="ahead rv"><div className="eb">{t('الأسعار', 'Pricing')}</div><h2>{t('ابدأ ببلاش. ادفع لما تكبر.', 'Start free. Pay as you grow.')}</h2><p>{t('كل بناء أو تعديل بالموديل السريع 350 كريدت، وبـ Claude أو Gemini 1,300، وبـ ChatGPT 3,000.', 'Each build or edit: 350 credits with Fast, 1,300 with Claude or Gemini, 3,000 with ChatGPT.')}</p></div>
+        <div className="ahead rv"><div className="eb">{t('الأسعار', 'Pricing')}</div><h2>{t('ابدأ ببلاش. ادفع لما تكبر.', 'Start free. Pay as you grow.')}</h2><p>{t('كل بناء أو تعديل بيكلّف من 150 لـ 4,800 كريدت حسب الموديل اللي بتختاره، والسريع 350 بس. الكريدت ما بيتخصم إلا لما يخلص البناء.', 'Each build or edit costs 150 to 4,800 credits depending on the model you pick; Fast is only 350. Credits are only used when a build finishes.')}</p></div>
         <div className="aprice">{PLANS.map((p, i) => (
           <div key={p.id} className={'ap rv d' + i + (p.highlight ? ' hl' : '')}>
-            <div className="nm">{t(p.ar, p.en)}</div>
-            <div className="pr">{p.price.toLocaleString('en-US')} <small>{p.price ? t('جنيه / شهر', 'EGP / mo') : t('ببلاش', 'free')}</small></div>
-            <ul>{(lang === 'ar' ? p.featuresAr : p.featuresEn).map((f) => <li key={f}><Check />{f}</li>)}</ul>
-            <Link href={p.id === 'free' ? '/signup' : '/billing?plan=' + p.id} className={'btn ' + (p.highlight ? 'btn-mint' : 'btn-ghost')}>{p.id === 'free' ? t('ابدأ ببلاش', 'Start free') : t('اشترك', 'Subscribe')}</Link>
+            {p.highlight && <span className="tag">{t('الأكثر اختياراً', 'Most popular')}</span>}
+            <div className="nm">{t(p.ar, p.en)}<small>{p.price ? t('شهرياً', 'monthly') : t('للتجربة', 'to try')}</small></div>
+            <div className="pr"><b>{p.price ? p.price.toLocaleString('en-US') : t('ببلاش', 'Free')}</b>{p.price ? <small>{t('جنيه / شهر', 'EGP / mo')}</small> : null}</div>
+            <div className="cr"><span>{p.credits.toLocaleString('en-US')} {t('كريدت', 'credits')}</span><em>{t(`≈ ${Math.floor(p.credits / 350)} بناء سريع`, `≈ ${Math.floor(p.credits / 350)} fast builds`)}</em></div>
+            <ul>{(lang === 'ar' ? p.featuresAr : p.featuresEn).slice(1).map((f) => <li key={f}><Check />{f}</li>)}</ul>
+            <Link href={p.id === 'free' ? '/signup' : '/billing?plan=' + p.id} className={'btn ' + (p.highlight ? 'btn-mint' : 'btn-ghost')}>{p.id === 'free' ? t('ابدأ ببلاش', 'Start free') : t('اشترك الآن', 'Subscribe')}</Link>
           </div>))}</div>
         <div className="dfy2 rv"><div><h3>{t('بدك نعملها عنك؟', 'Want us to do it for you?')}</h3><p>{t(`فريق بلانت بيبني موقعك كامل، ابتداءً من ${DFY_PRICE.toLocaleString('en-US')} جنيه دفعة وحدة.`, `Planet’s team builds it end to end, from ${DFY_PRICE.toLocaleString('en-US')} EGP one-time.`)}</p></div>
           <a className="btn btn-dark" href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent('مرحبا، جاي من نجم وبدي فريق بلانت يبنيلي موقعي')}`} target="_blank">{t('اطلب من بلانت', 'Ask Planet')}</a></div>

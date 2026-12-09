@@ -7,7 +7,23 @@ import { creditGuard } from '@/lib/credits';
 import { extract, withSuggest, withPlan } from '@/lib/extract';
 import { cleanAttachments, attachmentParts, attachmentFooter } from '@/lib/attach';
 
-export const maxDuration = 300;
+export const maxDuration = 800;
+
+/** A build cut off by the time limit: keep every finished section and close the page cleanly. */
+function salvage(text: string): string {
+  const start = text.search(/<!DOCTYPE html>/i);
+  if (start < 0) return '';
+  let h = text.slice(start);
+  const low = h.toLowerCase();
+  const openScript = low.lastIndexOf('<script'), closeScript = low.lastIndexOf('</script>');
+  if (openScript > closeScript) h = h.slice(0, openScript);
+  else {
+    const cut = Math.max(h.toLowerCase().lastIndexOf('</section>') + 10, h.toLowerCase().lastIndexOf('</footer>') + 9, closeScript >= 0 ? closeScript + 9 : -1);
+    if (cut > 20) h = h.slice(0, cut);
+  }
+  if (!/<body/i.test(h) || h.length < 3000) return '';
+  return h + '\n</body>\n</html>';
+}
 
 
 export async function POST(req: Request) {
@@ -54,21 +70,39 @@ export async function POST(req: Request) {
     },
   });
 
+  // Stop the model a little before the platform limit so we can always save and clean up.
+  const deadline = Date.now() + (maxDuration - 40) * 1000;
+
   const job = (async () => {
     let lastErr: unknown = null;
+    try {
     for (const m of modelChain(chosen)) {
+      if (deadline - Date.now() < 60_000) break;
       let text = '';
       let failed = false;
+      let timedOut = false;
+      const ac = new AbortController();
+      const timer = setTimeout(() => { timedOut = true; ac.abort(); }, Math.max(1000, deadline - Date.now()));
       try {
-        const result = streamText({ model: m, system: SYSTEM, messages, maxOutputTokens: 48000 });
+        const result = streamText({ model: m, system: SYSTEM, messages, maxOutputTokens: 48000, abortSignal: ac.signal });
         for await (const part of result.fullStream) {
           if (part.type === 'text-delta') { text += part.text; push(part.text); }
           else if (part.type === 'error') { lastErr = part.error; failed = true; break; }
+          else if (part.type === 'abort') { failed = true; break; }
         }
       } catch (e) { lastErr = e; failed = true; }
-      if (failed && text.length < 200) { console.error('najm model failed', m, String((lastErr as Error)?.message || lastErr).slice(0, 300)); continue; }
-      const { note, suggest, html, plan } = extract(text);
-      if (!html) { lastErr = new Error('NO_HTML'); break; }
+      clearTimeout(timer);
+      if (timedOut) console.error('najm build hit time limit', m, text.length);
+      if (failed && !timedOut && text.length < 200) { console.error('najm model failed', m, String((lastErr as Error)?.message || lastErr).slice(0, 300)); continue; }
+      let { note, suggest, html, plan } = extract(text);
+      if (!html && (timedOut || failed)) {
+        html = salvage(text);
+        if (html) {
+          note = (isEdit ? 'التعديل كان كبير، فحفظتلك كل الأقسام اللي خلصت.' : 'الموقع كان كبير، فحفظتلك كل الأقسام اللي خلصت.') + ' اكتب «كمّل الباقي» وبكمّل الأقسام الناقصة على نفس التصميم.';
+          suggest = ['كمّل الباقي', ...suggest].slice(0, 4);
+        }
+      }
+      if (!html) { lastErr = lastErr || new Error(timedOut ? 'TIMEOUT' : 'NO_HTML'); if (timedOut) break; if (text.length < 200) continue; break; }
       await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id);
       await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: withSuggest(withPlan(note || 'تم.', plan), suggest) });
       const usedKey = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m);
@@ -80,6 +114,7 @@ export async function POST(req: Request) {
       close();
       return;
     }
+    } catch (e) { lastErr = e; console.error('najm job crashed', String((e as Error)?.message || e).slice(0, 300)); }
     await s.from('najm_projects').update({ building_since: null }).eq('id', project.id);
     const code = gatewayErrorCode(lastErr);
     if (userMsg?.id) await s.from('najm_messages').delete().eq('id', userMsg.id);

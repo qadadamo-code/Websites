@@ -2,14 +2,19 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 type Lang = 'ar' | 'en'; type Theme = 'night' | 'day';
 type Ctx = { lang: Lang; theme: Theme; setLang: (l: Lang) => void; setTheme: (t: Theme) => void; t: (ar: string, en: string) => string };
-const C = createContext<Ctx>({ lang: 'ar', theme: 'night', setLang: () => {}, setTheme: () => {}, t: (a) => a });
+const C = createContext<Ctx>({ lang: 'ar', theme: 'day', setLang: () => {}, setTheme: () => {}, t: (a) => a });
 export function Providers({ children }: { children: React.ReactNode }) {
   const [lang, setL] = useState<Lang>('ar');
-  const [theme, setT] = useState<Theme>('night');
+  const [theme, setT] = useState<Theme>('day');
   useEffect(() => {
     const l = (localStorage.getItem('najm-lang') as Lang) || 'ar';
-    const th = (localStorage.getItem('najm-theme') as Theme) || 'night';
+    const th = (localStorage.getItem('najm-theme') as Theme) || 'day';
     setL(l); setT(th);
+    // "Remember me" was unchecked: end the session once the browser was closed (new tab session).
+    if (localStorage.getItem('najm-forget') === '1' && !/(^|; )najm-alive=1/.test(document.cookie)) {
+      localStorage.removeItem('najm-forget');
+      import('@/lib/supabase/client').then(({ sb }) => sb().auth.signOut()).then(() => { if (/^\/(dashboard|build|account|admin|billing)/.test(location.pathname)) location.href = '/login'; }).catch(() => {});
+    }
   }, []);
   useEffect(() => {
     document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';

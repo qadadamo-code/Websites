@@ -8,6 +8,7 @@ import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { PLANS } from '@/lib/plans';
 import { MODELS } from '@/lib/models';
+import { PasskeyBox } from '@/components/PasskeyBox';
 
 type Prof = { id: string; full_name: string | null; phone: string | null; company?: string | null; avatar_url?: string | null; credits: number; plan: string; plan_expires_at: string | null; created_at: string; ref_code?: string | null };
 type Log = { id: number; delta: number; reason: string; created_at: string };
@@ -127,6 +128,7 @@ function AccountInner() {
             <button className="btn btn-mint" onClick={save} disabled={saving}>{saving ? <span className="spin" /> : t('احفظ', 'Save')}</button>
             <h3 style={{ marginTop: 28 }}>{t('الأمان', 'Security')}</h3>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><input className="input" style={{ maxWidth: 320 }} type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={t('كلمة سر جديدة', 'New password')} /><button className="btn btn-ghost" onClick={changePassword}>{t('غيّر كلمة السر', 'Change password')}</button></div>
+            <PasskeyBox />
             {note && <p className="ab-msg">{note}</p>}
           </div>
         )}

@@ -517,3 +517,62 @@ html[dir=ltr] .msg-wrap.user{align-items:flex-end}html[dir=ltr] .msg-wrap.assist
 .ad-dp{display:flex;gap:10px;align-items:center;font-size:13.5px}.ad-dp span:first-child{flex:1}.ad-dp em{font-style:normal}.ad-dp .neg{color:#FF6B81}.ad-dp .pos{color:#34D399}
 .ad-toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:99;background:#1A0B3D;color:#fff;border:1px solid var(--mint);padding:12px 20px;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.4);animation:abin .2s}
 @media(max-width:900px){.ad{grid-template-columns:1fr}.ad-side{position:static;flex-direction:row;overflow:auto}.ad-side button{white-space:nowrap}.ad-brand{display:none}.ad-inbox{grid-template-columns:1fr}.ad-threads{max-height:220px}}
+
+/* ---------- auth (login / signup) ---------- */
+.au{min-height:100vh;display:grid;grid-template-columns:minmax(380px,1fr) minmax(420px,1.05fr);background:var(--bg)}
+.au-art{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 85% 0%,#3A0F8C 0%,#1A0B3D 55%,#0E0526 100%);color:#F3EFFA;padding:36px 44px;display:flex;flex-direction:column;gap:28px}
+.au-art .logo{color:#fff}
+.au-art-in{position:relative;z-index:2;margin-block:auto;display:flex;flex-direction:column;gap:18px;max-width:460px}
+.au-art h2{font-size:clamp(28px,3.2vw,40px);color:#fff}
+.au-art ul{list-style:none;display:flex;flex-direction:column;gap:12px;padding:0}
+.au-art li{display:flex;gap:10px;align-items:flex-start;color:#D9D0EE;font-size:15px;line-height:1.6}
+.au-art li svg{flex:none;margin-top:4px;color:var(--mint)}
+.au-chip{align-self:flex-start;display:inline-flex;gap:7px;align-items:center;padding:6px 12px;border-radius:99px;background:rgba(252,187,0,.12);border:1px solid rgba(252,187,0,.3);color:#FFD45C;font-size:13px}
+.au-quote{margin-top:8px;padding:16px 18px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.au-quote p{font-size:15px;line-height:1.7;color:#fff}
+.au-quote small{color:#A79CC0;font-size:13px}
+.au-orb{position:absolute;width:520px;height:520px;border-radius:50%;inset-inline-end:-180px;bottom:-200px;background:radial-gradient(circle,rgba(252,187,0,.35),rgba(183,148,255,.15) 45%,transparent 70%);filter:blur(10px);z-index:1}
+.au-main{display:flex;flex-direction:column;padding:22px clamp(18px,4vw,56px) 40px}
+.au-top{display:flex;justify-content:space-between;align-items:center}
+.au-back{color:var(--muted);font-size:14px}
+.au-back:hover{color:var(--text)}
+.au-form{width:min(440px,100%);margin:auto;padding-top:28px;display:flex;flex-direction:column;gap:14px}
+.au-form h1{font-size:30px}
+.au-last{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card)}
+.au-last>div{flex:1;display:flex;flex-direction:column;min-width:0}
+.au-last small{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.au-social{display:flex;flex-direction:column;gap:10px}
+.au-sbtn{height:50px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-weight:600;font-size:15px;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:border-color .2s,transform .15s}
+.au-sbtn:hover{border-color:var(--navy);transform:translateY(-1px)}
+.au-sbtn:disabled{opacity:.6;cursor:wait}
+.au-or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px}
+.au-or::before,.au-or::after{content:"";flex:1;height:1px;background:var(--line)}
+.au-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.au-lbl{display:flex;justify-content:space-between;align-items:center}
+.au-pw{position:relative;display:block}
+.au-pw .input{width:100%;padding-inline-end:46px}
+.au-pw button{position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--muted);cursor:pointer;padding:6px;display:grid;place-items:center}
+.au-meter{display:flex;align-items:center;gap:10px;margin-top:6px;height:6px;border-radius:9px;background:var(--line-2);position:relative}
+.au-meter i{display:block;height:100%;border-radius:9px;transition:width .3s,background .3s}
+.au-meter i.s0,.au-meter i.s1{background:#E5484D}.au-meter i.s2{background:#F5A524}.au-meter i.s3{background:#30A46C}.au-meter i.s4{background:#18794E}
+.au-meter em{position:absolute;inset-inline-end:0;top:10px;font-style:normal;font-size:12px;color:var(--muted)}
+.au-check{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--muted);cursor:pointer;margin-top:6px}
+.au-check input{width:18px;height:18px;accent-color:var(--navy)}
+.au-err{padding:11px 14px;border-radius:12px;background:rgba(229,72,77,.1);border:1px solid rgba(229,72,77,.3);color:#E5484D;font-size:14px}
+.au-ok{padding:11px 14px;border-radius:12px;background:rgba(48,164,108,.1);border:1px solid rgba(48,164,108,.3);color:#30A46C;font-size:14px}
+.au-go{height:52px;font-size:16px;width:100%;justify-content:center}
+.au-alt{background:none;border:0;color:var(--navy);font:inherit;font-size:14px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+[data-theme=night] .au-alt{color:#B794FF}
+.au-switch{text-align:center;color:var(--muted);font-size:14px}
+.au-switch a,.au-switch button{color:var(--navy);font-weight:600;background:none;border:0;font:inherit;cursor:pointer}
+[data-theme=night] .au-switch a,[data-theme=night] .au-switch button{color:#B794FF}
+.au-secure{text-align:center;color:var(--muted);font-size:12px}
+.au-pk{display:flex;flex-direction:column;gap:10px}
+.au-pk-row{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card-2);font-size:14px}
+@media (max-width:900px){.au{grid-template-columns:1fr}.au-art{display:none}}
+@media (max-width:480px){.au-two{grid-template-columns:1fr}}
+.au>*{min-width:0}
+.au-form .field{min-width:0;display:flex;flex-direction:column;gap:6px}
+.au-form .input{width:100%;min-width:0;box-sizing:border-box}
+.au-two>*{min-width:0}
+.au-art .lg-day{display:none!important}.au-art .lg-night{display:inline-block!important}

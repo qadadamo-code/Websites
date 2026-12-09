@@ -1,4 +1,5 @@
 'use client';
+import { withSafeHead } from '@/lib/safeRuntime';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -101,11 +102,16 @@ export default function Builder() {
         await load();
         setMsgs((x) => [...x, { role: 'assistant', content: errCode === 'GATEWAY_CREDIT'
           ? t('خدمة البناء متوقفة مؤقتاً من عنا (رصيد الذكاء الاصطناعي). ما انخصم منك أي كريدت، وفريقنا عم يصلحها. جرّب بعد شوي.', 'The builder is temporarily paused on our side. No credits were used. Please try again shortly.')
+          : errCode === 'TIMEOUT'
+          ? t('الطلب طلع كبير كتير على هالموديل وما لحق يخلص بالوقت. ما انخصم منك كريدت. جرّب تقسم الطلب لخطوتين، أو استعمل موديل أسرع زي Gemini Flash.', 'This request was too big for this model to finish in time. No credits were used. Try splitting it, or use a faster model.')
           : t('ما زبط البناء هالمرة. ما انخصم منك كريدت، جرّب كمان مرة أو غيّر الموديل.', 'The build did not finish. No credits were used. Try again or switch model.') }]);
         return;
       }
       await new Promise((r) => setTimeout(r, 1200));
       await load();
+      if (!/<\/html>/i.test(acc) && !/<!DOCTYPE html>/i.test(acc)) {
+        setMsgs((x) => [...x, { role: 'assistant', content: t('انقطع البناء قبل ما يخلص. ما انخصم منك كريدت، جرّب كمان مرة.', 'The build was interrupted. No credits were used, please try again.') }]);
+      }
     } catch (e) {
       setMsgs((x) => [...x, { role: 'assistant', content: t('صار خطأ بالاتصال، جرّب كمان مرة.', 'Connection error, please try again.') }]);
     } finally { setBusy(false); setStream(''); setLivePreview(''); delete document.body.dataset.busy; load(); }
@@ -169,7 +175,7 @@ export default function Builder() {
 
   const publicUrl = project?.slug ? `${typeof window !== 'undefined' ? window.location.origin : ''}/s/${project.slug}` : '';
   const rawHtml = livePreview || project?.html || '';
-  const frameHtml = rawHtml ? rawHtml.replace(/<head>/i, '<head>' + PREVIEW_SHIM) : '';
+  const frameHtml = rawHtml ? withSafeHead(rawHtml).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM) : '';
 
   return (
     <div>

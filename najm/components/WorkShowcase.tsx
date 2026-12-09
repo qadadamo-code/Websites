@@ -1,11 +1,18 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useUI } from '@/components/providers';
-import { WORKS, WORK_URL } from '@/lib/showcase';
+import { WORKS as ALL, WORK_URL } from '@/lib/showcase';
 
 export default function WorkShowcase() {
   const { t, lang } = useUI();
   const [i, setI] = useState(0);
+  // random order on every visit, so restaurants, furniture, companies... are mixed
+  const [WORKS, setWorks] = useState(ALL);
+  useEffect(() => {
+    const a = [...ALL];
+    for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; }
+    setWorks(a);
+  }, []);
   const [hold, setHold] = useState(false);
   useEffect(() => {
     if (hold) return;
