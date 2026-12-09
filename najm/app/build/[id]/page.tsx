@@ -7,7 +7,8 @@ import { Star } from '@/components/Logo';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { WHATSAPP } from '@/lib/env';
-import { MODELS, MODEL_KEYS, creditsFor } from '@/lib/models';
+import { creditsFor } from '@/lib/models';
+import { ModelPicker } from '@/components/ModelPicker';
 import { VoiceButton } from '@/components/VoiceButton';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
@@ -46,6 +47,7 @@ export default function Builder() {
   const [helpPhone, setHelpPhone] = useState('');
   const [model, setModel] = useState('fast');
   const [atts, setAtts] = useState<Att[]>([]);
+  const [spent, setSpent] = useState(0);
   const [drag, setDrag] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -71,10 +73,13 @@ export default function Builder() {
   const run = useCallback(async (message?: string, files: { url: string; name: string; type: string; size: number }[] = []) => {
     if (busy) return;
     setBusy(true); setStream(''); setLivePreview(''); setTab('preview');
+    document.body.dataset.busy = '1';
+    const cost = creditsFor(model);
+    setCredits((c) => (c == null ? c : Math.max(0, c - cost))); setSpent(cost); setTimeout(() => setSpent(0), 2600);
     if (message || files.length) setMsgs((x) => [...x, { role: 'user', content: (message || '') + (files.length ? '[[att]]' + JSON.stringify(files) : '') }]);
     try {
       const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, model, attachments: files }) });
-      if (res.status === 402) { setModal('credits'); setBusy(false); return; }
+      if (res.status === 402) { setModal('credits'); setBusy(false); load(); return; }
       if (!res.ok || !res.body) throw new Error(await res.text());
       const reader = res.body.getReader(); const dec = new TextDecoder(); let acc = ''; let last = 0;
       while (true) {
@@ -95,7 +100,7 @@ export default function Builder() {
       await load();
     } catch (e) {
       setMsgs((x) => [...x, { role: 'assistant', content: t('صار خطأ بالاتصال، جرّب كمان مرة.', 'Connection error, please try again.') }]);
-    } finally { setBusy(false); setStream(''); setLivePreview(''); }
+    } finally { setBusy(false); setStream(''); setLivePreview(''); delete document.body.dataset.busy; load(); }
   }, [busy, id, load, t, model]);
 
   useEffect(() => { load().then((p) => { if (p && !p.html && p.prompt && sp.get('auto') === '1' && !autoRan.current) { autoRan.current = true; run(); } }); }, []); // eslint-disable-line
@@ -161,7 +166,7 @@ export default function Builder() {
         </Link>
         {project && <input className="name" defaultValue={project.name} onBlur={(e) => saveName(e.target.value)} />}
         <div className="end">
-          <span className="credits hide-sm"><Star size={12} /> {credits ?? '…'} {t('كريدت', 'credits')}</span>
+          <Link href="/billing" className="credits hide-sm" title={t('اشحن رصيدك', 'Top up')}><Star size={12} /> <b key={credits ?? 0} className="cr-num">{(credits ?? 0).toLocaleString('en-US')}</b> {t('كريدت', 'credits')}{spent > 0 && <span className="cr-spent">-{spent.toLocaleString('en-US')}</span>}</Link>
           <Link className="btn btn-ghost sm hide-sm" href={'/p/' + id}>{t('إدارة البزنس', 'Business')}</Link>
           <button className="btn btn-ghost sm hide-sm" onClick={() => setModal('help')}>{t('فريق بلانت يكمّلها', 'Let Planet finish it')}</button>
           <Toggles />
@@ -213,9 +218,7 @@ export default function Builder() {
                 </div>))}
               </div>
             )}
-            <div className="model-pick" style={{ marginBottom: 10 }} title={t('اختار الموديل اللي بيبني', 'Choose the AI model')}>
-              {MODEL_KEYS.map((k) => <button key={k} className={model === k ? 'on' : ''} onClick={() => setModel(k)} disabled={busy}>{t(MODELS[k].ar, MODELS[k].en)} <small style={{ opacity: .7 }}>{creditsFor(k)}</small></button>)}
-            </div>
+            <div style={{ marginBottom: 10 }}><ModelPicker value={model} onChange={setModel} disabled={busy} /></div>
             {!project?.html && !busy && project?.prompt ? (
               <div style={{ display: 'flex', gap: 8 }}>
                 <button className="chip" onClick={() => fileRef.current?.click()} title={t('أرفق لوجو، صور، منيو، ملفات', 'Attach logo, photos, menu, files')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>

@@ -1,12 +1,24 @@
 // Models available through Vercel AI Gateway. Order of ALL = fallback order.
+type M = { id: string; ar: string; en: string; by: string; credits: number; tagAr: string; tagEn: string; noteAr: string; noteEn: string; max?: number };
+// Credits per build/edit ≈ gateway cost of a typical build (15k in + 25k out tokens) × 4,250, rounded, min 150 (keeps ~70% margin).
 export const MODELS = {
-  claude: { id: 'anthropic/claude-sonnet-5.5', ar: 'Claude', en: 'Claude', note: 'تصميم وكتابة عربي ممتازين', credits: 1300 },
-  gpt: { id: 'openai/gpt-5.5', ar: 'ChatGPT', en: 'ChatGPT', note: 'قوي بالمنطق والأنظمة', credits: 3000 },
-  gemini: { id: 'google/gemini-3.1-pro-preview', ar: 'Gemini', en: 'Gemini', note: 'قوي ومتوازن', credits: 1300 },
-  fast: { id: 'google/gemini-3-flash', ar: 'سريع', en: 'Fast', note: 'الأسرع والأوفر', credits: 350 },
-} as const;
+  fast: { id: 'google/gemini-3-flash', ar: 'نجم السريع', en: 'Najm Fast', by: 'Google Gemini 3 Flash', credits: 350, tagAr: 'الافتراضي', tagEn: 'Default', noteAr: 'سريع ومتوازن، تصميم حلو بسعر قليل. الأنسب لأغلب المواقع.', noteEn: 'Fast and balanced, good design for little. Best for most sites.' },
+  haiku: { id: 'anthropic/claude-haiku-5.5', ar: 'Claude Haiku', en: 'Claude Haiku', by: 'Anthropic', credits: 150, tagAr: 'الأوفر', tagEn: 'Cheapest', noteAr: 'أرخص وأسرع موديل. ممتاز للتعديلات الصغيرة والنصوص العربية.', noteEn: 'Cheapest and fastest. Great for small edits and Arabic copy.' },
+  deepseek: { id: 'deepseek/deepseek-v4-flash', ar: 'DeepSeek V4', en: 'DeepSeek V4', by: 'DeepSeek', credits: 150, tagAr: 'اقتصادي', tagEn: 'Budget', noteAr: 'اقتصادي جداً وقوي بالكود والمنطق. مناسب للأنظمة البسيطة.', noteEn: 'Very cheap and strong at code and logic. Good for simple systems.' },
+  qwen: { id: 'alibaba/qwen3.7-plus', ar: 'Qwen Plus', en: 'Qwen Plus', by: 'Alibaba', credits: 200, tagAr: 'اقتصادي', tagEn: 'Budget', noteAr: 'رخيص ومنيح بالعربي والصفحات الطويلة.', noteEn: 'Cheap, decent Arabic and long pages.' },
+  gptmini: { id: 'openai/gpt-5-mini', ar: 'GPT-5 mini', en: 'GPT-5 mini', by: 'OpenAI', credits: 250, tagAr: 'اقتصادي', tagEn: 'Budget', noteAr: 'نسخة خفيفة من ChatGPT، دقيق بتنفيذ الطلبات المحددة.', noteEn: 'Light ChatGPT, precise at following specific requests.' },
+  mistral: { id: 'mistral/mistral-large-4', ar: 'Mistral Large', en: 'Mistral Large', by: 'Mistral', credits: 300, tagAr: 'متوازن', tagEn: 'Balanced', noteAr: 'متوازن وسريع، كتابة نظيفة بالإنجليزي والفرنسي.', noteEn: 'Balanced and fast, clean English/French copy.' },
+  minimax: { id: 'minimax/minimax-m4', ar: 'MiniMax M4', en: 'MiniMax M4', by: 'MiniMax', credits: 400, tagAr: 'متوازن', tagEn: 'Balanced', noteAr: 'قوي بالواجهات والتفاعلات وسعره معقول.', noteEn: 'Strong at UI and interactions, fair price.' },
+  gemini38: { id: 'google/gemini-3.8-flash', ar: 'Gemini 3.8 Flash', en: 'Gemini 3.8 Flash', by: 'Google', credits: 450, tagAr: 'أحدث فلاش', tagEn: 'Newest Flash', noteAr: 'أحدث فلاش من جوجل، أذكى بالتصميم والصور من السريع.', noteEn: 'Newest Google Flash, smarter design than Fast.' },
+  kimi: { id: 'moonshotai/kimi-k2.6', ar: 'Kimi K2.6', en: 'Kimi K2.6', by: 'Moonshot', credits: 500, tagAr: 'كود قوي', tagEn: 'Strong code', noteAr: 'قوي جداً بالكود الطويل والأنظمة والداشبوردات.', noteEn: 'Very strong at long code, systems and dashboards.' },
+  gemini: { id: 'google/gemini-3.1-pro-preview', ar: 'Gemini Pro', en: 'Gemini Pro', by: 'Google', credits: 1300, tagAr: 'احترافي', tagEn: 'Pro', noteAr: 'ذكي وشامل، بيفهم الصور والملفات والمنيوهات المرفقة ممتاز.', noteEn: 'Smart and thorough, great with attached images, files and menus.' },
+  claude: { id: 'anthropic/claude-sonnet-5.5', ar: 'Claude Sonnet', en: 'Claude Sonnet', by: 'Anthropic', credits: 1300, tagAr: 'أحلى تصميم', tagEn: 'Best design', noteAr: 'أقوى موديل بالتصميم والذوق والكتابة العربية الطبيعية. موصى فيه للمواقع المهمة.', noteEn: 'Best taste in design and natural Arabic copy. Recommended for important sites.' },
+  opus: { id: 'anthropic/claude-opus-5.5', ar: 'Claude Opus', en: 'Claude Opus', by: 'Anthropic', credits: 2400, tagAr: 'فخم', tagEn: 'Premium', noteAr: 'تصميم فخم جداً وتفاصيل دقيقة، للمواقع الكبيرة والأنظمة المعقدة.', noteEn: 'Premium, very detailed, for big sites and complex systems.' },
+  gpt: { id: 'openai/gpt-5.5', ar: 'ChatGPT 5.5', en: 'ChatGPT 5.5', by: 'OpenAI', credits: 3000, tagAr: 'منطق وأنظمة', tagEn: 'Logic & systems', noteAr: 'الأقوى بالمنطق والحسابات، ممتاز لأنظمة المحاسبة والمخزون والـ ERP.', noteEn: 'Strongest at logic and calculations, great for accounting, stock and ERP.' },
+  fable: { id: 'anthropic/claude-fable-5.2', ar: 'Claude Fable', en: 'Claude Fable', by: 'Anthropic', credits: 4800, tagAr: 'الأقوى', tagEn: 'Most powerful', noteAr: 'أقوى موديل متاح. لما بدك أعلى جودة ممكنة بدون أي تنازل.', noteEn: 'The most capable model. When you want the very best, no compromise.' },
+} satisfies Record<string, M>;
 export type ModelKey = keyof typeof MODELS | 'auto';
-export const MODEL_KEYS: (keyof typeof MODELS)[] = ['fast', 'gemini', 'claude', 'gpt'];
+export const MODEL_KEYS = (Object.keys(MODELS) as (keyof typeof MODELS)[]).sort((a, b) => MODELS[a].credits - MODELS[b].credits);
 
 // 'auto' = best value (fast). Fallbacks never go to a model that costs more credits than the chosen one.
 export function modelKey(key: string | null | undefined): keyof typeof MODELS {
@@ -21,8 +33,8 @@ export function modelChain(key: string | null | undefined): string[] {
   const rest = (Object.keys(MODELS) as (keyof typeof MODELS)[])
     .filter((x) => x !== k && MODELS[x].credits <= max)
     .sort((a, b) => MODELS[b].credits - MODELS[a].credits)
-    .map((x) => MODELS[x].id);
-  return [MODELS[k].id, ...rest, 'google/gemini-2.5-flash'].filter((m, i, a) => a.indexOf(m) === i);
+    .map((x) => MODELS[x].id).slice(0, 3);
+  return [MODELS[k].id, ...rest, ...(max >= MODELS.fast.credits ? [MODELS.fast.id] : []), 'google/gemini-2.5-flash'].filter((m, i, a) => a.indexOf(m) === i);
 }
 // Credits for the light AI actions (Gemini Flash; ~70%+ margin at 10 credits = 0.83 EGP, 1 USD = 52 EGP)
 export const ACTION_CREDITS = { ask: 35, content: 85, chat: 17, report: 17 };
