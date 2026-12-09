@@ -133,16 +133,21 @@ export default function Builder() {
 
   async function addFiles(list: FileList | File[] | null) {
     if (!list) return;
-    const s = sb(); const { data: u } = await s.auth.getUser(); if (!u.user) return;
+    const s = sb();
     for (const f of Array.from(list)) {
       const key = Math.random().toString(36).slice(2);
       setAtts((x) => [...x, { key, name: f.name, type: f.type, size: f.size }]);
-      const safe = f.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80) || 'file';
-      const path = `${u.user.id}/${id}/${Date.now()}-${key}-${safe}`;
-      s.storage.from('najm-uploads').upload(path, f, { contentType: f.type || 'application/octet-stream', upsert: false }).then(({ error }) => {
-        const url = error ? undefined : s.storage.from('najm-uploads').getPublicUrl(path).data.publicUrl;
-        setAtts((x) => x.map((a) => a.key === key ? { ...a, url, err: error ? error.message : undefined } : a));
-      });
+      const fail = (m: string) => setAtts((x) => x.map((a) => a.key === key ? { ...a, err: m } : a));
+      (async () => {
+        try {
+          const r = await fetch('/api/upload-url', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, name: f.name }) });
+          const j = await r.json();
+          if (!r.ok) return fail(j.error === 'AUTH' ? t('سجّل دخول من جديد', 'Please sign in again') : t('ما زبط الرفع', 'Upload failed'));
+          const { error } = await s.storage.from('najm-uploads').uploadToSignedUrl(j.path, j.token, f, { contentType: f.type || 'application/octet-stream' });
+          if (error) return fail(/size|large|exceed/i.test(error.message) ? t('الملف كبير كتير', 'File too large') : t('ما زبط الرفع', 'Upload failed'));
+          setAtts((x) => x.map((a) => a.key === key ? { ...a, url: j.publicUrl } : a));
+        } catch { fail(t('مشكلة بالاتصال', 'Connection problem')); }
+      })();
     }
   }
   function send() {
@@ -244,7 +249,7 @@ export default function Builder() {
                 <div key={a.key} className={'att-chip' + (a.err ? ' bad' : '')} title={a.err || a.name}>
                   {a.url && a.type.startsWith('image/') ? <img src={a.url} alt="" /> : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6" /></svg>}
                   <span className="nm">{a.name}</span>
-                  <small>{a.err ? t('فشل', 'failed') : a.url ? fmtSize(a.size) : t('عم يرفع…', 'uploading…')}</small>
+                  <small>{a.err ? a.err : a.url ? fmtSize(a.size) : t('عم يرفع…', 'uploading…')}</small>
                   <button onClick={() => setAtts((x) => x.filter((y) => y.key !== a.key))} aria-label="remove">×</button>
                 </div>))}
               </div>
@@ -253,7 +258,7 @@ export default function Builder() {
             {!project?.html && !busy && project?.prompt ? (
               <div style={{ display: 'flex', gap: 8 }}>
                 <button className="chip" onClick={() => fileRef.current?.click()} title={t('أرفق لوجو، صور، منيو، ملفات', 'Attach logo, photos, menu, files')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
-                <button className="btn btn-mint" style={{ flex: 1 }} disabled={uploading} onClick={buildFirst}><Star size={14} color="#1A0B3D" /> {t(`ابنِ الموقع (${creditsFor(model)} كريدت)`, `Build the site (${creditsFor(model)} credits)`)}</button>
+                <button className="btn btn-mint" style={{ flex: 1 }} disabled={uploading} onClick={buildFirst}><Star size={14} color="#1A0B3D" /> {t('ابنِ الموقع', 'Build the site')}</button>
               </div>
             ) : (
               <div className="box">
@@ -261,7 +266,7 @@ export default function Builder() {
                   placeholder={project?.html ? t('شو بدك نغيّر؟ اكتب، احكي، الصق رابط، أو اسحب صور وملفات هون', 'What should change? e.g. make the main color green and add a reviews section') : t('احكيلنا عن مشروعك…', 'Tell us about your business…')}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
                 <div className="row">
-                  <span className="muted" style={{ fontSize: 12 }}>{spent > 0 ? t(`انخصم ${spent.toLocaleString('en-US')} كريدت على هالطلب`, `${spent.toLocaleString('en-US')} credits used`) : project?.html ? t(`بتدفع حسب الشغل الفعلي، لحد ${creditsFor(model).toLocaleString('en-US')} كريدت`, `Pay for actual work, up to ${creditsFor(model).toLocaleString('en-US')} credits`) : t(`البناء لحد ${creditsFor(model).toLocaleString('en-US')} كريدت حسب حجمه`, `Build up to ${creditsFor(model).toLocaleString('en-US')} credits`)}</span>
+                  <span className="muted" style={{ fontSize: 12 }}>{spent > 0 ? t(`انخصم ${spent.toLocaleString('en-US')} كريدت على هالطلب`, `${spent.toLocaleString('en-US')} credits used`) : t('بتدفع حسب الاستهلاك الفعلي، والكلفة بتبين وانت شغال', 'You pay for actual usage, shown live while it works')}</span>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     <button className="chip" onClick={() => fileRef.current?.click()} disabled={busy} title={t('أرفق صور، ملفات، منيو، لوجو', 'Attach images, files, menu, logo')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />

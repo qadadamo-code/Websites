@@ -74,10 +74,10 @@ export function editCost(key: string | null | undefined, ratio: number): number 
 export const REF_OUT_TOKENS = 16000;
 /** Reading (input) tokens cost 1/15 of writing tokens. */
 export const IN_SHARE = 1 / 15;
-/** Real cost of one run from the tokens the model actually used. Never more than the listed price. */
+/** Real cost of one run from the tokens the model actually used (no cap). */
 export function usageCost(key: string | null | undefined, inTok: number, outTok: number): number {
   const full = creditsFor(key), per = full / REF_OUT_TOKENS;
-  return Math.max(5, Math.min(full, Math.ceil(outTok * per + inTok * per * IN_SHARE)));
+  return Math.max(5, Math.ceil(outTok * per + inTok * per * IN_SHARE));
 }
 /** Live estimate while streaming (about 3.6 characters per token). */
 export function liveCost(key: string | null | undefined, inChars: number, outChars: number): number {

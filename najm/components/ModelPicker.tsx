@@ -3,6 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import { MODELS, MODEL_KEYS, modelKey } from '@/lib/models';
 import { useUI } from './providers';
 
+/** Price level vs. the default fast model: usage is billed live, so we show how pricey a model is, not a fixed price. */
+function level(credits: number, t: (a: string, b: string) => string) {
+  const x = credits / MODELS.fast.credits;
+  const label = x <= 0.75 ? t('رخيص', 'Cheap') : x <= 1.4 ? t('عادي', 'Standard') : x <= 4 ? t('غالي', 'Pricey') : t('غالي جداً', 'Very pricey');
+  return { label, mult: x < 1 ? x.toFixed(1) : x < 10 ? x.toFixed(1).replace(/\.0$/, '') : Math.round(x).toString() };
+}
+
 export function ModelPicker({ value, onChange, disabled }: { value: string; onChange: (k: string) => void; disabled?: boolean }) {
   const { t } = useUI();
   const [open, setOpen] = useState(false);
@@ -17,7 +24,7 @@ export function ModelPicker({ value, onChange, disabled }: { value: string; onCh
       <button type="button" className="mp-btn" onClick={() => setOpen(!open)} disabled={disabled} aria-expanded={open}>
         <span className="mp-dot" />
         <span className="mp-name">{t(cur.ar, cur.en)}</span>
-        <span className="mp-cost">{cur.credits.toLocaleString('en-US')} {t('كريدت', 'cr')}</span>
+        <span className="mp-cost">{level(cur.credits, t).label}</span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: '.2s' }}><path d="M6 9l6 6 6-6" /></svg>
       </button>
       {open && (
@@ -30,14 +37,14 @@ export function ModelPicker({ value, onChange, disabled }: { value: string; onCh
                 <div className="mp-row">
                   <b>{t(m.ar, m.en)}</b>
                   <span className="mp-tag">{t(m.tagAr, m.tagEn)}</span>
-                  <span className="mp-cr">{m.credits.toLocaleString('en-US')}</span>
+                  <span className="mp-cr">{level(m.credits, t).label} · ×{level(m.credits, t).mult}</span>
                 </div>
                 <div className="mp-by">{m.by}</div>
                 <p>{t(m.noteAr, m.noteEn)}</p>
               </button>
             );
           })}
-          <div className="mp-foot">{t('إذا الموديل مش متاح، نجم بيكمّل بموديل أرخص تلقائياً وبيخصم سعره هو بس.', 'If a model is unavailable, Najm falls back to a cheaper one and charges only that.')}</div>
+          <div className="mp-foot">{t('الدفع حسب الاستهلاك الفعلي. الرقم (×) يعني قديش الموديل أغلى من نجم السريع لنفس الشغل. إذا الموديل مش متاح، نجم بيكمّل بموديل أرخص وبتدفع حسبه.', 'You pay for actual usage. (×) shows how much pricier a model is than Najm Fast for the same work. If a model is unavailable, Najm falls back to a cheaper one and bills that.')}</div>
         </div>
       )}
     </div>

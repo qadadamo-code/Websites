@@ -290,7 +290,7 @@ export default function Home() {
       </div></section>
 
       <section className="asec" id="pricing"><div className="wrap">
-        <div className="ahead rv"><div className="eb">{t('الأسعار', 'Pricing')}</div><h2>{t('ابدأ ببلاش. ادفع لما تكبر.', 'Start free. Pay as you grow.')}</h2><p>{t('كل بناء أو تعديل بيكلّف من 150 لـ 4,800 كريدت حسب الموديل اللي بتختاره، والسريع 350 بس. الكريدت ما بيتخصم إلا لما يخلص البناء.', 'Each build or edit costs 150 to 4,800 credits depending on the model you pick; Fast is only 350. Credits are only used when a build finishes.')}</p></div>
+        <div className="ahead rv"><div className="eb">{t('الأسعار', 'Pricing')}</div><h2>{t('ابدأ ببلاش. ادفع لما تكبر.', 'Start free. Pay as you grow.')}</h2><p>{t('بتدفع حسب الاستهلاك الفعلي لكل طلب: التعديل الصغير بكريدتات قليلة، والبناء الكبير حسب حجمه والموديل اللي بتختاره. بتشوف الكلفة وانت شغال، ولو الطلب ما خلص ما بينخصم إشي.', 'You pay for the actual usage of each request: small edits cost a few credits, big builds depend on size and the model you pick. You see the cost live, and nothing is charged if a request fails.')}</p></div>
         <div className="aprice">{PLANS.map((p, i) => (
           <div key={p.id} className={'ap rv d' + i + (p.highlight ? ' hl' : '')}>
             {p.highlight && <span className="tag">{t('الأكثر اختياراً', 'Most popular')}</span>}

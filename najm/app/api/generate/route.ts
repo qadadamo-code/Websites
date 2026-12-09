@@ -41,7 +41,7 @@ export async function POST(req: Request) {
 
   const isEdit = !!project.html;
   const chosenKey = model || project.model || 'auto';
-  const cost = creditsFor(chosenKey);
+  const cost = Math.max(30, Math.round(creditsFor(chosenKey) * 0.2)); // minimum balance to start; the real charge is usage based
   const blocked = await creditGuard(s, uid, cost);
   if (blocked || !profile) return blocked || Response.json({ error: 'NO_CREDITS' }, { status: 402 });
 
@@ -120,7 +120,9 @@ export async function POST(req: Request) {
       const u = usage as { inputTokens?: number; outputTokens?: number } | null;
       const inTok = u?.inputTokens || Math.round((SYSTEM.length + brief.length) / 3.6);
       const outTok = u?.outputTokens || Math.round(text.length / 3.6);
-      const charge = Math.min(cost, usageCost(modelKey, inTok, outTok));
+      // No cap: the owner pays exactly what was used (limited only by the balance left).
+      const { data: bal } = await s.from('najm_profiles').select('credits').eq('id', uid).single();
+      const charge = Math.min(usageCost(modelKey, inTok, outTok), Math.max(0, bal?.credits ?? 0));
       if (patched) console.log('najm patch edit', project.id, patched, charge);
       const costLine = `\n\n${isEdit ? "كلفة هالتعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} كريدت`;
       await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: withSuggest(withPlan((note || 'تم.') + costLine, plan), suggest) });
