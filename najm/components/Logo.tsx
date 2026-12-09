@@ -6,9 +6,11 @@ export function Star({ size = 20, color = 'var(--mint)' }: { size?: number; colo
   );
 }
 export function Logo({ size = 28 }: { size?: number }) {
+  const h = Math.round(size * 1.15);
   return (
-    <span className="logo" style={{ fontSize: size }} dir="ltr">
-      na<span className="logo-j">ȷ<span className="logo-star"><Star size={size * 0.34} /></span></span>m
+    <span className="logo-img" style={{ height: h }} dir="ltr" aria-label="Najm">
+      <img src="/najm-logo-white.png" alt="Najm" className="lg-night" style={{ height: h }} />
+      <img src="/najm-logo-dark.png" alt="" aria-hidden className="lg-day" style={{ height: h }} />
     </span>
   );
 }

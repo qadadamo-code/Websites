@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: 'نجم من بلانت كرييتيف ماركتينج: اكتب فكرتك بجملة وحدة، ونجم يبني موقعك أو متجرك أو منيو مطعمك وينشره فوراً. دفع بانستاباي وفودافون كاش ودعم حقيقي على الواتساب.',
   icons: { icon: '/icon.svg' },
 };
-export const viewport: Viewport = { themeColor: '#0B1B33', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#1A0B3D', width: 'device-width', initialScale: 1 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ar" dir="rtl" data-theme="night" suppressHydrationWarning>

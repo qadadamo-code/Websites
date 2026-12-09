@@ -136,7 +136,7 @@ export default function Builder() {
           </div>
           <div className="composer">
             {!project?.html && !busy && project?.prompt ? (
-              <button className="btn btn-mint" style={{ width: '100%' }} onClick={() => run()}><Star size={14} color="#0B1B33" /> {t(`ابنِ الموقع (${COST.create} كريدت)`, `Build the site (${COST.create} credits)`)}</button>
+              <button className="btn btn-mint" style={{ width: '100%' }} onClick={() => run()}><Star size={14} color="#1A0B3D" /> {t(`ابنِ الموقع (${COST.create} كريدت)`, `Build the site (${COST.create} credits)`)}</button>
             ) : (
               <div className="box">
                 <textarea value={input} onChange={(e) => setInput(e.target.value)} disabled={busy}

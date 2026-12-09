@@ -29,7 +29,7 @@ export default function Dashboard() {
       <main className="wrap">
         <div className="dash-head">
           <div><span className="eyebrow">{t('لوحتك', 'Dashboard')}</span><h1>{t('أهلاً', 'Hi')}{profile?.full_name ? '، ' + profile.full_name : ''}</h1></div>
-          <Link href="/" className="btn btn-mint"><Star size={14} color="#0B1B33" /> {t('مشروع جديد', 'New project')}</Link>
+          <Link href="/" className="btn btn-mint"><Star size={14} color="#1A0B3D" /> {t('مشروع جديد', 'New project')}</Link>
         </div>
         <div className="stat">
           <div className="card"><span className="muted">{t('الكريدت', 'Credits')}</span><b>{profile?.credits ?? '…'}</b></div>
