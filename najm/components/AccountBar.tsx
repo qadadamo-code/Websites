@@ -36,13 +36,14 @@ function ago(iso: string, ar: boolean) {
   const d = Math.round(h / 24); return ar ? `قبل ${d} يوم` : `${d}d ago`;
 }
 
-export function AccountBar() {
+export function AccountBar({ compact = false }: { compact?: boolean } = {}) {
   const { t, lang, setLang, theme, setTheme } = useUI(); const router = useRouter();
   const [p, setP] = useState<Prof | null>(null);
   const [open, setOpen] = useState<'' | 'menu' | 'notif' | 'offers'>('');
   const [notifs, setNotifs] = useState<Notif[] | null>(null);
   const [rw, setRw] = useState<RewardState | null>(null);
   const [msg, setMsg] = useState('');
+  const [live, setLive] = useState(0);
   const box = useRef<HTMLDivElement>(null);
 
   async function load() {
@@ -55,6 +56,13 @@ export function AccountBar() {
     s.rpc('najm_touch').then(() => {}, () => {});
   }
   useEffect(() => { load(); const iv = setInterval(load, 60000); return () => clearInterval(iv); }, []); // eslint-disable-line
+  // live spend while a build runs, then a fresh balance once it is charged
+  useEffect(() => {
+    const onLive = (e: Event) => setLive(Number((e as CustomEvent).detail) || 0);
+    const onDone = () => { setTimeout(load, 900); };
+    window.addEventListener('najm-live', onLive); window.addEventListener('najm-credits', onDone);
+    return () => { window.removeEventListener('najm-live', onLive); window.removeEventListener('najm-credits', onDone); };
+  }, []); // eslint-disable-line
   useEffect(() => {
     const h = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(''); };
     document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h);
@@ -62,10 +70,11 @@ export function AccountBar() {
   useEffect(() => { if (open === 'offers' && p) rewardProgress(p.id).then(setRw); }, [open, p]);
 
   if (!p) return null;
+  const credits = Math.max(0, p.credits - live);
   const planInfo = PLANS.find((x) => x.id === p.plan) || PLANS[0];
   const active = p.plan !== 'free' && p.plan_expires_at && new Date(p.plan_expires_at) > new Date();
   const total = Math.max(planInfo.credits, p.credits, 1);
-  const dots = 20; const lit = Math.max(0, Math.min(dots, Math.round((p.credits / total) * dots)));
+  const dots = 20; const lit = Math.max(0, Math.min(dots, Math.round((credits / total) * dots)));
   const unread = (notifs || []).filter((n) => !n.read_at).length;
   const name = p.full_name || p.email?.split('@')[0] || 'Najm';
   const initials = name.trim().slice(0, 1).toUpperCase();
@@ -88,10 +97,10 @@ export function AccountBar() {
 
   return (
     <div className="abar" ref={box}>
-      {!active && <Link href="/billing" className="ab-up"><Ico d="bolt" s={15} /> <span>{t('رقّي باقتك', 'Upgrade')}</span><b>{t('من 499', 'from 499')}</b></Link>}
-      <button className={'ab-ic' + (open === 'offers' ? ' on' : '')} onClick={() => setOpen(open === 'offers' ? '' : 'offers')} aria-label="offers" title={t('العروض', 'Offers')}><Ico d="gift" /><i className="ab-pulse" /></button>
+      {!active && !compact && <Link href="/billing" className="ab-up"><Ico d="bolt" s={15} /> <span>{t('رقّي باقتك', 'Upgrade')}</span><b>{t('من 499', 'from 499')}</b></Link>}
+      {!compact && <button className={'ab-ic' + (open === 'offers' ? ' on' : '')} onClick={() => setOpen(open === 'offers' ? '' : 'offers')} aria-label="offers" title={t('العروض', 'Offers')}><Ico d="gift" /><i className="ab-pulse" /></button>}
       <button className={'ab-ic' + (open === 'notif' ? ' on' : '')} onClick={() => { setOpen(open === 'notif' ? '' : 'notif'); }} aria-label="notifications" title={t('الإشعارات', 'Notifications')}><Ico d="bell" />{unread > 0 && <b className="ab-badge">{unread > 9 ? '9+' : unread}</b>}</button>
-      <Link href="/dashboard" className="ab-ic hide-sm" aria-label="projects" title={t('مشاريعي', 'My projects')}><Ico d="folder" /></Link>
+      {!compact && <Link href="/dashboard" className="ab-ic hide-sm" aria-label="projects" title={t('مشاريعي', 'My projects')}><Ico d="folder" /></Link>}
       <button className={'ab-av' + (open === 'menu' ? ' on' : '')} onClick={() => setOpen(open === 'menu' ? '' : 'menu')} aria-label="account">
         {p.avatar_url ? <img src={p.avatar_url} alt="" /> : <span>{initials}</span>}
       </button>
@@ -140,7 +149,7 @@ export function AccountBar() {
             <div><b>{name}</b><small>{t(planInfo.ar, planInfo.en)}{active ? '' : p.plan !== 'free' ? t(' (منتهية)', ' (expired)') : ''} · <span dir="ltr">{p.email}</span></small></div>
           </div>
           <Link href="/billing" className="ab-cr" onClick={() => setOpen('')}>
-            <div className="ab-cr-top"><span><Ico d="bolt" s={15} /> {t('الكريدت', 'Credits')}</span><b>{p.credits.toLocaleString('en-US')} <small>{t('متبقي', 'left')}</small></b></div>
+            <div className="ab-cr-top"><span><Ico d="bolt" s={15} /> {t('الكريدت', 'Credits')}</span><b>{credits.toLocaleString('en-US')} <small>{live > 0 ? t(`(-${live.toLocaleString('en-US')} هلأ)`, `(-${live.toLocaleString('en-US')} now)`) : t('متبقي', 'left')}</small></b></div>
             <div className="ab-dots">{Array.from({ length: dots }).map((_, i) => <i key={i} className={i < lit ? 'on' : ''} />)}</div>
           </Link>
           <div className="ab-row2">

@@ -57,7 +57,13 @@ FINAL SELF-CHECK before writing (silently): consistent spacing/radius/colors eve
 
 SYSTEM REQUESTS INSIDE A WEBSITE: if the owner asks for a management/financial/POS/ERP system while this project is a website, build the website parts fully, and in <najm-note> explain in their dialect that the full working system (database, PIN login, inventory, accounting...) is built as a separate "System" project from "New project" in Najm; make one of the 4 suggestions about it.
 
-WHEN REVISING: you receive the current HTML. If the owner asks for a full improvement / redesign / rebuild, or describes the business differently than the current site (e.g. it is actually a Syrian shawarma place), rebuild the whole site properly for the real business using the feature library, keeping only facts they gave (name, phone, prices). Otherwise apply exactly what was asked (and keep the design system consistent while doing it), keep everything else, and return the FULL updated document in the same format: a <najm-plan> describing the change steps (use the ids of the sections you touch), the full HTML, then a fresh <najm-note> summary and 4 new <najm-suggest> lines that fit the updated site.`;
+WHEN REVISING: you receive the current HTML. If the owner asks for a full improvement / redesign / rebuild, or describes the business differently than the current site (e.g. it is actually a Syrian shawarma place), rebuild the whole site properly for the real business using the feature library, keeping only facts they gave (name, phone, prices). Otherwise it is a TARGETED EDIT: apply exactly what was asked (keep the design system consistent), keep everything else, and DO NOT output the full HTML. Output, in order: a short <najm-plan> (use the ids of the sections you touch), then a <najm-patch> block of find/replace pairs, then a fresh <najm-note> and 4 new <najm-suggest> lines. Patch format:
+<najm-patch>
+<find>an exact snippet copied character for character from the current HTML, unique, usually 1-12 lines</find>
+<replace>the new version of that snippet</replace>
+(repeat <find>/<replace> pairs as needed)
+</najm-patch>
+Rules: every <find> must appear exactly once in the current HTML; to add CSS, find "</style>" and replace with the new rules followed by "</style>"; to add a section, find the closing tag line of the section before it and replace with that line plus the new section; to add JS, find "</script>" of the last script. Keep pairs small: the owner pays for every token you write. Use full HTML only for a redesign/rebuild or when more than half the page changes.`;
 
 export function memoryBlock(memory?: Record<string, string> | null) {
   if (!memory) return '';

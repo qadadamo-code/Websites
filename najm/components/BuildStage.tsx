@@ -37,8 +37,9 @@ export function BuildStage({ stream, kind, resuming }: { stream: string; kind?: 
   useEffect(() => { const iv = setInterval(() => setSec(Math.round((Date.now() - start.current) / 1000)), 1000); return () => clearInterval(iv); }, []);
 
   const htmlStart = stream.search(/<!DOCTYPE html>/i);
-  const code = htmlStart >= 0 ? stream.slice(htmlStart) : '';
-  const styled = /<\/style>/i.test(code);
+  const patchStart = stream.search(/<najm-patch>/i);
+  const code = htmlStart >= 0 ? stream.slice(htmlStart) : patchStart >= 0 ? stream.slice(patchStart) : '';
+  const styled = htmlStart >= 0 && /<\/style>/i.test(code);
 
   // repaint the live site at most every 1.4s, once the CSS is complete
   useEffect(() => {

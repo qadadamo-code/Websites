@@ -31,3 +31,26 @@ export function parsePlan(text: string): Plan | null {
 export function withPlan(content: string, plan: Plan | null) {
   return plan && plan.steps.length ? `${content}\n\n[[plan]]${JSON.stringify(plan)}` : content;
 }
+
+export type Patch = { find: string; replace: string };
+export function parsePatches(text: string): Patch[] {
+  const block = text.match(/<najm-patch>([\s\S]*?)(<\/najm-patch>|$)/i)?.[1] || '';
+  const out: Patch[] = [];
+  const re = /<find>([\s\S]*?)<\/find>\s*<replace>([\s\S]*?)<\/replace>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(block))) out.push({ find: m[1].replace(/^\n|\n$/g, ''), replace: m[2].replace(/^\n|\n$/g, '') });
+  return out;
+}
+/** Applies find/replace pairs; exact match first, then whitespace-tolerant. */
+export function applyPatches(html: string, patches: Patch[]): { html: string; applied: number } {
+  let h = html, applied = 0;
+  for (const p of patches) {
+    if (!p.find.trim()) continue;
+    const i = h.indexOf(p.find);
+    if (i >= 0) { h = h.slice(0, i) + p.replace + h.slice(i + p.find.length); applied++; continue; }
+    const rx = new RegExp(p.find.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
+    const m = rx.exec(h);
+    if (m) { h = h.slice(0, m.index) + p.replace + h.slice(m.index + m[0].length); applied++; }
+  }
+  return { html: h, applied };
+}

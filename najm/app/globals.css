@@ -576,3 +576,5 @@ html[dir=ltr] .msg-wrap.user{align-items:flex-end}html[dir=ltr] .msg-wrap.assist
 .au-form .input{width:100%;min-width:0;box-sizing:border-box}
 .au-two>*{min-width:0}
 .au-art .lg-day{display:none!important}.au-art .lg-night{display:inline-block!important}
+.lp-cost{display:inline-flex;gap:6px;align-items:center;margin-top:8px;padding:5px 10px;border-radius:99px;background:color-mix(in srgb,var(--mint) 14%,transparent);font-size:12.5px;color:var(--text)}
+.lp-cost b{font-variant-numeric:tabular-nums}

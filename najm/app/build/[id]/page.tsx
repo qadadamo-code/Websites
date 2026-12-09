@@ -8,7 +8,8 @@ import { Star } from '@/components/Logo';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { WHATSAPP } from '@/lib/env';
-import { creditsFor, editMinFor } from '@/lib/models';
+import { creditsFor, liveCost } from '@/lib/models';
+import { AccountBar } from '@/components/AccountBar';
 import { ModelPicker } from '@/components/ModelPicker';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
@@ -83,8 +84,6 @@ export default function Builder() {
     if (running) return;
     setBusy(true); setStream(''); setLivePreview(''); setTab('preview');
     document.body.dataset.busy = '1';
-    const cost = creditsFor(model);
-    setCredits((c) => (c == null ? c : Math.max(0, c - cost))); setSpent(cost); setTimeout(() => setSpent(0), 2600);
     if (message || files.length) setMsgs((x) => [...x, { role: 'user', content: (message || '') + (files.length ? '[[att]]' + JSON.stringify(files) : '') }]);
     try {
       const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, model, attachments: files }) });
@@ -94,9 +93,14 @@ export default function Builder() {
       while (true) {
         const { done, value } = await reader.read(); if (done) break;
         acc += dec.decode(value, { stream: true }); setStream(acc);
+        window.dispatchEvent(new CustomEvent('najm-live', { detail: liveCost(model, 30000 + (project?.html?.length || 0), acc.length) }));
         const now = Date.now();
         if (now - last > 2500) { last = now; const i = acc.search(/<!DOCTYPE html>/i); if (i >= 0) setLivePreview(acc.slice(i)); }
       }
+      const finalCost = Number(acc.match(/<najm-cost>(\d+)<\/najm-cost>/)?.[1] || 0);
+      window.dispatchEvent(new CustomEvent('najm-live', { detail: 0 }));
+      window.dispatchEvent(new Event('najm-credits'));
+      if (finalCost) { setSpent(finalCost); setTimeout(() => setSpent(0), 4000); }
       const errCode = acc.match(/<najm-error>(\w+)<\/najm-error>/)?.[1];
       if (errCode) {
         await load();
@@ -114,7 +118,7 @@ export default function Builder() {
       }
     } catch (e) {
       setMsgs((x) => [...x, { role: 'assistant', content: t('صار خطأ بالاتصال، جرّب كمان مرة.', 'Connection error, please try again.') }]);
-    } finally { setBusy(false); setStream(''); setLivePreview(''); delete document.body.dataset.busy; load(); }
+    } finally { window.dispatchEvent(new CustomEvent('najm-live', { detail: 0 })); window.dispatchEvent(new Event('najm-credits')); setBusy(false); setStream(''); setLivePreview(''); delete document.body.dataset.busy; load(); }
   }, [running, id, load, t, model]);
 
   useEffect(() => { load().then((p) => { if (p && !p.html && p.prompt && sp.get('auto') === '1' && !autoRan.current) { autoRan.current = true; run(); } }); }, []); // eslint-disable-line
@@ -185,11 +189,11 @@ export default function Builder() {
         </Link>
         {project && <input className="name" defaultValue={project.name} onBlur={(e) => saveName(e.target.value)} />}
         <div className="end">
-          <Link href="/billing" className="credits hide-sm" title={t('اشحن رصيدك', 'Top up')}><Star size={12} /> <b key={credits ?? 0} className="cr-num">{(credits ?? 0).toLocaleString('en-US')}</b> {t('كريدت', 'credits')}{spent > 0 && <span className="cr-spent">-{spent.toLocaleString('en-US')}</span>}</Link>
           <Link className="btn btn-ghost sm hide-sm" href={'/p/' + id}>{t('إدارة البزنس', 'Business')}</Link>
           <button className="btn btn-ghost sm hide-sm" onClick={() => setModal('help')}>{t('فريق بلانت يكمّلها', 'Let Planet finish it')}</button>
           <Toggles />
           <button className="btn btn-mint sm" disabled={!project?.html || busy} onClick={() => { setNote(''); setModal('publish'); }}>{project?.published ? t('منشور', 'Live') : t('انشر', 'Publish')}</button>
+          <AccountBar compact />
         </div>
       </div>
       <div className="tabs-m">
@@ -227,7 +231,7 @@ export default function Builder() {
                 </div>
               );
             })}
-            {busy && <LivePlan stream={stream} resuming={resuming && !running} t={t} />}
+            {busy && <LivePlan stream={stream} resuming={resuming && !running} t={t} cost={running ? liveCost(model, 30000 + (project?.html?.length || 0), stream.length) : 0} />}
             <div ref={msgsEnd} />
           </div>
           <div className={'composer' + (drag ? ' drag' : '')}
@@ -256,7 +260,7 @@ export default function Builder() {
                   placeholder={project?.html ? t('شو بدك نغيّر؟ اكتب، احكي، الصق رابط، أو اسحب صور وملفات هون', 'What should change? e.g. make the main color green and add a reviews section') : t('احكيلنا عن مشروعك…', 'Tell us about your business…')}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
                 <div className="row">
-                  <span className="muted" style={{ fontSize: 12 }}>{project?.html ? t(`التعديل من ${editMinFor(model)} لـ ${creditsFor(model)} كريدت حسب حجمه`, `Edits ${editMinFor(model)}–${creditsFor(model)} credits by size`) : t(`البناء ${creditsFor(model)} كريدت`, `${creditsFor(model)} credits to build`)}</span>
+                  <span className="muted" style={{ fontSize: 12 }}>{spent > 0 ? t(`انخصم ${spent.toLocaleString('en-US')} كريدت على هالطلب`, `${spent.toLocaleString('en-US')} credits used`) : project?.html ? t(`بتدفع حسب الشغل الفعلي، لحد ${creditsFor(model).toLocaleString('en-US')} كريدت`, `Pay for actual work, up to ${creditsFor(model).toLocaleString('en-US')} credits`) : t(`البناء لحد ${creditsFor(model).toLocaleString('en-US')} كريدت حسب حجمه`, `Build up to ${creditsFor(model).toLocaleString('en-US')} credits`)}</span>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     <button className="chip" onClick={() => fileRef.current?.click()} disabled={busy} title={t('أرفق صور، ملفات، منيو، لوجو', 'Attach images, files, menu, logo')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />
@@ -322,11 +326,11 @@ export default function Builder() {
   );
 }
 
-function LivePlan({ stream, resuming, t }: { stream: string; resuming: boolean; t: (a: string, b: string) => string }) {
+function LivePlan({ stream, resuming, t, cost }: { stream: string; resuming: boolean; t: (a: string, b: string) => string; cost: number }) {
   const plan = parsePlan(stream);
   const code = stream.slice(Math.max(0, stream.search(/<!DOCTYPE html>/i)));
-  const started = /<!DOCTYPE html>/i.test(stream);
-  const finished = /<\/html>/i.test(stream);
+  const started = /<!DOCTYPE html>|<najm-patch>/i.test(stream);
+  const finished = /<\/html>|<\/najm-patch>/i.test(stream);
   const summary = stream.match(/<najm-note>([\s\S]*?)(<\/najm-note>|$)/)?.[1];
   const steps = plan?.steps || [];
   // a step is done once a later planned section has started; the current one is the last section found
@@ -348,6 +352,7 @@ function LivePlan({ stream, resuming, t }: { stream: string; resuming: boolean; 
             })}
           </ol>
           {!started && <span className="lp-think small">{t('بلّشنا نكتب الكود…', 'Starting to write the code…')}<i className="dots"><b /><b /><b /></i></span>}
+          {cost > 0 && <span className="lp-cost">{t('الكلفة لهلأ', 'Cost so far')}: <b>{cost.toLocaleString('en-US')}</b> {t('كريدت', 'credits')}</span>}
           {finished && <p className="lp-sum"><b>{t('الملخص', 'Summary')}</b>{summary || t('عم نجهّز الملخص…', 'Preparing the summary…')}</p>}
         </>
       )}

@@ -2,9 +2,9 @@ import { streamText } from 'ai';
 import { after } from 'next/server';
 import { sbServer } from '@/lib/supabase/server';
 import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC, playbookFor } from '@/lib/prompt';
-import { modelChain, gatewayErrorCode, creditsFor, MODELS, changeRatio, editCost } from '@/lib/models';
+import { modelChain, gatewayErrorCode, creditsFor, MODELS, usageCost } from '@/lib/models';
 import { creditGuard } from '@/lib/credits';
-import { extract, withSuggest, withPlan } from '@/lib/extract';
+import { extract, withSuggest, withPlan, parsePatches, applyPatches } from '@/lib/extract';
 import { cleanAttachments, attachmentParts, attachmentFooter } from '@/lib/attach';
 
 export const maxDuration = 800;
@@ -80,6 +80,7 @@ export async function POST(req: Request) {
       if (deadline - Date.now() < 60_000) break;
       let text = '';
       let failed = false;
+      let usage: { inputTokens?: number; outputTokens?: number } | null = null;
       let timedOut = false;
       const ac = new AbortController();
       const timer = setTimeout(() => { timedOut = true; ac.abort(); }, Math.max(1000, deadline - Date.now()));
@@ -89,12 +90,19 @@ export async function POST(req: Request) {
           if (part.type === 'text-delta') { text += part.text; push(part.text); }
           else if (part.type === 'error') { lastErr = part.error; failed = true; break; }
           else if (part.type === 'abort') { failed = true; break; }
+          else if (part.type === 'finish') { usage = (part as unknown as { totalUsage?: typeof usage }).totalUsage || null; }
         }
       } catch (e) { lastErr = e; failed = true; }
       clearTimeout(timer);
       if (timedOut) console.error('najm build hit time limit', m, text.length);
       if (failed && !timedOut && text.length < 200) { console.error('najm model failed', m, String((lastErr as Error)?.message || lastErr).slice(0, 300)); continue; }
       let { note, suggest, html, plan } = extract(text);
+      // Targeted edits come back as find/replace patches instead of the whole page.
+      let patched = 0;
+      if (!html && isEdit && project.html) {
+        const patches = parsePatches(text);
+        if (patches.length) { const r = applyPatches(project.html, patches); if (r.applied) { html = r.html; patched = r.applied; } }
+      }
       if (!html && (timedOut || failed)) {
         html = salvage(text);
         if (html) {
@@ -106,14 +114,19 @@ export async function POST(req: Request) {
       await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id);
       const usedKey = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m);
       const modelKey = usedKey || chosen;
-      // New builds pay the model price; edits pay for how much of the page actually changed.
-      const charge = Math.min(cost, isEdit ? editCost(modelKey, changeRatio(project.html || '', html)) : creditsFor(modelKey));
+      // Pay for what the model really read and wrote (tokens), never more than the listed price.
+      const u = usage as { inputTokens?: number; outputTokens?: number } | null;
+      const inTok = u?.inputTokens || Math.round((SYSTEM.length + brief.length) / 3.6);
+      const outTok = u?.outputTokens || Math.round(text.length / 3.6);
+      const charge = Math.min(cost, usageCost(modelKey, inTok, outTok));
+      if (patched) console.log('najm patch edit', project.id, patched, charge);
       const costLine = `\n\n${isEdit ? "كلفة هالتعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} كريدت`;
       await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: withSuggest(withPlan((note || 'تم.') + costLine, plan), suggest) });
       // najm_consume caps one call at 3,000 credits: split bigger charges (premium models) into parts
       for (let left = charge; left > 0; left -= 3000) {
         await s.rpc('najm_consume', { p_cost: Math.min(left, 3000), p_reason: (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m });
       }
+      push(`\n<najm-cost>${charge}</najm-cost>`);
       close();
       return;
     }

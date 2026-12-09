@@ -69,3 +69,17 @@ export function editCost(key: string | null | undefined, ratio: number): number 
   const c = min + (full - min) * Math.min(1, ratio / 0.45);
   return Math.min(full, Math.max(min, Math.round(c / 10) * 10));
 }
+
+/** A full site build is about this many output tokens: that build costs the model's listed price. */
+export const REF_OUT_TOKENS = 16000;
+/** Reading (input) tokens cost 1/15 of writing tokens. */
+export const IN_SHARE = 1 / 15;
+/** Real cost of one run from the tokens the model actually used. Never more than the listed price. */
+export function usageCost(key: string | null | undefined, inTok: number, outTok: number): number {
+  const full = creditsFor(key), per = full / REF_OUT_TOKENS;
+  return Math.max(5, Math.min(full, Math.ceil(outTok * per + inTok * per * IN_SHARE)));
+}
+/** Live estimate while streaming (about 3.6 characters per token). */
+export function liveCost(key: string | null | undefined, inChars: number, outChars: number): number {
+  return usageCost(key, inChars / 3.6, outChars / 3.6);
+}
