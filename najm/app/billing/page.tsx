@@ -30,6 +30,40 @@ const METHODS = [
   { id: 'bank', ar: 'تحويل بنكي', en: 'Bank transfer', hint: process.env.NEXT_PUBLIC_PAY_BANK || '' },
 ];
 
+type Field = { label: string; value: string; mono?: boolean; group?: boolean };
+/** Turns a payment string like "Bank - Name - Account: 123 - IBAN: EG.." into labelled rows. */
+function parseFields(raw: string, kind: string, t: (a: string, b: string) => string): Field[] {
+  const parts = raw.split(/\s+[-–·|]\s+|\n/).map((x) => x.trim()).filter(Boolean);
+  const plain: string[] = []; const out: Field[] = [];
+  for (const part of parts) {
+    const i = part.indexOf(':');
+    if (i > 0) { const label = part.slice(0, i).trim(); const value = part.slice(i + 1).trim(); out.push({ label, value, mono: true, group: /iban/i.test(label) || /^[A-Z]{2}\d{10,}/.test(value) }); }
+    else if (/@/.test(part)) out.push({ label: t('عنوان إنستاباي', 'InstaPay address'), value: part, mono: true });
+    else if (/^[+\d\s]{8,}$/.test(part)) out.push({ label: kind === 'vodafone' ? t('رقم فودافون كاش', 'Vodafone Cash number') : t('رقم الهاتف', 'Phone number'), value: part.replace(/\s/g, ''), mono: true });
+    else plain.push(part);
+  }
+  const head: Field[] = [];
+  if (plain[0]) head.push({ label: kind === 'bank' ? t('البنك', 'Bank') : t('الاسم', 'Name'), value: plain[0] });
+  if (plain[1]) head.push({ label: t('اسم صاحب الحساب', 'Account holder'), value: plain[1] });
+  plain.slice(2).forEach((v) => head.push({ label: t('ملاحظة', 'Note'), value: v }));
+  return [...head, ...out];
+}
+const groupIban = (v: string) => v.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ');
+
+function CopyRow({ f, t }: { f: Field; t: (a: string, b: string) => string }) {
+  const [ok, setOk] = useState(false);
+  const raw = f.value.replace(/\s/g, f.mono ? '' : ' ');
+  return (
+    <div className="pf-row">
+      <div className="pf-txt"><small>{f.label}</small><b dir={f.mono ? 'ltr' : 'auto'} className={(f.mono ? 'mono' : '') + (f.group ? ' grp' : '')}>{f.group ? groupIban(f.value) : f.value}</b></div>
+      <button type="button" className={'pf-copy' + (ok ? ' ok' : '')} onClick={() => { navigator.clipboard?.writeText(f.mono ? raw : f.value).then(() => { setOk(true); setTimeout(() => setOk(false), 1600); }); }} aria-label={t('نسخ', 'Copy')}>
+        {ok ? <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="9" width="11" height="11" rx="2.5" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>}
+        <span>{ok ? t('نُسخ', 'Copied') : t('نسخ', 'Copy')}</span>
+      </button>
+    </div>
+  );
+}
+
 function Billing() {
   const { t, lang } = useUI(); const router = useRouter(); const sp = useSearchParams();
   const [plan, setPlan] = useState(sp.get('plan') || 'start');
@@ -124,34 +158,28 @@ function Billing() {
         <section id="checkout" className="wrap pay-checkout">
           <div className="pc-main">
             <div className="card pc-step">
-              <div className="pc-num">1</div>
-              <div className="pc-body">
-                <h3>{t('اختر طريقة الدفع وحوّل المبلغ', 'Choose a method and pay')}</h3>
-                <div className="pc-methods">{METHODS.map((x) => (
-                  <button key={x.id} className={'pc-method' + (method === x.id ? ' on' : '')} onClick={() => setMethod(x.id)}>
-                    {METHOD_ICON[x.id]}<span>{t(x.ar, x.en)}</span>
-                  </button>))}
-                </div>
-                <div className="pc-detail">
-                  {m.id === 'instapay' && m.hint ? (
-                    <div className="pc-insta">
-                      <img src="/pay/instapay-qr.jpg" alt="InstaPay QR" />
-                      <div>
-                        <span className="muted">{t('حوّل إلى', 'Send to')}</span>
-                        <p dir="ltr" className="pc-big">{m.hint}</p>
-                        {process.env.NEXT_PUBLIC_PAY_INSTAPAY_LINK && <a className="btn btn-mint sm" href={process.env.NEXT_PUBLIC_PAY_INSTAPAY_LINK} target="_blank">{t('افتح إنستاباي', 'Open InstaPay')}</a>}
-                        <span className="muted" style={{ fontSize: 13 }}>{t('امسح الرمز من تطبيق إنستاباي أو افتح الرابط من هاتفك.', 'Scan in the InstaPay app or open the link on your phone.')}</span>
-                      </div>
+              <div className="pc-head"><span className="pc-num">1</span><div><h3>{t('اختر طريقة الدفع وحوّل المبلغ', 'Choose a method and pay')}</h3><p className="muted">{t('انسخ البيانات بضغطة، وحوّل المبلغ من تطبيقك.', 'Copy the details in one tap and pay from your app.')}</p></div></div>
+              <div className="pc-methods" role="tablist">{METHODS.map((x) => (
+                <button key={x.id} role="tab" aria-selected={method === x.id} className={'pc-method' + (method === x.id ? ' on' : '')} onClick={() => setMethod(x.id)}>
+                  {METHOD_ICON[x.id]}<span>{t(x.ar, x.en)}</span>
+                </button>))}
+              </div>
+              <div className="pc-detail">
+                <div className="pf-amount"><span>{t('المبلغ المطلوب', 'Amount to send')}</span><b dir="ltr">{p.price.toLocaleString('en-US')} <small>EGP</small></b></div>
+                {m.hint ? (
+                  <div className={'pf' + (m.id === 'instapay' ? ' with-qr' : '')}>
+                    {m.id === 'instapay' && <div className="pf-qr"><img src="/pay/instapay-qr.jpg" alt="InstaPay QR" /><small className="muted">{t('امسح الرمز من تطبيق إنستاباي', 'Scan in the InstaPay app')}</small></div>}
+                    <div className="pf-rows">
+                      {parseFields(m.hint, m.id, t).map((f) => <CopyRow key={f.label + f.value} f={f} t={t} />)}
+                      {m.id === 'instapay' && process.env.NEXT_PUBLIC_PAY_INSTAPAY_LINK && <a className="btn btn-mint pf-open" href={process.env.NEXT_PUBLIC_PAY_INSTAPAY_LINK} target="_blank" rel="noopener">{t('افتح إنستاباي وادفع', 'Open InstaPay and pay')}</a>}
                     </div>
-                  ) : m.hint ? <p dir="auto" className="pc-big" style={{ whiteSpace: 'pre-line' }}>{m.hint}</p>
-                    : <p className="muted">{t('لتفاصيل التحويل، تواصل معنا عبر واتساب وسنرسل لك البيانات فوراً.', 'Message us on WhatsApp for transfer details.')} <a style={{ color: 'var(--mint)' }} target="_blank" href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent('مرحباً، أريد الاشتراك في باقة ' + p.ar + ' على نجم عبر ' + m.ar)}`}>WhatsApp</a></p>}
-                </div>
+                  </div>
+                ) : <p className="muted">{t('لتفاصيل التحويل، تواصل معنا عبر واتساب وسنرسل لك البيانات فوراً.', 'Message us on WhatsApp for transfer details.')} <a style={{ color: 'var(--mint)' }} target="_blank" rel="noopener" href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent('مرحباً، أريد الاشتراك في باقة ' + p.ar + ' على نجم عبر ' + m.ar)}`}>WhatsApp</a></p>}
               </div>
             </div>
             <div className="card pc-step">
-              <div className="pc-num">2</div>
+              <div className="pc-head"><span className="pc-num">2</span><div><h3>{t('ارفع الإيصال', 'Upload the receipt')}</h3><p className="muted">{t('لقطة شاشة من التطبيق تكفي.', 'A screenshot from the app is enough.')}</p></div></div>
               <div className="pc-body">
-                <h3>{t('ارفع الإيصال', 'Upload the receipt')}</h3>
                 <label className={'pc-drop' + (file ? ' has' : '')}>
                   <input type="file" accept="image/*,application/pdf,.heic" hidden onChange={(e) => setFile(e.target.files?.[0] || null)} />
                   <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
