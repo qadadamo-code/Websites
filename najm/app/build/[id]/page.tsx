@@ -1,0 +1,206 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { Toggles } from '@/components/Header';
+import { Star } from '@/components/Logo';
+import { useUI } from '@/components/providers';
+import { sb } from '@/lib/supabase/client';
+import { COST } from '@/lib/plans';
+import { WHATSAPP } from '@/lib/env';
+
+type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
+type Project = { id: string; name: string; slug: string | null; published: boolean; html: string | null; prompt: string | null; kind: string };
+
+export default function Builder() {
+  const { t } = useUI();
+  const { id } = useParams<{ id: string }>();
+  const sp = useSearchParams();
+  const router = useRouter();
+  const [project, setProject] = useState<Project | null>(null);
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [credits, setCredits] = useState<number | null>(null);
+  const [plan, setPlan] = useState('free');
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [stream, setStream] = useState('');
+  const [livePreview, setLivePreview] = useState('');
+  const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [tab, setTab] = useState<'chat' | 'preview'>('chat');
+  const [modal, setModal] = useState<'' | 'publish' | 'help' | 'credits'>('');
+  const [slug, setSlug] = useState('');
+  const [note, setNote] = useState('');
+  const [helpMsg, setHelpMsg] = useState('');
+  const [helpPhone, setHelpPhone] = useState('');
+  const autoRan = useRef(false);
+  const msgsEnd = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(async () => {
+    const s = sb();
+    const { data: u } = await s.auth.getUser();
+    if (!u.user) { router.replace('/login?next=/build/' + id); return null; }
+    const [{ data: p }, { data: m }, { data: prof }] = await Promise.all([
+      s.from('najm_projects').select('id,name,slug,published,html,prompt,kind').eq('id', id).single(),
+      s.from('najm_messages').select('id,role,content').eq('project_id', id).order('id'),
+      s.from('najm_profiles').select('credits,plan,phone').eq('id', u.user.id).single(),
+    ]);
+    if (!p) { router.replace('/dashboard'); return null; }
+    setProject(p); setMsgs((m as Msg[]) || []); setCredits(prof?.credits ?? 0); setPlan(prof?.plan || 'free');
+    setHelpPhone(prof?.phone || ''); setSlug(p.slug || '');
+    return p as Project;
+  }, [id, router]);
+
+  const run = useCallback(async (message?: string) => {
+    if (busy) return;
+    setBusy(true); setStream(''); setLivePreview(''); setTab('preview');
+    if (message) setMsgs((x) => [...x, { role: 'user', content: message }]);
+    try {
+      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message }) });
+      if (res.status === 402) { setModal('credits'); setBusy(false); return; }
+      if (!res.ok || !res.body) throw new Error(await res.text());
+      const reader = res.body.getReader(); const dec = new TextDecoder(); let acc = ''; let last = 0;
+      while (true) {
+        const { done, value } = await reader.read(); if (done) break;
+        acc += dec.decode(value, { stream: true }); setStream(acc);
+        const now = Date.now();
+        if (now - last > 2500) { last = now; const i = acc.search(/<!DOCTYPE html>/i); if (i >= 0) setLivePreview(acc.slice(i)); }
+      }
+      await new Promise((r) => setTimeout(r, 1200));
+      await load();
+    } catch (e) {
+      setMsgs((x) => [...x, { role: 'assistant', content: t('صار خطأ بالاتصال، جرّب كمان مرة.', 'Connection error, please try again.') }]);
+    } finally { setBusy(false); setStream(''); setLivePreview(''); }
+  }, [busy, id, load, t]);
+
+  useEffect(() => { load().then((p) => { if (p && !p.html && p.prompt && sp.get('auto') === '1' && !autoRan.current) { autoRan.current = true; run(); } }); }, []); // eslint-disable-line
+  useEffect(() => { msgsEnd.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs, busy]);
+
+  function send() { const v = input.trim(); if (!v || busy) return; setInput(''); run(v); }
+
+  async function saveName(name: string) { if (!project || !name.trim()) return; await sb().from('najm_projects').update({ name: name.trim() }).eq('id', project.id); }
+
+  async function publish(on: boolean) {
+    if (!project) return; setNote('');
+    const clean = slug.toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/^-+|-+$/g, '');
+    if (on && clean.length < 3) { setNote(t('الرابط لازم يكون 3 حروف إنجليزي على الأقل', 'Use at least 3 latin letters')); return; }
+    const { error } = await sb().from('najm_projects').update({ published: on, slug: on ? clean : project.slug, published_at: on ? new Date().toISOString() : null }).eq('id', project.id);
+    if (error) { setNote(error.message.includes('duplicate') ? t('الرابط مستخدم، اختار غيره', 'That link is taken') : error.message); return; }
+    setSlug(clean); await load(); setNote(on ? t('تم النشر', 'Published') : t('تم إيقاف النشر', 'Unpublished'));
+  }
+
+  async function sendHelp() {
+    const { data: u } = await sb().auth.getUser(); if (!u.user || !project) return;
+    await sb().from('najm_help_requests').insert({ user_id: u.user.id, project_id: project.id, phone: helpPhone, message: helpMsg });
+    const text = `مرحبا فريق بلانت، أنا من نجم وبدي مساعدة بمشروع «${project.name}».\n${helpMsg}`;
+    window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`, '_blank');
+    setModal('');
+  }
+
+  function download() {
+    if (!project?.html) return;
+    if (plan !== 'pro') { setModal('credits'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([project.html], { type: 'text/html' })); a.download = (project.slug || 'najm-site') + '.html'; a.click();
+  }
+
+  const publicUrl = project?.slug ? `${typeof window !== 'undefined' ? window.location.origin : ''}/s/${project.slug}` : '';
+  const frameHtml = livePreview || project?.html || '';
+  const noteText = stream.match(/<najm-note>([\s\S]*?)(<\/najm-note>|$)/)?.[1];
+
+  return (
+    <div>
+      <div className="b-top">
+        <Link href="/dashboard" className="chip" aria-label="back">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ transform: 'var(--flip, none)' }}><path d="M15 18l-6-6 6-6" /></svg>
+        </Link>
+        {project && <input className="name" defaultValue={project.name} onBlur={(e) => saveName(e.target.value)} />}
+        <div className="end">
+          <span className="credits hide-sm"><Star size={12} /> {credits ?? '…'} {t('كريدت', 'credits')}</span>
+          <button className="btn btn-ghost sm hide-sm" onClick={() => setModal('help')}>{t('فريق بلانت يكمّلها', 'Let Planet finish it')}</button>
+          <Toggles />
+          <button className="btn btn-mint sm" disabled={!project?.html || busy} onClick={() => { setNote(''); setModal('publish'); }}>{project?.published ? t('منشور', 'Live') : t('انشر', 'Publish')}</button>
+        </div>
+      </div>
+      <div className="tabs-m">
+        <button className={'btn sm ' + (tab === 'chat' ? 'btn-mint' : 'btn-ghost')} onClick={() => setTab('chat')}>{t('الشات', 'Chat')}</button>
+        <button className={'btn sm ' + (tab === 'preview' ? 'btn-mint' : 'btn-ghost')} onClick={() => setTab('preview')}>{t('المعاينة', 'Preview')}</button>
+      </div>
+      <div className="builder">
+        <aside className={'chat' + (tab === 'chat' ? '' : ' hide')}>
+          <div className="msgs">
+            {project?.prompt && msgs.length === 0 && !busy && (
+              <div className="msg assistant">{t('جاهز! اضغط «ابنِ» وبنبلّش بوصفك.', 'Ready. Press “Build” to start from your description.')}</div>
+            )}
+            {msgs.map((m, i) => <div key={m.id ?? 'l' + i} className={'msg ' + m.role}>{m.content}</div>)}
+            {busy && <div className="msg assistant"><Star size={12} /> {noteText || t('نجم عم يبني… هاي بتاخد دقيقة أو دقيقتين', 'Najm is building… this takes a minute or two')}</div>}
+            <div ref={msgsEnd} />
+          </div>
+          <div className="composer">
+            {!project?.html && !busy && project?.prompt ? (
+              <button className="btn btn-mint" style={{ width: '100%' }} onClick={() => run()}><Star size={14} color="#0B1B33" /> {t(`ابنِ الموقع (${COST.create} كريدت)`, `Build the site (${COST.create} credits)`)}</button>
+            ) : (
+              <div className="box">
+                <textarea value={input} onChange={(e) => setInput(e.target.value)} disabled={busy}
+                  placeholder={project?.html ? t('شو بدك نغيّر؟ مثلاً: خلّي اللون الأساسي أخضر وزيد قسم آراء الزباين', 'What should change? e.g. make the main color green and add a reviews section') : t('احكيلنا عن مشروعك…', 'Tell us about your business…')}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
+                <div className="row">
+                  <span className="muted" style={{ fontSize: 12 }}>{project?.html ? t(`كل تعديل ${COST.edit} كريدت`, `${COST.edit} credits per edit`) : t(`البناء ${COST.create} كريدت`, `${COST.create} credits to build`)}</span>
+                  <button className="btn btn-mint sm" onClick={send} disabled={busy || !input.trim()}>{t('إرسال', 'Send')}</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </aside>
+        <section className={'preview' + (tab === 'preview' ? '' : ' hide')}>
+          <div className="pv-bar">
+            <button className={'chip'} onClick={() => setDevice(device === 'desktop' ? 'mobile' : 'desktop')} aria-label="device">
+              {device === 'desktop' ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="7" y="2" width="10" height="20" rx="2" /></svg>
+                : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 21h8" /></svg>}
+            </button>
+            <div className="url">{publicUrl || 'najm · preview'}</div>
+            {project?.published && <a className="chip" href={publicUrl} target="_blank" aria-label="open"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 3h7v7M10 14L21 3M21 14v7H3V3h7" /></svg></a>}
+            <button className="chip" onClick={download} disabled={!project?.html} aria-label="download" title={t('تنزيل الكود', 'Download code')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg></button>
+          </div>
+          {busy && !livePreview ? (
+            <div className="gen"><div className="orbit"><Star size={28} /></div><h3>{t('نجم عم يبني موقعك', 'Najm is building your site')}</h3><p className="muted">{t('بنكتب التصميم والنصوص وبنختار الصور…', 'Writing the design, copy and picking images…')}</p>{stream && <pre className="code-peek">{stream.slice(-600)}</pre>}</div>
+          ) : frameHtml ? (
+            <div className="pv-stage"><iframe className={'pv-frame ' + device} srcDoc={frameHtml} sandbox="allow-scripts allow-popups allow-forms" title="preview" /></div>
+          ) : (
+            <div className="gen"><Star size={46} /><p className="muted">{t('المعاينة بتظهر هون', 'Your preview appears here')}</p></div>
+          )}
+        </section>
+      </div>
+
+      {modal && (
+        <div className="modal-bg" onClick={() => setModal('')}>
+          <div className="card modal" onClick={(e) => e.stopPropagation()}>
+            {modal === 'publish' && (<>
+              <h3>{t('انشر موقعك', 'Publish your site')}</h3>
+              <label className="field">{t('رابط الموقع (حروف إنجليزي)', 'Site link (latin letters)')}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, direction: 'ltr' }}><span className="muted" style={{ fontSize: 13 }}>/s/</span><input className="input" style={{ flex: 1 }} value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="my-business" /></div>
+              </label>
+              {project?.published && <a href={publicUrl} target="_blank" className="ok" dir="ltr">{publicUrl}</a>}
+              {note && <div className={note.includes('تم') || note.includes('ublished') ? 'ok' : 'err'}>{note}</div>}
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="btn btn-mint" onClick={() => publish(true)}>{project?.published ? t('حدّث النشر', 'Update') : t('انشر الآن', 'Publish now')}</button>
+                {project?.published && <button className="btn btn-ghost" onClick={() => publish(false)}>{t('أوقف النشر', 'Unpublish')}</button>}
+              </div>
+              <p className="muted" style={{ fontSize: 13 }}>{t('بدك دومين خاص مثل mybrand.com؟ متاح من باقة «بداية».', 'Want your own domain? Available from the Start plan.')} <Link href="/billing" style={{ color: 'var(--mint)' }}>{t('الباقات', 'Plans')}</Link></p>
+            </>)}
+            {modal === 'help' && (<>
+              <h3>{t('خلّي فريق بلانت يكمّلها', 'Let Planet finish it')}</h3>
+              <p className="muted">{t('احكيلنا شو ناقص أو شو بدك، وفريقنا بيتواصل معك على الواتساب بعرض واضح.', 'Tell us what you need and our team will reach you on WhatsApp with a clear offer.')}</p>
+              <label className="field">{t('رقم الواتساب', 'WhatsApp')}<input className="input" dir="ltr" value={helpPhone} onChange={(e) => setHelpPhone(e.target.value)} /></label>
+              <label className="field">{t('شو بدك؟', 'What do you need?')}<textarea className="input" rows={4} value={helpMsg} onChange={(e) => setHelpMsg(e.target.value)} placeholder={t('مثلاً: بدي تصميم أقوى وربط دفع أونلاين ولوجو جديد', 'e.g. stronger design, online payments and a new logo')} /></label>
+              <button className="btn btn-mint" onClick={sendHelp} disabled={!helpPhone}>{t('ابعت للفريق', 'Send to the team')}</button>
+            </>)}
+            {modal === 'credits' && (<>
+              <h3>{t('محتاج كريدت أو باقة أعلى', 'You need more credits or a higher plan')}</h3>
+              <p className="muted">{t('الكريدت تبعك خلص أو الميزة هاي ضمن باقة برو. اشحن بانستاباي أو فودافون كاش وبنفعّلك بسرعة.', 'You are out of credits or this is a Pro feature. Top up with InstaPay or Vodafone Cash.')}</p>
+              <Link href="/billing" className="btn btn-mint">{t('الباقات والدفع', 'Plans & payment')}</Link>
+            </>)}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

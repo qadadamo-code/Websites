@@ -1,0 +1,60 @@
+'use client';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Header } from '@/components/Header';
+import { Star } from '@/components/Logo';
+import { useUI } from '@/components/providers';
+import { sb } from '@/lib/supabase/client';
+type P = { id: string; name: string; slug: string | null; published: boolean; html: string | null; updated_at: string };
+export default function Dashboard() {
+  const { t } = useUI(); const router = useRouter();
+  const [projects, setProjects] = useState<P[] | null>(null);
+  const [profile, setProfile] = useState<{ credits: number; plan: string; full_name: string | null; is_admin: boolean } | null>(null);
+  useEffect(() => {
+    (async () => {
+      const s = sb();
+      const { data: u } = await s.auth.getUser();
+      if (!u.user) { router.replace('/login?next=/dashboard'); return; }
+      const { data: prof } = await s.rpc('najm_ensure_profile', { p_name: null, p_phone: null });
+      setProfile(prof);
+      const { data } = await s.from('najm_projects').select('id,name,slug,published,html,updated_at').eq('owner', u.user.id).order('updated_at', { ascending: false });
+      setProjects(data || []);
+    })();
+  }, [router]);
+  async function logout() { await sb().auth.signOut(); router.replace('/'); }
+  return (
+    <>
+      <Header minimal />
+      <main className="wrap">
+        <div className="dash-head">
+          <div><span className="eyebrow">{t('لوحتك', 'Dashboard')}</span><h1>{t('أهلاً', 'Hi')}{profile?.full_name ? '، ' + profile.full_name : ''}</h1></div>
+          <Link href="/" className="btn btn-mint"><Star size={14} color="#0B1B33" /> {t('مشروع جديد', 'New project')}</Link>
+        </div>
+        <div className="stat">
+          <div className="card"><span className="muted">{t('الكريدت', 'Credits')}</span><b>{profile?.credits ?? '…'}</b></div>
+          <div className="card"><span className="muted">{t('الباقة', 'Plan')}</span><b style={{ textTransform: 'capitalize' }}>{profile?.plan ?? '…'}</b></div>
+          <div className="card" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <Link href="/billing" className="btn btn-ghost sm">{t('اشحن كريدت', 'Top up')}</Link>
+            {profile?.is_admin && <Link href="/admin" className="btn btn-ghost sm">{t('الأدمن', 'Admin')}</Link>}
+            <button className="btn btn-ghost sm" onClick={logout}>{t('خروج', 'Log out')}</button>
+          </div>
+        </div>
+        <h2 style={{ fontSize: 22, margin: '36px 0 16px' }}>{t('مشاريعك', 'Your projects')}</h2>
+        {projects && projects.length === 0 && (
+          <div className="card empty"><Star size={40} /><h3>{t('لسا ما بنيت إشي', 'Nothing built yet')}</h3><p className="muted">{t('اكتب فكرتك بجملة ونجم بيبلّش.', 'Describe your idea and Najm starts.')}</p><Link href="/" className="btn btn-mint">{t('ابنِ أول موقع', 'Build your first site')}</Link></div>
+        )}
+        <div className="grid g3">
+          {projects?.map((p) => (
+            <Link key={p.id} href={'/build/' + p.id} className="card proj">
+              <div className="thumb">{p.html ? <iframe srcDoc={p.html} sandbox="" loading="lazy" title={p.name} /> : <div className="gen"><Star size={30} /></div>}</div>
+              <div className="proj-b"><b>{p.name}</b>
+                <span className={'badge' + (p.published ? ' live' : '')}>{p.published ? t('منشور', 'Live') : t('مسودة', 'Draft')}</span>
+                <span className="muted" style={{ fontSize: 13 }}>{new Date(p.updated_at).toLocaleDateString('en-GB')}</span></div>
+            </Link>
+          ))}
+        </div>
+      </main>
+    </>
+  );
+}
