@@ -10,11 +10,11 @@ export const PLANS: Plan[] = [
     featuresAr: ['9,000 نجمة شهرياً', 'مشاريع بلا حد', 'تنزيل الكود كاملاً', 'أولوية في الدعم الفني'],
     featuresEn: ['9,000 stars / month', 'Unlimited projects', 'Full code download', 'Priority support'] },
   { id: 'business', ar: 'أعمال', en: 'Business', price: 2450, credits: 24000,
-    featuresAr: ['24,000 نجمة شهرياً', 'جميع مزايا الاحترافي', 'تقارير ومساعدون أذكياء لكل مشاريعك', 'أولوية قصوى في الدعم'],
-    featuresEn: ['24,000 stars / month', 'Everything in Pro', 'Reports & AI team for all projects', 'Top-priority support'] },
+    featuresAr: ['24,000 نجمة شهرياً', 'جميع مزايا الاحترافي', 'تقارير ونجم مساعداً لكل مشاريعك', 'أولوية قصوى في الدعم'],
+    featuresEn: ['24,000 stars / month', 'Everything in Pro', 'Reports and Najm for all projects', 'Top-priority support'] },
 ];
 // Add-on (not a main plan): Najm team on WhatsApp
-export const WA_ADDON = { id: 'wa', ar: 'مساعدو نجم على واتساب', en: 'Najm AI assistants on WhatsApp', price: 1199, msgs: 600, designs: 25 };
+export const WA_ADDON = { id: 'wa', ar: 'نجم على واتساب', en: 'Najm on WhatsApp', price: 1199, msgs: 600, designs: 25 };
 export const DFY_PRICE = 9299;
 
 // Star top-up packs (one-off, no plan change) and annual billing (pay 10 months, get 12).

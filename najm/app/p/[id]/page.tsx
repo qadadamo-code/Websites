@@ -149,7 +149,7 @@ export default function BusinessHub() {
     if (!p) return; setSaved('');
     const memory = { ...p.memory, ...mem, chat_enabled: mem.chat_enabled !== 'false' };
     const { error } = await sb().from('najm_projects').update({ memory }).eq('id', p.id);
-    setSaved(error ? error.message : t('تم الحفظ. سيستخدم نجم وسهيل هذه المعلومات من الآن.', 'Saved. Najm and Suhail will use this from now on.'));
+    setSaved(error ? error.message : t('تم الحفظ. سيستخدم نجم هذه المعلومات من الآن.', 'Saved. Najm will use this from now on.'));
   }
   async function savePin() {
     if (!p) return; setSaved('');
@@ -181,7 +181,7 @@ export default function BusinessHub() {
   async function toggleReports() { if (!p) return; await sb().from('najm_projects').update({ report_enabled: !p.report_enabled }).eq('id', p.id); load(); }
   const toMe = (text: string) => `https://wa.me/${phone ? '2' + phone.replace(/^\+?2?/, '') : ''}?text=${encodeURIComponent(text)}`;
 
-  const TABS: [Tab, string, string][] = [['orders', 'الطلبات', 'Orders'], ['stats', 'الزوار', 'Visitors'], ['seo', 'الظهور في البحث', 'SEO'], ['domain', 'النطاق', 'Domain'], ['members', 'الأعضاء', 'Members'], ['ask', 'اسأل بياناتك', 'Ask'], ['content', 'المحتوى', 'Content'], ['memory', 'الذاكرة', 'Memory'], ['reports', 'التقارير', 'Reports'], ['team', 'المساعدون', 'AI team'], ['wa', 'واتساب', 'WhatsApp']];
+  const TABS: [Tab, string, string][] = [['orders', 'الطلبات', 'Orders'], ['stats', 'الزوار', 'Visitors'], ['seo', 'الظهور في البحث', 'SEO'], ['domain', 'النطاق', 'Domain'], ['members', 'الأعضاء', 'Members'], ['ask', 'اسأل بياناتك', 'Ask'], ['content', 'المحتوى', 'Content'], ['memory', 'الذاكرة', 'Memory'], ['reports', 'التقارير', 'Reports'], ['team', 'نجم معك', 'Najm'], ['wa', 'واتساب', 'WhatsApp']];
 
   return (
     <>
@@ -226,7 +226,7 @@ export default function BusinessHub() {
           <div className="card hub-chat">
             <div className="kinds" style={{ marginBottom: 12 }}>
               <button className={'kind' + (chatMode === 'ask' ? ' on' : '')} onClick={() => { setChatMode('ask'); setChat([]); }}>{t('اسأل عن بياناتك', 'Ask your data')}</button>
-              <button className={'kind' + (chatMode === 'reviews' ? ' on' : '')} onClick={() => { setChatMode('reviews'); setChat([]); }}>{t('زهرة: التقييمات والردود', 'Zahra: reviews')}</button>
+              <button className={'kind' + (chatMode === 'reviews' ? ' on' : '')} onClick={() => { setChatMode('reviews'); setChat([]); }}>{t('التقييمات والردود', 'Reviews')}</button>
             </div>
             <div className="msgs">
               {chat.length === 0 && <div className="sugs">{(chatMode === 'ask' ? [t('ما أكثر صنف مبيعاً هذا الشهر؟', 'Best seller this month?'), t('ما أكثر أيام الأسبوع طلباً؟', 'Busiest weekday?'), t('كم مبيعات هذا الأسبوع مقارنة بالأسبوع الماضي؟', 'Sales this week vs last?'), t('ما أكثر سؤال يطرحه العملاء؟', 'Most common customer question?')] : [t('لخّص التقييمات', 'Summarize my reviews'), t('اكتب ردوداً على آخر التقييمات', 'Draft replies to the latest reviews'), t('ما أكثر ما لا يرضي العملاء؟', 'What do customers complain about?')]).map((s) => <button key={s} className="kind" onClick={() => ask(s)}>{s}</button>)}</div>}
@@ -352,7 +352,7 @@ export default function BusinessHub() {
 
         {tab === 'memory' && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <p className="muted">{t('اكتب معلومات نشاطك مرة واحدة. ستُستخدم في كل تعديل، وكل رد من سهيل، وكل محتوى وتقرير.', 'Teach Najm once. Every edit, every reply from Suhail, all content and reports will use this.')}</p>
+            <p className="muted">{t('اكتب معلومات نشاطك مرة واحدة. ستُستخدم في كل تعديل، وكل رد على زوار موقعك، وكل محتوى وتقرير.', 'Teach Najm once. Every edit, every reply to your visitors, all content and reports will use this.')}</p>
             {MEM_FIELDS.map(([k, ar, en, ph]) => (
               <label key={k} className="field">{t(ar, en)}<textarea className="input" style={{ height: 'auto', minHeight: 70, padding: 12 }} value={mem[k] || ''} onChange={(e) => setMem({ ...mem, [k]: e.target.value })} placeholder={ph} /></label>
             ))}
@@ -389,8 +389,8 @@ export default function BusinessHub() {
           return (
           <div className="grid g2">
             <div className="card">
-              <h3>{t('المساعدون على واتساب', 'Your team on WhatsApp')}</h3>
-              <p className="muted">{t('ثريا وزهرة وشهاب وسُهى ونجم يعملون معك عبر واتساب: اسأل عن الطلبات، واطلب تصميم إعلان، وعدّل موقعك برسالة نصية أو صوتية، ويصلك تنبيه بكل طلب وحجز، وتقرير كل ليلة الساعة 10.', 'Thuraya, Zahra, Shehab, Suha and Najm work with you on WhatsApp: ask about orders, get ad designs, edit your site by text or voice, instant alerts and a nightly report.')}</p>
+              <h3>{t('نجم على واتساب', 'Najm on WhatsApp')}</h3>
+              <p className="muted">{t('نجم يعمل معك عبر واتساب: اسأل عن الطلبات، واطلب تصميم إعلان، وعدّل موقعك برسالة نصية أو صوتية، ويصلك تنبيه بكل طلب وحجز، وتقرير كل ليلة الساعة 10.', 'Najm works with you on WhatsApp: ask about orders, get ad designs, edit your site by text or voice, instant alerts and a nightly report.')}</p>
               <div className="stat s4" style={{ margin: '14px 0' }}>
                 <div className="card"><span className="muted">{t('الحالة', 'Status')}</span><b>{active ? t('مفعّل', 'Active') : t('غير مفعّل', 'Inactive')}</b></div>
                 <div className="card"><span className="muted">{t('الرسائل المتبقية', 'Messages left')}</span><b>{wa?.msgs_left ?? 0}</b></div>
@@ -417,11 +417,11 @@ export default function BusinessHub() {
         {tab === 'team' && (
           <div className="grid g2">
             {[
-              { n: t('ثريا', 'Thuraya'), c: '#9B6BFF', r: t('الحجوزات والطلبات', 'Bookings & orders'), d: t(`${events.filter((e) => (e.type === 'booking' || e.type === 'order') && e.status !== 'done').length} طلباً وحجزاً بانتظار الرد. تجمع كل شيء في مكان واحد وتجهّز رسالة التأكيد للعميل.`, 'Collects every order and booking and prepares the confirmation message.'), a: () => { setTab('orders'); setFilter('booking'); }, b: t('فتح الحجوزات', 'Open bookings') },
-              { n: t('سهيل', 'Suhail'), c: '#FCBB00', r: t('يرد على زوار موقعك على مدار الساعة', 'Answers your site visitors 24/7'), d: t('محادثة ذكية داخل موقعك المنشور، تجيب عن الأسعار والمواعيد والتوصيل من ذاكرة المشروع.', 'Smart chat on your published site, answering from your business memory.'), a: () => setTab('memory'), b: mem.chat_enabled === 'false' ? t('متوقف: فعّله من الذاكرة', 'Off: enable in memory') : t('يعمل. عدّل معلوماته', 'On. Edit his knowledge') },
-              { n: t('زهرة', 'Zahra'), c: '#5EE0B5', r: t('التقييمات والسمعة', 'Reviews & reputation'), d: t(`${reviews.length} تقييم، بمتوسط ${avg} من 5. تلخّص آراء العملاء وتكتب الردود.`, `${reviews.length} reviews, avg ${avg}/5. Summarizes and drafts replies.`), a: () => { setTab('ask'); setChatMode('reviews'); setChat([]); }, b: t('اسأل زهرة', 'Ask Zahra') },
-              { n: t('سُهى', 'Suha'), c: '#FF6FB5', r: t('التصاميم والإعلانات', 'Designs & ads'), d: t('تصمم المنشورات والقصص والإعلانات بالصور والنصوص، من هنا أو من واتساب.', 'Designs posts, stories and ads with images and copy, here or on WhatsApp.'), b: t('تصميم محتوى', 'Create content'), a: () => setTab('content') },
-              { n: t('شهاب', 'Shehab'), c: '#FF8A65', r: t('التقارير والأرقام', 'Reports & numbers'), d: t('تقرير يومي كل ليلة الساعة 10، وتقرير أسبوعي كل خميس بأهم الأرقام واقتراح لليوم التالي.', 'Nightly report at 10 PM and a weekly summary every Thursday.'), a: () => setTab('reports'), b: t('عرض التقارير', 'See reports') },
+              { n: t('الطلبات والحجوزات', 'Orders'), c: '#9B6BFF', r: t('نجم يجمعها في مكان واحد', 'Najm collects them in one place'), d: t(`${events.filter((e) => (e.type === 'booking' || e.type === 'order') && e.status !== 'done').length} طلباً وحجزاً بانتظار الرد. يجهّز نجم رسالة التأكيد للعميل.`, 'Collects every order and booking and prepares the confirmation message.'), a: () => { setTab('orders'); setFilter('booking'); }, b: t('فتح الحجوزات', 'Open bookings') },
+              { n: t('محادثة الموقع', 'Site chat'), c: '#FCBB00', r: t('نجم يرد على زوار موقعك على مدار الساعة', 'Najm answers your visitors 24/7'), d: t('محادثة ذكية داخل موقعك المنشور، يجيب عن الأسعار والمواعيد والتوصيل من ذاكرة المشروع.', 'Smart chat on your published site, answering from your business memory.'), a: () => setTab('memory'), b: mem.chat_enabled === 'false' ? t('متوقف: فعّله من الذاكرة', 'Off: enable in memory') : t('يعمل. عدّل معلوماته', 'On. Edit what Najm knows') },
+              { n: t('التقييمات', 'Reviews'), c: '#5EE0B5', r: t('نجم يلخّصها ويكتب الردود', 'Najm summarizes and drafts replies'), d: t(`${reviews.length} تقييم، بمتوسط ${avg} من 5. يلخّص نجم آراء العملاء ويكتب الردود.`, `${reviews.length} reviews, avg ${avg}/5. Summarizes and drafts replies.`), a: () => { setTab('ask'); setChatMode('reviews'); setChat([]); }, b: t('اسأل نجم', 'Ask Najm') },
+              { n: t('التصاميم', 'Designs'), c: '#FF6FB5', r: t('نجم يصمم منشوراتك وإعلاناتك', 'Najm designs your posts and ads'), d: t('يصمم المنشورات والقصص والإعلانات بالصور والنصوص، من هنا أو من واتساب.', 'Designs posts, stories and ads with images and copy, here or on WhatsApp.'), b: t('تصميم محتوى', 'Create content'), a: () => setTab('content') },
+              { n: t('التقارير', 'Reports'), c: '#FF8A65', r: t('نجم يرسل لك الأرقام', 'Najm sends you the numbers'), d: t('تقرير يومي كل ليلة الساعة 10، وتقرير أسبوعي كل خميس بأهم الأرقام واقتراح لليوم التالي.', 'Nightly report at 10 PM and a weekly summary every Thursday.'), a: () => setTab('reports'), b: t('عرض التقارير', 'See reports') },
             ].map((m) => (
               <div key={m.n} className="card team-c">
                 <div className="team-h"><span className="av" style={{ background: m.c }}>{m.n[0]}</span><div><b>{m.n}</b><span className="muted">{m.r}</span></div></div>

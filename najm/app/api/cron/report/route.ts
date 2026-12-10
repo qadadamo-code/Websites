@@ -20,7 +20,7 @@ export async function GET(req: Request) {
       await sb.rpc('najm_cron_save', { p_secret: secret, p_project: row.project_id, p_body: r.body, p_stats: r.stats, p_period: period });
       if (waReady()) {
         const t = (targets || []).find((x: { project_id: string }) => x.project_id === row.project_id);
-        if (t) await waNotify(t.phone, `*شهاب:* ${period === 'week' ? 'تقرير الأسبوع' : 'تقرير الليلة'} لـ ${row.name}\n\n${r.body}`);
+        if (t) await waNotify(t.phone, `*نجم:* ${period === 'week' ? 'تقرير الأسبوع' : 'تقرير الليلة'} لـ ${row.name}\n\n${r.body}`);
       }
       done++;
     }

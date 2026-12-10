@@ -57,10 +57,10 @@ const GROUPS: G[] = [
       { I: KeyRound, ar: 'رمز دخول للنظام', en: 'System access code', dAr: 'يفتح موظفوك النظام برمز تحدده، دون الدخول إلى حسابك.', dEn: 'Your staff open the system with a code you set, without your account.' },
       { I: Brain, ar: 'ذاكرة المشروع', en: 'Project memory', dAr: 'أسعارك وساعات العمل وسياسة التوصيل، تُكتب مرة وتستخدم في كل تعديل وكل رد.', dEn: 'Prices, hours and delivery policy, written once and used in every edit and reply.' },
       { I: BarChart3, ar: 'اسأل بياناتك', en: 'Ask your data', dAr: 'أسئلة مثل «ما أكثر يوم طلباً؟» تُجاب من أرقامك الفعلية.', dEn: 'Questions like “Which day gets most orders?” answered from your real numbers.' },
-      { I: Bot, ar: 'مساعد للزوار', en: 'Visitor assistant', dAr: 'سهيل يجيب عن أسئلة زوار موقعك من ذاكرة المشروع.', dEn: 'Suhail answers your visitors’ questions from the project memory.' },
+      { I: Bot, ar: 'مساعد للزوار', en: 'Visitor assistant', dAr: 'نجم يجيب عن أسئلة زوار موقعك من ذاكرة المشروع.', dEn: 'Najm answers your visitors’ questions from the project memory.' },
       { I: PenTool, ar: 'محتوى للتسويق', en: 'Marketing copy', dAr: 'منشورات وإعلانات جاهزة عن عرض أو منتج أو افتتاح.', dEn: 'Ready posts and ads about an offer, a product or an opening.' },
-      { I: Gauge, ar: 'تقرير يومي وأسبوعي', en: 'Daily and weekly report', dAr: 'شهاب يرسل ملخص المبيعات والحجوزات والتقييمات كل ليلة الساعة العاشرة.', dEn: 'Shehab sends a summary of sales, bookings and reviews every night at 10 PM.' },
-      { I: MessageCircle, ar: 'مساعدو نجم على واتساب', en: 'Najm AI assistants on WhatsApp', dAr: 'تنبيه بكل طلب، تقارير، تصميم إعلانات، وتعديل الموقع برسالة.', dEn: 'Alerts for every order, reports, ad designs and site edits by message.', soon: true },
+      { I: Gauge, ar: 'تقرير يومي وأسبوعي', en: 'Daily and weekly report', dAr: 'نجم يرسل ملخص المبيعات والحجوزات والتقييمات كل ليلة الساعة العاشرة.', dEn: 'Najm sends a summary of sales, bookings and reviews every night at 10 PM.' },
+      { I: MessageCircle, ar: 'نجم على واتساب', en: 'Najm on WhatsApp', dAr: 'تنبيه بكل طلب، تقارير، تصميم إعلانات، وتعديل الموقع برسالة.', dEn: 'Alerts for every order, reports, ad designs and site edits by message.', soon: true },
     ] },
   { id: 'pay', I: Wallet, ar: 'النجوم والدفع', en: 'Stars and payment', dAr: 'رصيدك بالنجوم، ويُخصم حسب الاستهلاك الفعلي.', dEn: 'Your balance is in stars, charged by actual usage.',
     items: [

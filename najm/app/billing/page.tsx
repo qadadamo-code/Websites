@@ -9,7 +9,7 @@ import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { PLANS as BASE, WA_ADDON, PACKS, ANNUAL_PAID_MONTHS } from '@/lib/plans';
 const PLANS = [...BASE, { id: WA_ADDON.id, ar: WA_ADDON.ar, en: WA_ADDON.en, price: WA_ADDON.price, credits: 0,
-  featuresAr: ['إضافة على أي باقة', `${WA_ADDON.msgs} رسالة شهرياً مع فريقك عبر واتساب`, `${WA_ADDON.designs} تصميماً إعلانياً`, 'تنبيه فوري بكل طلب وحجز وتقييم', 'التقرير اليومي على واتساب', 'تعديل موقعك برسالة نصية أو صوتية'],
+  featuresAr: ['إضافة على أي باقة', `${WA_ADDON.msgs} رسالة شهرياً مع نجم عبر واتساب`, `${WA_ADDON.designs} تصميماً إعلانياً`, 'تنبيه فوري بكل طلب وحجز وتقييم', 'التقرير اليومي على واتساب', 'تعديل موقعك برسالة نصية أو صوتية'],
   featuresEn: ['Add-on to any plan', `${WA_ADDON.msgs} WhatsApp messages / month`, `${WA_ADDON.designs} ad designs`, 'Instant alerts for orders, bookings, reviews', 'Nightly report on WhatsApp', 'Edit your site by text or voice'] }];
 import { Star } from '@/components/Logo';
 import { PADDLE_ENV, PADDLE_TOKEN, PADDLE_PRICES, PADDLE_USD, paddleReady, payAmount } from '@/lib/paddle';
@@ -30,7 +30,7 @@ function loadPaddle(onEvent: (e: any) => void): Promise<any> {
 const DESC: Record<string, [string, string]> = {
   start: ['لمشروعك الأول، بنطاقك الخاص', 'Your first site, on your own domain'],
   pro: ['لأكثر من مشروع، مع تنزيل الكود', 'Several projects, full code download'],
-  business: ['للشركات: مساعدون أذكياء وتقارير لكل مشاريعك', 'For companies: AI assistants and reports for all projects'],
+  business: ['للشركات: نجم مساعداً وتقارير لكل مشاريعك', 'For companies: Najm and reports for all projects'],
 };
 const Check = () => <svg width="13" height="13" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.4 4.8 9 10 3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const METHOD_ICON: Record<string, React.ReactNode> = {

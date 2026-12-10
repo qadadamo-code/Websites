@@ -79,16 +79,16 @@ async function handle(m: WaMsg) {
   if (code) {
     const { data: ok } = await sb.rpc('najm_wa_verify', { p_secret: SECRET(), p_phone: phone, p_code: code[1] });
     await waText(phone, ok
-      ? 'أهلاً فيك بفريق نجم! رقمك صار مربوط. معك ثريا للطلبات والحجوزات، وزهرة للتقييمات، وشهاب للأرقام والتقارير، وسُهى للتصاميم والإعلانات، ونجم لتعديل موقعك.\n\nجرّب تبعت: "شو الطلبات اليوم؟" أو "صممي إعلان للعرض" أو "غيّر سعر الكنافة لـ 130". وفيك تبعت فويس بأي لهجة.'
+      ? 'أهلاً بك، أنا نجم. رقمك صار مربوطاً. أتابع معك الطلبات والحجوزات والتقييمات والأرقام، وأصمم إعلاناتك، وأعدّل موقعك.\n\nجرّب تبعت: "شو الطلبات اليوم؟" أو "صمم إعلان للعرض" أو "غيّر سعر الكنافة لـ 130". وفيك تبعت فويس بأي لهجة.'
       : 'الكود مش صحيح أو خلص وقته. اطلب كود جديد من لوحة إدارة البزنس في نجم.');
     return;
   }
 
   // 3. who is this?
   const { data: ctx } = await sb.rpc('najm_wa_context', { p_secret: SECRET(), p_phone: phone });
-  if (!ctx) { await waText(phone, `أهلاً! هاد رقم فريق نجم. عشان نشتغل معك، اربط رقمك من ${SITE}/dashboard، ادخل على "إدارة البزنس" وبعدها "واتساب".`); return; }
+  if (!ctx) { await waText(phone, `أهلاً! هاد رقم نجم. عشان نشتغل معك، اربط رقمك من ${SITE}/dashboard، ادخل على "إدارة البزنس" وبعدها "واتساب".`); return; }
   const c = ctx as Ctx;
-  if (!c.addon_until || new Date(c.addon_until) < new Date()) { await waText(phone, `اشتراك فريق نجم على واتساب مش مفعّل. فعّله من ${SITE}/billing?plan=wa وبنرجع نشتغل فوراً.`); return; }
+  if (!c.addon_until || new Date(c.addon_until) < new Date()) { await waText(phone, `اشتراك نجم على واتساب مش مفعّل. فعّله من ${SITE}/billing?plan=wa وبنرجع نشتغل فوراً.`); return; }
   const { data: paid } = await sb.rpc('najm_wa_spend', { p_secret: SECRET(), p_user: c.user_id, p_kind: 'msg' });
   if (!paid) { await waText(phone, `خلصت رسائل الشهر. جدّد الإضافة من ${SITE}/billing?plan=wa`); return; }
   await sb.rpc('najm_wa_log_add', { p_secret: SECRET(), p_user: c.user_id, p_phone: phone, p_dir: 'in', p_agent: null, p_body: (audioId ? '[فويس] ' : '') + text });
@@ -110,7 +110,7 @@ async function handle(m: WaMsg) {
       },
     }),
     make_ad: tool({
-      description: 'Design a social media ad/post image with caption and SEND it to the owner on WhatsApp (by Suha the designer)',
+      description: 'Design a social media ad/post image with caption and SEND it to the owner on WhatsApp (by Najm)',
       inputSchema: z.object({ topic: z.string(), format: z.enum(['post', 'story']).default('post'), language: z.enum(['ar', 'en', 'franco']).default('ar') }),
       execute: async ({ topic, format, language }) => {
         if (!p) return { ok: false, reason: 'no project' };
@@ -122,7 +122,7 @@ async function handle(m: WaMsg) {
         const [w, h] = format === 'story' ? [1080, 1920] : [1080, 1350];
         const img = `https://image.pollinations.ai/prompt/${encodeURIComponent(object.image_prompt)}?width=${w}&height=${h}&nologo=true&seed=${Date.now() % 100000}`;
         const caption = `${object.caption}\n\n${object.hashtags.slice(0, 8).join(' ')}`;
-        await waImage(phone, img, `سُهى: ${caption}`);
+        await waImage(phone, img, `${caption}`);
         return { ok: true, sent: true, caption };
       },
     }),
@@ -152,11 +152,9 @@ async function handle(m: WaMsg) {
     stopWhen: stepCountIs(4),
     tools,
     maxOutputTokens: 900,
-    system: `You are "فريق نجم" (Najm team), the owner's AI staff on WhatsApp for the business "${p?.name || 'no project yet'}". Owner: ${c.name || ''}.
-The team, each answers in their speciality:
-- ثريا (Thuraya): orders & bookings.  - زهرة (Zahra): reviews & reputation.  - شهاب (Shehab): numbers, sales, reports.
-- سُهى (Suha): designs & ads (use make_ad).  - نجم (Najm): edits to the website (use edit_site).  - سهيل (Suhail) answers customers on the website chat (mention him only if relevant).
-Write like a WhatsApp group: start each part with *Name:* in bold (WhatsApp *bold*). Usually ONE agent answers; at most two short voices. Keep it short (max ~8 lines), warm Egyptian/Levantine colloquial unless the owner writes English or Franco. Western digits 0-9. No emojis.
+    system: `You are "نجم" (Najm), the owner's ONE smart assistant on WhatsApp for the business "${p?.name || 'no project yet'}". Owner: ${c.name || ''}.
+You are a single assistant named Najm (masculine). Never mention any other assistant or team member name. You handle: orders & bookings, reviews & reputation, numbers, sales and reports, designs & ads (use make_ad), edits to the website (use edit_site), and you also answer customers on the website chat.
+Answer directly in one voice, without a name prefix. Keep it short (max ~8 lines), warm Egyptian/Levantine colloquial unless the owner writes English or Franco. Western digits 0-9. No emojis.
 ${FRANCO}
 Use ONLY the data below for facts; if something is missing, say so and suggest what to add in the business memory. Never invent numbers.
 After an edit, share the site link. If credits or designs are not enough, tell them to top up at ${SITE}/billing.

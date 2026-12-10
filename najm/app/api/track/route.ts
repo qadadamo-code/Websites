@@ -22,8 +22,7 @@ export async function POST(req: Request) {
       after(async () => {
         const { data: rows } = await sbAnon().rpc('najm_wa_owner_for_slug', { p_secret: process.env.NAJM_CRON_SECRET, p_slug: slug });
         for (const r of (rows || []) as { phone: string; project_name: string }[]) {
-          const who = type === 'review' ? 'زهرة' : 'ثريا';
-          await waNotify(r.phone, `*${who}:* ${LABEL[type]} على ${r.project_name}\n${summary(type, d, num)}`.trim());
+          await waNotify(r.phone, `*نجم:* ${LABEL[type]} على ${r.project_name}\n${summary(type, d, num)}`.trim());
         }
       });
     }

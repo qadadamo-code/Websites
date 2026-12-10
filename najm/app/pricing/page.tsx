@@ -33,7 +33,7 @@ const ROWS: { g: [string, string]; rows: { l: [string, string]; v: [Cell, Cell, 
   { g: ['التشغيل بعد النشر', 'After launch'], rows: [
     { l: ['لوحة الطلبات والحجوزات', 'Orders and bookings panel'], v: [false, true, true, true] },
     { l: ['ذاكرة المشروع ومساعد الزوار', 'Project memory and visitor assistant'], v: [false, true, true, true] },
-    { l: ['تقارير ومساعدون أذكياء لكل المشاريع', 'Reports and AI assistants for all projects'], v: [false, false, false, true] },
+    { l: ['تقارير ونجم مساعداً لكل المشاريع', 'Reports and Najm for all projects'], v: [false, false, false, true] },
   ] },
   { g: ['الجودة والدعم', 'Quality and support'], rows: [
     { l: ['فحص جودة تلقائي لكل نسخة', 'Automatic quality check on every version'], v: [true, true, true, true] },
