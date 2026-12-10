@@ -26,27 +26,37 @@ export async function POST(req: Request) {
   if (!handled.includes(type)) return Response.json({ ok: true, ignored: type });
 
   const isTxn = type.startsWith('transaction.');
-  const priceId = d.items?.[0]?.price?.id || d.items?.[0]?.price_id || null;
-  const plan = planForPrice(priceId);
+  // A checkout can hold a main plan plus the WhatsApp add-on: every known item is applied on its own.
+  const all: { plan: string; total: number }[] = (Array.isArray(d.items) ? d.items : []).map((it: any, i: number) => {
+    const pid = it?.price?.id || it?.price_id || null;
+    const line = (d.details?.line_items || []).find((l: any) => l?.price_id === pid) || d.details?.line_items?.[i];
+    return { plan: planForPrice(pid), total: Number(line?.totals?.total || 0) };
+  }).filter((x: { plan: string | null }) => !!x.plan);
   const uid = typeof d.custom_data?.uid === 'string' && /^[0-9a-f-]{36}$/i.test(d.custom_data.uid) ? d.custom_data.uid : null;
-  const credits = PLANS.find((p) => p.id === plan)?.credits || 0;
-  // amount in major units of the checkout currency (kept as int for the payments log)
-  const total = Number(d.details?.totals?.grand_total || d.details?.totals?.total || 0);
-  const amount = total ? Math.round(total / 100) : 0;
-
-  const { data, error } = await sbAnon().rpc('najm_paddle_apply', {
-    p_secret: process.env.NAJM_CRON_SECRET || '',
-    p_event_id: ev.event_id || `${type}:${d.id}`,
-    p_type: type,
-    p_user: uid,
-    p_plan: plan,
-    p_credits: credits,
-    p_sub: isTxn ? d.subscription_id || null : d.id || null,
-    p_customer: d.customer_id || null,
-    p_status: isTxn ? null : d.status || null,
-    p_amount: amount,
-    p_ref: isTxn ? `${d.id}${d.currency_code ? ' ' + d.currency_code : ''}` : null,
-  });
-  if (error) { console.error('paddle webhook', type, error.message); return new Response('db error', { status: 500 }); }
+  const grand = Number(d.details?.totals?.grand_total || d.details?.totals?.total || 0);
+  // subscription status events describe the subscription as a whole: report them once, against the main plan when there is one
+  const list = isTxn ? all : [all.find((x) => x.plan !== 'wa') || all[0]].filter(Boolean);
+  if (!list.length) list.push({ plan: null as unknown as string, total: 0 });
+  const baseId = ev.event_id || `${type}:${d.id}`;
+  let data: unknown = null;
+  for (let i = 0; i < list.length; i++) {
+    const { plan, total } = list[i];
+    const cents = list.length === 1 ? grand || total : total;
+    const r = await sbAnon().rpc('najm_paddle_apply', {
+      p_secret: process.env.NAJM_CRON_SECRET || '',
+      p_event_id: i === 0 ? baseId : `${baseId}:${plan}`,
+      p_type: type,
+      p_user: uid,
+      p_plan: plan,
+      p_credits: PLANS.find((p) => p.id === plan)?.credits || 0,
+      p_sub: isTxn ? d.subscription_id || null : d.id || null,
+      p_customer: d.customer_id || null,
+      p_status: isTxn ? null : d.status || null,
+      p_amount: cents ? Math.round(cents / 100) : 0, // major units of the checkout currency, int for the payments log
+      p_ref: isTxn ? `${d.id}${d.currency_code ? ' ' + d.currency_code : ''}` : null,
+    });
+    if (r.error) { console.error('paddle webhook', type, r.error.message); return new Response('db error', { status: 500 }); }
+    data = r.data;
+  }
   return Response.json({ ok: true, result: data });
 }

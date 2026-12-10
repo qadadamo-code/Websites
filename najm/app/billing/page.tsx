@@ -11,7 +11,7 @@ const PLANS = [...BASE, { id: WA_ADDON.id, ar: WA_ADDON.ar, en: WA_ADDON.en, pri
   featuresEn: ['Add-on to any plan', `${WA_ADDON.msgs} WhatsApp messages / month`, `${WA_ADDON.designs} ad designs`, 'Instant alerts for orders, bookings, reviews', 'Nightly report on WhatsApp', 'Edit your site by text or voice'] }];
 import { WHATSAPP } from '@/lib/env';
 import { Star } from '@/components/Logo';
-import { PADDLE_ENV, PADDLE_TOKEN, PADDLE_PRICES, paddleReady, usdLabel } from '@/lib/paddle';
+import { PADDLE_ENV, PADDLE_TOKEN, PADDLE_PRICES, PADDLE_USD, paddleReady } from '@/lib/paddle';
 
 declare global { interface Window { Paddle?: any } }
 let paddleLoad: Promise<any> | null = null;
@@ -80,17 +80,29 @@ function CopyRow({ f, t }: { f: Field; t: (a: string, b: string) => string }) {
   );
 }
 
+export default function P() { return <Suspense><Billing /></Suspense>; }
+
+const MAIN = BASE.filter((x) => x.price > 0);
+const WA = PLANS.find((x) => x.id === 'wa')!;
+const METHOD_NOTE: Record<string, [string, string]> = {
+  card: ['تفعيل فوري، ويتجدد تلقائياً', 'Instant activation, renews automatically'],
+  instapay: ['تحويل ثم رفع الإيصال', 'Transfer, then upload the receipt'],
+  vodafone: ['تحويل ثم رفع الإيصال', 'Transfer, then upload the receipt'],
+  bank: ['جنيه أو دولار، ثم رفع الإيصال', 'EGP or USD, then upload the receipt'],
+};
+const Radio = ({ on }: { on: boolean }) => <span className={'ck-radio' + (on ? ' on' : '')} aria-hidden="true" />;
+
 function Billing() {
   const { t, lang } = useUI(); const router = useRouter(); const sp = useSearchParams();
-  const [plan, setPlanRaw] = useState(sp.get('plan') || 'start');
-  const [base, setBase] = useState(sp.get('plan') && sp.get('plan') !== 'wa' ? sp.get('plan')! : 'start'); // last chosen main plan, restored when the add-on is removed
-  const setPlan = (id: string) => { if (id !== 'wa') setBase(id); setPlanRaw(id); };
-  const toggleWa = () => setPlanRaw(plan === 'wa' ? base : 'wa');
+  const q = sp.get('plan') || 'start';
+  // plan: a main plan id, or 'none' when buying only the add-on. wa: add-on switch.
+  const [plan, setPlan] = useState(MAIN.some((x) => x.id === q) ? q : q === 'wa' ? 'none' : 'start');
+  const [wa, setWa] = useState(q === 'wa' || sp.get('wa') === '1');
   const [method, setMethod] = useState(paddleReady() && PADDLE_ENV !== 'sandbox' ? 'card' : 'instapay');
   const [me, setMe] = useState<{ id: string; email?: string } | null>(null);
   const [admin, setAdmin] = useState(false); // sandbox checkout is visible to admins only, so real customers never hit test mode
   const [ref, setRef] = useState(''); const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const [history, setHistory] = useState<{ id: string; plan: string; amount_egp: number; status: string; created_at: string }[]>([]);
   async function loadHistory() {
     const { data: u } = await sb().auth.getUser();
@@ -101,179 +113,218 @@ function Billing() {
     setHistory(data || []);
   }
   useEffect(() => { loadHistory(); }, []); // eslint-disable-line
-  const p = PLANS.find((x) => x.id === plan) || PLANS[1];
-  const methods = METHODS.filter((x) => x.id !== 'card' || (paddleReady(p.id) && (PADDLE_ENV !== 'sandbox' || admin)));
+
+  const main = MAIN.find((x) => x.id === plan) || null;
+  const items = [main, wa ? WA : null].filter(Boolean) as typeof PLANS;
+  const cardOk = items.length > 0 && items.every((x) => paddleReady(x.id)) && (PADDLE_ENV !== 'sandbox' || admin);
+  const methods = METHODS.filter((x) => x.id !== 'card' || cardOk);
   const m = methods.find((x) => x.id === method) || methods[0];
   const isCard = m.id === 'card';
+  const usd = isCard && items.every((x) => PADDLE_USD[x.id]);
+  const priceOf = (x: { id: string; price: number }) => (usd ? PADDLE_USD[x.id] : x.price);
+  const fmt = (n: number) => (usd ? '$' + n.toFixed(2).replace(/\.00$/, '') : n.toLocaleString('en-US'));
+  const unit = usd ? 'USD' : t('جنيه', 'EGP');
+  const total = items.reduce((a, x) => a + priceOf(x), 0);
+  const doneId = main ? main.id : 'wa';
+  const nameOf = (id: string) => { const x = PLANS.find((y) => y.id === id); return x ? t(x.ar, x.en) : id; };
+
+  function pickPlan(id: string) { setErr(''); setPlan(id); }
+  function toggleWa() { setErr(''); const next = !wa; setWa(next); if (!next && plan === 'none') setPlan('start'); }
+
   async function payCard() {
-    setErr(''); if (!me) return;
+    setErr(''); if (!me || !items.length) return;
     setBusy(true);
     try {
-      const P = await loadPaddle((e) => { if (e?.name === 'checkout.closed') setBusy(false); if (e?.name === 'checkout.completed') { setBusy(false); router.push('/billing/done?plan=' + p.id + '&paid=card'); } });
-      P.Checkout.open({ items: [{ priceId: PADDLE_PRICES[p.id], quantity: 1 }], customer: me.email ? { email: me.email } : undefined, customData: { uid: me.id, plan: p.id },
+      const P = await loadPaddle((e) => {
+        if (e?.name === 'checkout.closed') setBusy(false);
+        if (e?.name === 'checkout.completed') { setBusy(false); router.push('/billing/done?plan=' + doneId + '&paid=card' + (main && wa ? '&wa=1' : '')); }
+      });
+      P.Checkout.open({ items: items.map((x) => ({ priceId: PADDLE_PRICES[x.id], quantity: 1 })), customer: me.email ? { email: me.email } : undefined, customData: { uid: me.id, plan: doneId },
         settings: { displayMode: 'overlay', theme: 'light', locale: lang === 'ar' ? 'ar' : 'en', allowLogout: false } });
     } catch { setBusy(false); setErr(t('تعذّر فتح صفحة الدفع. حاول مرة أخرى.', 'Could not open checkout. Try again.')); }
   }
   async function submit() {
-    setErr(''); setMsg(''); if (!file) { setErr(t('ارفع صورة الإيصال', 'Upload the receipt')); return; }
+    setErr(''); if (!items.length) return;
+    if (!file) { setErr(t('ارفع صورة الإيصال أولاً.', 'Upload the receipt first.')); document.getElementById('ck-receipt')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     setBusy(true);
-    const s = sb(); const { data: u } = await s.auth.getUser(); if (!u.user) return;
+    const s = sb(); const { data: u } = await s.auth.getUser(); if (!u.user) { setBusy(false); return; }
     const path = `${u.user.id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
     const up = await s.storage.from('najm-receipts').upload(path, file);
     if (up.error) { setErr(up.error.message); setBusy(false); return; }
-    const { error } = await s.from('najm_payments').insert({ user_id: u.user.id, plan: p.id, amount_egp: p.price, method, reference: ref, receipt_path: path });
+    // one payment row per item, so the plan and the add-on are each reviewed and activated on their own
+    const { error } = await s.from('najm_payments').insert(items.map((x) => ({ user_id: u.user!.id, plan: x.id, amount_egp: x.price, method: m.id, reference: ref, receipt_path: path })));
     setBusy(false);
     if (error) { setErr(error.message); return; }
-    setMsg(t('استلمنا الإيصال. سنراجعه ونفعّل باقتك خلال ساعات العمل، وسيصلك تأكيد عبر واتساب.', 'Receipt received. We will activate your plan during working hours and confirm on WhatsApp.'));
-    setFile(null); setRef(''); router.push('/billing/done?plan=' + p.id);
+    router.push('/billing/done?plan=' + doneId + (main && wa ? '&wa=1' : ''));
   }
-  const statusLabel = (s: string) => ({ pending: t('قيد المراجعة', 'Pending'), approved: t('مفعّل', 'Approved'), rejected: t('مرفوض', 'Rejected') } as Record<string, string>)[s] || s;
-  const isWa = p.id === 'wa';
-  const credits = 'credits' in p ? p.credits : 0;
+  const statusLabel = (st: string) => ({ pending: t('قيد المراجعة', 'Pending'), approved: t('مفعّل', 'Approved'), rejected: t('مرفوض', 'Rejected') } as Record<string, string>)[st] || st;
+
+  const payBtn = (
+    <button className="ck-pay" onClick={isCard ? payCard : submit} disabled={busy || !me || !items.length}>
+      {busy ? (isCard ? t('جارٍ فتح صفحة الدفع…', 'Opening checkout…') : t('جارٍ الإرسال…', 'Sending…')) : isCard ? t('ادفع الآن', 'Pay now') : t('أرسل الإيصال', 'Submit receipt')}
+    </button>
+  );
+
   return (
     <>
       <Header minimal />
-      <main className="pay-page">
-        <section className="pay-hero wrap">
-          <span className="pay-tag"><Star size={12} /> {t('الباقات والدفع', 'Plans & payment')}</span>
-          <h1>{t('الباقات ', 'Build more, ')}<span>{t('والدفع', 'pay in EGP')}</span></h1>
-          <p className="muted">{t('اختر الباقة المناسبة، وحوّل المبلغ عبر إنستاباي أو فودافون كاش أو تحويل بنكي، ثم ارفع الإيصال لتُفعَّل الباقة.', 'Pick a plan, pay by InstaPay, Vodafone Cash or bank, upload the receipt. We activate you shortly.')}</p>
-          <div className="pay-trust">
-            <span><Check /> {t('بلا بطاقة دفع', 'No card needed')}</span>
-            <span><Check /> {t('التفعيل خلال ساعة في أوقات العمل', 'Activated within an hour')}</span>
-            <span><Check /> {t('إلغاء في أي وقت', 'Cancel anytime')}</span>
-            <span><Check /> {t('دعم بشري عبر واتساب', 'Human support on WhatsApp')}</span>
-          </div>
-        </section>
+      <main className="ck">
+        <div className="wrap">
+          <header className="ck-top">
+            <h1>{t('اختر باقتك وأكمل الدفع', 'Choose your plan and pay')}</h1>
+            <p className="muted">{t('اشتراك شهري مدته 30 يوماً، وتستطيع إيقافه متى شئت. مشاريعك تبقى محفوظة.', 'A 30-day monthly plan you can stop anytime. Your projects stay saved.')}</p>
+          </header>
 
-        <section className="wrap pay-plans">
-          {PLANS.filter((x) => x.price > 0 && x.id !== 'wa').map((x) => {
-            const hot = 'highlight' in x && x.highlight; const on = plan === x.id;
-            return (
-              <div key={x.id} className={'pay-frame' + (on ? ' on' : '')}>
-                {on && <><i className="c tl" /><i className="c tr" /><i className="c bl" /><i className="c br" /></>}
-                <article className={'pay-plan' + (hot ? ' hot' : '')} onClick={() => setPlan(x.id)}>
-                  <div className="pp-name">{t(x.ar, x.en)}{hot && <span className="pp-badge">{t('الأكثر اختياراً', 'Most popular')}</span>}</div>
-                  <p className="pp-desc">{t(DESC[x.id]?.[0] || '', DESC[x.id]?.[1] || '')}</p>
-                  <div className="pp-price">{x.price.toLocaleString('en-US')}<small>{t('جنيه / شهرياً', 'EGP / mo')}</small></div>
-                  <div className="pp-credits"><Star size={12} color="currentColor" /> {x.credits.toLocaleString('en-US')} {t('نجمة شهرياً', 'stars every month')}</div>
-                  <ul className="pp-feats">{(lang === 'ar' ? x.featuresAr : x.featuresEn).slice(1).map((f) => <li key={f}><Check />{f}</li>)}</ul>
-                  <button type="button" className="pp-btn" onClick={(e) => { e.stopPropagation(); setPlan(x.id); document.getElementById('checkout')?.scrollIntoView({ behavior: 'smooth' }); }}>
-                    {on ? <><Check /> {t('مختارة، تابع إلى الدفع', 'Selected, continue')}</> : t('اختر ' + x.ar, 'Choose ' + x.en)}
-                  </button>
-                </article>
-              </div>
-            );
-          })}
-        </section>
-
-        {PLANS.filter((x) => x.id === 'wa').map((x) => (
-          <section key={x.id} className="wrap">
-            <article className={'pay-wa' + (plan === 'wa' ? ' on' : '')} onClick={toggleWa}>
-              <div className="pw-copy">
-                <span className="pp-badge">{t('إضافة على أي باقة', 'Add-on for any plan')}</span>
-                <h2>{t(x.ar, x.en)}</h2>
-                <p className="muted">{t('مساعدون أذكياء على واتساب: تنبيه بكل طلب، وتعديل موقعك برسالة نصية أو صوتية، وتصميم الإعلانات.', 'Your AI team lives in WhatsApp: alerts for every order, site edits by text or voice, ad designs.')}</p>
-                <ul className="pp-feats two">{(lang === 'ar' ? x.featuresAr : x.featuresEn).slice(1).map((f) => <li key={f}><Check />{f}</li>)}</ul>
-              </div>
-              <div className="pw-side">
-                <div className="pp-price">{x.price.toLocaleString('en-US')}<small>{t('جنيه / شهرياً', 'EGP / mo')}</small></div>
-                <button type="button" className="pp-btn" onClick={(e) => { e.stopPropagation(); setPlanRaw('wa'); document.getElementById('checkout')?.scrollIntoView({ behavior: 'smooth' }); }}>{plan === 'wa' ? t('مختارة، تابع إلى الدفع', 'Selected, continue') : t('إضافة الخدمة', 'Add the team')}</button>
-                {plan === 'wa' && <button type="button" className="pw-remove" onClick={(e) => { e.stopPropagation(); setPlanRaw(base); }}>{t('إزالة الإضافة', 'Remove add-on')}</button>}
-                <div className="pw-chat">
-                  <div className="b in"><b>{t('ثريا', 'Thuraya')}:</b> {t('طلب جديد: 3 وجبات، 640 جنيهاً', 'New order, 3 meals, 640 EGP')}</div>
-                  <div className="b out">{t('غيّر صورة الواجهة إلى صورة المشويات', 'Change the hero photo to the grill')}</div>
-                  <div className="b in"><b>{t('نجم', 'Najm')}:</b> {t('تم تحديث الموقع', 'Done, site updated')}</div>
-                </div>
-              </div>
-            </article>
-          </section>
-        ))}
-
-        <section id="checkout" className="wrap pay-checkout">
-          <div className="pc-main">
-            <div className="card pc-step">
-              <div className="pc-head"><span className="pc-num">1</span><div><h3>{t('اختر طريقة الدفع', 'Choose how to pay')}</h3><p className="muted">{isCard ? t('ادفع ببطاقتك أو حساب PayPal، وتُفعَّل الباقة فوراً.', 'Pay by card or PayPal and your plan activates instantly.') : t('انسخ البيانات بضغطة، وحوّل المبلغ من تطبيقك.', 'Copy the details in one tap and pay from your app.')}</p></div></div>
-              <div className="pc-methods" role="tablist">{methods.map((x) => (
-                <button key={x.id} role="tab" aria-selected={method === x.id} className={'pc-method' + (method === x.id ? ' on' : '')} onClick={() => setMethod(x.id)}>
-                  {METHOD_ICON[x.id]}<span>{t(x.ar, x.en)}</span>
-                </button>))}
-              </div>
-              <div className="pc-detail">
-                {isCard ? (
-                  <div className="pf-card">
-                    <div className="pf-amount"><span>{t('اشتراك شهري يتجدد تلقائياً', 'Monthly, renews automatically')}</span><b dir="ltr">{usdLabel(p.id) || <>{p.price.toLocaleString('en-US')} <small>EGP</small></>}{usdLabel(p.id) && <small> USD</small>}</b></div>
-                    <ul className="pf-card-list">
-                      <li>{t('فيزا وماستركارد وPayPal وApple Pay وGoogle Pay', 'Visa, Mastercard, PayPal, Apple Pay, Google Pay')}</li>
-                      <li>{t('تُضاف النجوم إلى حسابك فور نجاح الدفع، دون انتظار مراجعة', 'Stars are added the moment payment succeeds, no review')}</li>
-                      <li>{t('يتجدد كل 30 يوماً، ويمكنك إلغاؤه من حسابك في أي وقت', 'Renews every 30 days; cancel anytime from your account')}</li>
-                      <li>{t('الدفع عبر Paddle، ولا تمر بيانات بطاقتك على خوادم نجم', 'Processed by Paddle; your card never touches Najm servers')}</li>
-                    </ul>
-                    <small className="muted">{t('الدفع بالبطاقة يُحتسب بالدولار، وقد تُضاف ضريبة حسب بلدك في صفحة الدفع.', 'Card payments are charged in USD; tax may be added at checkout depending on your country.')}</small>
-                  </div>
-                ) : <>
-                <div className="pf-amount"><span>{t('المبلغ المطلوب', 'Amount to send')}</span><b dir="ltr">{p.price.toLocaleString('en-US')} <small>EGP</small></b></div>
-                {m.hint ? (
-                  <div className={'pf' + (m.id === 'instapay' ? ' with-qr' : '')}>
-                    {m.id === 'instapay' && <div className="pf-qr"><img src="/pay/instapay-qr.jpg" alt="InstaPay QR" /><small className="muted">{t('امسح الرمز من تطبيق إنستاباي', 'Scan in the InstaPay app')}</small></div>}
-                    <div className="pf-rows">
-                      {parseFields(m.hint, m.id, t).map((f) => <CopyRow key={f.label + f.value} f={f} t={t} />)}
-                      {m.id === 'instapay' && process.env.NEXT_PUBLIC_PAY_INSTAPAY_LINK && <a className="btn btn-mint pf-open" href={process.env.NEXT_PUBLIC_PAY_INSTAPAY_LINK} target="_blank" rel="noopener">{t('افتح إنستاباي وادفع', 'Open InstaPay and pay')}</a>}
+          <div className="ck-grid">
+            <div className="ck-main">
+              <section className="ck-sec">
+                <div className="ck-h"><span className="ck-n">1</span><h2>{t('الباقة', 'Plan')}</h2></div>
+                <div className="ck-list" role="radiogroup" aria-label={t('الباقة', 'Plan')}>
+                  {MAIN.map((x) => {
+                    const on = plan === x.id;
+                    return (
+                      <div key={x.id} className={'ck-opt' + (on ? ' on' : '')}>
+                        <button type="button" role="radio" aria-checked={on} className="ck-opt-head" onClick={() => pickPlan(x.id)}>
+                          <Radio on={on} />
+                          <span className="ck-opt-txt">
+                            <b>{t(x.ar, x.en)}{x.highlight && <em className="ck-tag">{t('الأكثر اختياراً', 'Most popular')}</em>}</b>
+                            <small>{t(DESC[x.id]?.[0] || '', DESC[x.id]?.[1] || '')}</small>
+                          </span>
+                          <span className="ck-opt-price"><b dir="ltr">{x.price.toLocaleString('en-US')}</b><small>{t('جنيه شهرياً', 'EGP / mo')}</small></span>
+                        </button>
+                        {on && (
+                          <ul className="ck-feats">
+                            {(lang === 'ar' ? x.featuresAr : x.featuresEn).map((f) => <li key={f}><Check />{f}</li>)}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {plan === 'none' && (
+                    <div className="ck-opt on slim">
+                      <button type="button" role="radio" aria-checked className="ck-opt-head" onClick={() => pickPlan('none')}>
+                        <Radio on />
+                        <span className="ck-opt-txt"><b>{t('الإضافة فقط', 'Add-on only')}</b><small>{t('دون تغيير باقتك الحالية', 'Keep your current plan as it is')}</small></span>
+                      </button>
                     </div>
-                  </div>
-                ) : <p className="muted">{t('لتفاصيل التحويل، تواصل معنا عبر واتساب وسنرسل لك البيانات فوراً.', 'Message us on WhatsApp for transfer details.')} <a style={{ color: 'var(--mint)' }} target="_blank" rel="noopener" href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent('مرحباً، أريد الاشتراك في باقة ' + p.ar + ' على نجم عبر ' + m.ar)}`}>WhatsApp</a></p>}
-                </>}
-              </div>
+                  )}
+                </div>
+              </section>
+
+              <section className="ck-sec">
+                <div className="ck-h"><span className="ck-n">2</span><h2>{t('إضافة اختيارية', 'Optional add-on')}</h2></div>
+                <div className={'ck-opt ck-addon' + (wa ? ' on' : '')}>
+                  <button type="button" role="switch" aria-checked={wa} className="ck-opt-head" onClick={toggleWa}>
+                    <span className={'ck-switch' + (wa ? ' on' : '')} aria-hidden="true"><i /></span>
+                    <span className="ck-opt-txt">
+                      <b>{t(WA.ar, WA.en)}</b>
+                      <small>{t('تنبيه بكل طلب، وتعديل موقعك برسالة، وتصاميم إعلانية، كل ذلك من واتساب.', 'Order alerts, site edits by message and ad designs, all from WhatsApp.')}</small>
+                    </span>
+                    <span className="ck-opt-price"><b dir="ltr">+{WA.price.toLocaleString('en-US')}</b><small>{t('جنيه شهرياً', 'EGP / mo')}</small></span>
+                  </button>
+                  {wa && <ul className="ck-feats">{(lang === 'ar' ? WA.featuresAr : WA.featuresEn).slice(1).map((f) => <li key={f}><Check />{f}</li>)}</ul>}
+                </div>
+              </section>
+
+              <section className="ck-sec">
+                <div className="ck-h"><span className="ck-n">3</span><h2>{t('طريقة الدفع', 'Payment method')}</h2></div>
+                <div className="ck-methods" role="radiogroup" aria-label={t('طريقة الدفع', 'Payment method')}>
+                  {methods.map((x) => (
+                    <button key={x.id} type="button" role="radio" aria-checked={m.id === x.id} className={'ck-method' + (m.id === x.id ? ' on' : '')} onClick={() => { setErr(''); setMethod(x.id); }}>
+                      <span className="ck-method-ico">{METHOD_ICON[x.id]}</span>
+                      <span className="ck-opt-txt"><b>{t(x.ar, x.en)}</b><small>{t(METHOD_NOTE[x.id][0], METHOD_NOTE[x.id][1])}</small></span>
+                      <Radio on={m.id === x.id} />
+                    </button>
+                  ))}
+                </div>
+
+                <div className="ck-detail">
+                  {isCard ? (
+                    <ul className="ck-notes">
+                      <li><Check />{t('فيزا وماستركارد وPayPal وApple Pay وGoogle Pay', 'Visa, Mastercard, PayPal, Apple Pay, Google Pay')}</li>
+                      <li><Check />{t('تُفعَّل الباقة فور نجاح الدفع، دون انتظار مراجعة', 'Activated the moment payment succeeds, no review')}</li>
+                      <li><Check />{t('يتجدد كل 30 يوماً، وتلغيه من حسابك في أي وقت', 'Renews every 30 days; cancel from your account anytime')}</li>
+                      <li><Check />{t('الدفع عبر Paddle بالدولار، ولا تمر بيانات بطاقتك على خوادم نجم. قد تُضاف ضريبة حسب بلدك.', 'Paid in USD through Paddle; your card never touches Najm servers. Tax may apply by country.')}</li>
+                    </ul>
+                  ) : (<>
+                    <p className="ck-step"><b>{t('أولاً:', 'First:')}</b> {t('حوّل', 'send')} <strong dir="ltr">{fmt(total)}</strong> {unit} {t('إلى البيانات التالية.', 'to the details below.')}</p>
+                    {m.hint ? (
+                      <div className={'pf' + (m.id === 'instapay' ? ' with-qr' : '')}>
+                        {m.id === 'instapay' && <div className="pf-qr"><img src="/pay/instapay-qr.jpg" alt="InstaPay QR" /><small className="muted">{t('امسح الرمز من تطبيق إنستاباي', 'Scan in the InstaPay app')}</small></div>}
+                        <div className="pf-rows">
+                          {parseFields(m.hint, m.id, t).map((f) => <CopyRow key={f.label + f.value} f={f} t={t} />)}
+                          {m.id === 'instapay' && <a className="ck-open" href="https://ipn.eg/S/jalal1032/instapay/3QQSSB" target="_blank" rel="noopener">{t('افتح تطبيق إنستاباي', 'Open the InstaPay app')}</a>}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="muted">{t('لتفاصيل التحويل، تواصل معنا عبر واتساب وسنرسل لك البيانات فوراً.', 'Message us on WhatsApp for transfer details.')} <a className="ck-link" target="_blank" rel="noopener" href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent('مرحباً، أريد الاشتراك في نجم عبر ' + m.ar)}`}>WhatsApp</a></p>
+                    )}
+                    <p className="ck-step" id="ck-receipt"><b>{t('ثانياً:', 'Then:')}</b> {t('ارفع صورة الإيصال. لقطة شاشة من التطبيق تكفي.', 'upload the receipt. A screenshot is enough.')}</p>
+                    <label className={'ck-drop' + (file ? ' has' : '')}>
+                      <input type="file" accept="image/*,application/pdf,.heic" hidden onChange={(e) => { setErr(''); setFile(e.target.files?.[0] || null); }} />
+                      <span className="ck-drop-ico">{file ? <Check /> : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>}</span>
+                      <span className="ck-opt-txt"><b>{file ? file.name : t('اختر صورة الإيصال', 'Choose the receipt')}</b><small>{file ? t('اضغط لتغيير الملف', 'Click to change') : t('صورة أو ملف PDF', 'Image or PDF')}</small></span>
+                    </label>
+                    <label className="field ck-ref">{t('رقم العملية أو الرقم الذي حوّلت منه (اختياري)', 'Transaction ID or sender number (optional)')}<input className="input" dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></label>
+                  </>)}
+                </div>
+              </section>
             </div>
-            {!isCard && <div className="card pc-step">
-              <div className="pc-head"><span className="pc-num">2</span><div><h3>{t('ارفع الإيصال', 'Upload the receipt')}</h3><p className="muted">{t('لقطة شاشة من التطبيق تكفي.', 'A screenshot from the app is enough.')}</p></div></div>
-              <div className="pc-body">
-                <label className={'pc-drop' + (file ? ' has' : '')}>
-                  <input type="file" accept="image/*,application/pdf,.heic" hidden onChange={(e) => setFile(e.target.files?.[0] || null)} />
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
-                  <b>{file ? file.name : t('اضغط لاختيار صورة الإيصال', 'Click to choose the receipt')}</b>
-                  <span className="muted">{file ? t('اضغط للتغيير', 'Click to change') : t('صورة أو ملف PDF أو لقطة شاشة', 'Image, PDF or screenshot')}</span>
-                </label>
-                <label className="field">{t('رقم العملية أو الرقم الذي حوّلت منه (اختياري)', 'Transaction ID or sender number (optional)')}<input className="input" dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></label>
-              </div>
-            </div>}
+
+            <aside className="ck-sum">
+              <h2>{t('ملخص الطلب', 'Order summary')}</h2>
+              <ul className="ck-lines">
+                {items.map((x) => (
+                  <li key={x.id}>
+                    <span><b>{x.id === 'wa' ? t(x.ar, x.en) : t('باقة ' + x.ar, x.en + ' plan')}</b><small>{x.id === 'wa' ? t(`${WA_ADDON.msgs} رسالة و${WA_ADDON.designs} تصميماً شهرياً`, `${WA_ADDON.msgs} messages, ${WA_ADDON.designs} designs / month`) : <><Star size={11} color="currentColor" /> {x.credits.toLocaleString('en-US')} {t('نجمة شهرياً', 'stars / month')}</>}</small></span>
+                    <span className="ck-amt" dir="ltr">{fmt(priceOf(x))}</span>
+                    {x.id === 'wa' && <button type="button" className="ck-x" onClick={toggleWa} aria-label={t('إزالة الإضافة', 'Remove add-on')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg></button>}
+                  </li>
+                ))}
+              </ul>
+              <div className="ck-meta"><span>{t('المدة', 'Period')}</span><b>{t('30 يوماً', '30 days')}</b></div>
+              <div className="ck-meta"><span>{t('طريقة الدفع', 'Method')}</span><b>{t(m.ar, m.en)}</b></div>
+              <div className="ck-total"><span>{t('الإجمالي', 'Total')}</span><b><span dir="ltr">{fmt(total)}</span> <small>{unit}</small></b></div>
+              {err && <div className="ck-err" role="alert">{err}</div>}
+              {payBtn}
+              <p className="ck-safe">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="10" width="16" height="11" rx="2.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
+                {isCard ? t('دفع آمن عبر Paddle. تُفعَّل الباقة فور نجاح الدفع.', 'Secure payment by Paddle. Activated as soon as payment succeeds.') : t('نراجع التحويل ونفعّل باقتك خلال ساعة في أوقات العمل، ويصلك تأكيد عبر واتساب.', 'We verify the transfer and activate within an hour in working hours, confirmed on WhatsApp.')}
+              </p>
+            </aside>
           </div>
-          <aside className="pc-summary card">
-            <span className="eyebrow">{t('ملخص الطلب', 'Order summary')}</span>
-            <h3>{t(p.ar, p.en)}</h3>
-            <div className="ps-row"><span className="muted">{isWa ? t('رسائل شهرياً', 'Messages / month') : t('النجوم شهرياً', 'Stars / month')}</span><b>{isWa ? WA_ADDON.msgs : credits.toLocaleString('en-US')}</b></div>
-            <div className="ps-row"><span className="muted">{t('المدة', 'Period')}</span><b>{t('30 يوماً', '30 days')}</b></div>
-            <div className="ps-row"><span className="muted">{t('طريقة الدفع', 'Method')}</span><b>{t(m.ar, m.en)}</b></div>
-            <div className="ps-total"><span>{t('الإجمالي', 'Total')}</span><b>{isCard && usdLabel(p.id) ? <span dir="ltr">{usdLabel(p.id)} <small>USD</small></span> : <>{p.price.toLocaleString('en-US')} <small>{t('جنيه', 'EGP')}</small></>}</b></div>
-            {err && <div className="err">{err}</div>}{msg && <div className="ok">{msg}</div>}
-            {isCard ? <>
-              <button className="btn btn-mint" style={{ width: '100%' }} onClick={payCard} disabled={busy || !me}>{busy ? t('جارٍ فتح صفحة الدفع…', 'Opening checkout…') : t('ادفع الآن', 'Pay now')}</button>
-              <p className="muted" style={{ fontSize: 12.5 }}>{t('تُفعَّل الباقة وتُضاف النجوم فور نجاح الدفع.', 'Plan and stars activate as soon as payment succeeds.')}</p>
-            </> : <>
-              <button className="btn btn-mint" style={{ width: '100%' }} onClick={submit} disabled={busy}>{busy ? t('جارٍ الرفع…', 'Uploading…') : t('أرسل الإيصال', 'Submit receipt')}</button>
-              <p className="muted" style={{ fontSize: 12.5 }}>{t('نراجع التحويل ونفعّل باقتك، ويصلك تأكيد عبر واتساب.', 'We verify and activate, confirmation on WhatsApp.')}</p>
-            </>}
-          </aside>
-        </section>
 
-        <section className="wrap pay-faq">
-          {[[t('ما هي النجوم؟', 'What is a star?'), t('النجوم رصيدك في نجم. يُخصم كل بناء أو تعديل حسب حجمه الفعلي والنموذج المستخدم، وتظهر الكلفة أثناء العمل.', 'Each build or edit uses stars by model: Fast 350, Gemini/Claude 1,300, ChatGPT 3,000.')],
-            [t('ماذا يحدث إذا أوقفت الاشتراك؟', 'What if I stop?'), t('تبقى مشاريعك وبياناتك محفوظة وتعود إلى الباقة المجانية. بعد 90 يوماً تُؤرشف المشاريع، وتعود فور التجديد.', 'Your site and data stay safe. You drop to free; after 90 days projects are archived and come back when you renew.')],
-            [t('هل يمكنني تغيير الباقة؟', 'Can I switch plans?'), t('نعم، في أي وقت. حوّل فرق السعر وارفع الإيصال.', 'Anytime. Pay for the new plan and upload the receipt.')]].map(([q, a]) => (
-            <details key={q} className="card"><summary>{q}</summary><p className="muted">{a}</p></details>
-          ))}
-        </section>
-
-        {history.length > 0 && (
-          <section className="wrap" style={{ paddingBottom: 60 }}>
-            <div className="card">
-              <h3>{t('دفعاتك', 'Your payments')}</h3>
-              <table className="table"><tbody>{history.map((h) => <tr key={h.id}><td>{h.plan}</td><td>{h.amount_egp.toLocaleString('en-US')} EGP</td><td><span className={'st st-' + h.status}>{statusLabel(h.status)}</span></td><td className="muted">{new Date(h.created_at).toLocaleDateString('en-GB')}</td></tr>)}</tbody></table>
-            </div>
+          <section className="ck-faq">
+            <h2>{t('أسئلة شائعة', 'Common questions')}</h2>
+            {[[t('ما هي النجوم؟', 'What is a star?'), t('النجوم رصيدك في نجم. يُخصم كل بناء أو تعديل حسب حجمه الفعلي والنموذج المستخدم، وتظهر الكلفة أثناء العمل.', 'Stars are your balance. Each build or edit is charged by its actual size and the model used, and you see the cost as you work.')],
+              [t('ماذا يحدث إذا أوقفت الاشتراك؟', 'What if I stop?'), t('تبقى مشاريعك وبياناتك محفوظة وتعود إلى الباقة المجانية. بعد 90 يوماً تُؤرشف المشاريع، وتعود فور التجديد.', 'Your projects and data stay safe and you return to the free plan. After 90 days projects are archived and come back when you renew.')],
+              [t('هل يمكنني تغيير الباقة؟', 'Can I switch plans?'), t('نعم، في أي وقت. اختر الباقة الجديدة من هذه الصفحة وأكمل الدفع.', 'Anytime. Pick the new plan on this page and pay.')]].map(([qq, a]) => (
+              <details key={qq}><summary>{qq}</summary><p className="muted">{a}</p></details>
+            ))}
           </section>
-        )}
+
+          {history.length > 0 && (
+            <section className="ck-hist">
+              <h2>{t('دفعاتك السابقة', 'Your payments')}</h2>
+              <div className="ck-hist-box">
+                {history.map((h) => (
+                  <div key={h.id} className="ck-hist-row">
+                    <b>{nameOf(h.plan)}</b>
+                    <span dir="ltr">{h.amount_egp.toLocaleString('en-US')} EGP</span>
+                    <span className={'st st-' + h.status}>{statusLabel(h.status)}</span>
+                    <span className="muted">{new Date(h.created_at).toLocaleDateString('en-GB')}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+
+        <div className="ck-bar">
+          <div><small>{t('الإجمالي', 'Total')}</small><b><span dir="ltr">{fmt(total)}</span> <small>{unit}</small></b></div>
+          {payBtn}
+        </div>
       </main>
     </>
   );
 }
-export default function P() { return <Suspense><Billing /></Suspense>; }
