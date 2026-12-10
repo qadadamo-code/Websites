@@ -6,7 +6,6 @@ import { sb } from '@/lib/supabase/client';
 import { Star } from './Logo';
 
 type M = { id: number; sender: 'user' | 'admin'; body: string; attachment: string | null; created_at: string };
-const WA = 'https://wa.me/201203101104';
 
 export function SupportChat() {
   const { t } = useUI(); const path = usePathname() || '';
@@ -47,7 +46,7 @@ export function SupportChat() {
     setSending(false);
     if (!error) { setText(''); load(); }
   }
-  const quick = [t('لدي مشكلة في البناء', 'I have a build problem'), t('أريد الدفع أو ترقية باقتي', 'I want to pay or upgrade'), t('أريد أن يكمل فريق بلانت موقعي', 'I want the Planet team to finish my site'), t('سؤال عن النطاق والنشر', 'Domain and publishing question')];
+  const quick = [t('لدي مشكلة في البناء', 'I have a build problem'), t('أريد الدفع أو ترقية باقتي', 'I want to pay or upgrade'), t('سؤال عن النطاق والنشر', 'Domain and publishing question')];
 
   return (
     <>
@@ -67,7 +66,7 @@ export function SupportChat() {
           <div className="sc-body">
             <div className="sc-msg admin">{t('مرحباً بك. اكتب ما تحتاجه وسنساعدك خطوة بخطوة.', 'Hi! Tell us what is going on or what you need, we are with you step by step.')}</div>
             {ready === false && (
-              <div className="sc-msg admin">{t('تواصل معنا عبر واتساب للحصول على رد فوري.', 'Chat is being set up. Meanwhile message us on WhatsApp for an instant reply.')}<a className="btn btn-mint sm" style={{ marginTop: 8 }} href={WA} target="_blank" rel="noreferrer">WhatsApp</a></div>
+              <div className="sc-msg admin">{t('المحادثة غير متاحة الآن. راسلنا على info@theplanetco.com وسنرد عليك.', 'Chat is unavailable right now. Email info@theplanetco.com and we will reply.')}</div>
             )}
             {msgs.map((m) => <div key={m.id} className={'sc-msg ' + m.sender} dir="auto">{m.body}<em>{new Date(m.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</em></div>)}
             {ready && msgs.length === 0 && <div className="sc-quick">{quick.map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}</div>}

@@ -8,7 +8,6 @@ import { Toggles } from '@/components/Header';
 import { Star } from '@/components/Logo';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
-import { WHATSAPP } from '@/lib/env';
 import { creditsFor, liveCost } from '@/lib/models';
 import { AccountBar } from '@/components/AccountBar';
 import { ModelPicker } from '@/components/ModelPicker';
@@ -63,8 +62,6 @@ export default function Builder() {
   const [issueBusy, setIssueBusy] = useState(false);
   const [slug, setSlug] = useState('');
   const [note, setNote] = useState('');
-  const [helpMsg, setHelpMsg] = useState('');
-  const [helpPhone, setHelpPhone] = useState('');
   const [model, setModel] = useState('fast');
   const [atts, setAtts] = useState<Att[]>([]);
   const [spent, setSpent] = useState(0);
@@ -89,7 +86,7 @@ export default function Builder() {
     ]);
     if (!p) { router.replace('/dashboard'); return null; }
     setProject(p); setMsgs((m as Msg[]) || []); setCredits(prof?.credits ?? 0); setPlan(prof?.is_admin ? 'admin' : (prof?.plan || 'free'));
-    setHelpPhone(prof?.phone || ''); setSlug(p.slug || ''); setModel(p.model || 'fast');
+    setSlug(p.slug || ''); setModel(p.model || 'fast');
     const since = (p as { building_since?: string | null }).building_since;
     setResuming(!!since && Date.now() - new Date(since).getTime() < 6 * 60 * 1000);
     return p as Project;
@@ -227,17 +224,10 @@ export default function Builder() {
     run(t('بلاغ خطأ: ', 'Problem report: ') + text, [], r.id);
   }
 
-  async function sendHelp() {
-    const { data: u } = await sb().auth.getUser(); if (!u.user || !project) return;
-    await sb().from('najm_help_requests').insert({ user_id: u.user.id, project_id: project.id, phone: helpPhone, message: helpMsg });
-    const text = `مرحباً دعم نجم، أحتاج إلى مساعدة في مشروع «${project.name}» على نجم.\n${helpMsg}`;
-    window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`, '_blank');
-    setModal('');
-  }
 
   function download() {
     if (!project?.html) return;
-    if (plan !== 'pro' && plan !== 'business') { setPlanBlock('PLAN_DOWNLOAD'); setModal('credits'); return; }
+    if (!['pro', 'business', 'admin'].includes(plan)) { setPlanBlock('PLAN_DOWNLOAD'); setModal('credits'); return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rewriteImages(project.html)], { type: 'text/html' })); a.download = (project.slug || 'najm-site') + '.html'; a.click();
   }
 
@@ -254,7 +244,7 @@ export default function Builder() {
         {project && <input className="name" defaultValue={project.name} onBlur={(e) => saveName(e.target.value)} />}
         <div className="end">
           <Link className="btn btn-ghost sm hide-sm" href={'/p/' + id}>{t('إدارة النشاط', 'Business')}</Link>
-          <button className="btn btn-ghost sm hide-sm" onClick={() => setModal('help')}>{t('الدعم', 'Support')}</button>
+          <button className="btn btn-ghost sm hide-sm" onClick={() => window.dispatchEvent(new Event('najm-support'))}>{t('الدعم', 'Support')}</button>
           <Toggles />
           <button className="btn btn-mint sm" disabled={!project?.html || busy} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setNote(''); setModal('publish'); }}>{project?.published ? t('منشور', 'Live') : t('نشر', 'Publish')}</button>
           <AccountBar compact />
@@ -397,13 +387,6 @@ export default function Builder() {
                 {project?.published && <button className="btn btn-ghost" onClick={() => publish(false)}>{t('إيقاف النشر', 'Unpublish')}</button>}
               </div>
               <p className="muted" style={{ fontSize: 13 }}>{t('تريد نطاقاً خاصاً مثل mybrand.com؟ متاح من باقة «بداية».', 'Want your own domain? Available from the Start plan.')} <Link href="/billing" style={{ color: 'var(--mint)' }}>{t('الباقات', 'Plans')}</Link></p>
-            </>)}
-            {modal === 'help' && (<>
-              <h3>{t('تواصل مع الدعم', 'Contact support')}</h3>
-              <p className="muted">{t('اكتب المشكلة أو السؤال، وسيرد عليك الدعم عبر واتساب.', 'Describe the problem or question and support will reply on WhatsApp.')}</p>
-              <label className="field">{t('رقم واتساب', 'WhatsApp')}<input className="input" dir="ltr" value={helpPhone} onChange={(e) => setHelpPhone(e.target.value)} /></label>
-              <label className="field">{t('ما المشكلة أو السؤال؟', 'What is the problem or question?')}<textarea className="input" rows={4} value={helpMsg} onChange={(e) => setHelpMsg(e.target.value)} placeholder={t('مثال: لا أستطيع نشر موقعي', 'e.g. I cannot publish my site')} /></label>
-              <button className="btn btn-mint" onClick={sendHelp} disabled={!helpPhone}>{t('أرسل', 'Send')}</button>
             </>)}
             {modal === 'versions' && (<>
               <h3>{t('سجل النسخ', 'Version history')}</h3>
