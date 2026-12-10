@@ -9,10 +9,12 @@ import { VoiceButton } from '@/components/VoiceButton';
 import { sb } from '@/lib/supabase/client';
 
 type Ev = { id: number; type: string; data: Record<string, unknown>; total: number | null; status: string; created_at: string };
-type Proj = { id: string; name: string; slug: string | null; published: boolean; kind: string; memory: Record<string, unknown>; report_enabled: boolean; system_pin_hash?: string | null };
+type Proj = { id: string; name: string; slug: string | null; published: boolean; kind: string; memory: Record<string, unknown>; report_enabled: boolean; system_pin_hash?: string | null; domain?: string | null };
+type DRes = { domain: string; tld: string; price: number | null; state: 'free' | 'taken' | 'unknown' };
+type DOwn = { domain: string; status: string; expires_at: string | null };
 type Rep = { id: number; period: string; body: string; created_at: string };
 type Item = { title: string; caption: string; hashtags: string[]; image: string; format: string };
-type Tab = 'orders' | 'stats' | 'seo' | 'ask' | 'content' | 'memory' | 'reports' | 'team' | 'wa';
+type Tab = 'orders' | 'stats' | 'seo' | 'domain' | 'ask' | 'content' | 'memory' | 'reports' | 'team' | 'wa';
 type Sv = { type: string; data: Record<string, unknown>; total: number | null; created_at: string };
 type Wa = { phone: string | null; verified: boolean; addon_until: string | null; msgs_left: number; designs_left: number; alerts: boolean };
 type Msg = { role: 'user' | 'assistant'; content: string };
@@ -46,6 +48,18 @@ export default function BusinessHub() {
   const [p, setP] = useState<Proj | null>(null);
   const [phone, setPhone] = useState('');
   const [tab, setTab] = useState<Tab>('orders');
+  const [dq, setDq] = useState(''); const [dres, setDres] = useState<DRes[] | null>(null); const [dbusy, setDbusy] = useState(false); const [dmsg, setDmsg] = useState('');
+  const [down, setDown] = useState<DOwn[]>([]);
+  useEffect(() => { if (tab === 'domain') sb().from('najm_domains').select('domain,status,expires_at').eq('project_id', id).then(({ data }) => setDown((data as DOwn[]) || [])); }, [tab, id]);
+  async function findDomain() {
+    const name = dq.trim(); if (name.length < 2 || dbusy) return;
+    setDbusy(true); setDmsg(''); setDres(null);
+    const r = await fetch('/api/domains/check?name=' + encodeURIComponent(name)).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setDbusy(false);
+    if (!r || !r.ok) { setDmsg(j.error === 'BAD_NAME' ? t('اكتب الاسم بحروف إنجليزية أو أرقام، حرفين على الأقل.', 'Use latin letters or digits, at least two.') : t('تعذّر البحث الآن. حاول مرة أخرى.', 'Search failed. Try again.')); return; }
+    setDres(j.results as DRes[]);
+  }
   const [sv, setSv] = useState<Sv[] | null>(null);
   const [wa, setWa] = useState<Wa | null>(null);
   const [waPhone, setWaPhone] = useState('');
@@ -85,7 +99,7 @@ export default function BusinessHub() {
     const { data: u } = await s.auth.getUser();
     if (!u.user) { router.replace('/login?next=/p/' + id); return; }
     const [{ data: proj }, { data: ev }, { data: rep }, { data: prof }] = await Promise.all([
-      s.from('najm_projects').select('id,name,slug,published,kind,memory,report_enabled,system_pin_hash').eq('id', id).single(),
+      s.from('najm_projects').select('id,name,slug,published,kind,memory,report_enabled,system_pin_hash,domain').eq('id', id).single(),
       s.from('najm_events').select('id,type,data,total,status,created_at').eq('project_id', id).order('id', { ascending: false }).limit(500),
       s.from('najm_reports').select('id,period,body,created_at').eq('project_id', id).order('id', { ascending: false }).limit(30),
       s.from('najm_profiles').select('phone').eq('id', u.user.id).single(),
@@ -152,7 +166,7 @@ export default function BusinessHub() {
   async function toggleReports() { if (!p) return; await sb().from('najm_projects').update({ report_enabled: !p.report_enabled }).eq('id', p.id); load(); }
   const toMe = (text: string) => `https://wa.me/${phone ? '2' + phone.replace(/^\+?2?/, '') : ''}?text=${encodeURIComponent(text)}`;
 
-  const TABS: [Tab, string, string][] = [['orders', 'الطلبات', 'Orders'], ['stats', 'الزوار', 'Visitors'], ['seo', 'الظهور في البحث', 'SEO'], ['ask', 'اسأل بياناتك', 'Ask'], ['content', 'المحتوى', 'Content'], ['memory', 'الذاكرة', 'Memory'], ['reports', 'التقارير', 'Reports'], ['team', 'المساعدون', 'AI team'], ['wa', 'واتساب', 'WhatsApp']];
+  const TABS: [Tab, string, string][] = [['orders', 'الطلبات', 'Orders'], ['stats', 'الزوار', 'Visitors'], ['seo', 'الظهور في البحث', 'SEO'], ['domain', 'النطاق', 'Domain'], ['ask', 'اسأل بياناتك', 'Ask'], ['content', 'المحتوى', 'Content'], ['memory', 'الذاكرة', 'Memory'], ['reports', 'التقارير', 'Reports'], ['team', 'المساعدون', 'AI team'], ['wa', 'واتساب', 'WhatsApp']];
 
   return (
     <>
@@ -274,6 +288,34 @@ export default function BusinessHub() {
             <div className="seo-prev"><small className="muted">{t('المعاينة في نتائج البحث', 'Search preview')}</small><span dir="ltr">najm.theplanetco.com/s/{p?.slug || '…'}</span><b dir="auto">{mem.seo_title || p?.name}</b><p dir="auto">{mem.seo_desc || t('أضف وصفاً من جملة أو جملتين يشرح ما يقدمه نشاطك.', 'Add one or two sentences about what your business offers.')}</p></div>
             <button className="btn btn-mint" onClick={saveMemory}>{t('حفظ', 'Save')}</button>
             {saved && <div className="ok">{saved}</div>}
+          </div>
+        )}
+
+        {tab === 'domain' && (
+          <div className="card dm">
+            <div className="dm-now">
+              <div><small className="muted">{t('رابط موقعك الحالي', 'Your current link')}</small><b dir="ltr">{p?.domain || (p?.slug ? 'najm.theplanetco.com/s/' + p.slug : t('لم يُنشر الموقع بعد', 'Not published yet'))}</b></div>
+              {down.map((d) => <div key={d.domain}><small className="muted">{d.status === 'active' ? t('نطاقك الخاص', 'Your domain') : d.status === 'failed' ? t('تعذّر التسجيل', 'Registration failed') : t('قيد التسجيل', 'Being registered')}</small><b dir="ltr">{d.domain}</b>{d.status === 'active' && d.expires_at && <small className="muted">{t('يتجدد في', 'Renews on')} {new Date(d.expires_at).toLocaleDateString('en-GB')}</small>}{d.status === 'paid' && <small className="muted">{t('تأكد الدفع. يُسجَّل النطاق ويُربط بموقعك خلال 24 ساعة.', 'Payment confirmed. Registered and connected within 24 hours.')}</small>}</div>)}
+            </div>
+            <h3>{t('احصل على نطاق خاص بموقعك', 'Get your own domain')}</h3>
+            <p className="muted">{t('اكتب الاسم الذي تريده، وسنعرض لك الامتدادات المتاحة وسعر كل منها لسنة كاملة شاملاً الربط بموقعك.', 'Type the name you want. We show the available extensions and the yearly price, connection included.')}</p>
+            <form className="dm-find" onSubmit={(e) => { e.preventDefault(); findDomain(); }}>
+              <input className="input" dir="ltr" value={dq} onChange={(e) => setDq(e.target.value)} placeholder="my-business" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+              <button className="btn btn-dark" disabled={dbusy || dq.trim().length < 2}>{dbusy ? t('جارٍ البحث…', 'Searching…') : t('ابحث', 'Search')}</button>
+            </form>
+            {dmsg && <div className="err">{dmsg}</div>}
+            {dres && (
+              <ul className="dm-list">
+                {dres.map((d) => (
+                  <li key={d.domain} className={d.state}>
+                    <b dir="ltr">{d.domain}</b>
+                    {d.state === 'free' ? <><span className="dm-price">{(d.price || 0).toLocaleString('en-US')} <small>{t('جنيه للسنة', 'EGP / year')}</small></span><a className="btn btn-dark sm" href={`/billing?mode=domain&domain=${encodeURIComponent(d.domain)}&project=${id}`}>{t('اطلب النطاق', 'Order')}</a></>
+                      : d.state === 'taken' ? <span className="dm-st">{t('محجوز', 'Taken')}</span>
+                      : <span className="dm-st">{t('تعذّر التحقق الآن', 'Could not check now')}</span>}
+                  </li>))}
+              </ul>
+            )}
+            <small className="muted">{t('السعر ثابت لكل سنة. يُؤكَّد التوفر عند مراجعة الدفع، وإن تعذّر تسجيل النطاق يُعاد المبلغ كاملاً. بعض الأسماء المميزة لها سعر خاص من جهة التسجيل، وفي هذه الحالة نبلغك قبل أي خصم.', 'Same price every year. Availability is confirmed when the payment is reviewed; if registration fails you are refunded in full. Some premium names carry a registry price; we tell you before charging.')}</small>
           </div>
         )}
 

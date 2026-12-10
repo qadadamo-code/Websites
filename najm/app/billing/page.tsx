@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { domainPrice, validDomain } from '@/lib/domains';
 import type React from 'react';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -118,26 +119,30 @@ function Billing() {
   }
   useEffect(() => { loadHistory(); }, []); // eslint-disable-line
 
-  const isPack = mode === 'pack';
+  // domain order: /billing?mode=domain&domain=name.com&project=ID (one item, transfer only)
+  const dName = (sp.get('domain') || '').toLowerCase(); const dPrice = validDomain(dName) ? domainPrice(dName.split('.').pop()!) : null;
+  const isDomain = sp.get('mode') === 'domain' && !!dPrice; const dProject = /^[0-9a-f-]{36}$/i.test(sp.get('project') || '') ? sp.get('project') : null;
+  const isPack = mode === 'pack' && !isDomain;
   const pk = PACKS.find((x) => x.id === pack) || PACKS[1];
-  const months = year && !isPack ? 12 : 1;
+  const months = year && !isPack && !isDomain ? 12 : 1;
   const main0 = MAIN.find((x) => x.id === plan) || null;
   // annual: pay 10 months, get 12 (plan only; the add-on stays monthly)
-  const main = isPack ? null : main0 && year ? { ...main0, price: main0.price * ANNUAL_PAID_MONTHS, credits: main0.credits * 12 } : main0;
+  const main = isPack || isDomain ? null : main0 && year ? { ...main0, price: main0.price * ANNUAL_PAID_MONTHS, credits: main0.credits * 12 } : main0;
   const packItem = { id: 'pack', ar: `حزمة ${pk.stars.toLocaleString('en-US')} نجمة`, en: `${pk.stars.toLocaleString('en-US')} star pack`, price: pk.price, credits: pk.stars, featuresAr: [], featuresEn: [] };
-  const items = (isPack ? [packItem] : [main, wa ? WA : null].filter(Boolean)) as typeof PLANS;
+  const domainItem = { id: 'domain', ar: dName, en: dName, price: dPrice || 0, credits: 0, featuresAr: [], featuresEn: [] };
+  const items = (isDomain ? [domainItem] : isPack ? [packItem] : [main, wa ? WA : null].filter(Boolean)) as typeof PLANS;
   // card checkout (Paddle) covers monthly plans only; packs, annual and discount codes go through transfer
-  const cardOk = !isPack && !year && !disc && items.length > 0 && items.every((x) => paddleReady(x.id)) && (PADDLE_ENV !== 'sandbox' || admin);
+  const cardOk = !isDomain && !isPack && !year && !disc && items.length > 0 && items.every((x) => paddleReady(x.id)) && (PADDLE_ENV !== 'sandbox' || admin);
   const methods = METHODS.filter((x) => x.id !== 'card' || cardOk);
   const m = methods.find((x) => x.id === method) || methods[0];
   const isCard = m.id === 'card';
   const usd = isCard && items.every((x) => PADDLE_USD[x.id]);
-  const off = (n: number) => (disc && !isCard ? Math.round(n * (1 - disc.percent / 100)) : n);
+  const off = (n: number) => (disc && !isCard && !isDomain ? Math.round(n * (1 - disc.percent / 100)) : n);
   const priceOf = (x: { id: string; price: number }) => (usd ? PADDLE_USD[x.id] : off(x.price));
   const fmt = (n: number) => (usd ? '$' + n.toFixed(2).replace(/\.00$/, '') : n.toLocaleString('en-US'));
   const unit = usd ? 'USD' : t('جنيه', 'EGP');
   const total = items.reduce((a, x) => a + priceOf(x), 0);
-  const doneId = isPack ? 'pack' : main ? main.id : 'wa';
+  const doneId = isDomain ? 'domain' : isPack ? 'pack' : main ? main.id : 'wa';
   const gross = items.reduce((a, x) => a + x.price, 0);
   async function applyCode() {
     setCmsg(''); const c = code.trim().toUpperCase(); if (!c) return;
@@ -145,7 +150,7 @@ function Billing() {
     if (error || !data) { setDisc(null); const m2 = error?.message || ''; setCmsg(m2.includes('EXPIRED') ? t('انتهت صلاحية هذا الكود.', 'This code has expired.') : m2.includes('USED_UP') ? t('استُنفدت استخدامات هذا الكود.', 'This code is used up.') : m2.includes('ALREADY') ? t('استخدمت هذا الكود من قبل.', 'You already used this code.') : t('الكود غير صحيح.', 'Invalid code.')); return; }
     setDisc({ code: c, percent: Number(data) }); if (method === 'card') setMethod('instapay');
   }
-  const nameOf = (id: string) => { if (id === 'pack') return t('حزمة نجوم', 'Star pack'); const x = PLANS.find((y) => y.id === id); return x ? t(x.ar, x.en) : id; };
+  const nameOf = (id: string) => { if (id === 'pack') return t('حزمة نجوم', 'Star pack'); if (id === 'domain') return t('نطاق خاص', 'Domain'); const x = PLANS.find((y) => y.id === id); return x ? t(x.ar, x.en) : id; };
 
   function pickPlan(id: string) { setErr(''); setPlan(id); }
   function toggleWa() { setErr(''); const next = !wa; setWa(next); if (!next && plan === 'none') setPlan('start'); }
@@ -171,7 +176,7 @@ function Billing() {
     const up = await s.storage.from('najm-receipts').upload(path, file);
     if (up.error) { setErr(up.error.message); setBusy(false); return; }
     // one payment row per item, so the plan and the add-on are each reviewed and activated on their own
-    const { data: made, error } = await s.from('najm_payments').insert(items.map((x) => ({ user_id: u.user!.id, plan: x.id, amount_egp: off(x.price), method: m.id, reference: ref, receipt_path: path, months: x.id === 'pack' || x.id === 'wa' ? 1 : months, stars: x.id === 'pack' ? pk.stars : null, coupon: disc ? disc.code : null }))).select('id');
+    const { data: made, error } = await s.from('najm_payments').insert(items.map((x) => ({ user_id: u.user!.id, plan: x.id, amount_egp: off(x.price), method: m.id, reference: ref, receipt_path: path, months: x.id === 'pack' || x.id === 'wa' || x.id === 'domain' ? 1 : months, stars: x.id === 'pack' ? pk.stars : null, coupon: disc && !isDomain ? disc.code : null, ...(x.id === 'domain' ? { domain: dName, project_id: dProject } : {}) }))).select('id');
     setBusy(false);
     if (error) { setErr(error.message); return; }
     // invoice email + WhatsApp; the page does not wait for them
@@ -192,12 +197,12 @@ function Billing() {
       <main className="ck">
         <div className="wrap">
           <header className="ck-top">
-            <h1>{isPack ? t('اشحن رصيدك من النجوم', 'Top up your stars') : t('اختر باقتك وأكمل الدفع', 'Choose your plan and pay')}</h1>
-            <p className="muted">{isPack ? t('حزمة تُضاف إلى رصيدك مرة واحدة، دون تغيير باقتك أو مدتها.', 'A one-off pack added to your balance, without changing your plan.') : t('اشتراك شهري أو سنوي تستطيع إيقافه متى شئت. مشاريعك تبقى محفوظة.', 'A monthly or yearly plan you can stop anytime. Your projects stay saved.')}</p>
-            <div className="ck-seg" role="tablist">
+            <h1>{isDomain ? t('اطلب نطاقك الخاص', 'Order your domain') : isPack ? t('اشحن رصيدك من النجوم', 'Top up your stars') : t('اختر باقتك وأكمل الدفع', 'Choose your plan and pay')}</h1>
+            <p className="muted">{isDomain ? t('ادفع بالتحويل وارفع الإيصال. بعد تأكيد الدفع نسجّل النطاق ونربطه بموقعك خلال 24 ساعة.', 'Pay by transfer and upload the receipt. After confirmation we register the domain and connect it within 24 hours.') : isPack ? t('حزمة تُضاف إلى رصيدك مرة واحدة، دون تغيير باقتك أو مدتها.', 'A one-off pack added to your balance, without changing your plan.') : t('اشتراك شهري أو سنوي تستطيع إيقافه متى شئت. مشاريعك تبقى محفوظة.', 'A monthly or yearly plan you can stop anytime. Your projects stay saved.')}</p>
+            {!isDomain && <div className="ck-seg" role="tablist">
               <button type="button" role="tab" aria-selected={!isPack} className={!isPack ? 'on' : ''} onClick={() => { setErr(''); setMode('plan'); }}>{t('اشتراك', 'Subscription')}</button>
               <button type="button" role="tab" aria-selected={isPack} className={isPack ? 'on' : ''} onClick={() => { setErr(''); setMode('pack'); }}>{t('شحن نجوم', 'Star pack')}</button>
-            </div>
+            </div>}
           </header>
 
           <div className="ck-grid">
@@ -218,7 +223,13 @@ function Billing() {
                   {paid === false && <p className="ck-note">{t('النجوم تُستخدم في البناء والتعديل. التعديل والنشر يتطلبان باقة مدفوعة، فإن كنت على الباقة المجانية فاختر اشتراكاً أولاً.', 'Stars pay for builds and edits. Editing and publishing need a paid plan, so pick a subscription first if you are on the free plan.')}</p>}
                 </section>
               )}
-              {!isPack && (<>
+              {isDomain && (
+                <section className="ck-sec">
+                  <div className="ck-h"><span className="ck-n">1</span><h2>{t('النطاق', 'Domain')}</h2></div>
+                  <div className="ck-opt on"><div className="ck-opt-head" style={{ cursor: 'default' }}><span className="ck-opt-txt"><b dir="ltr">{dName}</b><small>{t('تسجيل لسنة كاملة مع ربطه بموقعك وشهادة الأمان. السعر نفسه عند التجديد.', 'One year registration, connected to your site with SSL. Same price on renewal.')}</small></span><span className="ck-amt" dir="ltr">{(dPrice || 0).toLocaleString('en-US')}</span></div></div>
+                </section>
+              )}
+              {!isPack && !isDomain && (<>
               <section className="ck-sec">
                 <div className="ck-h"><span className="ck-n">1</span><h2>{t('الباقة', 'Plan')}</h2>
                   <div className="ck-seg sm" role="tablist"><button type="button" className={!year ? 'on' : ''} onClick={() => setYear(false)}>{t('شهري', 'Monthly')}</button><button type="button" className={year ? 'on' : ''} onClick={() => { setYear(true); if (method === 'card') setMethod('instapay'); }}>{t('سنوي', 'Yearly')} <em>{t('شهران مجاناً', '2 months free')}</em></button></div>
@@ -272,7 +283,7 @@ function Billing() {
               </>)}
 
               <section className="ck-sec">
-                <div className="ck-h"><span className="ck-n">{isPack ? 2 : 3}</span><h2>{t('طريقة الدفع', 'Payment method')}</h2></div>
+                <div className="ck-h"><span className="ck-n">{isPack || isDomain ? 2 : 3}</span><h2>{t('طريقة الدفع', 'Payment method')}</h2></div>
                 <div className="ck-methods" role="radiogroup" aria-label={t('طريقة الدفع', 'Payment method')}>
                   {methods.map((x) => (
                     <button key={x.id} type="button" role="radio" aria-checked={m.id === x.id} className={'ck-method' + (m.id === x.id ? ' on' : '')} onClick={() => { setErr(''); setMethod(x.id); }}>
@@ -321,14 +332,14 @@ function Billing() {
               <ul className="ck-lines">
                 {items.map((x) => (
                   <li key={x.id}>
-                    <span><b>{x.id === 'wa' || x.id === 'pack' ? t(x.ar, x.en) : t('باقة ' + x.ar, x.en + ' plan')}</b><small>{x.id === 'wa' ? t(`${WA_ADDON.msgs} رسالة و${WA_ADDON.designs} تصميماً شهرياً`, `${WA_ADDON.msgs} messages, ${WA_ADDON.designs} designs / month`) : <><Star size={11} color="currentColor" /> {x.credits.toLocaleString('en-US')} {x.id === 'pack' ? t('نجمة تُضاف مرة واحدة', 'stars, added once') : year ? t('نجمة للسنة', 'stars for the year') : t('نجمة شهرياً', 'stars / month')}</>}</small></span>
+                    <span><b dir="auto">{x.id === 'wa' || x.id === 'pack' || x.id === 'domain' ? t(x.ar, x.en) : t('باقة ' + x.ar, x.en + ' plan')}</b><small>{x.id === 'domain' ? t('نطاق خاص لسنة', 'Domain, one year') : x.id === 'wa' ? t(`${WA_ADDON.msgs} رسالة و${WA_ADDON.designs} تصميماً شهرياً`, `${WA_ADDON.msgs} messages, ${WA_ADDON.designs} designs / month`) : <><Star size={11} color="currentColor" /> {x.credits.toLocaleString('en-US')} {x.id === 'pack' ? t('نجمة تُضاف مرة واحدة', 'stars, added once') : year ? t('نجمة للسنة', 'stars for the year') : t('نجمة شهرياً', 'stars / month')}</>}</small></span>
                     <span className="ck-amt" dir="ltr">{usd ? fmt(priceOf(x)) : fmt(x.price)}</span>
                     {x.id === 'wa' && <button type="button" className="ck-x" onClick={toggleWa} aria-label={t('إزالة الإضافة', 'Remove add-on')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg></button>}
                   </li>
                 ))}
               </ul>
-              {!isPack && <div className="ck-meta"><span>{t('المدة', 'Period')}</span><b>{year ? t('12 شهراً', '12 months') : t('30 يوماً', '30 days')}</b></div>}
-              {!isCard && (disc ? (
+              {!isPack && <div className="ck-meta"><span>{t('المدة', 'Period')}</span><b>{isDomain ? t('سنة واحدة', 'One year') : year ? t('12 شهراً', '12 months') : t('30 يوماً', '30 days')}</b></div>}
+              {!isCard && !isDomain && (disc ? (
                 <div className="ck-meta ck-disc"><span>{t('خصم', 'Discount')} <span dir="ltr">{disc.code}</span> ({disc.percent}%)</span><b dir="ltr">-{fmt(gross - total)}</b><button type="button" className="ck-x" onClick={() => { setDisc(null); setCode(''); }} aria-label={t('إزالة الكود', 'Remove code')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg></button></div>
               ) : (
                 <form className="ck-code" onSubmit={(e) => { e.preventDefault(); applyCode(); }}><input className="input" dir="ltr" value={code} onChange={(e) => { setCode(e.target.value); setCmsg(''); }} placeholder={t('كود الخصم', 'Discount code')} /><button type="submit" disabled={!code.trim()}>{t('تطبيق', 'Apply')}</button></form>
@@ -342,7 +353,7 @@ function Billing() {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="10" width="16" height="11" rx="2.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
                 {isCard ? t('دفع آمن عبر Paddle. تُفعَّل الباقة فور نجاح الدفع.', 'Secure payment by Paddle. Activated as soon as payment succeeds.') : t('نراجع التحويل ونفعّل طلبك خلال ساعة في أوقات العمل، ويصلك إشعار في حسابك.', 'We verify the transfer and activate within an hour in working hours, with a notice in your account.')}
               </p>
-              <p className="ck-legal">{t('بإتمام الدفع توافق على', 'By paying you agree to the')} <Link href="/terms">{t('شروط الاستخدام', 'Terms of use')}</Link> {t('و', 'and')} <Link href="/refund">{t('سياسة الاسترداد', 'Refund policy')}</Link>. {t('يمكنك استرداد المبلغ خلال 14 يوماً.', 'Refunds are available within 14 days.')}</p>
+              <p className="ck-legal">{t('بإتمام الدفع توافق على', 'By paying you agree to the')} <Link href="/terms">{t('شروط الاستخدام', 'Terms of use')}</Link> {t('و', 'and')} <Link href="/refund">{t('سياسة الاسترداد', 'Refund policy')}</Link>. {isDomain ? t('يُعاد المبلغ كاملاً إن تعذّر تسجيل النطاق. بعد تسجيله باسمك لا يُسترد ثمنه.', 'Refunded in full if the domain cannot be registered. Once registered in your name it is not refundable.') : t('يمكنك استرداد المبلغ خلال 14 يوماً.', 'Refunds are available within 14 days.')}</p>
             </aside>
           </div>
 

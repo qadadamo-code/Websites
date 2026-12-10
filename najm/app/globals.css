@@ -950,3 +950,21 @@ html[dir=rtl] .pf-txt b.mono{text-align:right}
 .ad-segf .input,.ad-cnf .input{min-width:0;width:100%;box-sizing:border-box}
 .ad-conv{min-width:0}.ad-conv .sc-input input{min-width:0}.ad-conv-h{flex-wrap:wrap}
 @media(max-width:800px){.ad-segf,.ad-cnf{grid-template-columns:minmax(0,1fr)}}
+
+/* project hub: domain tab */
+.dm{display:flex;flex-direction:column;gap:14px}
+.dm h3{margin:6px 0 0;font-size:19px}
+.dm-now{display:flex;gap:12px;flex-wrap:wrap}
+.dm-now>div{flex:1;min-width:220px;display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid var(--line-2);border-radius:14px;background:var(--card-2)}
+.dm-now b{font-family:var(--font-en);font-size:15px;word-break:break-all;text-align:start}
+.dm-find{display:flex;gap:8px}
+.dm-find .input{flex:1;min-width:0}
+.dm-list{list-style:none;margin:0;padding:0;border:1px solid var(--line-2);border-radius:14px;overflow:hidden}
+.dm-list li{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line-2)}
+.dm-list li:last-child{border-bottom:0}
+.dm-list li>b{flex:1;min-width:0;font-family:var(--font-en);font-size:15px;word-break:break-all;text-align:start}
+.dm-list li.taken>b,.dm-list li.unknown>b{color:var(--muted);font-weight:500}
+.dm-price{font-weight:700;white-space:nowrap}.dm-price small{font-weight:500;color:var(--muted)}
+.dm-st{font-size:13px;color:var(--muted);white-space:nowrap}
+[data-theme=night] .dm .btn-dark{background:var(--text);color:var(--inv)}
+@media(max-width:560px){.dm-list li{flex-wrap:wrap}.dm-list li>b{flex-basis:100%}}

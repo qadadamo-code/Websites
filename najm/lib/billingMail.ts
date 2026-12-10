@@ -3,7 +3,7 @@ import { PLANS, WA_ADDON } from './plans';
 export type PayRow = { id: string; plan: string; amount_egp: number; method: string; status: string; created_at: string; reference?: string | null };
 const SITE = 'https://najm.theplanetco.com';
 const METHOD: Record<string, string> = { instapay: 'إنستاباي', vodafone: 'فودافون كاش', bank: 'تحويل بنكي', paddle: 'بطاقة أو PayPal' };
-export const planName = (id: string) => (id === 'pack' ? 'حزمة نجوم' : id === 'wa' ? WA_ADDON.ar : 'باقة ' + (PLANS.find((p) => p.id === id)?.ar || id));
+export const planName = (id: string) => (id === 'pack' ? 'حزمة نجوم' : id === 'domain' ? 'نطاق خاص' : id === 'wa' ? WA_ADDON.ar : 'باقة ' + (PLANS.find((p) => p.id === id)?.ar || id));
 export const invoiceNo = (rows: PayRow[]) => 'NJ-' + rows[0].created_at.slice(0, 10).replace(/-/g, '') + '-' + rows[0].id.slice(0, 6).toUpperCase();
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 const money = (n: number) => n.toLocaleString('en-US') + ' جنيه';

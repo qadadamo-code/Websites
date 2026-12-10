@@ -27,6 +27,7 @@ export default function Refund() {
             <p>إذا ظهر خطأ في بناء أو تعديل، استخدم «الإبلاغ عن خطأ» داخل المشروع خلال 72 ساعة. نصلح الخطأ مجاناً أو نعيد النجوم التي خُصمت على تلك العملية. هذا التعويض بالنجوم مستقل عن استرداد المبلغ المدفوع.</p>
             <h2>حالات لا يشملها الاسترداد</h2>
             <p>لا نعيد المبلغ بعد مرور 14 يوماً على الدفع، ولا عند إيقاف الحساب بسبب مخالفة <Link href="/terms">شروط الاستخدام</Link>.</p>
+            <h2>النطاقات</h2><p>إن تعذّر تسجيل النطاق الذي طلبته يُعاد المبلغ كاملاً. بعد تسجيل النطاق باسمك لا يُسترد ثمنه، لأن جهة التسجيل لا تعيده.</p>
             <h2>التواصل</h2><p>info@theplanetco.com أو محادثة الدعم داخل نجم.</p>
           </> : <>
             <h2>Refunds within 14 days</h2>
@@ -43,6 +44,7 @@ export default function Refund() {
             <p>If a build or edit has a defect, use “Report a problem” inside the project within 72 hours. We fix it for free or return the stars charged for that request. This star compensation is separate from refunding money paid.</p>
             <h2>What is not covered</h2>
             <p>We do not refund after 14 days from payment, or when an account is suspended for breaking the <Link href="/terms">Terms of use</Link>.</p>
+            <h2>Domains</h2><p>If the domain you ordered cannot be registered, you are refunded in full. Once a domain is registered in your name its price is not refundable, because the registry does not return it.</p>
             <h2>Contact</h2><p>info@theplanetco.com or the support chat inside Najm.</p>
           </>}
         </article>

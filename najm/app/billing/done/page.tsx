@@ -16,10 +16,10 @@ const Cross = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" 
 function Done() {
   const { t } = useUI(); const sp = useSearchParams();
   const id = sp.get('plan') || 'start';
-  const p = id === 'wa' ? { ar: WA_ADDON.ar, en: WA_ADDON.en, price: WA_ADDON.price } : id === 'pack' ? { ar: 'حزمة النجوم', en: 'Star pack', price: 0 } : PLANS.find((x) => x.id === id) || PLANS[1];
+  const p = id === 'wa' ? { ar: WA_ADDON.ar, en: WA_ADDON.en, price: WA_ADDON.price } : id === 'pack' ? { ar: 'حزمة النجوم', en: 'Star pack', price: 0 } : id === 'domain' ? { ar: 'النطاق الخاص', en: 'Domain', price: 0 } : PLANS.find((x) => x.id === id) || PLANS[1];
   const card = sp.get('paid') === 'card';
   const both = sp.get('wa') === '1' && id !== 'wa';
-  const nameAr = (id === 'wa' || id === 'pack' ? '' : 'باقة ') + p.ar + (both ? ' مع ' + WA_ADDON.ar : ''); const nameEn = p.en + (both ? ' + ' + WA_ADDON.en : '');
+  const nameAr = (id === 'wa' || id === 'pack' || id === 'domain' ? '' : 'باقة ') + p.ar + (both ? ' مع ' + WA_ADDON.ar : ''); const nameEn = p.en + (both ? ' + ' + WA_ADDON.en : '');
   const ids = (sp.get('ids') || '').split(',').filter((x) => UUID.test(x)).slice(0, 4);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [at, setAt] = useState<Date | null>(null);
@@ -60,12 +60,14 @@ function Done() {
   ] : [
     { title: t('استلمنا إيصالك', 'Receipt received'), note: t('وصلنا الإيصال وسُجّل طلبك.', 'We have your receipt and your order is logged.'), st: 'done' },
     { title: t('مراجعة التحويل', 'Transfer review'), note: state === 'approved' ? t('تأكدنا من وصول المبلغ.', 'We confirmed the amount arrived.') : state === 'rejected' ? t('لم نجد التحويل في حسابنا.', 'We could not find the transfer.') : t('يراجع فريق بلانت التحويل الآن. عادةً خلال ساعة في أوقات العمل.', 'The Planet team is reviewing it now, usually within an hour in working hours.'), st: state === 'approved' ? 'done' : state === 'rejected' ? 'fail' : 'now' },
+    id === 'domain' ? { title: t('تسجيل النطاق وربطه', 'Domain registration'), note: state === 'approved' ? t('تأكد الدفع. يُسجَّل النطاق ويُربط بموقعك خلال 24 ساعة، ويصلك إشعار عند اكتماله.', 'Payment confirmed. The domain is registered and connected within 24 hours; you get a notice when done.') : t('يبدأ التسجيل فور انتهاء المراجعة.', 'Starts right after the review.'), st: state === 'approved' ? 'now' : 'wait' } :
     { title: t('تفعيل الباقة', 'Plan activation'), note: state === 'approved' ? t('فُعّلت باقتك وأُضيف رصيدك.', 'Your plan is active and your balance is added.') : t('تُفعَّل فور انتهاء المراجعة، ويصلك إشعار في حسابك وعلى بريدك.', 'Activated right after the review, with a notice in your account and by email.'), st: state === 'approved' ? 'done' : 'wait' },
   ];
   const ok = card ? cardActive : state === 'approved';
   const bad = !card && state === 'rejected';
-  const title = bad ? t('تعذّر تأكيد التحويل', 'We could not confirm the transfer') : ok ? t('تم تفعيل اشتراكك', 'Your subscription is active') : card ? t('تم الدفع، جارٍ التفعيل', 'Paid, activating now') : t('استلمنا إيصالك', 'We got your receipt');
+  const title = bad ? t('تعذّر تأكيد التحويل', 'We could not confirm the transfer') : ok && id === 'domain' ? t('تأكد دفع النطاق', 'Domain payment confirmed') : ok ? t('تم تفعيل اشتراكك', 'Your subscription is active') : card ? t('تم الدفع، جارٍ التفعيل', 'Paid, activating now') : t('استلمنا إيصالك', 'We got your receipt');
   const sub = bad ? t('لم يُفعَّل الاشتراك. أرسل إيصالاً أوضح أو رقم العملية، أو تواصل معنا.', 'The plan was not activated. Send a clearer receipt or the transaction number, or contact us.')
+    : ok && id === 'domain' ? t('نسجّل نطاقك الآن ونربطه بموقعك. يصلك إشعار داخل المنصة عند اكتماله.', 'We are registering your domain and connecting it. You will get an in-app notice when done.')
     : ok ? t(`${nameAr} مفعّلة الآن، ورصيدك الجديد في حسابك.`, `${nameEn} is active and your new balance is in your account.`)
     : t(`${nameAr}، ${card ? '' : total.toLocaleString('en-US') + ' جنيه. '}هذه الصفحة تتحدّث تلقائياً، ولا حاجة لإعادة تحميلها.`, `${nameEn}${card ? '' : ', ' + total.toLocaleString('en-US') + ' EGP'}. This page updates on its own; no need to reload.`);
 

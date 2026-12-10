@@ -7,3 +7,7 @@
 
 -- v12 (applied 2026-12-10): najm_admin_log (admin action log, admin-only RLS), najm_canned (saved support replies, 4 seeded),
 -- rpc najm_admin_notify_users(p_users uuid[], p_title, p_body, p_link) -> bell notification to a user list + log row.
+
+-- v13 (applied 2026-12-10): domains. najm_projects.domain (+unique index, guard trigger: only admins change it),
+-- najm_payments.domain/project_id, table najm_domains (paid|active|failed), rpc najm_site_by_host (middleware),
+-- rpc najm_admin_domain(p_domain, 'activate'|'fail'), najm_review_payment handles plan 'domain'.

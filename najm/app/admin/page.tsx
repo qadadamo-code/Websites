@@ -16,7 +16,8 @@ type Help = { id: string; user_id: string; project_id: string | null; phone: str
 type Proj = { id: string; name: string; slug: string | null; published: boolean; owner: string; kind: string; updated_at: string; created_at?: string; archived_at?: string | null };
 type Log = { user_id: string; delta: number; reason: string; created_at: string };
 type Sup = { id: number; user_id: string; sender: 'user' | 'admin'; body: string; created_at: string; seen_by_admin: boolean };
-type Tab = 'overview' | 'users' | 'payments' | 'support' | 'help' | 'projects' | 'broadcast' | 'coupons' | 'links' | 'log';
+type Tab = 'overview' | 'users' | 'payments' | 'support' | 'help' | 'projects' | 'broadcast' | 'coupons' | 'links' | 'log' | 'domains';
+type Dom = { domain: string; user_id: string; project_id: string | null; price_egp: number; status: string; expires_at: string | null; created_at: string };
 type ALog = { id: number; admin: string; action: string; target: string | null; detail: string | null; created_at: string };
 type Canned = { id: number; title: string; body: string };
 type Coupon = { code: string; kind: 'stars' | 'plan'; percent: number; stars: number; plan: string | null; days: number; max_uses: number | null; used: number; expires_at: string | null; active: boolean; note: string | null; created_at: string };
@@ -24,7 +25,7 @@ type CUse = { code: string; user_id: string; created_at: string };
 type Ann = { id: number; title: string; body: string | null; link: string | null; cta: string | null; plan: string | null; active: boolean; starts_at: string; ends_at: string | null; created_at: string };
 type LinkT = { code: string; label: string; target: string; scans: number; signups: number; last_scan: string | null; created_at: string };
 const SITE = 'https://najm.theplanetco.com';
-const ACT: Record<string, [string, string]> = { payment_approve: ['تفعيل دفعة', 'Payment approved'], payment_reject: ['رفض دفعة', 'Payment rejected'], grant_stars: ['منح نجوم', 'Stars granted'], set_plan: ['تغيير الباقة', 'Plan changed'], custom_plan: ['باقة خاصة', 'Custom plan'], suspend: ['إيقاف حساب', 'Suspended'], unsuspend: ['إعادة تفعيل حساب', 'Unsuspended'], edit_user: ['تعديل بيانات مشترك', 'User edited'], project_unpublish: ['إلغاء نشر مشروع', 'Project unpublished'], project_archive: ['أرشفة مشروع', 'Project archived'], project_restore: ['استرجاع مشروع', 'Project restored'], project_delete: ['حذف مشروع', 'Project deleted'], coupon_create: ['إنشاء قسيمة', 'Coupon created'], coupon_delete: ['حذف قسيمة', 'Coupon deleted'], announcement_create: ['نشر إعلان', 'Announcement'], broadcast: ['إشعار عام', 'Broadcast'], notify_segment: ['إشعار شريحة', 'Segment notification'] };
+const ACT: Record<string, [string, string]> = { payment_approve: ['تفعيل دفعة', 'Payment approved'], payment_reject: ['رفض دفعة', 'Payment rejected'], grant_stars: ['منح نجوم', 'Stars granted'], set_plan: ['تغيير الباقة', 'Plan changed'], custom_plan: ['باقة خاصة', 'Custom plan'], suspend: ['إيقاف حساب', 'Suspended'], unsuspend: ['إعادة تفعيل حساب', 'Unsuspended'], edit_user: ['تعديل بيانات مشترك', 'User edited'], project_unpublish: ['إلغاء نشر مشروع', 'Project unpublished'], project_archive: ['أرشفة مشروع', 'Project archived'], project_restore: ['استرجاع مشروع', 'Project restored'], project_delete: ['حذف مشروع', 'Project deleted'], coupon_create: ['إنشاء قسيمة', 'Coupon created'], coupon_delete: ['حذف قسيمة', 'Coupon deleted'], announcement_create: ['نشر إعلان', 'Announcement'], broadcast: ['إشعار عام', 'Broadcast'], notify_segment: ['إشعار شريحة', 'Segment notification'], domain_activate: ['تفعيل نطاق', 'Domain activated'], domain_fail: ['تعذّر تسجيل نطاق', 'Domain failed'] };
 const rnd = (n: number) => Array.from({ length: n }).map(() => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
 
 const DAY = 86400000;
@@ -62,6 +63,7 @@ export default function Admin() {
   const [lf, setLf] = useState({ label: '', code: '', target: '/signup' });
   const [qr, setQr] = useState<{ code: string; url: string } | null>(null); const [openC, setOpenC] = useState<string | null>(null);
   const [ed, setEd] = useState<{ name: string; phone: string; company: string; credits: string } | null>(null);
+  const [doms, setDoms] = useState<Dom[]>([]);
   const [alog, setAlog] = useState<ALog[]>([]); const [canned, setCanned] = useState<Canned[]>([]); const [cn, setCn] = useState<{ title: string; body: string } | null>(null);
   const [seg, setSeg] = useState<{ title: string; body: string; link: string } | null>(null);
   const [cp, setCp] = useState({ plan: 'pro', days: '30', stars: '' }); const [del, setDel] = useState(''); const [pq, setPq] = useState('');
@@ -73,7 +75,7 @@ export default function Admin() {
     const { data: prof } = await s.from('najm_profiles').select('is_admin').eq('id', u.user.id).single();
     if (!prof?.is_admin) { setOk(false); return; } setOk(true);
     const since = new Date(Date.now() - 31 * DAY).toISOString();
-    const [a, b, c, d, e, f, g, h, i, j, k, l1, l2] = await Promise.all([
+    const [a, b, c, d, e, f, g, h, i, j, k, l1, l2, l3] = await Promise.all([
       s.from('najm_payments').select('*').order('created_at', { ascending: false }).limit(500),
       s.from('najm_profiles').select('*').order('created_at', { ascending: false }).limit(2000),
       s.from('najm_help_requests').select('*').order('created_at', { ascending: false }).limit(300),
@@ -87,7 +89,9 @@ export default function Admin() {
       s.from('najm_links').select('*').order('created_at', { ascending: false }).limit(300),
       s.from('najm_admin_log').select('*').order('id', { ascending: false }).limit(400),
       s.from('najm_canned').select('id,title,body').order('id').limit(60),
+      s.from('najm_domains').select('*').order('created_at', { ascending: false }).limit(300),
     ]);
+    setDoms((l3.data as Dom[]) || []);
     setAlog((l1.data as ALog[]) || []); setCanned((l2.data as Canned[]) || []);
     setCoupons((h.data as Coupon[]) || []); setUses((i.data as CUse[]) || []); setAnns((j.data as Ann[]) || []); setLinks((k.data as LinkT[]) || []);
     setPays(a.data || []); setUsers((b.data as Prof[]) || []); setHelp(c.data || []); setProjs((d.data as Proj[]) || []); setLogs((e.data as Log[]) || []);
@@ -167,7 +171,7 @@ export default function Admin() {
   const filtered = users.filter((u) => (planF === 'all' || eff(u) === planF || (planF === 'suspended' && u.suspended) || !!SEGS[planF]?.f(u)) && (!q || [u.full_name, u.phone, emails[u.id], u.company].some((x) => x && x.toLowerCase().includes(q.toLowerCase()))));
 
   async function review(p: Pay, approve: boolean) {
-    const credits = p.plan === 'wa' || p.plan === 'pack' ? 0 : PLANS.find((x) => x.id === p.plan)?.credits || 0;
+    const credits = p.plan === 'wa' || p.plan === 'pack' || p.plan === 'domain' ? 0 : PLANS.find((x) => x.id === p.plan)?.credits || 0;
     const { error } = await sb().rpc('najm_review_payment', { p_id: p.id, p_approve: approve, p_credits: credits });
     if (!error) fetch('/api/billing/notify', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true, body: JSON.stringify({ kind: 'reviewed', ids: [p.id] }) }).catch(() => {}); // email + WhatsApp to the customer
     if (!error) logAct(approve ? 'payment_approve' : 'payment_reject', p.user_id, `${p.plan} ${payAmount(p)} ${p.method}`);
@@ -204,6 +208,10 @@ export default function Admin() {
     if (!seg || !seg.title.trim() || !filtered.length) return;
     const { data, error } = await sb().rpc('najm_admin_notify_users', { p_users: filtered.map((u) => u.id), p_title: seg.title.trim(), p_body: seg.body.trim(), p_link: seg.link.trim() || null });
     flash(error ? error.message : t(`أُرسل الإشعار. عدد المستلمين: ${data}`, `Sent to ${data} users`)); if (!error) { setSeg(null); load(); }
+  }
+  async function domAct(d: Dom, action: 'activate' | 'fail') {
+    const { error } = await sb().rpc('najm_admin_domain', { p_domain: d.domain, p_action: action });
+    flash(error ? error.message : action === 'activate' ? t('فُعّل النطاق وأُبلغ العميل', 'Domain activated, customer notified') : t('سُجّل التعذّر وأُبلغ العميل', 'Marked failed, customer notified')); load();
   }
   async function addCanned() {
     if (!cn || !cn.title.trim() || !cn.body.trim()) return;
@@ -264,7 +272,7 @@ export default function Admin() {
   type NavI = [Tab, string, Parameters<typeof Ico>[0]['d'], number?];
   const NAV: [string, NavI[]][] = [
     [t('المتابعة', 'Monitor'), [['overview', t('نظرة عامة', 'Overview'), 'bolt'], ['payments', t('المدفوعات', 'Payments'), 'card', pendingPays], ['support', t('الدعم', 'Support'), 'chat', supThreads], ['log', t('سجل الإجراءات', 'Action log'), 'folder']]],
-    [t('الإدارة', 'Manage'), [['users', t('المشتركون', 'Subscribers'), 'user'], ['projects', t('المشاريع', 'Projects'), 'folder'], ...((help.length ? [['help', t('طلبات سابقة', 'Old requests'), 'help', newHelp]] : []) as NavI[])]],
+    [t('الإدارة', 'Manage'), [['users', t('المشتركون', 'Subscribers'), 'user'], ['projects', t('المشاريع', 'Projects'), 'folder'], ['domains', t('النطاقات', 'Domains'), 'share', doms.filter((d) => d.status === 'paid').length], ...((help.length ? [['help', t('طلبات سابقة', 'Old requests'), 'help', newHelp]] : []) as NavI[])]],
     [t('النمو', 'Growth'), [['coupons', t('القسائم والعروض', 'Coupons & offers'), 'gift'], ['links', t('روابط QR', 'QR links'), 'share'], ['broadcast', t('الإعلانات', 'Announcements'), 'bell']]],
   ];
   const activeAnn = anns.filter((a) => a.active && (!a.ends_at || new Date(a.ends_at) > new Date())).length;
@@ -337,7 +345,7 @@ export default function Admin() {
             <div className="card" style={{ overflowX: 'auto' }}>
               <table className="table"><thead><tr><th>{t('التاريخ', 'Date')}</th><th>{t('العميل', 'Client')}</th><th>{t('الباقة', 'Plan')}</th><th>{t('المبلغ', 'Amount')}</th><th>{t('الطريقة', 'Method')}</th><th>{t('المرجع', 'Ref')}</th><th>{t('الحالة', 'Status')}</th><th></th></tr></thead>
                 <tbody>{pays.map((p) => { const u = userOf(p.user_id); return (
-                  <tr key={p.id}><td>{new Date(p.created_at).toLocaleString('en-GB')}</td><td>{u?.full_name}<br /><span className="muted">{emails[p.user_id]}<br />{u?.phone}</span></td><td>{p.plan === 'pack' ? t(`حزمة ${(p.stars || 0).toLocaleString('en-US')} نجمة`, `${p.stars || 0} star pack`) : p.plan}{(p.months || 1) > 1 && <><br /><em className="pill approved">{t('سنوي', 'Yearly')}</em></>}{p.coupon && <><br /><span className="muted" dir="ltr">{p.coupon}</span></>}</td><td dir="ltr">{payAmount(p)}</td><td>{p.method}</td><td dir="ltr">{p.reference}</td><td><span className={'pill ' + p.status}>{p.status}</span></td>
+                  <tr key={p.id}><td>{new Date(p.created_at).toLocaleString('en-GB')}</td><td>{u?.full_name}<br /><span className="muted">{emails[p.user_id]}<br />{u?.phone}</span></td><td>{p.plan === 'domain' ? <span dir="ltr">{(p as Pay & { domain?: string }).domain || 'domain'}</span> : p.plan === 'pack' ? t(`حزمة ${(p.stars || 0).toLocaleString('en-US')} نجمة`, `${p.stars || 0} star pack`) : p.plan}{(p.months || 1) > 1 && <><br /><em className="pill approved">{t('سنوي', 'Yearly')}</em></>}{p.coupon && <><br /><span className="muted" dir="ltr">{p.coupon}</span></>}</td><td dir="ltr">{payAmount(p)}</td><td>{p.method}</td><td dir="ltr">{p.reference}</td><td><span className={'pill ' + p.status}>{p.status}</span></td>
                     <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{p.receipt_path && <button className="btn btn-ghost sm" onClick={() => receipt(p.receipt_path!)}>{t('الإيصال', 'Receipt')}</button>}
                       {p.status === 'pending' && <><button className="btn btn-mint sm" onClick={() => review(p, true)}>{t('تفعيل', 'Approve')}</button><button className="btn btn-ghost sm" onClick={() => review(p, false)}>{t('ارفض', 'Reject')}</button></>}</td></tr>); })}</tbody></table>
             </div>
@@ -364,6 +372,16 @@ export default function Admin() {
                 </div>
               </div>
             )
+          )}
+
+          {tab === 'domains' && (
+            <div className="card" style={{ overflowX: 'auto' }}>
+              <div className="ad-tools"><b>{t('طلبات النطاقات', 'Domain orders')}</b><span className="muted">{t('بعد تأكيد الدفع: سجّل النطاق من Vercel وأضفه إلى مشروع najm، ثم اضغط «تم الربط».', 'After payment: register the domain in Vercel, add it to the najm project, then press Connected.')}</span></div>
+              {doms.length === 0 ? <p className="muted" style={{ padding: 12 }}>{t('لا توجد طلبات نطاقات بعد.', 'No domain orders yet.')}</p> : (
+                <table className="table"><thead><tr><th>{t('النطاق', 'Domain')}</th><th>{t('العميل', 'Client')}</th><th>{t('المشروع', 'Project')}</th><th>{t('المدفوع', 'Paid')}</th><th>{t('الحالة', 'Status')}</th><th>{t('ينتهي', 'Expires')}</th><th></th></tr></thead>
+                  <tbody>{doms.map((d) => <tr key={d.domain}><td dir="ltr"><b>{d.domain}</b></td><td><button className="ab-link" onClick={() => setSel(d.user_id)}>{nameOf(d.user_id)}</button></td><td>{projs.find((p) => p.id === d.project_id)?.name || '—'}</td><td>{d.price_egp.toLocaleString('en-US')} EGP</td><td><span className={'pill ' + (d.status === 'active' ? 'approved' : d.status === 'failed' ? 'rejected' : 'pending')}>{d.status === 'active' ? t('يعمل', 'Active') : d.status === 'failed' ? t('تعذّر', 'Failed') : t('بانتظار التسجيل', 'To register')}</span></td><td>{d.expires_at ? new Date(d.expires_at).toLocaleDateString('en-GB') : '—'}</td>
+                    <td><div className="ad-dact">{d.status !== 'active' && <button className="btn btn-dark sm" onClick={() => domAct(d, 'activate')}>{t('تم الربط', 'Connected')}</button>}{d.status === 'paid' && <button className="btn btn-ghost sm" onClick={() => domAct(d, 'fail')}>{t('تعذّر التسجيل', 'Failed')}</button>}</div></td></tr>)}</tbody></table>)}
+            </div>
           )}
 
           {tab === 'log' && (
