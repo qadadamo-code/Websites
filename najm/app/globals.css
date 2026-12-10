@@ -932,3 +932,21 @@ html[dir=rtl] .pf-txt b.mono{text-align:right}
 @media(max-width:700px){.te{bottom:12px;width:calc(100% - 24px)}}
 .builder>.preview,.builder>.chat{min-width:0}
 .pv-bar{min-width:0}
+
+/* admin: segments, saved replies */
+.ad-seg{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:0 4px 14px}
+.ad-seg>.muted{font-size:13px}
+.ad-segf{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) minmax(0,1fr) auto;gap:8px;align-items:center;padding:0 4px 14px}
+.ad-segf small{grid-column:1/-1}
+.ad-canned{display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px 0}
+.ad-cn{display:inline-flex;border:1px solid var(--line-2);border-radius:10px;overflow:hidden}
+.ad-cn button{border:0;background:none;color:inherit;font:inherit;font-size:13px;padding:6px 10px;cursor:pointer}
+.ad-cn button:hover{background:var(--card-2)}
+.ad-cn .x{color:var(--muted);padding:6px 8px;border-inline-start:1px solid var(--line-2)}
+.ad-cn-add{border:1px dashed var(--line);background:none;color:var(--muted);font:inherit;font-size:13px;padding:6px 10px;border-radius:10px;cursor:pointer}
+.ad-cnf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:8px;padding:8px 10px 0}
+[data-theme=night] .ad-seg .btn-dark,[data-theme=night] .ad-segf .btn-dark,[data-theme=night] .ad-cnf .btn-dark{background:var(--text);color:var(--inv)}
+@media(max-width:800px){.ad-segf,.ad-cnf{grid-template-columns:1fr}}
+.ad-segf .input,.ad-cnf .input{min-width:0;width:100%;box-sizing:border-box}
+.ad-conv{min-width:0}.ad-conv .sc-input input{min-width:0}.ad-conv-h{flex-wrap:wrap}
+@media(max-width:800px){.ad-segf,.ad-cnf{grid-template-columns:minmax(0,1fr)}}

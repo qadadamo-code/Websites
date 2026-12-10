@@ -16,12 +16,15 @@ type Help = { id: string; user_id: string; project_id: string | null; phone: str
 type Proj = { id: string; name: string; slug: string | null; published: boolean; owner: string; kind: string; updated_at: string; created_at?: string; archived_at?: string | null };
 type Log = { user_id: string; delta: number; reason: string; created_at: string };
 type Sup = { id: number; user_id: string; sender: 'user' | 'admin'; body: string; created_at: string; seen_by_admin: boolean };
-type Tab = 'overview' | 'users' | 'payments' | 'support' | 'help' | 'projects' | 'broadcast' | 'coupons' | 'links';
+type Tab = 'overview' | 'users' | 'payments' | 'support' | 'help' | 'projects' | 'broadcast' | 'coupons' | 'links' | 'log';
+type ALog = { id: number; admin: string; action: string; target: string | null; detail: string | null; created_at: string };
+type Canned = { id: number; title: string; body: string };
 type Coupon = { code: string; kind: 'stars' | 'plan'; percent: number; stars: number; plan: string | null; days: number; max_uses: number | null; used: number; expires_at: string | null; active: boolean; note: string | null; created_at: string };
 type CUse = { code: string; user_id: string; created_at: string };
 type Ann = { id: number; title: string; body: string | null; link: string | null; cta: string | null; plan: string | null; active: boolean; starts_at: string; ends_at: string | null; created_at: string };
 type LinkT = { code: string; label: string; target: string; scans: number; signups: number; last_scan: string | null; created_at: string };
 const SITE = 'https://najm.theplanetco.com';
+const ACT: Record<string, [string, string]> = { payment_approve: ['تفعيل دفعة', 'Payment approved'], payment_reject: ['رفض دفعة', 'Payment rejected'], grant_stars: ['منح نجوم', 'Stars granted'], set_plan: ['تغيير الباقة', 'Plan changed'], custom_plan: ['باقة خاصة', 'Custom plan'], suspend: ['إيقاف حساب', 'Suspended'], unsuspend: ['إعادة تفعيل حساب', 'Unsuspended'], edit_user: ['تعديل بيانات مشترك', 'User edited'], project_unpublish: ['إلغاء نشر مشروع', 'Project unpublished'], project_archive: ['أرشفة مشروع', 'Project archived'], project_restore: ['استرجاع مشروع', 'Project restored'], project_delete: ['حذف مشروع', 'Project deleted'], coupon_create: ['إنشاء قسيمة', 'Coupon created'], coupon_delete: ['حذف قسيمة', 'Coupon deleted'], announcement_create: ['نشر إعلان', 'Announcement'], broadcast: ['إشعار عام', 'Broadcast'], notify_segment: ['إشعار شريحة', 'Segment notification'] };
 const rnd = (n: number) => Array.from({ length: n }).map(() => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
 
 const DAY = 86400000;
@@ -59,6 +62,8 @@ export default function Admin() {
   const [lf, setLf] = useState({ label: '', code: '', target: '/signup' });
   const [qr, setQr] = useState<{ code: string; url: string } | null>(null); const [openC, setOpenC] = useState<string | null>(null);
   const [ed, setEd] = useState<{ name: string; phone: string; company: string; credits: string } | null>(null);
+  const [alog, setAlog] = useState<ALog[]>([]); const [canned, setCanned] = useState<Canned[]>([]); const [cn, setCn] = useState<{ title: string; body: string } | null>(null);
+  const [seg, setSeg] = useState<{ title: string; body: string; link: string } | null>(null);
   const [cp, setCp] = useState({ plan: 'pro', days: '30', stars: '' }); const [del, setDel] = useState(''); const [pq, setPq] = useState('');
 
   async function load() {
@@ -68,7 +73,7 @@ export default function Admin() {
     const { data: prof } = await s.from('najm_profiles').select('is_admin').eq('id', u.user.id).single();
     if (!prof?.is_admin) { setOk(false); return; } setOk(true);
     const since = new Date(Date.now() - 31 * DAY).toISOString();
-    const [a, b, c, d, e, f, g, h, i, j, k] = await Promise.all([
+    const [a, b, c, d, e, f, g, h, i, j, k, l1, l2] = await Promise.all([
       s.from('najm_payments').select('*').order('created_at', { ascending: false }).limit(500),
       s.from('najm_profiles').select('*').order('created_at', { ascending: false }).limit(2000),
       s.from('najm_help_requests').select('*').order('created_at', { ascending: false }).limit(300),
@@ -80,7 +85,10 @@ export default function Admin() {
       s.from('najm_coupon_uses').select('*').order('created_at', { ascending: false }).limit(3000),
       s.from('najm_announcements').select('*').order('id', { ascending: false }).limit(100),
       s.from('najm_links').select('*').order('created_at', { ascending: false }).limit(300),
+      s.from('najm_admin_log').select('*').order('id', { ascending: false }).limit(400),
+      s.from('najm_canned').select('id,title,body').order('id').limit(60),
     ]);
+    setAlog((l1.data as ALog[]) || []); setCanned((l2.data as Canned[]) || []);
     setCoupons((h.data as Coupon[]) || []); setUses((i.data as CUse[]) || []); setAnns((j.data as Ann[]) || []); setLinks((k.data as LinkT[]) || []);
     setPays(a.data || []); setUsers((b.data as Prof[]) || []); setHelp(c.data || []); setProjs((d.data as Proj[]) || []); setLogs((e.data as Log[]) || []);
     setEmails(Object.fromEntries(((f.data as { id: string; email: string }[]) || []).map((x) => [x.id, x.email])));
@@ -89,6 +97,8 @@ export default function Admin() {
   useEffect(() => { load(); const iv = setInterval(load, 20000); return () => clearInterval(iv); }, []); // eslint-disable-line
   useEffect(() => { setEd(null); setDel(''); }, [sel]);
   function flash(m: string) { setToast(m); setTimeout(() => setToast(''), 3000); }
+  // every admin action is written to najm_admin_log (who, what, on whom)
+  const logAct = (action: string, target?: string | null, detail?: string | null) => { sb().from('najm_admin_log').insert({ action, target: target || null, detail: detail ? String(detail).slice(0, 300) : null }).then(() => {}); };
 
   // alerts for new items
   const seen = useRef<Set<string> | null>(null);
@@ -129,6 +139,9 @@ export default function Admin() {
       expiring7: users.filter((u) => eff(u) !== 'free' && +new Date(u.plan_expires_at!) - now < 7 * DAY).length,
       revenueMonth: approved.filter((p) => p.method !== 'paddle').filter((p) => new Date(p.reviewed_at || p.created_at) >= monthStart).reduce((a, p) => a + p.amount_egp, 0),
       revenueAll: approved.filter((p) => p.method !== 'paddle').reduce((a, p) => a + p.amount_egp, 0),
+      // card payments (Paddle) are charged in USD; the amount column holds dollars for them
+      usdMonth: approved.filter((p) => p.method === 'paddle').filter((p) => new Date(p.reviewed_at || p.created_at) >= monthStart).reduce((a, p) => a + Number(p.amount_egp), 0),
+      usdAll: approved.filter((p) => p.method === 'paddle').reduce((a, p) => a + Number(p.amount_egp), 0),
       projects: projs.length, published: projs.filter((p) => p.published).length,
       builds7: builds.filter((l) => now - +new Date(l.created_at) < 7 * DAY).length,
       credits30: -logs.filter((l) => l.delta < 0).reduce((a, l) => a + l.delta, 0),
@@ -143,24 +156,35 @@ export default function Admin() {
 
   const userOf = (id: string) => users.find((u) => u.id === id);
   const nameOf = (id: string) => userOf(id)?.full_name || emails[id] || id.slice(0, 8);
-  const filtered = users.filter((u) => (planF === 'all' || eff(u) === planF || (planF === 'suspended' && u.suspended)) && (!q || [u.full_name, u.phone, emails[u.id], u.company].some((x) => x && x.toLowerCase().includes(q.toLowerCase()))));
+  const nowT = Date.now();
+  const SEGS: Record<string, { ar: string; en: string; f: (u: Prof) => boolean }> = {
+    expiring: { ar: 'تنتهي خلال 7 أيام', en: 'Expiring in 7d', f: (u) => eff(u) !== 'free' && +new Date(u.plan_expires_at!) - nowT < 7 * DAY },
+    expired: { ar: 'انتهت باقتهم', en: 'Plan expired', f: (u) => u.plan !== 'free' && eff(u) === 'free' },
+    inactive: { ar: 'غير نشطين 30 يوماً', en: 'Inactive 30d', f: (u) => nowT - +new Date(u.last_seen_at || u.created_at) > 30 * DAY },
+    lowstars: { ar: 'رصيد أقل من 400', en: 'Under 400 stars', f: (u) => eff(u) !== 'free' && u.credits < 400 },
+    noproject: { ar: 'بلا مشروع', en: 'No project', f: (u) => !projs.some((p) => p.owner === u.id) },
+  };
+  const filtered = users.filter((u) => (planF === 'all' || eff(u) === planF || (planF === 'suspended' && u.suspended) || !!SEGS[planF]?.f(u)) && (!q || [u.full_name, u.phone, emails[u.id], u.company].some((x) => x && x.toLowerCase().includes(q.toLowerCase()))));
 
   async function review(p: Pay, approve: boolean) {
     const credits = p.plan === 'wa' || p.plan === 'pack' ? 0 : PLANS.find((x) => x.id === p.plan)?.credits || 0;
     const { error } = await sb().rpc('najm_review_payment', { p_id: p.id, p_approve: approve, p_credits: credits });
     if (!error) fetch('/api/billing/notify', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true, body: JSON.stringify({ kind: 'reviewed', ids: [p.id] }) }).catch(() => {}); // email + WhatsApp to the customer
+    if (!error) logAct(approve ? 'payment_approve' : 'payment_reject', p.user_id, `${p.plan} ${payAmount(p)} ${p.method}`);
     flash(error ? error.message : approve ? t('تم التفعيل', 'Approved') : t('رُفضت الدفعة', 'Rejected')); load();
   }
   async function receipt(path: string) { const { data } = await sb().storage.from('najm-receipts').createSignedUrl(path, 300); if (data?.signedUrl) window.open(data.signedUrl, '_blank'); }
-  async function grant(u: Prof, n: number) { if (!n) return; const { error } = await sb().rpc('najm_admin_grant', { p_user: u.id, p_credits: n }); flash(error ? error.message : t(`أُضيفت ${n} نجمة`, `Added ${n} stars`)); load(); }
+  async function grant(u: Prof, n: number) { if (!n) return; const { error } = await sb().rpc('najm_admin_grant', { p_user: u.id, p_credits: n }); if (!error) logAct('grant_stars', u.id, String(n)); flash(error ? error.message : t(`أُضيفت ${n} نجمة`, `Added ${n} stars`)); load(); }
   async function setPlan(u: Prof, plan: string, daysN: number) {
     const credits = PLANS.find((x) => x.id === plan)?.credits || 0;
     const { error } = await sb().rpc('najm_admin_set_plan', { p_user: u.id, p_plan: plan, p_days: daysN, p_credits: plan === 'free' ? 0 : credits });
+    if (!error) logAct('set_plan', u.id, `${plan} ${daysN}d`);
     flash(error ? t('تعمل هذه الميزة بعد تحديث قاعدة البيانات', 'Needs the database update') : t('تم تحديث الباقة', 'Plan updated')); load();
   }
   async function suspend(u: Prof, on: boolean) {
     const { error } = await sb().rpc('najm_admin_suspend', { p_user: u.id, p_on: on });
-    flash(error ? t('تعمل هذه الميزة بعد تحديث قاعدة البيانات', 'Needs the database update') : on ? t('انوقف الحساب', 'Suspended') : t('رجع الحساب', 'Restored')); load();
+    if (!error) logAct(on ? 'suspend' : 'unsuspend', u.id);
+    flash(error ? needDb : on ? t('أُوقف الحساب', 'Suspended') : t('أُعيد تفعيل الحساب', 'Restored')); load();
   }
   async function closeHelp(h: Help) { await sb().from('najm_help_requests').update({ status: 'done' }).eq('id', h.id); load(); }
   async function sendReply() {
@@ -174,18 +198,30 @@ export default function Admin() {
   }, [thread, sup]); // eslint-disable-line
   async function broadcast() {
     const { data, error } = await sb().rpc('najm_admin_broadcast', { p_title: bc.title, p_body: bc.body, p_link: bc.link, p_plan: bc.plan || null });
-    flash(error ? t('تعمل هذه الميزة بعد تحديث قاعدة البيانات', 'Needs the database update') : t(`انبعت لـ ${data} مستخدم`, `Sent to ${data} users`)); if (!error) setBc({ title: '', body: '', link: '', plan: '' });
+    flash(error ? t('تعمل هذه الميزة بعد تحديث قاعدة البيانات', 'Needs the database update') : t(`انبعت لـ ${data} مستخدم`, `Sent to ${data} users`)); if (!error) { logAct('broadcast', bc.plan || 'all', bc.title); setBc({ title: '', body: '', link: '', plan: '' }); }
   }
+  async function notifySeg() {
+    if (!seg || !seg.title.trim() || !filtered.length) return;
+    const { data, error } = await sb().rpc('najm_admin_notify_users', { p_users: filtered.map((u) => u.id), p_title: seg.title.trim(), p_body: seg.body.trim(), p_link: seg.link.trim() || null });
+    flash(error ? error.message : t(`أُرسل الإشعار. عدد المستلمين: ${data}`, `Sent to ${data} users`)); if (!error) { setSeg(null); load(); }
+  }
+  async function addCanned() {
+    if (!cn || !cn.title.trim() || !cn.body.trim()) return;
+    const { error } = await sb().from('najm_canned').insert({ title: cn.title.trim(), body: cn.body.trim() });
+    flash(error ? error.message : t('حُفظ الرد الجاهز', 'Saved reply added')); if (!error) { setCn(null); load(); }
+  }
+  async function rmCanned(c: Canned) { const { error } = await sb().from('najm_canned').delete().eq('id', c.id); if (error) flash(error.message); load(); }
   const needDb = t('تعمل هذه الميزة بعد تحديث قاعدة البيانات', 'Needs the database update');
   async function saveUser(u: Prof) {
     if (!ed) return;
     const c = parseInt(ed.credits, 10);
     const { error } = await sb().rpc('najm_admin_update_user', { p_user: u.id, p_name: ed.name, p_phone: ed.phone, p_company: ed.company, p_credits: Number.isFinite(c) ? c : null });
-    flash(error ? needDb : t('حُفظت البيانات', 'Saved')); if (!error) { setEd(null); load(); }
+    flash(error ? needDb : t('حُفظت البيانات', 'Saved')); if (!error) { logAct('edit_user', u.id, Number.isFinite(c) ? `stars=${c}` : null); setEd(null); load(); }
   }
   async function customPlan(u: Prof) {
     const d = Math.max(1, parseInt(cp.days, 10) || 30); const st = cp.stars === '' ? PLANS.find((x) => x.id === cp.plan)?.credits || 0 : Math.max(0, parseInt(cp.stars, 10) || 0);
     const { error } = await sb().rpc('najm_admin_set_plan', { p_user: u.id, p_plan: cp.plan, p_days: d, p_credits: st });
+    if (!error) logAct('custom_plan', u.id, `${cp.plan} ${d}d ${st} stars`);
     flash(error ? error.message : t(`فُعّلت الباقة ${d} يوماً مع ${st} نجمة`, `Plan active for ${d} days with ${st} stars`)); load();
   }
   async function delUser(u: Prof) {
@@ -194,18 +230,18 @@ export default function Admin() {
   }
   async function projAct(p: Proj, action: 'unpublish' | 'archive' | 'restore' | 'delete') {
     const { error } = await sb().rpc('najm_admin_project', { p_id: p.id, p_action: action });
-    flash(error ? needDb : t('تم', 'Done')); if (!error) load();
+    flash(error ? needDb : t('تم', 'Done')); if (!error) { logAct('project_' + action, p.owner, p.name); load(); }
   }
   async function addCoupon() {
     const code = (cf.code.trim() || 'NAJM-' + rnd(6)).toUpperCase().replace(/[^A-Z0-9-]/g, '');
     const { error } = await sb().from('najm_coupons').insert({ code, kind: cf.kind === 'plan' ? 'plan' : 'stars', percent: cf.kind === 'discount' ? Math.min(90, Math.max(1, parseInt(cf.percent, 10) || 0)) : 0, stars: cf.kind === 'discount' ? 0 : Math.max(0, parseInt(cf.stars, 10) || 0), plan: cf.kind === 'plan' ? cf.plan : null, days: Math.max(1, parseInt(cf.days, 10) || 30), max_uses: cf.max ? Math.max(1, parseInt(cf.max, 10) || 1) : null, expires_at: cf.exp ? new Date(cf.exp + 'T23:59:59').toISOString() : null, note: cf.note || null });
-    flash(error ? (error.code === '23505' ? t('هذا الرمز مستخدم من قبل', 'Code already exists') : error.message) : t(`أُنشئت القسيمة ${code}`, `Coupon ${code} created`)); if (!error) { setCf({ ...cf, code: '', note: '' }); load(); }
+    flash(error ? (error.code === '23505' ? t('هذا الرمز مستخدم من قبل', 'Code already exists') : error.message) : t(`أُنشئت القسيمة ${code}`, `Coupon ${code} created`)); if (!error) { logAct('coupon_create', code, cf.kind); setCf({ ...cf, code: '', note: '' }); load(); }
   }
   async function setCoupon(c: Coupon, active: boolean) { const { error } = await sb().from('najm_coupons').update({ active }).eq('code', c.code); if (error) flash(error.message); load(); }
-  async function rmCoupon(c: Coupon) { const { error } = await sb().from('najm_coupons').delete().eq('code', c.code); flash(error ? error.message : t('حُذفت القسيمة', 'Coupon deleted')); load(); }
+  async function rmCoupon(c: Coupon) { const { error } = await sb().from('najm_coupons').delete().eq('code', c.code); if (!error) logAct('coupon_delete', c.code); flash(error ? error.message : t('حُذفت القسيمة', 'Coupon deleted')); load(); }
   async function addAnn() {
     const { error } = await sb().from('najm_announcements').insert({ title: af.title.trim(), body: af.body || null, link: af.link || null, cta: af.cta || null, plan: af.plan || null, ends_at: af.ends ? new Date(af.ends + 'T23:59:59').toISOString() : null });
-    flash(error ? error.message : t('نُشر الإعلان', 'Announcement published')); if (!error) { setAf({ title: '', body: '', link: '', cta: '', plan: '', ends: '' }); load(); }
+    flash(error ? error.message : t('نُشر الإعلان', 'Announcement published')); if (!error) { logAct('announcement_create', null, af.title); setAf({ title: '', body: '', link: '', cta: '', plan: '', ends: '' }); load(); }
   }
   async function setAnn(a: Ann, active: boolean) { const { error } = await sb().from('najm_announcements').update({ active }).eq('id', a.id); if (error) flash(error.message); load(); }
   async function rmAnn(a: Ann) { const { error } = await sb().from('najm_announcements').delete().eq('id', a.id); if (error) flash(error.message); load(); }
@@ -227,7 +263,7 @@ export default function Admin() {
   const threads = sup ? [...new Set(sup.map((m) => m.user_id))].map((id) => { const ms = sup.filter((m) => m.user_id === id); return { id, last: ms[ms.length - 1], unread: ms.filter((m) => m.sender === 'user' && !m.seen_by_admin).length }; }).sort((a, b) => +new Date(b.last.created_at) - +new Date(a.last.created_at)) : [];
   type NavI = [Tab, string, Parameters<typeof Ico>[0]['d'], number?];
   const NAV: [string, NavI[]][] = [
-    [t('المتابعة', 'Monitor'), [['overview', t('نظرة عامة', 'Overview'), 'bolt'], ['payments', t('المدفوعات', 'Payments'), 'card', pendingPays], ['support', t('الدعم', 'Support'), 'chat', supThreads]]],
+    [t('المتابعة', 'Monitor'), [['overview', t('نظرة عامة', 'Overview'), 'bolt'], ['payments', t('المدفوعات', 'Payments'), 'card', pendingPays], ['support', t('الدعم', 'Support'), 'chat', supThreads], ['log', t('سجل الإجراءات', 'Action log'), 'folder']]],
     [t('الإدارة', 'Manage'), [['users', t('المشتركون', 'Subscribers'), 'user'], ['projects', t('المشاريع', 'Projects'), 'folder'], ...((help.length ? [['help', t('طلبات سابقة', 'Old requests'), 'help', newHelp]] : []) as NavI[])]],
     [t('النمو', 'Growth'), [['coupons', t('القسائم والعروض', 'Coupons & offers'), 'gift'], ['links', t('روابط QR', 'QR links'), 'share'], ['broadcast', t('الإعلانات', 'Announcements'), 'bell']]],
   ];
@@ -248,7 +284,7 @@ export default function Admin() {
           {tab === 'overview' && (
             <>
               <div className="ad-kpis">
-                {[[t('المشتركون', 'Users'), stats.users, `+${stats.new7} ${t('هذا الأسبوع', 'this week')}`], [t('مشتركون بباقات مدفوعة', 'Paying'), stats.paying, `${stats.conv}% ${t('تحويل', 'conversion')}`], [t('دخل هذا الشهر', 'Revenue this month'), stats.revenueMonth.toLocaleString('en-US') + ' EGP', `${t('الكل', 'All time')} ${stats.revenueAll.toLocaleString('en-US')}`], [t('نشطين 7 أيام', 'Active 7d'), stats.active7, `${stats.new30} ${t('جديد خلال 30 يوماً', 'new in 30d')}`],
+                {[[t('المشتركون', 'Users'), stats.users, `+${stats.new7} ${t('هذا الأسبوع', 'this week')}`], [t('مشتركون بباقات مدفوعة', 'Paying'), stats.paying, `${stats.conv}% ${t('تحويل', 'conversion')}`], [t('دخل التحويلات هذا الشهر', 'Transfers this month'), stats.revenueMonth.toLocaleString('en-US') + ' EGP', `${t('الإجمالي', 'All time')} ${stats.revenueAll.toLocaleString('en-US')} EGP`], [t('دخل البطاقات هذا الشهر', 'Card revenue this month'), '$' + stats.usdMonth.toLocaleString('en-US', { maximumFractionDigits: 2 }), `${t('الإجمالي', 'All time')} $${stats.usdAll.toLocaleString('en-US', { maximumFractionDigits: 2 })}`], [t('نشطين 7 أيام', 'Active 7d'), stats.active7, `${stats.new30} ${t('جديد خلال 30 يوماً', 'new in 30d')}`],
                   [t('المشاريع', 'Projects'), stats.projects, `${stats.published} ${t('منشور', 'live')}`], [t('البناء والتعديل خلال 7 أيام', 'Builds 7d'), stats.builds7, `${stats.credits30.toLocaleString('en-US')} ${t('نجمة في 30 يوماً', 'stars in 30d')}`], [t('باقات تنتهي قريباً', 'Expiring 7d'), stats.expiring7, t('تابعهم للتجديد', 'follow up to renew')], [t('بانتظارك', 'Waiting'), pendingCount, t('دفعات ودعم وطلبات', 'payments, support, requests')],
                   [t('القسائم المستخدمة', 'Coupons redeemed'), uses.length, `${coupons.filter((c) => c.active).length} ${t('قسيمة فعّالة', 'active')}`], [t('مسح روابط QR', 'QR scans'), links.reduce((a, l) => a + l.scans, 0), `${links.reduce((a, l) => a + l.signups, 0)} ${t('تسجيلاً منها', 'signups')}`], [t('إعلانات ظاهرة الآن', 'Live announcements'), activeAnn, t('تظهر أعلى صفحات الموقع', 'shown at the top of the site')]].map(([l, v, s]) => (
                   <div key={String(l)} className="card ad-kpi"><span className="muted">{l}</span><b>{v}</b><small>{s}</small></div>))}
@@ -278,6 +314,20 @@ export default function Admin() {
                 <div className="ad-filt">{['all', 'free', 'start', 'pro', 'business', 'suspended'].map((k) => <button key={k} className={planF === k ? 'on' : ''} onClick={() => setPlanF(k)}>{k === 'all' ? t('الكل', 'All') : k === 'suspended' ? t('موقوف', 'Suspended') : t(PLANS.find((p) => p.id === k)!.ar, PLANS.find((p) => p.id === k)!.en)} <small>{k === 'all' ? users.length : k === 'suspended' ? users.filter((u) => u.suspended).length : stats.byPlan[k] || 0}</small></button>)}</div>
                 <button className="btn btn-ghost sm" onClick={exportCsv}>CSV</button>
               </div>
+              <div className="ad-seg">
+                <span className="muted">{t('شرائح', 'Segments')}</span>
+                <div className="ad-filt">{Object.entries(SEGS).map(([k, v]) => <button key={k} className={planF === k ? 'on' : ''} onClick={() => setPlanF(planF === k ? 'all' : k)}>{t(v.ar, v.en)} <small>{users.filter(v.f).length}</small></button>)}</div>
+                <button className="btn btn-dark sm" disabled={!filtered.length} onClick={() => setSeg(seg ? null : { title: '', body: '', link: planF === 'expiring' || planF === 'expired' ? '/billing' : planF === 'lowstars' ? '/billing?mode=pack' : '' })}>{t(`إرسال إشعار (${filtered.length})`, `Send notification (${filtered.length})`)}</button>
+              </div>
+              {seg && (
+                <div className="ad-segf">
+                  <input className="input" dir="auto" placeholder={t('عنوان الإشعار', 'Notification title')} value={seg.title} onChange={(e) => setSeg({ ...seg, title: e.target.value })} />
+                  <input className="input" dir="auto" placeholder={t('النص (اختياري)', 'Text (optional)')} value={seg.body} onChange={(e) => setSeg({ ...seg, body: e.target.value })} />
+                  <input className="input" dir="ltr" placeholder="/billing" value={seg.link} onChange={(e) => setSeg({ ...seg, link: e.target.value })} />
+                  <button className="btn btn-dark sm" disabled={!seg.title.trim()} onClick={notifySeg}>{t('إرسال إلى الجرس', 'Send to the bell')}</button>
+                  <small className="muted">{t('يصل الإشعار إلى جرس الإشعارات داخل المنصة للمشتركين الظاهرين في القائمة الآن.', 'Goes to the in-app bell of the users listed now.')}</small>
+                </div>
+              )}
               <div style={{ overflowX: 'auto' }}><table className="table"><thead><tr><th>{t('المشترك', 'Subscriber')}</th><th>{t('الواتساب', 'WhatsApp')}</th><th>{t('الباقة', 'Plan')}</th><th>{t('النجوم', 'Stars')}</th><th>{t('المشاريع', 'Projects')}</th><th>{t('دفع', 'Paid')}</th><th>{t('انضم', 'Joined')}</th><th>{t('آخر ظهور', 'Last seen')}</th></tr></thead>
                 <tbody>{filtered.map((u) => <tr key={u.id} className="ad-click" onClick={() => setSel(u.id)}><td><b>{u.full_name || '—'}</b>{u.is_admin && <em className="pill approved" style={{ marginInlineStart: 6 }}>admin</em>}{u.suspended && <em className="pill rejected" style={{ marginInlineStart: 6 }}>{t('موقوف', 'suspended')}</em>}<br /><span className="muted" dir="ltr">{emails[u.id]}</span></td><td dir="ltr">{u.phone}</td><td><span className={'pill ' + eff(u)}>{eff(u)}</span></td><td>{u.credits.toLocaleString('en-US')}</td><td>{projs.filter((p) => p.owner === u.id).length}</td><td>{pays.filter((p) => p.user_id === u.id && p.status === 'approved').reduce((a, p) => a + p.amount_egp, 0).toLocaleString('en-US')}</td><td>{new Date(u.created_at).toLocaleDateString('en-GB')}</td><td>{u.last_seen_at ? new Date(u.last_seen_at).toLocaleDateString('en-GB') : '—'}</td></tr>)}</tbody></table></div>
             </div>
@@ -303,12 +353,26 @@ export default function Admin() {
                     <>
                       <div className="ad-conv-h"><b>{nameOf(thread)}</b><span className="muted" dir="ltr">{emails[thread]} · {userOf(thread)?.phone}</span><button className="ab-link" onClick={() => setSel(thread)}>{t('ملف المشترك', 'Profile')}</button></div>
                       <div className="ad-conv-b">{sup.filter((m) => m.user_id === thread).map((m) => <div key={m.id} className={'sc-msg ' + (m.sender === 'admin' ? 'user' : 'admin')} dir="auto">{m.body}<em>{new Date(m.created_at).toLocaleString('en-GB')}</em></div>)}</div>
+                      <div className="ad-canned">
+                        {canned.map((c) => <span key={c.id} className="ad-cn"><button type="button" onClick={() => setReply(c.body)} title={c.body}>{c.title}</button><button type="button" className="x" aria-label="delete" onClick={() => rmCanned(c)}>×</button></span>)}
+                        <button type="button" className="ad-cn-add" onClick={() => setCn(cn ? null : { title: '', body: reply })}>{t('+ رد جاهز', '+ Saved reply')}</button>
+                      </div>
+                      {cn && <div className="ad-cnf"><input className="input" dir="auto" placeholder={t('اسم قصير للرد', 'Short name')} value={cn.title} onChange={(e) => setCn({ ...cn, title: e.target.value })} /><input className="input" dir="auto" placeholder={t('نص الرد', 'Reply text')} value={cn.body} onChange={(e) => setCn({ ...cn, body: e.target.value })} /><button type="button" className="btn btn-dark sm" disabled={!cn.title.trim() || !cn.body.trim()} onClick={addCanned}>{t('حفظ', 'Save')}</button></div>}
                       <form className="sc-input" onSubmit={(e) => { e.preventDefault(); sendReply(); }}><input dir="auto" value={reply} onChange={(e) => setReply(e.target.value)} placeholder={t('اكتب ردك…', 'Write a reply…')} /><button disabled={!reply.trim()}>➤</button></form>
                     </>
                   )}
                 </div>
               </div>
             )
+          )}
+
+          {tab === 'log' && (
+            <div className="card" style={{ overflowX: 'auto' }}>
+              <div className="ad-tools"><b>{t('سجل إجراءات الإدارة', 'Admin action log')}</b><span className="muted">{t('آخر 400 إجراء', 'Last 400 actions')}</span></div>
+              {alog.length === 0 ? <p className="muted" style={{ padding: 12 }}>{t('لا توجد إجراءات مسجّلة بعد. يبدأ التسجيل من الآن.', 'No actions logged yet. Logging starts now.')}</p> : (
+                <table className="table"><thead><tr><th>{t('الوقت', 'Time')}</th><th>{t('المسؤول', 'Admin')}</th><th>{t('الإجراء', 'Action')}</th><th>{t('على', 'Target')}</th><th>{t('تفاصيل', 'Details')}</th></tr></thead>
+                  <tbody>{alog.map((l) => <tr key={l.id}><td>{new Date(l.created_at).toLocaleString('en-GB')}</td><td>{nameOf(l.admin)}</td><td>{ACT[l.action] ? t(ACT[l.action][0], ACT[l.action][1]) : l.action}</td><td>{l.target && /^[0-9a-f-]{36}$/.test(l.target) ? <button className="ab-link" onClick={() => setSel(l.target)}>{nameOf(l.target)}</button> : <span dir="ltr">{l.target || '—'}</span>}</td><td dir="auto">{l.detail || '—'}</td></tr>)}</tbody></table>)}
+            </div>
           )}
 
           {tab === 'help' && (

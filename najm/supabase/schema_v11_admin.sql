@@ -4,3 +4,6 @@
 -- 2026-12-10: all v11 functions applied except najm_admin_delete_user (needs the Auth admin API / service role key).
 -- v12 (applied): najm_payments.months/coupon/stars, najm_coupons.percent, najm_coupon_check, najm_review_payment (packs, annual, coupon use),
 -- najm_consume (low balance notice), najm_cron_expiry (reminder 3 days before a plan ends).
+
+-- v12 (applied 2026-12-10): najm_admin_log (admin action log, admin-only RLS), najm_canned (saved support replies, 4 seeded),
+-- rpc najm_admin_notify_users(p_users uuid[], p_title, p_body, p_link) -> bell notification to a user list + log row.
