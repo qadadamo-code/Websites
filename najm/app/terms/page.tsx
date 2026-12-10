@@ -13,7 +13,7 @@ export default function Terms() {
         <article className="prose sx lgp">
           <p className="upd">{t('آخر تحديث: 10 ديسمبر 2026', 'Last updated: 10 December 2026')}</p>
           {lang === 'ar' ? <>
-            <h2>من نحن</h2><p>نجم خدمة تقدمها «بلانت كرييتيف ماركتينج» (Planet Creative Marketing)، وموقعها theplanetco.com. كلمة «نحن» في هذه الشروط تعني بلانت كرييتيف ماركتينج.</p>
+            <h2>من نحن</h2><p>نجم خدمة يملكها ويشغّلها محمد تيسير مصطفى قداده، تحت الاسم التجاري «بلانت كرييتيف ماركتينج» (Planet Creative Marketing)، وموقعها theplanetco.com. كلمة «نحن» في هذه الشروط تعني مالك الخدمة باسمه التجاري.</p>
             <h2>الحساب</h2><p>أنت مسؤول عن سرية بيانات دخولك وعن كل ما يتم عبر حسابك. يجب أن تكون المعلومات التي تقدمها صحيحة.</p>
             <h2>ملكية المحتوى</h2><p>المواقع التي تبنيها ومحتواها ملك لك. تمنحنا الإذن بحفظها واستضافتها ونشرها لتقديم الخدمة فقط.</p>
             <h2>الاستخدام المقبول</h2><p>يُمنع استخدام نجم لبناء مواقع احتيالية أو مخالفة للقانون أو تنتحل صفة جهات أخرى أو تجمع بيانات الدفع أو كلمات المرور بطرق مضللة. يحق لنا إيقاف أي حساب أو موقع يخالف ذلك.</p>
@@ -23,7 +23,7 @@ export default function Terms() {
             <h2>توفر الخدمة</h2><p>نعمل على أن تكون الخدمة متاحة دائماً، لكننا لا نضمن خلوها من الانقطاع. نحتفظ بنسخ احتياطية من المشاريع بانتظام.</p>
             <h2>التواصل</h2><p>لأي استفسار: info@theplanetco.com أو واتساب من صفحة الدعم.</p>
           </> : <>
-            <h2>Who we are</h2><p>Najm is a service provided by Planet Creative Marketing (theplanetco.com). “We” in these terms means Planet Creative Marketing.</p>
+            <h2>Who we are</h2><p>Najm is owned and operated by Mohammed Qadada, trading as Planet Creative Marketing (theplanetco.com). “We” in these terms means the owner under that trading name.</p>
             <h2>Account</h2><p>You are responsible for keeping your credentials safe and for all activity under your account. Information you provide must be accurate.</p>
             <h2>Content ownership</h2><p>The sites you build and their content belong to you. You grant us permission to store, host and publish them only to provide the service.</p>
             <h2>Acceptable use</h2><p>You may not use Najm to build fraudulent or illegal sites, impersonate others, or collect payment details or passwords deceptively. We may suspend any account or site that does.</p>
