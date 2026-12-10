@@ -274,3 +274,5 @@ html[lang=ar] .pg-h h2{letter-spacing:0;line-height:1.35}
 .rv.in{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}}
 .lgp{max-width:760px !important;padding-bottom:var(--sec)}
+
+.pr-usd{font-size:13px;color:inherit;opacity:.72;margin-top:4px;direction:inherit}

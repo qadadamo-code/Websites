@@ -7,6 +7,7 @@ import { useUI } from '@/components/providers';
 import { PLANS, DFY_PRICE, WA_ADDON } from '@/lib/plans';
 import { MODELS, creditsFor } from '@/lib/models';
 import { WHATSAPP } from '@/lib/env';
+import { usdLabel } from '@/lib/paddle';
 
 const FOR: Record<string, [string, string]> = {
   free: ['لترى الشكل العام لموقعك قبل أن تشترك.', 'See your site’s general look before you subscribe.'],
@@ -80,6 +81,7 @@ export default function Pricing() {
                 <div className="pr-top"><h3>{t(p.ar, p.en)}</h3>{p.highlight && <span className="pr-badge"><Sparkles size={13} />{t('الأكثر اختياراً', 'Most chosen')}</span>}</div>
                 <p className="pr-for">{t(...FOR[p.id])}</p>
                 <div className="pr-price"><b>{p.price.toLocaleString('en-US')}</b><small>{p.price ? t('جنيه / شهرياً', 'EGP / month') : t('جنيه', 'EGP')}</small></div>
+                {p.price && usdLabel(p.id) ? <div className="pr-usd">{t(`أو ${usdLabel(p.id)} شهرياً بالبطاقة أو PayPal`, `or ${usdLabel(p.id)} / month by card or PayPal`)}</div> : null}
                 <div className="pr-note">{p.price ? t('يتجدد كل 30 يوماً، ويمكنك الإيقاف متى شئت', 'Renews every 30 days, stop anytime') : t('بلا بطاقة دفع', 'No card needed')}</div>
                 <Link href={p.id === 'free' ? '/signup' : '/billing?plan=' + p.id} className={'sb sb-lg ' + (p.highlight ? 'sb-gold' : p.id === 'free' ? 'sb-ghost' : 'sb-pri')}>{p.id === 'free' ? t('جرّب مجاناً', 'Try free') : t('اشترك في ', 'Get ') + t(p.ar, p.en)}</Link>
                 <div className="pr-stars">
@@ -144,6 +146,7 @@ export default function Pricing() {
               <span className="pg-ic"><MessageCircle size={22} strokeWidth={1.8} /></span>
               <h3>{t(WA_ADDON.ar, WA_ADDON.en)}</h3>
               <div className="ad-pr"><b>{WA_ADDON.price.toLocaleString('en-US')}</b><small>{t('جنيه / شهرياً', 'EGP / month')}</small></div>
+              {usdLabel('wa') ? <div className="pr-usd">{t(`أو ${usdLabel('wa')} شهرياً بالبطاقة أو PayPal`, `or ${usdLabel('wa')} / month by card or PayPal`)}</div> : null}
               <ul>{[
                 t('تنبيه بكل طلب وحجز', 'An alert for every order and booking'), t('تقرير كل ليلة الساعة 10', 'A report every night at 10'),
                 t(`${WA_ADDON.designs} تصميماً إعلانياً`, `${WA_ADDON.designs} ad designs`), t(`${WA_ADDON.msgs} رسالة لتعديل موقعك`, `${WA_ADDON.msgs} messages to edit your site`),
