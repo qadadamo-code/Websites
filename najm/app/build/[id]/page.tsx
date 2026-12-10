@@ -25,6 +25,7 @@ import { PREVIEW_EDIT } from '@/lib/textEdit';
 import { scanHtml, type Finding } from '@/lib/scan';
 import { lowAt } from '@/lib/lowStars';
 import { SITES_ORIGIN } from '@/lib/env';
+import { MinPlanPrice } from '@/components/PriceLabel';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
 type Att = { key: string; name: string; type: string; size: number; url?: string; err?: string; colors?: string[]; brand?: boolean };
@@ -694,7 +695,7 @@ export default function Builder() {
                         <li>{t('التعديل بالمحادثة متى شئت', 'Edit by chat whenever you like')}</li>
                         <li>{t('النشر على رابط خاص بك', 'Publish on your own link')}</li></ul>
                       <Link href="/billing" className="btn btn-mint">{t('أكمل موقعي', 'Finish my site')}</Link>
-                      <small>{t('الباقات تبدأ من 499 جنيهاً، وتصميمك محفوظ في حسابك.', 'Plans start at 499 EGP, and your design stays saved in your account.')}</small>
+                      <small>{t('الباقات تبدأ من ', 'Plans start at ')}<MinPlanPrice />{t(' جنيهاً، وتصميمك محفوظ في حسابك.', ' EGP, and your design stays saved in your account.')}</small>
                     </div>
                   ) : p.sug.length > 0 && last && (
                     <div className="sg">

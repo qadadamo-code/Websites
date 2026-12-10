@@ -15,6 +15,7 @@ import { LogoMaker } from '@/components/hub/LogoMaker';
 import { PromoVideo } from '@/components/hub/PromoVideo';
 import { MembersBox } from '@/components/hub/MembersBox';
 import { IntegrationsBox } from '@/components/IntegrationsBox';
+import { WaPrice } from '@/components/PriceLabel';
 
 type Ev = { id: number; type: string; data: Record<string, unknown>; total: number | null; status: string; created_at: string };
 type Proj = { id: string; name: string; slug: string | null; published: boolean; kind: string; memory: Record<string, unknown>; report_enabled: boolean; system_pin_hash?: string | null; domain?: string | null };
@@ -412,7 +413,7 @@ export default function BusinessHub() {
                 <div className="card"><span className="muted">{t('التصاميم المتبقية', 'Designs left')}</span><b>{wa?.designs_left ?? 0}</b></div>
                 <div className="card"><span className="muted">{t('حتى', 'Until')}</span><b style={{ fontSize: 15 }}>{wa?.addon_until ? new Date(wa.addon_until).toLocaleDateString('en-GB') : '-'}</b></div>
               </div>
-              {!active && <Link href="/billing?plan=wa" className="btn btn-mint">{t('تفعيل الإضافة: 1,199 جنيهاً شهرياً', 'Activate: 1,199 EGP / month')}</Link>}
+              {!active && <Link href="/billing?plan=wa" className="btn btn-mint">{t('تفعيل الإضافة: ', 'Activate: ')}<WaPrice />{t(' جنيهاً شهرياً', ' EGP / month')}</Link>}
               {wa?.verified && <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12 }}><input type="checkbox" checked={wa.alerts} onChange={(e) => waAlerts(e.target.checked)} /> {t('أرسل لي تنبيهاً بكل طلب وحجز وتقييم', 'Alert me for every order, booking and review')}</label>}
             </div>
             <div className="card">
