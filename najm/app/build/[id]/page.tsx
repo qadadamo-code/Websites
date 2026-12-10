@@ -13,7 +13,8 @@ import { AccountBar } from '@/components/AccountBar';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
-import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft } from 'lucide-react';
+import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2 } from 'lucide-react';
+import { readTable, toCsv, type Table } from '@/lib/sheet';
 import QRCode from 'qrcode';
 import { seoCheck, type SeoItem } from '@/lib/seoCheck';
 import { extractPalette, looksLikeLogo } from '@/lib/palette';
@@ -56,7 +57,7 @@ export default function Builder() {
   const [livePreview, setLivePreview] = useState('');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [tab, setTab] = useState<'chat' | 'preview'>('chat');
-  const [modal, setModal] = useState<'' | 'publish' | 'live' | 'review' | 'tools' | 'help' | 'credits' | 'issue' | 'versions' | 'code' | 'scan'>('');
+  const [modal, setModal] = useState<'' | 'publish' | 'live' | 'review' | 'tools' | 'data' | 'help' | 'credits' | 'issue' | 'versions' | 'code' | 'scan'>('');
   const [code, setCode] = useState('');
   const [codeNote, setCodeNote] = useState('');
   const [codeBusy, setCodeBusy] = useState(false);
@@ -294,6 +295,7 @@ export default function Builder() {
       {plus && (
         <div className="pm-menu" role="menu">
           <button type="button" role="menuitem" onClick={() => { setPlus(false); fileRef.current?.click(); }}><Paperclip size={16} /><span><b>{t('صور أو ملفات', 'Images or files')}</b><small>{t('شعار، صور، قائمة أسعار، ملف PDF', 'Logo, photos, price list, PDF')}</small></span></button>
+          {!member && <button type="button" role="menuitem" onClick={() => { setPlus(false); openData(); }}><Table2 size={16} /><span><b>{t('أضف بياناتك', 'Add your data')}</b><small>{t('ملف Excel أو CSV فيه منتجاتك أو أسعارك', 'An Excel or CSV file with your products or prices')}</small></span></button>}
           {process.env.NEXT_PUBLIC_NAJM_VOICE_AGENT && <button type="button" role="menuitem" onClick={() => { setPlus(false); window.dispatchEvent(new Event('najm-voice')); }}><Phone size={16} /><span><b>{t('تحدّث مع نجم', 'Talk to Najm')}</b><small>{t('مكالمة صوتية يشرح فيها ويساعدك', 'A voice call that guides you')}</small></span></button>}
           {project?.html && !member && plan !== 'free' && <button type="button" role="menuitem" onClick={() => { setPlus(false); openReview(); }}><MessageSquareText size={16} /><span><b>{t('رابط مراجعة خاص', 'Private review link')}</b><small>{t('اعرض التصميم على عميلك أو شريكك قبل النشر', 'Show the design to your client or partner before publishing')}</small></span></button>}
           {project?.html && <button type="button" role="menuitem" onClick={() => { setPlus(false); openVersions(); }}><History size={16} /><span><b>{t('سجل النسخ', 'Version history')}</b><small>{t('ارجع إلى أي نسخة سابقة مجاناً', 'Go back to any earlier version for free')}</small></span></button>}
@@ -339,6 +341,25 @@ export default function Builder() {
     setProject((p) => p ? { ...p, html: j.html } : p); setEdit(null);
   }
 
+  const [dt, setDt] = useState<Table | null>(null); const [dtName, setDtName] = useState(''); const [dtErr, setDtErr] = useState(''); const [dtBusy, setDtBusy] = useState(false); const [dtNote, setDtNote] = useState('');
+  function openData() { setDt(null); setDtName(''); setDtErr(''); setDtNote(''); setModal('data'); }
+  async function pickData(f?: File) {
+    if (!f) return; setDtErr(''); setDt(null);
+    try { setDt(await readTable(f)); setDtName(f.name); }
+    catch (e) { const c = (e as Error).message; setDtErr(c === 'SIZE' ? t('الملف أكبر من 5 ميغابايت.', 'The file is larger than 5 MB.') : c === 'TYPE' ? t('اختر ملف Excel بصيغة xlsx أو ملف CSV.', 'Choose an Excel .xlsx or a CSV file.') : c === 'EMPTY' ? t('لم أجد في الملف جدولاً فيه صف عناوين وصف بيانات واحد على الأقل.', 'No table with a header row and at least one data row was found.') : t('تعذّرت قراءة الملف. احفظه من Excel بصيغة xlsx أو CSV ثم حاول مرة أخرى.', 'Could not read the file. Save it from Excel as .xlsx or CSV and try again.')); }
+  }
+  async function sendData() {
+    if (!dt || !project) return; setDtBusy(true); setDtErr('');
+    try {
+      const csv = new File([toCsv(dt)], 'data-' + Date.now() + '.csv', { type: 'text/csv' });
+      const r = await fetch('/api/upload-url', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, name: csv.name }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error);
+      const { error } = await sb().storage.from('najm-uploads').uploadToSignedUrl(j.path, j.token, csv, { contentType: 'text/csv' });
+      if (error) throw new Error(error.message);
+      setDtBusy(false); setModal(''); setTalk(false);
+      run(t(`أضف البيانات في الملف المرفق إلى ${project.html ? 'الموقع في القسم المناسب لها، وأنشئ قسماً جديداً بالتصميم نفسه إن لم يوجد' : 'المشروع'}. استخدم كل الصفوف كما هي ولا تختلق بيانات غير موجودة في الملف.`, 'Add the data in the attached file to the right section, creating a new section in the same design if needed. Use every row as is and invent nothing.') + (dtNote.trim() ? ' ' + dtNote.trim() : ''), [{ url: j.publicUrl, name: dtName || csv.name, type: 'text/csv', size: csv.size }]);
+    } catch { setDtBusy(false); setDtErr(t('تعذّر رفع البيانات. حاول مرة أخرى.', 'Could not upload the data. Try again.')); }
+  }
   type RvNote = { id: number; name: string; body: string; done: boolean; created_at: string };
   const [rv, setRv] = useState<{ token: string; expires_at: string } | null>(null); const [rvNotes, setRvNotes] = useState<RvNote[]>([]);
   const [rvBusy, setRvBusy] = useState(false); const [rvErr, setRvErr] = useState(''); const [rvCopied, setRvCopied] = useState(false); const [rvOff, setRvOff] = useState(false);
@@ -686,6 +707,20 @@ export default function Builder() {
                   {liveQr && <a className="btn btn-ghost" href={liveQr} download={(project?.slug || 'najm') + '-qr.png'}>{t('نزّل رمز QR', 'Download the QR code')}</a>}
                 </div>
               </div>
+              <div><button className="btn btn-ghost sm" onClick={() => setModal('')}>{t('إغلاق', 'Close')}</button></div>
+            </>)}
+            {modal === 'data' && (<>
+              <h3>{t('أضف بياناتك', 'Add your data')}</h3>
+              <p className="muted">{t('ارفع ملف Excel أو CSV فيه منتجاتك أو خدماتك أو أسعارك. تراجعها هنا أولاً، ثم يضيفها نجم إلى موقعك كما هي.', 'Upload an Excel or CSV file with your products, services or prices. Review it here first, then Najm adds it to your site as is.')}</p>
+              <label className={'dt-drop' + (dt ? ' has' : '')}><Table2 size={20} /><span>{dt ? dtName : t('اختر ملفاً من جهازك', 'Choose a file from your device')}</span><small>{dt ? t('اضغط لاختيار ملف آخر', 'Tap to choose another file') : 'xlsx · csv'}</small><input type="file" hidden accept=".xlsx,.csv,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { pickData(e.target.files?.[0]); e.target.value = ''; }} /></label>
+              {dtErr && <div className="err">{dtErr}</div>}
+              {dt && (<>
+                <div className="dt-meta"><b>{t('الصفوف', 'Rows')} <span dir="ltr">{dt.total}</span></b><b>{t('الأعمدة', 'Columns')} <span dir="ltr">{dt.cols.length}</span></b>{dt.cut && <small className="muted">{t(`يُستخدم أول ${dt.rows.length} صف فقط.`, `Only the first ${dt.rows.length} rows are used.`)}</small>}</div>
+                <div className="dt-tb"><table><thead><tr>{dt.cols.map((c, i) => <th key={i} dir="auto">{c}</th>)}</tr></thead><tbody>{dt.rows.slice(0, 6).map((r, i) => <tr key={i}>{r.map((c, k) => <td key={k} dir="auto">{c}</td>)}</tr>)}</tbody></table></div>
+                {dt.total > 6 && <small className="muted">{dt.cut ? t('هذه أول 6 صفوف للمراجعة.', 'These are the first 6 rows for review.') : t('هذه أول 6 صفوف للمراجعة. ستُضاف كل الصفوف.', 'These are the first 6 rows for review. All rows will be added.')}</small>}
+                <input className="input" dir="auto" value={dtNote} onChange={(e) => setDtNote(e.target.value)} maxLength={200} placeholder={t('أين تريدها؟ (اختياري) مثال: في قسم المنتجات', 'Where should it go? (optional)')} />
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><button type="button" className="btn btn-dark" disabled={dtBusy || busy} onClick={sendData}>{dtBusy ? t('جارٍ الرفع…', 'Uploading…') : t('أضفها إلى موقعي', 'Add it to my site')}</button><small className="muted">{t('تُحسب كأي تعديل عادي.', 'Charged like any normal edit.')}</small></div>
+              </>)}
               <div><button className="btn btn-ghost sm" onClick={() => setModal('')}>{t('إغلاق', 'Close')}</button></div>
             </>)}
             {modal === 'tools' && (<>

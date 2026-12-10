@@ -1239,3 +1239,9 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .tl>button:disabled{opacity:.45;cursor:default}.tl>button:not(:disabled):hover,.tl>a:hover{background:var(--card-2)}
 .tl>*>svg:first-child{flex:none;color:var(--muted)}.tl span{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.tl b{font-size:14.5px}.tl small{font-size:12.5px;color:var(--muted);line-height:1.5}
 .tl-go{flex:none;color:var(--muted)}[dir=ltr] .tl-go{transform:scaleX(-1)}
+.dt-drop{display:flex;flex-direction:column;align-items:center;gap:4px;border:1.5px dashed var(--line-2);border-radius:16px;padding:20px 14px;cursor:pointer;text-align:center;background:var(--card-2)}
+.dt-drop:hover{border-color:var(--muted)}.dt-drop.has{border-style:solid;padding:14px}.dt-drop svg{color:var(--muted)}.dt-drop span{font-weight:600;font-size:14.5px;overflow-wrap:anywhere}.dt-drop small{font-size:12.5px;color:var(--muted)}
+.dt-meta{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:14px}.dt-meta b{font-weight:600}.dt-meta span{font-family:var(--font-en)}
+.dt-tb{overflow:auto;max-height:260px;border:1px solid var(--line-2);border-radius:12px}
+.dt-tb table{border-collapse:collapse;width:100%;font-size:13px}.dt-tb th,.dt-tb td{padding:8px 10px;text-align:start;border-bottom:1px solid var(--line-2);white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.dt-tb th{position:sticky;top:0;background:var(--card-2);font-weight:600}.dt-tb tr:last-child td{border-bottom:0}
