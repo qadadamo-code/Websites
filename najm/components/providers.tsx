@@ -1,5 +1,6 @@
 'use client';
 import { createContext, useContext, useEffect, useState } from 'react';
+import { AUTODIR_JS } from '@/lib/autodir';
 type Lang = 'ar' | 'en'; type Theme = 'night' | 'day';
 type Ctx = { lang: Lang; theme: Theme; setLang: (l: Lang) => void; setTheme: (t: Theme) => void; t: (ar: string, en: string) => string };
 const C = createContext<Ctx>({ lang: 'ar', theme: 'day', setLang: () => {}, setTheme: () => {}, t: (a) => a });
@@ -20,6 +21,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.dataset.theme = theme;
   }, [lang, theme]);
+  useEffect(() => { try { new Function(AUTODIR_JS)(); } catch {} }, []); // typed text decides the field direction
   // When a new version is deployed, reload stale tabs (only when the page is idle).
   useEffect(() => {
     const mine = process.env.NEXT_PUBLIC_BUILD;
