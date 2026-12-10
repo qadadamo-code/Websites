@@ -13,6 +13,7 @@ import { AccountBar } from '@/components/AccountBar';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
+import { Phone } from 'lucide-react';
 import { extractPalette, looksLikeLogo } from '@/lib/palette';
 import { readBuild, useBuildClock, buildNow } from '@/components/buildPhase';
 import { BuildBar } from '@/components/BuildBar';
@@ -509,8 +510,9 @@ export default function Builder() {
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     <button className="chip" onClick={() => fileRef.current?.click()} disabled={busy && !canQueue} title={t('أرفق صوراً أو ملفات أو قائمة أو شعاراً', 'Attach images, files, menu, logo')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />
+                    {process.env.NEXT_PUBLIC_NAJM_VOICE_AGENT && <button type="button" className="chip" onClick={() => window.dispatchEvent(new Event('najm-voice'))} title={t('تحدّث مع نجم صوتياً', 'Talk to Najm')} aria-label={t('تحدّث مع نجم صوتياً', 'Talk to Najm')}><Phone size={17} /></button>}
                     {project?.html && plan !== 'free' && <button type="button" className={'chip te-chip' + (talk ? ' on' : '')} aria-pressed={talk} onClick={() => setTalk((x) => !x)} disabled={busy || talking} title={t('ناقش الفكرة مع نجم واحصل على خطة قبل أي تعديل في الموقع', 'Discuss the idea with Najm and get a plan before anything changes')}>{t('نقاش أولاً', 'Discuss first')}</button>}
-                    <button className={'btn sm ' + (canQueue ? 'btn-dark' : 'btn-mint')} onClick={send} disabled={(busy && !canQueue) || talking || uploading || (!input.trim() && !atts.some((a) => a.url))}>{talking ? <span className="spin" /> : canQueue ? t('أرسله بعد الانتهاء', 'Send when done') : talk && project?.html ? t('اسأل', 'Ask') : t('إرسال', 'Send')}</button>
+                    <button data-voice-send className={'btn sm ' + (canQueue ? 'btn-dark' : 'btn-mint')} onClick={send} disabled={(busy && !canQueue) || talking || uploading || (!input.trim() && !atts.some((a) => a.url))}>{talking ? <span className="spin" /> : canQueue ? t('أرسله بعد الانتهاء', 'Send when done') : talk && project?.html ? t('اسأل', 'Ask') : t('إرسال', 'Send')}</button>
                   </div>
                 </div>
               </div>

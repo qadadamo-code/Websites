@@ -103,7 +103,7 @@ export default function Home() {
                 </div>
                 <div className="cp-act">
                   <VoiceButton className="cp-ic" onText={(v) => setPrompt((x) => (x ? x + ' ' : '') + v)} />
-                  <button className="cp-send" onClick={go} disabled={prompt.trim().length < 8 || typing} aria-label={t('ابدأ البناء', 'Start building')}><ArrowUp size={20} strokeWidth={2.4} /></button>
+                  <button data-voice-send className="cp-send" onClick={go} disabled={prompt.trim().length < 8 || typing} aria-label={t('ابدأ البناء', 'Start building')}><ArrowUp size={20} strokeWidth={2.4} /></button>
                 </div>
               </div>
             </div>
