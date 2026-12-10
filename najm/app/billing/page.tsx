@@ -152,10 +152,12 @@ function Billing() {
     const up = await s.storage.from('najm-receipts').upload(path, file);
     if (up.error) { setErr(up.error.message); setBusy(false); return; }
     // one payment row per item, so the plan and the add-on are each reviewed and activated on their own
-    const { error } = await s.from('najm_payments').insert(items.map((x) => ({ user_id: u.user!.id, plan: x.id, amount_egp: x.price, method: m.id, reference: ref, receipt_path: path })));
+    const { data: made, error } = await s.from('najm_payments').insert(items.map((x) => ({ user_id: u.user!.id, plan: x.id, amount_egp: x.price, method: m.id, reference: ref, receipt_path: path }))).select('id');
     setBusy(false);
     if (error) { setErr(error.message); return; }
-    router.push('/billing/done?plan=' + doneId + (main && wa ? '&wa=1' : ''));
+    // invoice email + WhatsApp; the page does not wait for them
+    if (made?.length) fetch('/api/billing/notify', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true, body: JSON.stringify({ kind: 'received', ids: made.map((r) => r.id) }) }).catch(() => {});
+    router.push('/billing/done?plan=' + doneId + (main && wa ? '&wa=1' : '') + (made?.length ? '&ids=' + made.map((r) => r.id).join(',') : ''));
   }
   const statusLabel = (st: string) => ({ pending: t('قيد المراجعة', 'Pending'), approved: t('مفعّل', 'Approved'), rejected: t('مرفوض', 'Rejected') } as Record<string, string>)[st] || st;
 

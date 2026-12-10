@@ -127,7 +127,8 @@ export default function Admin() {
   async function review(p: Pay, approve: boolean) {
     const credits = p.plan === 'wa' ? 0 : PLANS.find((x) => x.id === p.plan)?.credits || 0;
     const { error } = await sb().rpc('najm_review_payment', { p_id: p.id, p_approve: approve, p_credits: credits });
-    flash(error ? error.message : approve ? t('تم التفعيل', 'Approved') : t('انرفضت', 'Rejected')); load();
+    if (!error) fetch('/api/billing/notify', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true, body: JSON.stringify({ kind: 'reviewed', ids: [p.id] }) }).catch(() => {}); // email + WhatsApp to the customer
+    flash(error ? error.message : approve ? t('تم التفعيل', 'Approved') : t('رُفضت الدفعة', 'Rejected')); load();
   }
   async function receipt(path: string) { const { data } = await sb().storage.from('najm-receipts').createSignedUrl(path, 300); if (data?.signedUrl) window.open(data.signedUrl, '_blank'); }
   async function grant(u: Prof, n: number) { if (!n) return; const { error } = await sb().rpc('najm_admin_grant', { p_user: u.id, p_credits: n }); flash(error ? error.message : t(`أُضيفت ${n} نجمة`, `Added ${n} stars`)); load(); }
