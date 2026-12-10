@@ -1045,3 +1045,11 @@ html[dir=rtl] .pf-txt b.mono{text-align:right}
 @media (prefers-reduced-motion:reduce){.wo-cells.bad .wo-cell,.wo-tick{animation:none}}
 .wo .ab-link{color:var(--navy);font-weight:600}
 [data-theme=night] .wo .ab-link{color:#B794FF}
+.bb-hold{margin:0 14px 8px;padding:14px 16px;border:1px solid var(--line);border-inline-start:3px solid var(--mint);border-radius:14px;background:var(--card);display:flex;flex-direction:column;gap:8px;font-size:13.5px;line-height:1.7}
+.bb-hold b{font-size:14.5px}
+.bb-hold p{margin:0;color:var(--muted)}
+.bb-hold q{quotes:none;display:block;padding:8px 10px;border-radius:10px;background:var(--card-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bb-hold div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bb-hold div button{border:0;background:transparent;color:var(--muted);cursor:pointer;font:inherit;font-size:13px;padding:4px}
+.bb-hold div button:hover{color:var(--text)}
+.bb-back{margin:0 14px 8px;padding:9px 12px;border-radius:12px;background:rgba(48,164,108,.1);border:1px solid rgba(48,164,108,.3);color:#30A46C;font-size:13px}

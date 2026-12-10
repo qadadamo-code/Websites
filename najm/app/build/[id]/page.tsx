@@ -90,6 +90,13 @@ export default function Builder() {
   const autoRan = useRef(false);
   // The next request, written while Najm is still working. It is sent on its own when the current one lands.
   const [queued, setQueued] = useState<{ v: string; atts: Att[] } | null>(null);
+  // A request that stopped because the balance ran out: kept on this device and carried out by itself once stars arrive.
+  type Held = { message?: string; files: { url: string; name: string; type: string; size: number }[]; credits: number; at: number };
+  const [held, setHeldState] = useState<Held | null>(null);
+  const [heldBack, setHeldBack] = useState(false);
+  const heldKey = 'najm-held-' + id;
+  const setHeld = useCallback((h: Held | null) => { setHeldState(h); try { if (h) localStorage.setItem(heldKey, JSON.stringify(h)); else localStorage.removeItem(heldKey); } catch { /* private mode */ } }, [heldKey]);
+  useEffect(() => { try { const h = JSON.parse(localStorage.getItem(heldKey) || 'null') as Held | null; if (h && Date.now() - h.at < 7 * 864e5 && Array.isArray(h.files)) setHeldState(h); else localStorage.removeItem(heldKey); } catch { /* none */ } }, [heldKey]);
   const [since, setSince] = useState(0);
   const [stopping, setStopping] = useState(false);
   const runOk = useRef(true);
@@ -127,7 +134,12 @@ export default function Builder() {
     try {
       const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, attachments: files, issueId, brand: brandRef.current }) });
       brandRef.current = [];
-      if (res.status === 402) { const j = await res.json().catch(() => ({})); setPlanBlock(['PLAN_REQUIRED', 'PLAN_MODEL'].includes(j?.error) ? j.error : ''); setModal('credits'); setBusy(false); load(); return; }
+      if (res.status === 402) {
+        const j = await res.json().catch(() => ({}));
+        if (j?.error === 'NO_CREDITS' && !issueId && (message || files.length)) setHeld({ message, files, credits: Number(j.credits) || 0, at: Date.now() });
+        else { setPlanBlock(['PLAN_REQUIRED', 'PLAN_MODEL'].includes(j?.error) ? j.error : ''); setModal('credits'); }
+        setBusy(false); load(); return;
+      }
       if (!res.ok || !res.body) throw new Error(await res.text());
       const mk = res.headers.get('x-najm-model') || model; setModel(mk); // Najm chose the model for this request
       const reader = res.body.getReader(); const dec = new TextDecoder(); let acc = ''; let last = 0;
@@ -182,6 +194,19 @@ export default function Builder() {
     brandRef.current = q.atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! }));
     run(q.v || t('استخدم المرفقات', 'Use the attachments'), q.atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size })));
   }, [busy]); // eslint-disable-line
+  // While a request waits for stars: look at the balance when the owner comes back and every 20 seconds, then continue by itself.
+  useEffect(() => {
+    if (!held) return;
+    const look = () => { if (!document.hidden) load(); };
+    const i = setInterval(look, 20000);
+    document.addEventListener('visibilitychange', look); window.addEventListener('focus', look);
+    return () => { clearInterval(i); document.removeEventListener('visibilitychange', look); window.removeEventListener('focus', look); };
+  }, [held, load]);
+  useEffect(() => {
+    if (!held || busy || credits == null || credits <= held.credits) return;
+    const h = held; setHeld(null); setHeldBack(true); setTimeout(() => setHeldBack(false), 9000);
+    run(h.message, h.files);
+  }, [held, credits, busy]); // eslint-disable-line
   async function stopBuild() {
     if (stopping) return;
     setStopping(true); stopAsked.current = true;
@@ -435,6 +460,17 @@ export default function Builder() {
           {planText && !busy && !talking && (
             <div className="pl-act"><span className="muted">{t('لم يتغيّر شيء في الموقع بعد.', 'Nothing has changed in the site yet.')}</span><button className="btn btn-dark sm" onClick={runPlan}>{t('نفّذ هذه الخطة', 'Carry out this plan')}</button></div>)}
           {busy && <BuildBar stream={stream} since={since || Date.now()} server={resuming && !running} stopping={stopping} onStop={stopBuild} t={t} />}
+          {heldBack && <div className="bb-back" role="status">{t('وصلت نجومك. يكمل نجم طلبك الآن من حيث توقف.', 'Your stars arrived. Najm is continuing your request from where it stopped.')}</div>}
+          {held && !busy && (
+            <div className="bb-hold" role="alert">
+              <b>{t('توقف الطلب: رصيد النجوم لا يكفي', 'Request paused: not enough stars')}</b>
+              <p>{t('موقعك وكل ما بُني محفوظ. بعد وصول النجوم يكمل نجم هذا الطلب تلقائياً، دون أن تعيد كتابته.', 'Your site and everything built so far are saved. Once stars arrive, Najm carries out this request by itself. No need to type it again.')}</p>
+              {(held.message || held.files.length > 0) && <q dir="auto">{held.message || t('مرفقات', 'Attachments')}{held.files.length ? ' · ' + held.files.length + ' ' + t('مرفق', 'files') : ''}</q>}
+              <div>
+                <Link href="/billing" className="btn btn-dark sm">{t('اشحن رصيدك', 'Top up')}</Link>
+                <button type="button" onClick={() => { setInput((x) => x || held.message || ''); setHeld(null); }}>{t('إلغاء الطلب', 'Cancel request')}</button>
+              </div>
+            </div>)}
           {queued && (
             <div className="bb-q">
               <b>{t('الطلب التالي', 'Next request')}</b>
