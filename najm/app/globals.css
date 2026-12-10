@@ -1289,3 +1289,12 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
   .pm{position:static}
   .pm-menu{inset-inline:10px;min-width:0;bottom:var(--pm-b,64px)}
 }
+/* Online payment (PayBox) */
+.pay-hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.pay-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#B3ABC7;margin-inline-end:8px;vertical-align:middle}
+.pay-dot.on{background:#12B886;box-shadow:0 0 0 0 rgba(18,184,134,.6);animation:payPulse 1.8s infinite}
+@keyframes payPulse{70%{box-shadow:0 0 0 10px rgba(18,184,134,0)}100%{box-shadow:0 0 0 0 rgba(18,184,134,0)}}
+.pay-steps{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.pay-warn{margin-top:4px;font-size:12px;color:#B7791F}
+.stat.s3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media (max-width:620px){.stat.s3{grid-template-columns:1fr}.pay-hero-top{flex-direction:column}}
