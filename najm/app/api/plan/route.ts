@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 const outline = (html: string) => html.replace(/<(script|style|svg|noscript|template)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 7000);
 
-/** POST {projectId, message}: discuss a change with Najm before building it. Answers with a short plan, never changes the site. Paid plans, small fixed cost. */
+/** POST {projectId, message}: discuss a change with Najm before building it. Answers with a short plan, never changes the site. Open before the first build, then paid plans. Small fixed cost. */
 export async function POST(req: Request) {
   const b = (await req.json().catch(() => ({}))) as { projectId?: string; message?: string };
   const message = String(b.message || '').trim().slice(0, 4000);
@@ -24,7 +24,8 @@ export async function POST(req: Request) {
   const prof = payer as { credits: number; plan: string; plan_expires_at: string | null; is_admin: boolean } | null;
   if (!p || !prof) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
   const paid = prof.is_admin || (prof.plan && prof.plan !== 'free' && (!prof.plan_expires_at || new Date(prof.plan_expires_at) > new Date()));
-  if (!paid) return Response.json({ error: 'PLAN_REQUIRED' }, { status: 402 });
+  // Before the first build anyone may plan; after it, planning is for paid plans.
+  if (!paid && p.html) return Response.json({ error: 'PLAN_REQUIRED' }, { status: 402 });
   const cost = ACTION_CREDITS.chat;
   if ((prof.credits ?? 0) < cost) return Response.json({ error: 'NO_CREDITS', credits: prof.credits ?? 0 }, { status: 402 });
   const { data: hist } = await s.from('najm_messages').select('role,content').eq('project_id', p.id).order('id', { ascending: false }).limit(6);

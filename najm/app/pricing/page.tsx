@@ -8,10 +8,16 @@ import { PLANS, WA_ADDON } from '@/lib/plans';
 import { creditsFor } from '@/lib/models';
 import { usdLabel } from '@/lib/paddle';
 
+// What each plan is for, in one short line under the stars. Plans differ by scope and features, not by a count of sites.
+const SCOPE: Record<string, [string, string]> = {
+  start: ['موقع واحد متكامل', 'One complete site'],
+  pro: ['موقع أو نظام بمزايا متقدمة', 'A site or system, advanced features'],
+  business: ['مواقع عملائك أو فروعك', 'Sites for your clients or branches'],
+};
 const FOR: Record<string, [string, string]> = {
   free: ['لترى الشكل العام لموقعك قبل أن تشترك.', 'See your site’s general look before you subscribe.'],
   start: ['لصاحب نشاط يحتاج موقعاً واحداً متكاملاً ينشره ويديره.', 'For a business that needs one complete site to publish and run.'],
-  pro: ['لمن يدير عدة مشاريع أو يحتاج نظاماً بلوحة تحكم.', 'For several projects, or a system with a dashboard.'],
+  pro: ['لمن يحتاج موقعاً أو نظاماً بمزايا متقدمة ولوحة تحكم.', 'For a site or system with advanced features and a dashboard.'],
   business: ['للوكالات والشركات التي تبني لعملائها أو لفروعها.', 'For agencies and companies building for clients or branches.'],
 };
 
@@ -20,6 +26,7 @@ const ROWS: { g: [string, string]; rows: { l: [string, string]; v: [Cell, Cell, 
   { g: ['البناء', 'Building'], rows: [
     { l: ['معاينة الشكل العام للموقع', 'Preview of the general look'], v: [true, true, true, true] },
     { l: ['موقع كامل بكل أقسامه ومزاياه', 'Full site with every section and feature'], v: [false, true, true, true] },
+    { l: ['نطاق الباقة', 'Plan scope'], v: [['تصميم أول', 'First design'], ['موقع واحد', 'One site'], ['موقع أو نظام متقدم', 'Advanced site or system'], ['عدة مواقع', 'Several sites']] },
     { l: ['مستوى النماذج', 'Model tier'], v: [['اقتصادي', 'Economical'], ['متوازن', 'Balanced'], ['احترافي', 'Professional'], ['الأعلى', 'Highest']] },
     { l: ['صور مولّدة لكل عنصر', 'A generated photo per item'], v: [['حتى 2', 'Up to 2'], true, true, true] },
     { l: ['التعديل بالمحادثة والصوت', 'Edit by chat and voice'], v: [false, true, true, true] },
@@ -42,26 +49,9 @@ const ROWS: { g: [string, string]; rows: { l: [string, string]; v: [Cell, Cell, 
   ] },
 ];
 
-const CALC_MODELS = ['fast', 'kimi', 'claude', 'gpt'] as const;
-const CALC_LEVEL: Record<(typeof CALC_MODELS)[number], [string, string]> = { fast: ['اقتصادي', 'Economical'], kimi: ['متوازن', 'Balanced'], claude: ['احترافي', 'Professional'], gpt: ['الأعلى', 'Highest'] };
-
 export default function Pricing() {
   const { t, lang } = useUI();
   useReveal();
-  const fast = creditsFor('fast');
-  const paid = PLANS.filter((p) => p.id !== 'free');
-
-  const [sites, setSites] = useState(2);
-  const [edits, setEdits] = useState(30);
-  const [imgs, setImgs] = useState(8);
-  const [mk, setMk] = useState<(typeof CALC_MODELS)[number]>('fast');
-  const calc = useMemo(() => {
-    const build = creditsFor(mk);
-    const need = Math.round(sites * (build + imgs * 25) + edits * build * 0.08);
-    const plan = paid.find((p) => p.credits >= need) || paid[paid.length - 1];
-    const over = need > plan.credits;
-    return { need, plan, over, pct: Math.min(100, Math.round((need / plan.credits) * 100)) };
-  }, [sites, edits, imgs, mk, paid]);
 
   const cell = (c: Cell) => c === true ? <Check size={18} strokeWidth={2.6} className="y" aria-label="yes" />
     : c === false ? <Minus size={18} className="n" aria-label="no" /> : <span>{t(c[0], c[1])}</span>;
@@ -75,7 +65,6 @@ export default function Pricing() {
 
         <section className="sx">
           <div className="pr-grid">{PLANS.map((p) => {
-            const n = Math.floor(p.credits / fast);
             return (
               <div key={p.id} className={'pg-card pr rv' + (p.highlight ? ' hl' : '')}>
                 <div className="pr-top"><h3>{t(p.ar, p.en)}</h3>{p.highlight && <span className="pr-badge"><Sparkles size={13} />{t('الأكثر اختياراً', 'Most chosen')}</span>}</div>
@@ -86,7 +75,7 @@ export default function Pricing() {
                 <Link href={p.id === 'free' ? '/signup' : '/billing?plan=' + p.id} className={'sb sb-lg ' + (p.highlight ? 'sb-gold' : p.id === 'free' ? 'sb-ghost' : 'sb-pri')}>{p.id === 'free' ? t('جرّب مجاناً', 'Try free') : t('اشترك في ', 'Get ') + t(p.ar, p.en)}</Link>
                 <div className="pr-stars">
                   <b><StarIcon size={16} fill="currentColor" />{p.id === 'free' ? t('معاينة واحدة', 'One preview') : p.credits.toLocaleString('en-US') + ' ' + t('نجمة', 'stars')}</b>
-                  {p.id !== 'free' && <span>{t(`≈ ${n} مواقع كاملة`, `≈ ${n} full sites`)}</span>}
+                  {SCOPE[p.id] && <span>{t(...SCOPE[p.id])}</span>}
                 </div>
                 <ul>{(lang === 'ar' ? p.featuresAr : p.featuresEn).slice(p.id === 'free' ? 0 : 1).map((f, i) => (
                   <li key={f} className={p.id === 'free' && i === 2 ? 'off' : ''}>{p.id === 'free' && i === 2 ? <Minus size={16} /> : <Check size={16} strokeWidth={2.6} />}{f}</li>))}</ul>
@@ -99,31 +88,6 @@ export default function Pricing() {
             [Repeat, t('النجوم لا تضيع', 'Stars roll over'), t('رصيدك المتبقي ينتقل مع التجديد.', 'Your remaining balance carries over on renewal.')],
             [BadgeCheck, t('دفع محلي', 'Local payment'), t('إنستاباي وفودافون كاش وتحويل بنكي.', 'InstaPay, Vodafone Cash and bank transfer.')],
           ].map(([I, h, p]) => { const Ic = I as typeof ShieldCheck; return <div key={h as string} className="pg-card rv"><span className="pg-ic"><Ic size={20} strokeWidth={1.8} /></span><div><b>{h as string}</b><p>{p as string}</p></div></div>; })}</div>
-        </section>
-
-        <section className="pg-sec sx">
-          <SecHead k={t('حاسبة النجوم', 'Star calculator')} title={t('كم نجمة تحتاج شهرياً؟', 'How many stars do you need a month?')} sub={t('حدد ما تخطط لبنائه، ونقترح لك الباقة المناسبة. الأرقام تقديرية لمواقع متوسطة الحجم.', 'Set what you plan to build and we suggest a plan. Figures are estimates for mid-sized sites.')} />
-          <div className="pg-card calc rv">
-            <div className="calc-in">
-              <div className="calc-row"><label>{t('مواقع جديدة شهرياً', 'New sites a month')}<output>{sites}</output></label><input type="range" min={0} max={20} value={sites} onChange={(e) => setSites(+e.target.value)} /></div>
-              <div className="calc-row"><label>{t('تعديلات شهرياً', 'Edits a month')}<output>{edits}</output></label><small>{t('مثل «غيّر الألوان» أو «أضف قسماً للعروض»', 'Like “change the colours” or “add an offers section”')}</small><input type="range" min={0} max={200} step={5} value={edits} onChange={(e) => setEdits(+e.target.value)} /></div>
-              <div className="calc-row"><label>{t('صور مولّدة لكل موقع', 'Generated photos per site')}<output>{imgs}</output></label><input type="range" min={0} max={30} value={imgs} onChange={(e) => setImgs(+e.target.value)} /></div>
-              <div className="calc-row"><label>{t('مستوى النماذج', 'Model tier')}</label><small>{t('نجم يختار النموذج لكل طلب ضمن مستوى باقتك.', 'Najm picks the model for each request within your plan tier.')}</small>
-                <div className="seg">{CALC_MODELS.map((k) => <button key={k} className={mk === k ? 'on' : ''} onClick={() => setMk(k)}>{t(CALC_LEVEL[k][0], CALC_LEVEL[k][1])}</button>)}</div></div>
-            </div>
-            <div className="calc-out">
-              <div><small>{t('ما تحتاجه تقريباً', 'You need about')}</small><div className="calc-need">{calc.need.toLocaleString('en-US')}<span>{t('نجمة', 'stars')}</span></div></div>
-              <div className="calc-plan">
-                <small>{t('الباقة المقترحة', 'Suggested plan')}</small>
-                <b>{t(calc.plan.ar, calc.plan.en)} · {calc.plan.price.toLocaleString('en-US')} {t('جنيه', 'EGP')}</b>
-                <div className="calc-bar"><i style={{ width: calc.pct + '%' }} /></div>
-                <p>{calc.over ? t('احتياجك أكبر من باقة «أعمال». تواصل معنا لباقة مخصصة.', 'You need more than Business. Contact us for a custom plan.')
-                  : t(`تستخدم ${calc.pct}% من نجوم الباقة، والباقي ينتقل إلى الشهر التالي.`, `You use ${calc.pct}% of the plan’s stars; the rest rolls over.`)}</p>
-              </div>
-              {calc.over ? <a className="sb sb-gold sb-lg" href="mailto:info@theplanetco.com">{t('راسلنا بالبريد', 'Email us')}</a>
-                : <Link href={'/billing?plan=' + calc.plan.id} className="sb sb-gold sb-lg">{t('اشترك في ', 'Get ') + t(calc.plan.ar, calc.plan.en)}</Link>}
-            </div>
-          </div>
         </section>
 
         <section className="pg-sec sx">

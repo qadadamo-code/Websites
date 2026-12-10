@@ -13,7 +13,7 @@ import { AccountBar } from '@/components/AccountBar';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
-import { Phone } from 'lucide-react';
+import { Phone, Plus, Paperclip, History } from 'lucide-react';
 import { extractPalette, looksLikeLogo } from '@/lib/palette';
 import { readBuild, useBuildClock, buildNow } from '@/components/buildPhase';
 import { BuildBar } from '@/components/BuildBar';
@@ -177,7 +177,7 @@ export default function Builder() {
     } finally { window.dispatchEvent(new CustomEvent('najm-live', { detail: 0 })); window.dispatchEvent(new Event('najm-credits')); setBusy(false); setStream(''); setLivePreview(''); delete document.body.dataset.busy; load(); }
   }, [running, id, load, t, model]);
 
-  useEffect(() => { load().then((p) => { if (p && !p.html && p.prompt && sp.get('auto') === '1' && !autoRan.current) { autoRan.current = true; run(); } }); }, []); // eslint-disable-line
+  useEffect(() => { load().then((p) => { if (!p || autoRan.current) return; if (!p.html && p.prompt && sp.get('auto') === '1') { autoRan.current = true; run(); } else if (!p.html && sp.get('plan') === '1') { autoRan.current = true; setTalk(true); if (p.prompt) discuss(p.prompt, p); } }); }, []); // eslint-disable-line
   // The build keeps running on the server after a refresh or leaving the page: poll until it lands.
   useEffect(() => {
     if (!resuming || running) return;
@@ -237,9 +237,20 @@ export default function Builder() {
     }
   }
   const [talk, setTalk] = useState(false);
+  const [plus, setPlus] = useState(false);
+  useEffect(() => {
+    if (!plus) return;
+    const off = (e: Event) => { if (!(e.target as Element)?.closest?.('.pm')) setPlus(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setPlus(false); };
+    // a click inside the preview frame never reaches this document, but it takes focus away from the window
+    const away = () => setPlus(false);
+    document.addEventListener('pointerdown', off); document.addEventListener('keydown', esc); window.addEventListener('blur', away);
+    return () => { document.removeEventListener('pointerdown', off); document.removeEventListener('keydown', esc); window.removeEventListener('blur', away); };
+  }, [plus]);
   const [talking, setTalking] = useState(false);
   const [planText, setPlanText] = useState('');
-  async function discuss(v: string) {
+  async function discuss(v: string, proj: Project | null = project) {
+    const project = proj;
     if (!project || talking) return;
     setTalking(true); setPlanText(''); setInput('');
     setMsgs((m) => [...m, { role: 'user', content: v }]);
@@ -250,7 +261,9 @@ export default function Builder() {
     if (!r || !r.ok || !j.reply) { setMsgs((m) => [...m, { role: 'assistant', content: t('تعذّر الرد الآن. لم تُخصم أي نجوم. حاول مرة أخرى.', 'Could not answer now. No stars were charged. Try again.') }]); return; }
     setMsgs((m) => [...m, { role: 'assistant', content: j.reply }]); setPlanText(j.reply);
   }
-  function runPlan() { const v = planText; setPlanText(''); setTalk(false); run(t('نفّذ هذه الخطة كما هي:\n', 'Carry out this plan as written:\n') + v); }
+  function runPlan() { const v = planText; setPlanText(''); setTalk(false); run((project?.html ? '' : (project?.prompt || '') + '\n\n') + t('نفّذ هذه الخطة كما هي:\n', 'Carry out this plan as written:\n') + v); }
+  // Planning is open before the first build, and afterwards on paid plans.
+  const canTalk = plan !== 'free' || !project?.html;
   function send() {
     const v = input.trim(); const files = atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size }));
     if ((!v && !files.length) || uploading) return;
@@ -259,11 +272,26 @@ export default function Builder() {
       setQueued((q) => ({ v: q?.v ? q.v + '\n' + v : v, atts: [...(q?.atts || []), ...atts.filter((a) => a.url)] }));
       setInput(''); setAtts([]); return;
     }
-    if (talk && v && project?.html) { discuss(v); return; }
+    if (talk && v && canTalk) { discuss(v); return; }
     setPlanText('');
     brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! }));
     setInput(''); setAtts([]); run(v || (brandRef.current.length ? t('طبّق هوية الشعار المرفق على الموقع', 'Apply the attached logo’s brand to the site') : t('استخدم المرفقات', 'Use the attachments')), files);
   }
+  const plusMenu = (
+    <div className="pm">
+      <button type="button" className={'chip pm-btn' + (plus ? ' on' : '')} onClick={() => setPlus((x) => !x)} disabled={busy && !canQueue} aria-haspopup="menu" aria-expanded={plus} aria-label={t('إضافة', 'Add')} title={t('إضافة', 'Add')}><Plus size={18} /></button>
+      {plus && (
+        <div className="pm-menu" role="menu">
+          <button type="button" role="menuitem" onClick={() => { setPlus(false); fileRef.current?.click(); }}><Paperclip size={16} /><span><b>{t('صور أو ملفات', 'Images or files')}</b><small>{t('شعار، صور، قائمة أسعار، ملف PDF', 'Logo, photos, price list, PDF')}</small></span></button>
+          {process.env.NEXT_PUBLIC_NAJM_VOICE_AGENT && <button type="button" role="menuitem" onClick={() => { setPlus(false); window.dispatchEvent(new Event('najm-voice')); }}><Phone size={16} /><span><b>{t('تحدّث مع نجم', 'Talk to Najm')}</b><small>{t('مكالمة صوتية يشرح فيها ويساعدك', 'A voice call that guides you')}</small></span></button>}
+          {project?.html && <button type="button" role="menuitem" onClick={() => { setPlus(false); openVersions(); }}><History size={16} /><span><b>{t('سجل النسخ', 'Version history')}</b><small>{t('ارجع إلى أي نسخة سابقة مجاناً', 'Go back to any earlier version for free')}</small></span></button>}
+        </div>)}
+    </div>);
+  const modeSw = canTalk ? (
+    <div className="md-sw" role="radiogroup" aria-label={t('طريقة العمل', 'Mode')}>
+      <button type="button" role="radio" aria-checked={!talk} className={!talk ? 'on' : ''} disabled={busy || talking} onClick={() => setTalk(false)} title={t('ينفّذ نجم طلبك مباشرة', 'Najm carries out your request right away')}>{t('بناء', 'Build')}</button>
+      <button type="button" role="radio" aria-checked={talk} className={talk ? 'on' : ''} disabled={busy || talking} onClick={() => setTalk(true)} title={t('يناقش نجم الفكرة ويكتب خطة، ولا يغيّر شيئاً حتى توافق', 'Najm discusses the idea and writes a plan. Nothing changes until you agree')}>{t('تخطيط', 'Plan')}</button>
+    </div>) : null;
   function buildFirst() { const files = atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size })); brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! })); setAtts([]); run(undefined, files); }
 
   // Direct text editing: the preview reports the clicked text, the server replaces it in the saved site (free).
@@ -495,9 +523,9 @@ export default function Builder() {
                 </div>))}
               </div>
             )}
-            {!project?.html && !busy && project?.prompt ? (
+            {!project?.html && !busy && project?.prompt && !talk ? (
               <div style={{ display: 'flex', gap: 8 }}>
-                <button className="chip" onClick={() => fileRef.current?.click()} title={t('أرفق شعاراً أو صوراً أو قائمة أو ملفات', 'Attach logo, photos, menu, files')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
+                {plusMenu}{modeSw}
                 <button className="btn btn-mint" style={{ flex: 1 }} disabled={uploading} onClick={buildFirst}><Star size={14} color="#1A0B3D" /> {t('ابنِ المشروع', 'Build the site')}</button>
               </div>
             ) : (
@@ -508,11 +536,10 @@ export default function Builder() {
                 <div className="row">
                   <span className="muted" style={{ fontSize: 12 }}>{canQueue ? '' : spent > 0 ? t(`خُصمت ${spent.toLocaleString('en-US')} نجمة على هذا الطلب`, `${spent.toLocaleString('en-US')} stars used`) : t('تُحسب النجوم حسب الاستهلاك الفعلي، وتظهر الكلفة أثناء العمل', 'You pay for actual usage, shown live while it works')}</span>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <button className="chip" onClick={() => fileRef.current?.click()} disabled={busy && !canQueue} title={t('أرفق صوراً أو ملفات أو قائمة أو شعاراً', 'Attach images, files, menu, logo')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
+                    {plusMenu}
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />
-                    {process.env.NEXT_PUBLIC_NAJM_VOICE_AGENT && <button type="button" className="chip" onClick={() => window.dispatchEvent(new Event('najm-voice'))} title={t('تحدّث مع نجم صوتياً', 'Talk to Najm')} aria-label={t('تحدّث مع نجم صوتياً', 'Talk to Najm')}><Phone size={17} /></button>}
-                    {project?.html && plan !== 'free' && <button type="button" className={'chip te-chip' + (talk ? ' on' : '')} aria-pressed={talk} onClick={() => setTalk((x) => !x)} disabled={busy || talking} title={t('ناقش الفكرة مع نجم واحصل على خطة قبل أي تعديل في الموقع', 'Discuss the idea with Najm and get a plan before anything changes')}>{t('نقاش أولاً', 'Discuss first')}</button>}
-                    <button data-voice-send className={'btn sm ' + (canQueue ? 'btn-dark' : 'btn-mint')} onClick={send} disabled={(busy && !canQueue) || talking || uploading || (!input.trim() && !atts.some((a) => a.url))}>{talking ? <span className="spin" /> : canQueue ? t('أرسله بعد الانتهاء', 'Send when done') : talk && project?.html ? t('اسأل', 'Ask') : t('إرسال', 'Send')}</button>
+                    {modeSw}
+                    <button data-voice-send className={'btn sm ' + (canQueue ? 'btn-dark' : 'btn-mint')} onClick={send} disabled={(busy && !canQueue) || talking || uploading || (!input.trim() && !atts.some((a) => a.url))}>{talking ? <span className="spin" /> : canQueue ? t('أرسله بعد الانتهاء', 'Send when done') : talk && canTalk ? t('خطّط', 'Plan') : t('إرسال', 'Send')}</button>
                   </div>
                 </div>
               </div>

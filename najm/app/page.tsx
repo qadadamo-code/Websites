@@ -19,6 +19,7 @@ export default function Home() {
   const router = useRouter();
   const [prompt, setPrompt] = useState('');
   const [kind, setKind] = useState('website');
+  const [mode, setMode] = useState<'build' | 'plan'>('build');
   const [persona, setPersona] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
   const [ready, setReady] = useState(false);
@@ -77,7 +78,7 @@ export default function Home() {
   async function go() {
     const p = prompt.trim();
     if (p.length < 8 || typing) return;
-    localStorage.setItem('najm-pending', JSON.stringify({ prompt: p, kind }));
+    localStorage.setItem('najm-pending', JSON.stringify({ prompt: p, kind, mode }));
     const { data } = await sb().auth.getUser();
     router.push(data.user ? '/new' : '/signup?next=/new');
   }
@@ -110,8 +111,12 @@ export default function Home() {
                   {KINDS.map((k) => <button key={k.id} role="radio" aria-checked={kind === k.id} className={kind === k.id ? 'on' : ''} onClick={(e) => pickKind(k.id, e.currentTarget)}>{t(k.ar, k.en)}</button>)}
                 </div>
                 <div className="cp-act">
+                  <div className="md-sw" role="radiogroup" aria-label={t('طريقة العمل', 'Mode')}>
+                    <button type="button" role="radio" aria-checked={mode === 'build'} className={mode === 'build' ? 'on' : ''} onClick={() => setMode('build')} title={t('يبني نجم مشروعك مباشرة', 'Najm builds your project right away')}>{t('بناء', 'Build')}</button>
+                    <button type="button" role="radio" aria-checked={mode === 'plan'} className={mode === 'plan' ? 'on' : ''} onClick={() => setMode('plan')} title={t('يكتب نجم خطة المشروع أولاً، ثم يبني بعد موافقتك', 'Najm writes the plan first, then builds once you agree')}>{t('تخطيط', 'Plan')}</button>
+                  </div>
                   <VoiceButton className="cp-ic" onText={(v) => setPrompt((x) => (x ? x + ' ' : '') + v)} />
-                  <button data-voice-send className="cp-send" onClick={go} disabled={prompt.trim().length < 8 || typing} aria-label={t('ابدأ البناء', 'Start building')}><ArrowUp size={20} strokeWidth={2.4} /></button>
+                  <button data-voice-send className="cp-send" onClick={go} disabled={prompt.trim().length < 8 || typing} aria-label={mode === 'plan' ? t('اكتب الخطة أولاً', 'Plan first') : t('ابدأ البناء', 'Start building')}><ArrowUp size={20} strokeWidth={2.4} /></button>
                 </div>
               </div>
             </div>
