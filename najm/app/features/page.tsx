@@ -47,7 +47,7 @@ const GROUPS: G[] = [
   { id: 'publish', I: Rocket, ar: 'النشر', en: 'Publishing', dAr: 'من المعاينة إلى رابط حي بضغطة واحدة.', dEn: 'From preview to a live link in one click.',
     items: [
       { I: Link2, ar: 'رابط فوري', en: 'Instant link', dAr: 'يُنشر الموقع على رابط خاص بك فور الضغط على «انشر»، ويمكنك إيقافه متى شئت.', dEn: 'The site goes live on your own link as soon as you press Publish, and you can unpublish anytime.' },
-      { I: Server, ar: 'نطاق خاص', en: 'Custom domain', dAr: 'يربط فريقنا نطاقك (مثل mybrand.com) بموقعك.', dEn: 'Our team connects your domain (like mybrand.com) to your site.', plan: ['من باقة «بداية»', 'From Start'] },
+      { I: Server, ar: 'نطاق خاص', en: 'Custom domain', dAr: 'اربط نطاقك (مثل mybrand.com) بموقعك.', dEn: 'Connect your own domain (like mybrand.com) to your site.', plan: ['من باقة «بداية»', 'From Start'] },
       { I: Download, ar: 'تنزيل الكود', en: 'Code download', dAr: 'ملف واحد كامل يمكنك استضافته في أي مكان.', dEn: 'One complete file you can host anywhere.', plan: ['من باقة «احترافي»', 'From Pro'] },
       { I: FileCode2, ar: 'عرض الكود', en: 'Code view', dAr: 'شاهد الكود الناتج أثناء البناء وبعده.', dEn: 'See the generated code during and after the build.' },
     ] },
@@ -60,7 +60,7 @@ const GROUPS: G[] = [
       { I: Bot, ar: 'مساعد للزوار', en: 'Visitor assistant', dAr: 'سهيل يجيب عن أسئلة زوار موقعك من ذاكرة المشروع.', dEn: 'Suhail answers your visitors’ questions from the project memory.' },
       { I: PenTool, ar: 'محتوى للتسويق', en: 'Marketing copy', dAr: 'منشورات وإعلانات جاهزة عن عرض أو منتج أو افتتاح.', dEn: 'Ready posts and ads about an offer, a product or an opening.' },
       { I: Gauge, ar: 'تقرير يومي وأسبوعي', en: 'Daily and weekly report', dAr: 'شهاب يرسل ملخص المبيعات والحجوزات والتقييمات كل ليلة الساعة العاشرة.', dEn: 'Shehab sends a summary of sales, bookings and reviews every night at 10 PM.' },
-      { I: MessageCircle, ar: 'فريق نجم على واتساب', en: 'Najm team on WhatsApp', dAr: 'تنبيه بكل طلب، تقارير، تصميم إعلانات، وتعديل الموقع برسالة.', dEn: 'Alerts for every order, reports, ad designs and site edits by message.', soon: true },
+      { I: MessageCircle, ar: 'مساعدو نجم على واتساب', en: 'Najm AI assistants on WhatsApp', dAr: 'تنبيه بكل طلب، تقارير، تصميم إعلانات، وتعديل الموقع برسالة.', dEn: 'Alerts for every order, reports, ad designs and site edits by message.', soon: true },
     ] },
   { id: 'pay', I: Wallet, ar: 'النجوم والدفع', en: 'Stars and payment', dAr: 'رصيدك بالنجوم، ويُخصم حسب الاستهلاك الفعلي.', dEn: 'Your balance is in stars, charged by actual usage.',
     items: [

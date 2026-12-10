@@ -1,10 +1,10 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Check, Minus, Star as StarIcon, Plus, ShieldCheck, RotateCcw, Repeat, BadgeCheck, MessageCircle, Hammer, Sparkles } from 'lucide-react';
+import { Check, Minus, Star as StarIcon, Plus, ShieldCheck, RotateCcw, Repeat, BadgeCheck, MessageCircle, Sparkles } from 'lucide-react';
 import { SiteHeader, SiteFooter, PageHero, SecHead, CtaBand, useReveal } from '@/components/SiteChrome';
 import { useUI } from '@/components/providers';
-import { PLANS, DFY_PRICE, WA_ADDON } from '@/lib/plans';
+import { PLANS, WA_ADDON } from '@/lib/plans';
 import { MODELS, creditsFor } from '@/lib/models';
 import { WHATSAPP } from '@/lib/env';
 import { usdLabel } from '@/lib/paddle';
@@ -34,7 +34,7 @@ const ROWS: { g: [string, string]; rows: { l: [string, string]; v: [Cell, Cell, 
   { g: ['التشغيل بعد النشر', 'After launch'], rows: [
     { l: ['لوحة الطلبات والحجوزات', 'Orders and bookings panel'], v: [false, true, true, true] },
     { l: ['ذاكرة المشروع ومساعد الزوار', 'Project memory and visitor assistant'], v: [false, true, true, true] },
-    { l: ['تقارير ومساعدون أذكياء لكل المشاريع', 'Reports and AI team for all projects'], v: [false, false, false, true] },
+    { l: ['تقارير ومساعدون أذكياء لكل المشاريع', 'Reports and AI assistants for all projects'], v: [false, false, false, true] },
   ] },
   { g: ['الجودة والدعم', 'Quality and support'], rows: [
     { l: ['فحص جودة تلقائي لكل نسخة', 'Automatic quality check on every version'], v: [true, true, true, true] },
@@ -141,7 +141,7 @@ export default function Pricing() {
 
         <section className="pg-sec sx">
           <SecHead k={t('إضافات', 'Add-ons')} title={t('حين تحتاج أكثر من البناء', 'When you need more than building')} />
-          <div className="ad">
+          <div className="ad ad-1">
             <div className="pg-card ad-c rv">
               <span className="pg-ic"><MessageCircle size={22} strokeWidth={1.8} /></span>
               <h3>{t(WA_ADDON.ar, WA_ADDON.en)}</h3>
@@ -152,16 +152,6 @@ export default function Pricing() {
                 t(`${WA_ADDON.designs} تصميماً إعلانياً`, `${WA_ADDON.designs} ad designs`), t(`${WA_ADDON.msgs} رسالة لتعديل موقعك`, `${WA_ADDON.msgs} messages to edit your site`),
               ].map((x) => <li key={x}><Check size={16} strokeWidth={2.6} />{x}</li>)}</ul>
               <Link href="/billing?plan=wa" className="sb sb-pri">{t('فعّل الإضافة', 'Activate add-on')}</Link>
-            </div>
-            <div className="pg-card ad-c rv">
-              <span className="pg-ic"><Hammer size={22} strokeWidth={1.8} /></span>
-              <h3>{t('تنفيذ كامل من فريق بلانت', 'Done for you by Planet')}</h3>
-              <div className="ad-pr"><small>{t('يبدأ من', 'From')}</small><b>{DFY_PRICE.toLocaleString('en-US')}</b><small>{t('جنيه دفعة واحدة', 'EGP one-time')}</small></div>
-              <ul>{[
-                t('مصمم ومطور من فريقنا', 'A designer and developer from our team'), t('محتوى وصور خاصة بنشاطك', 'Copy and photos made for your business'),
-                t('ربط النطاق والنشر', 'Domain connection and launch'), t('متابعة بعد التسليم', 'Follow-up after delivery'),
-              ].map((x) => <li key={x}><Check size={16} strokeWidth={2.6} />{x}</li>)}</ul>
-              <a className="sb sb-ghost" href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent('مرحباً، أريد أن ينفّذ فريق بلانت موقعي بالكامل.')}`} target="_blank" rel="noopener">{t('تواصل عبر واتساب', 'Contact on WhatsApp')}</a>
             </div>
           </div>
         </section>

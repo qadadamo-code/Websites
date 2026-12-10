@@ -230,7 +230,7 @@ export default function Builder() {
   async function sendHelp() {
     const { data: u } = await sb().auth.getUser(); if (!u.user || !project) return;
     await sb().from('najm_help_requests').insert({ user_id: u.user.id, project_id: project.id, phone: helpPhone, message: helpMsg });
-    const text = `مرحباً فريق بلانت، أحتاج إلى مساعدة في مشروع «${project.name}» على نجم.\n${helpMsg}`;
+    const text = `مرحباً دعم نجم، أحتاج إلى مساعدة في مشروع «${project.name}» على نجم.\n${helpMsg}`;
     window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`, '_blank');
     setModal('');
   }
@@ -254,7 +254,7 @@ export default function Builder() {
         {project && <input className="name" defaultValue={project.name} onBlur={(e) => saveName(e.target.value)} />}
         <div className="end">
           <Link className="btn btn-ghost sm hide-sm" href={'/p/' + id}>{t('إدارة النشاط', 'Business')}</Link>
-          <button className="btn btn-ghost sm hide-sm" onClick={() => setModal('help')}>{t('مساعدة فريق بلانت', 'Let Planet finish it')}</button>
+          <button className="btn btn-ghost sm hide-sm" onClick={() => setModal('help')}>{t('الدعم', 'Support')}</button>
           <Toggles />
           <button className="btn btn-mint sm" disabled={!project?.html || busy} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setNote(''); setModal('publish'); }}>{project?.published ? t('منشور', 'Live') : t('نشر', 'Publish')}</button>
           <AccountBar compact />
@@ -399,11 +399,11 @@ export default function Builder() {
               <p className="muted" style={{ fontSize: 13 }}>{t('تريد نطاقاً خاصاً مثل mybrand.com؟ متاح من باقة «بداية».', 'Want your own domain? Available from the Start plan.')} <Link href="/billing" style={{ color: 'var(--mint)' }}>{t('الباقات', 'Plans')}</Link></p>
             </>)}
             {modal === 'help' && (<>
-              <h3>{t('اطلب مساعدة فريق بلانت', 'Let Planet finish it')}</h3>
-              <p className="muted">{t('اكتب ما ينقص أو ما تريده، وسيتواصل معك فريقنا عبر واتساب بعرض واضح.', 'Tell us what you need and our team will reach you on WhatsApp with a clear offer.')}</p>
+              <h3>{t('تواصل مع الدعم', 'Contact support')}</h3>
+              <p className="muted">{t('اكتب المشكلة أو السؤال، وسيرد عليك الدعم عبر واتساب.', 'Describe the problem or question and support will reply on WhatsApp.')}</p>
               <label className="field">{t('رقم واتساب', 'WhatsApp')}<input className="input" dir="ltr" value={helpPhone} onChange={(e) => setHelpPhone(e.target.value)} /></label>
-              <label className="field">{t('ما الذي تحتاجه؟', 'What do you need?')}<textarea className="input" rows={4} value={helpMsg} onChange={(e) => setHelpMsg(e.target.value)} placeholder={t('مثال: تصميم أقوى، وربط الدفع الإلكتروني، وشعار جديد', 'e.g. stronger design, online payments and a new logo')} /></label>
-              <button className="btn btn-mint" onClick={sendHelp} disabled={!helpPhone}>{t('أرسل للفريق', 'Send to the team')}</button>
+              <label className="field">{t('ما المشكلة أو السؤال؟', 'What is the problem or question?')}<textarea className="input" rows={4} value={helpMsg} onChange={(e) => setHelpMsg(e.target.value)} placeholder={t('مثال: لا أستطيع نشر موقعي', 'e.g. I cannot publish my site')} /></label>
+              <button className="btn btn-mint" onClick={sendHelp} disabled={!helpPhone}>{t('أرسل', 'Send')}</button>
             </>)}
             {modal === 'versions' && (<>
               <h3>{t('سجل النسخ', 'Version history')}</h3>

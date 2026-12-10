@@ -139,20 +139,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* REAL WORK */}
-        <section className="blk work">
-          <div className="sx blk-head row">
-            <div><h2>{t('أعمال حقيقية', 'Real work')}</h2><p>{t(`${WORKS.length} موقعاً منشوراً سلّمها فريق بلانت كرييتيف ماركتينج، وهي الخبرة التي بُني عليها نجم.`, `${WORKS.length} live sites delivered by the Planet Creative Marketing team, the experience Najm is built on.`)}</p></div>
-            <Link href="/about" className="sb sb-ghost">{t('عن نجم', 'About Najm')}<Arrow size={16} /></Link>
-          </div>
-          <div className="work-mq" dir="ltr">
-            <div className="work-tr">{[0, 1].flatMap((r) => WORKS.map((w) => (
-              <a key={r + w.slug} href={WORK_URL(w)} target="_blank" rel="noopener" className="work-c" tabIndex={r ? -1 : 0} aria-hidden={r ? true : undefined}>
-                <img src={`/work/${w.slug}-s.webp`} alt={lang === 'ar' ? w.ar : w.en} loading="lazy" width={320} height={200} />
-                <span>{lang === 'ar' ? w.ar : w.en}<ExternalLink size={13} /></span>
-              </a>)))}</div>
-          </div>
-        </section>
       </main>
 
       <SiteFooter />

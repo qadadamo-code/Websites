@@ -14,5 +14,5 @@ export const PLANS: Plan[] = [
     featuresEn: ['24,000 stars / month', 'Everything in Pro', 'Reports & AI team for all projects', 'Planet account manager'] },
 ];
 // Add-on (not a main plan): Najm team on WhatsApp
-export const WA_ADDON = { id: 'wa', ar: 'فريق نجم على واتساب', en: 'Najm team on WhatsApp', price: 1199, msgs: 600, designs: 25 };
+export const WA_ADDON = { id: 'wa', ar: 'مساعدو نجم على واتساب', en: 'Najm AI assistants on WhatsApp', price: 1199, msgs: 600, designs: 25 };
 export const DFY_PRICE = 9299;

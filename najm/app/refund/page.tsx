@@ -26,7 +26,7 @@ export default function Refund() {
             <h2>النجوم وبلاغات الأخطاء</h2>
             <p>إذا ظهر خطأ في بناء أو تعديل، استخدم «الإبلاغ عن خطأ» داخل المشروع خلال 72 ساعة. نصلح الخطأ مجاناً أو نعيد النجوم التي خُصمت على تلك العملية. هذا التعويض بالنجوم مستقل عن استرداد المبلغ المدفوع.</p>
             <h2>حالات لا يشملها الاسترداد</h2>
-            <p>لا نعيد المبلغ بعد مرور 14 يوماً على الدفع، ولا عند إيقاف الحساب بسبب مخالفة <Link href="/terms">شروط الاستخدام</Link>. خدمة «ننفذها لك» التي ينفذها فريق بلانت تخضع لاتفاقها الخاص.</p>
+            <p>لا نعيد المبلغ بعد مرور 14 يوماً على الدفع، ولا عند إيقاف الحساب بسبب مخالفة <Link href="/terms">شروط الاستخدام</Link>.</p>
             <h2>التواصل</h2><p>info@theplanetco.com أو محادثة الدعم داخل نجم.</p>
           </> : <>
             <h2>Refunds within 14 days</h2>
@@ -42,7 +42,7 @@ export default function Refund() {
             <h2>Stars and problem reports</h2>
             <p>If a build or edit has a defect, use “Report a problem” inside the project within 72 hours. We fix it for free or return the stars charged for that request. This star compensation is separate from refunding money paid.</p>
             <h2>What is not covered</h2>
-            <p>We do not refund after 14 days from payment, or when an account is suspended for breaking the <Link href="/terms">Terms of use</Link>. The “done for you” service delivered by the Planet team follows its own agreement.</p>
+            <p>We do not refund after 14 days from payment, or when an account is suspended for breaking the <Link href="/terms">Terms of use</Link>.</p>
             <h2>Contact</h2><p>info@theplanetco.com or the support chat inside Najm.</p>
           </>}
         </article>

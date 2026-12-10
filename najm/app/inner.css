@@ -276,3 +276,5 @@ html[lang=ar] .pg-h h2{letter-spacing:0;line-height:1.35}
 .lgp{max-width:760px !important;padding-bottom:var(--sec)}
 
 .pr-usd{font-size:13px;color:inherit;opacity:.72;margin-top:4px;direction:inherit}
+.ad.ad-1{grid-template-columns:minmax(0,640px)}
+.ad.ad-1{justify-content:center}

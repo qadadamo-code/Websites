@@ -55,13 +55,13 @@ export const PERSONAS: Persona[] = [
     needAr: 'حضور رقمي يليق بعلامتك', needEn: 'A digital presence worthy of your brand',
     problemAr: 'القوالب الجاهزة تبدو متشابهة، والتصميم المخصص مكلف ويأخذ أسابيع.',
     problemEn: 'Templates all look alike, and custom design is expensive and takes weeks.',
-    solveAr: 'يبني نجم واجهة بألوانك وشعارك وأسلوبك، مع متجر كامل وصور منتجات تُنشأ لكل صنف، ويمكنك طلب فريق بلانت لأي تطوير إضافي.',
-    solveEn: 'Najm builds a storefront in your colours, logo and style, with a full store and photos made for each product. Planet’s team is available for anything extra.',
+    solveAr: 'يبني نجم واجهة بألوانك وشعارك وأسلوبك، مع متجر كامل وصور منتجات تُنشأ لكل صنف، وتعدّل أي جزء بالمحادثة متى شئت.',
+    solveEn: 'Najm builds a storefront in your colours, logo and style, with a full store and photos made for each product. Edit any part by chat whenever you like.',
     features: [
       { ar: 'هوية متّسقة', en: 'Consistent identity', dAr: 'ألوانك وخطوطك وشعارك في كل قسم، بالوضعين الفاتح والداكن.', dEn: 'Your colours, fonts and logo in every section, in light and dark modes.' },
       { ar: 'متجر متكامل', en: 'Complete store', dAr: 'كتالوج، تصنيفات، بحث، سلة، وطلب عبر واتساب أو نموذج.', dEn: 'Catalog, categories, search, cart and ordering via WhatsApp or a form.' },
       { ar: 'تقارير المبيعات', en: 'Sales reports', dAr: 'ملخص يومي وأسبوعي بالطلبات والزيارات وأكثر المنتجات طلباً.', dEn: 'Daily and weekly summaries of orders, visits and top products.' },
-      { ar: 'فريق بلانت عند الحاجة', en: 'Planet team on demand', dAr: 'هوية بصرية، تصوير، إعلانات، أو تطوير خاص من فريق حقيقي.', dEn: 'Branding, photography, ads or custom development from a real team.' },
+      { ar: 'ألوان من شعارك', en: 'Colours from your logo', dAr: 'ارفع شعارك فيستخرج نجم ألوانه ويبني الموقع عليها.', dEn: 'Upload your logo and Najm extracts its colours and builds the site on them.' },
     ],
     ideas: [
       { short: 'متجر علامة قهوة', shortEn: 'Coffee brand store', ar: 'متجر لعلامة قهوة مختصة: صفحات المحاصيل مع بلد المنشأ ودرجة التحميص، اشتراك شهري، وطلب عبر واتساب', en: 'A store for a specialty coffee brand: origin pages with roast level, a monthly subscription and WhatsApp ordering', kind: 'store' },

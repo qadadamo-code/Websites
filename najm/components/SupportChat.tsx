@@ -61,7 +61,7 @@ export function SupportChat() {
         <div className="sc-panel" role="dialog">
           <div className="sc-head">
             <span className="sc-logo"><Star size={18} /></span>
-            <div><b>{t('دعم نجم', 'Najm support')}</b><small><i />{t('يرد فريق بلانت عادةً خلال دقائق', 'Planet team usually replies within minutes')}</small></div>
+            <div><b>{t('دعم نجم', 'Najm support')}</b><small><i />{t('يرد الدعم عادةً خلال دقائق', 'Support usually replies within minutes')}</small></div>
             <button onClick={() => setOpen(false)} aria-label="close">✕</button>
           </div>
           <div className="sc-body">
