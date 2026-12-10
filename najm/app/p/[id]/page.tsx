@@ -9,6 +9,11 @@ import { useUI } from '@/components/providers';
 import { VoiceButton } from '@/components/VoiceButton';
 import { sb } from '@/lib/supabase/client';
 import { PayBox } from '@/components/PayBox';
+import { ContentCards } from '@/components/hub/ContentCards';
+import { BlogPanel } from '@/components/hub/BlogPanel';
+import { LogoMaker } from '@/components/hub/LogoMaker';
+import { PromoVideo } from '@/components/hub/PromoVideo';
+import { MembersBox } from '@/components/hub/MembersBox';
 
 type Ev = { id: number; type: string; data: Record<string, unknown>; total: number | null; status: string; created_at: string };
 type Proj = { id: string; name: string; slug: string | null; published: boolean; kind: string; memory: Record<string, unknown>; report_enabled: boolean; system_pin_hash?: string | null; domain?: string | null };
@@ -52,19 +57,6 @@ export default function BusinessHub() {
   const [tab, setTab] = useState<Tab>('orders');
   const [dq, setDq] = useState(''); const [dres, setDres] = useState<DRes[] | null>(null); const [dbusy, setDbusy] = useState(false); const [dmsg, setDmsg] = useState('');
   const [down, setDown] = useState<DOwn[]>([]);
-  const [mem2, setMem2] = useState<{ id: number; email: string; created_at: string }[]>([]); const [inv, setInv] = useState(''); const [invMsg, setInvMsg] = useState(''); const [invBusy, setInvBusy] = useState(false);
-  const loadMembers = useCallback(async () => { const { data } = await sb().from('najm_members').select('id,email,created_at').eq('project_id', id).order('id'); setMem2(data || []); }, [id]);
-  useEffect(() => { if (tab === 'members') loadMembers(); }, [tab, loadMembers]);
-  async function invite() {
-    const e = inv.trim().toLowerCase(); if (!e || invBusy) return;
-    setInvBusy(true); setInvMsg('');
-    const { data, error } = await sb().rpc('najm_invite_member', { p_project: id, p_email: e });
-    setInvBusy(false);
-    if (error) { const m = error.message; setInvMsg(m.includes('BAD_EMAIL') ? t('اكتب بريداً إلكترونياً صحيحاً.', 'Enter a valid email.') : m.includes('SELF') ? t('هذا بريدك أنت.', 'That is your own email.') : m.includes('PLAN_REQUIRED') ? t('دعوة الأعضاء متاحة في الباقات المدفوعة.', 'Inviting members needs a paid plan.') : m.includes('LIMIT') ? t('الحد الأقصى خمسة أعضاء لكل مشروع.', 'Up to five members per project.') : t('تعذّرت الدعوة. حاول مرة أخرى.', 'Could not invite. Try again.')); return; }
-    setInv(''); setInvMsg(data === 'notified' ? t('أُضيف العضو ووصله إشعار داخل نجم.', 'Member added and notified inside Najm.') : t('أُضيف البريد. يظهر له المشروع عند تسجيله في نجم بهذا البريد.', 'Email added. The project appears once they sign up with this email.'));
-    loadMembers();
-  }
-  async function removeMember(mid: number) { await sb().from('najm_members').delete().eq('id', mid); loadMembers(); }
   useEffect(() => { if (tab === 'domain') sb().from('najm_domains').select('domain,status,expires_at').eq('project_id', id).then(({ data }) => setDown((data as DOwn[]) || [])); }, [tab, id]);
   async function findDomain() {
     const name = dq.trim(); if (name.length < 2 || dbusy) return;
@@ -106,6 +98,7 @@ export default function BusinessHub() {
   const [cLang, setCLang] = useState('ar');
   const [cTopic, setCTopic] = useState('');
   const [items, setItems] = useState<Item[]>([]);
+  const [cRefresh, setCRefresh] = useState(0);
   const [err, setErr] = useState('');
   const end = useRef<HTMLDivElement>(null);
 
@@ -120,7 +113,10 @@ export default function BusinessHub() {
       s.from('najm_profiles').select('phone').eq('id', u.user.id).single(),
     ]);
     if (!proj) { router.replace('/dashboard'); return; }
-    if ((proj as { owner?: string }).owner !== u.user.id && (await s.rpc('najm_member_of', { p_project: id })).data === true) { router.replace('/build/' + id); return; } // invited members work in the builder only
+    if ((proj as { owner?: string }).owner !== u.user.id) { // invited members: editors work in the builder, orders members see orders only, viewers only look
+      const { data: role } = await s.rpc('najm_member_role', { p_project: id });
+      router.replace(role === 'orders' ? '/p/' + id + '/orders' : role === 'viewer' ? '/p/' + id + '/view' : '/build/' + id); return;
+    }
     setP(proj); setEvents(ev || []); setReports(rep || []); setPhone(prof?.phone || '');
     const m: Record<string, string> = {}; Object.entries(proj.memory || {}).forEach(([k, v]) => { m[k] = String(v ?? ''); }); setMem(m);
   }, [id, router]);
@@ -188,7 +184,7 @@ export default function BusinessHub() {
     if (!p || busy) return; setBusy(true); setErr(''); setItems([]);
     const r = await fetch('/api/content', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: p.id, kind: cKind, topic: cTopic, count: 3, lang: cLang }) });
     const j = await r.json(); setBusy(false);
-    if (j.items) setItems(j.items); else setErr(t('تعذّر الإنشاء هذه المرة، حاول بعد قليل.', 'Generation failed, try again shortly.'));
+    if (j.items) { setItems(j.items); setCRefresh((x) => x + 1); } else setErr(t('تعذّر الإنشاء هذه المرة، حاول بعد قليل.', 'Generation failed, try again shortly.'));
   }
 
   async function makeReport(period: 'day' | 'week') {
@@ -262,20 +258,18 @@ export default function BusinessHub() {
 
         {tab === 'content' && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div className="kinds">{[['post', 'منشورات', 'Posts'], ['story', 'قصص', 'Stories'], ['ad', 'إعلانات', 'Ads'], ['reel', 'أفكار ريلز', 'Reels'], ['blog', 'مقالات المدونة', 'Blog articles'], ['google', 'إعلانات Google', 'Google ads'], ['email', 'رسائل بريدية', 'Emails']].map(([k, ar, en]) => <button key={k} className={'kind' + (cKind === k ? ' on' : '')} onClick={() => setCKind(k)}>{t(ar, en)}</button>)}</div>
+            <div className="kinds">{[['post', 'منشورات', 'Posts'], ['story', 'قصص', 'Stories'], ['ad', 'إعلانات', 'Ads'], ['reel', 'أفكار ريلز', 'Reels'], ['blog', 'مقالات المدونة', 'Blog articles'], ['google', 'إعلانات Google', 'Google ads'], ['email', 'رسائل بريدية', 'Emails'], ['logo', 'مصمم الشعار', 'Logo maker'], ['video', 'فيديو إعلاني قصير', 'Short promo video']].map(([k, ar, en]) => <button key={k} className={'kind' + (cKind === k ? ' on' : '')} onClick={() => { setCKind(k); setItems([]); }}>{t(ar, en)}</button>)}</div>
+            {cKind === 'logo' && p ? <LogoMaker projectId={p.id} name={p.name} brand={mem.brand_color} onSaved={load} />
+              : cKind === 'video' && p ? <PromoVideo name={p.name} brand={mem.brand_color} logo={mem.logo || mem.seo_icon} link={p.domain || (p.slug ? SITES_ORIGIN.replace(/^https:\/\//, '') + '/s/' + p.slug : '')} />
+              : <>
             <div className="kinds">{[['ar', 'العربية', 'Arabic'], ['en', 'الإنجليزية', 'English'], ['franco', 'فرانكو', 'Franco']].map(([k, ar, en]) => <button key={k} className={'kind' + (cLang === k ? ' on' : '')} onClick={() => setCLang(k)}>{t(ar, en)}</button>)}</div>
             <div style={{ display: 'flex', gap: 8 }}>
               <input dir="auto" className="input" style={{ flex: 1 }} value={cTopic} onChange={(e) => setCTopic(e.target.value)} placeholder={t('الموضوع؟ مثال: عرض رمضان، صنف جديد، افتتاح فرع', 'About what? e.g. Ramadan offer, new item')} />
               <VoiceButton onText={(v) => setCTopic((x) => (x ? x + ' ' : '') + v)} />
               <button className="btn btn-mint" onClick={makeContent} disabled={busy}>{busy ? <span className="spin" /> : t('أنشئ المحتوى', 'Generate')}</button>
             </div>
-            <div className="grid g3">{items.map((it, i) => (
-              <div key={i} className="card c-item">
-                <img src={it.image} alt="" loading="lazy" />
-                <b>{it.title}</b><p style={{ whiteSpace: 'pre-wrap' }}>{it.caption}</p>
-                <p className="muted" style={{ fontSize: 13 }}>{it.hashtags.map((h) => (h.startsWith('#') ? h : '#' + h)).join(' ')}</p>
-                <button className="btn btn-ghost sm" onClick={() => navigator.clipboard.writeText(`${it.caption}\n\n${it.hashtags.map((h) => (h.startsWith('#') ? h : '#' + h)).join(' ')}`)}>{t('انسخ النص', 'Copy text')}</button>
-              </div>))}</div>
+            {cKind === 'blog' && p ? <BlogPanel projectId={p.id} slug={p.slug} published={p.published} domain={p.domain} refresh={cRefresh} /> : <ContentCards items={items} kind={cKind} />}
+            </>}
           </div>
         )}
 
@@ -338,21 +332,7 @@ export default function BusinessHub() {
           </div>
         )}
 
-        {tab === 'members' && (
-          <div className="card dm">
-            <h3 style={{ margin: 0 }}>{t('أعضاء المشروع', 'Project members')}</h3>
-            <p className="muted">{t('أضف بريد من تريد أن يعدّل هذا المشروع معك. العضو يفتح المنشئ ويعدّل بالمحادثة أو مباشرة، وتُخصم النجوم من رصيدك أنت. النشر والنطاق والإعدادات تبقى لك وحدك.', 'Add the email of anyone who should edit this project with you. Members edit in the builder; stars come from your balance. Publishing, domain and settings stay yours.')}</p>
-            <form className="dm-find" onSubmit={(e) => { e.preventDefault(); invite(); }}>
-              <input className="input" dir="ltr" type="email" value={inv} onChange={(e) => setInv(e.target.value)} placeholder="name@example.com" />
-              <button className="btn btn-dark" disabled={invBusy || !inv.trim()}>{invBusy ? t('جارٍ الإضافة…', 'Adding…') : t('أضف عضواً', 'Add member')}</button>
-            </form>
-            {invMsg && <div className="ok">{invMsg}</div>}
-            {mem2.length > 0 ? (
-              <ul className="dm-list">{mem2.map((m) => <li key={m.id}><b dir="ltr">{m.email}</b><span className="dm-st">{t('أُضيف في', 'Added')} {new Date(m.created_at).toLocaleDateString('en-GB')}</span><button className="btn btn-ghost sm" onClick={() => removeMember(m.id)}>{t('إزالة', 'Remove')}</button></li>)}</ul>
-            ) : <p className="muted">{t('لا يوجد أعضاء بعد.', 'No members yet.')}</p>}
-            <small className="muted">{t('حتى خمسة أعضاء لكل مشروع. تستطيع إزالة أي عضو في أي وقت.', 'Up to five members per project. Remove any member anytime.')}</small>
-          </div>
-        )}
+        {tab === 'members' && <MembersBox projectId={id} />}
 
         {tab === 'domain' && (
           <div className="card dm">

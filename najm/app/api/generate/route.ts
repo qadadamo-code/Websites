@@ -52,7 +52,7 @@ export async function POST(req: Request) {
   const { projectId, message, attachments, issueId, brand } = (await req.json()) as { projectId: string; message?: string; attachments?: unknown; issueId?: number; brand?: unknown };
   const brandKit = (Array.isArray(brand) ? brand : []).slice(0, 2).map((b) => ({ name: String(b?.name || 'logo').slice(0, 80), url: String(b?.url || ''), colors: (Array.isArray(b?.colors) ? b.colors : []).filter((c: unknown) => typeof c === 'string' && /^#[0-9A-F]{6}$/i.test(c)).slice(0, 4) as string[] })).filter((b) => b.colors.length);
   const BRAND = brandKit.length ? `\n\nBRAND KIT FROM THE OWNER'S LOGO (extracted from the image pixels, highest priority for colour): ${brandKit.map((b) => `"${b.name}" (${b.url}) colours by dominance: ${b.colors.join(', ')}`).join(' ; ')}. Build the whole colour system from these: the most saturated one is the primary (buttons, links, highlights), the second is the accent, derive tints and shades for backgrounds, borders and hover states, keep text contrast at WCAG AA (never put light text on light tints). Use the logo image itself in the header and footer, sized so it stays sharp. Pick fonts whose personality matches the logo (geometric logo: geometric sans; calligraphic Arabic logo: a matching Arabic display face for headings).` : '';
-  const atts = cleanAttachments(attachments);
+  let atts = cleanAttachments(attachments);
   const s = await sbServer();
   const { data: auth } = await s.auth.getUser();
   if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
@@ -60,9 +60,20 @@ export async function POST(req: Request) {
 
   // The project owner, or a member the owner invited. A member's work is charged to the owner's balance.
   const { data: found } = await s.from('najm_projects').select('*').eq('id', projectId).single();
-  const guest = !!found && found.owner !== uid && (await s.rpc('najm_member_of', { p_project: projectId })).data === true;
+  // Only members with the editor role may build; orders and viewer members cannot change the site.
+  const guest = !!found && found.owner !== uid && (await s.rpc('najm_member_edits', { p_project: projectId })).data === true;
   const project = found && (found.owner === uid || guest) ? found : null;
   if (!project) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
+  // A project started from a design screenshot or PDF keeps that reference for its first build only.
+  const importRefs = typeof project.memory?.import_refs === 'string' ? project.memory.import_refs : '';
+  if (importRefs && !project.html && !atts.length) {
+    try { atts = cleanAttachments(JSON.parse(importRefs)); } catch { /* ignore a broken value */ }
+  }
+  if (importRefs && !guest) {
+    const { import_refs: _drop, ...rest } = project.memory || {}; void _drop;
+    project.memory = rest;
+    await s.from('najm_projects').update({ memory: rest }).eq('id', project.id);
+  }
   const { data: profile } = guest
     ? { data: (await s.rpc('najm_payer', { p_project: project.id })).data as { credits: number; phone?: string | null; plan: string; plan_expires_at: string | null; is_admin: boolean } | null }
     : await s.from('najm_profiles').select('credits,phone,plan,plan_expires_at,is_admin').eq('id', uid).single();

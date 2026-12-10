@@ -125,6 +125,7 @@ export default function Home() {
             <div className={'ideas a4' + (prompt && !typing ? ' hide' : '')}>
               <button className="idea surprise" onClick={surprise}><Sparkles size={15} />{t('فاجئني', 'Surprise me')}</button>
               {ideas.map((x) => <button key={x.ar} className="idea" onClick={() => { setKind(x.kind); typeIn(lang === 'ar' ? x.ar : x.en); }}>{t(x.short, x.shortEn)}</button>)}
+              <Link className="idea" href="/new/import" style={{ textDecoration: 'none' }}><ExternalLink size={15} />{t('ابدأ من موقعك الحالي', 'Start from my current site')}</Link>
             </div>
             <p className="stage-meta a4"><span><Check size={14} />{t('معاينة مجانية لشكل موقعك', 'Free preview of your site')}</span><span><Check size={14} />{t('بلا بطاقة دفع', 'No card required')}</span><span><Check size={14} />{t('العربية والإنجليزية', 'Arabic and English')}</span></p>
           </div>
