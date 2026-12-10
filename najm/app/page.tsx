@@ -10,6 +10,7 @@ import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { WORKS, WORK_URL } from '@/lib/showcase';
 import { PERSONAS, KINDS, SURPRISE } from '@/lib/personas';
+import Splash from '@/components/Splash';
 
 const ICONS = { dev: CodeXml, marketer: Megaphone, brand: Gem, business: Building2 } as const;
 
@@ -79,6 +80,7 @@ export default function Home() {
 
   return (
     <div className="site">
+      <Splash />
       <SiteHeader />
 
       <main>
