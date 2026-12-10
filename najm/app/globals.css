@@ -1298,3 +1298,21 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .pay-warn{margin-top:4px;font-size:12px;color:#B7791F}
 .stat.s3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 @media (max-width:620px){.stat.s3{grid-template-columns:1fr}.pay-hero-top{flex-direction:column}}
+/* chat switcher: main chat, side chats, private chat */
+.chs{position:relative;display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line-2);min-height:46px}
+.chs-btn{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:13px;cursor:pointer;max-width:70%}
+.chs-btn b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chs-btn:disabled{opacity:.55;cursor:default}
+.chs-btn svg{flex:none;color:var(--muted)}
+.chs>small{font-size:12px;color:var(--muted);line-height:1.5;min-width:0}
+.chs.priv{background:color-mix(in srgb,#B794FF 12%,transparent)}
+.chs.priv .chs-btn{border-color:#B794FF}
+.chs-menu{position:absolute;top:calc(100% - 2px);inset-inline-start:12px;z-index:30;min-width:230px;max-width:calc(100% - 24px);max-height:320px;overflow:auto;padding:6px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:0 18px 44px rgba(20,8,50,.18)}
+.chs-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:10px;background:transparent;color:var(--text);font:inherit;font-size:14px;text-align:start;cursor:pointer}
+.chs-menu button:hover,.chs-menu button.on{background:var(--card-2)}
+.chs-menu button.on span{font-weight:600}
+.chs-menu button svg{flex:none;color:var(--muted)}
+.chs-menu span{display:grid;gap:1px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.chs-menu small{font-size:12px;color:var(--muted);font-weight:400}
+.chs-menu .del{color:#C0392B}.chs-menu .del svg{color:#C0392B}
+.chs-btn:focus-visible,.chs-menu button:focus-visible{outline:2px solid #B794FF;outline-offset:2px}

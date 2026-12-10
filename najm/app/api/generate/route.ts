@@ -49,7 +49,9 @@ function salvage(text: string): string {
 
 
 export async function POST(req: Request) {
-  const { projectId, message, attachments, issueId, brand } = (await req.json()) as { projectId: string; message?: string; attachments?: unknown; issueId?: number; brand?: unknown };
+  const { projectId, message, attachments, issueId, brand, chatId, private: privRaw } = (await req.json()) as { projectId: string; message?: string; attachments?: unknown; issueId?: number; brand?: unknown; chatId?: string; private?: boolean };
+  // a private chat changes the site but its text is never stored
+  const priv = privRaw === true;
   const brandKit = (Array.isArray(brand) ? brand : []).slice(0, 2).map((b) => ({ name: String(b?.name || 'logo').slice(0, 80), url: String(b?.url || ''), colors: (Array.isArray(b?.colors) ? b.colors : []).filter((c: unknown) => typeof c === 'string' && /^#[0-9A-F]{6}$/i.test(c)).slice(0, 4) as string[] })).filter((b) => b.colors.length);
   const BRAND = brandKit.length ? `\n\nBRAND KIT FROM THE OWNER'S LOGO (extracted from the image pixels, highest priority for colour): ${brandKit.map((b) => `"${b.name}" (${b.url}) colours by dominance: ${b.colors.join(', ')}`).join(' ; ')}. Build the whole colour system from these: the most saturated one is the primary (buttons, links, highlights), the second is the accent, derive tints and shades for backgrounds, borders and hover states, keep text contrast at WCAG AA (never put light text on light tints). Use the logo image itself in the header and footer, sized so it stays sharp. Pick fonts whose personality matches the logo (geometric logo: geometric sans; calligraphic Arabic logo: a matching Arabic display face for headings).` : '';
   const atts = cleanAttachments(attachments);
@@ -62,6 +64,13 @@ export async function POST(req: Request) {
   const { data: found } = await s.from('najm_projects').select('*').eq('id', projectId).single();
   const guest = !!found && found.owner !== uid && (await s.rpc('najm_member_of', { p_project: projectId })).data === true;
   const project = found && (found.owner === uid || guest) ? found : null;
+  // a side chat of this project; anything else falls back to the main chat
+  let chat: string | null = null;
+  if (project && !priv && typeof chatId === 'string' && /^[0-9a-f-]{36}$/i.test(chatId)) {
+    const { data: c } = await s.from('najm_chats').select('id').eq('id', chatId).eq('project_id', project.id).maybeSingle();
+    chat = c?.id ?? null;
+  }
+  const inChat = chat ? { chat_id: chat } : {};
   if (!project) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
   const { data: profile } = guest
     ? { data: (await s.rpc('najm_payer', { p_project: project.id })).data as { credits: number; phone?: string | null; plan: string; plan_expires_at: string | null; is_admin: boolean } | null }
@@ -122,9 +131,9 @@ export async function POST(req: Request) {
 
   const chosen = chosenKey;
   await s.from('najm_projects').update({ building_since: new Date().toISOString(), model: chosen, brain }).eq('id', project.id);
-  const { data: userMsg } = await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'user', content: userText + attachmentFooter(atts) }).select('id').single();
+  const { data: userMsg } = priv ? { data: null as { id: number } | null } : await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'user', content: userText + attachmentFooter(atts), ...inChat }).select('id').single();
   // What this message taught about wording goes to the shared vocabulary (general expressions only, no customer data).
-  if (und.lessons.length) after(async () => { try { await s.rpc('najm_learn', { p_secret: process.env.NAJM_CRON_SECRET || '', p_items: und.lessons }); } catch { /* optional */ } });
+  if (und.lessons.length && !priv) after(async () => { try { await s.rpc('najm_learn', { p_secret: process.env.NAJM_CRON_SECRET || '', p_items: und.lessons }); } catch { /* optional */ } });
 
   const mem = memoryBlock(project.memory);
   const brief0 = isEdit
@@ -164,7 +173,7 @@ export async function POST(req: Request) {
     const { data: bal } = guest ? { data: (await s.rpc('najm_payer', { p_project: project.id })).data as { credits: number } | null } : await s.from('najm_profiles').select('credits').eq('id', uid).single();
     const charge = freeFix || !text ? 0 : Math.min(usageCost(modelKey, inTok, outTok) + imgCount * IMG_CREDITS, Math.max(0, bal?.credits ?? 0));
     if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: false });
-    await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: 'أُوقف الطلب بناءً على رغبتك، ولم يتغيّر موقعك.' + (charge ? `\n\nكلفة ما أُنجز قبل الإيقاف: ${charge.toLocaleString('en-US')} نجمة` : '\n\nلم تُخصم أي نجوم.') });
+    if (!priv) await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', ...inChat, content: 'أُوقف الطلب بناءً على رغبتك، ولم يتغيّر موقعك.' + (charge ? `\n\nكلفة ما أُنجز قبل الإيقاف: ${charge.toLocaleString('en-US')} نجمة` : '\n\nلم تُخصم أي نجوم.') });
     for (let left = charge; left > 0; left -= 3000) {
       if (guest) await s.rpc('najm_consume_for', { p_project: project.id, p_cost: Math.min(left, 3000), p_reason: 'stopped ' + project.id + ' ' + m + ' member' });
       else await s.rpc('najm_consume', { p_cost: Math.min(left, 3000), p_reason: 'stopped ' + project.id + ' ' + m });
@@ -264,7 +273,7 @@ export async function POST(req: Request) {
       try {
         const { count } = await s.from('najm_versions').select('id', { count: 'exact', head: true }).eq('project_id', project.id);
         if (!count && project.html) await s.from('najm_versions').insert({ project_id: project.id, owner: uid, html: project.html, label: 'النسخة السابقة', kind: 'base' });
-        await s.from('najm_versions').insert({ project_id: project.id, owner: uid, html, label: (userText || '').replace(/\s+/g, ' ').trim().slice(0, 140) || (isEdit ? 'تعديل' : 'بناء'), kind: freeFix ? 'fix' : isEdit ? 'edit' : 'build' });
+        await s.from('najm_versions').insert({ project_id: project.id, owner: uid, html, label: (priv ? '' : (userText || '').replace(/\s+/g, ' ').trim().slice(0, 140)) || (isEdit ? 'تعديل' : 'بناء'), kind: freeFix ? 'fix' : isEdit ? 'edit' : 'build' });
         const { data: old } = await s.from('najm_versions').select('id').eq('project_id', project.id).order('created_at', { ascending: false }).range(60, 200);
         if (old?.length) await s.from('najm_versions').delete().in('id', old.map((o) => o.id));
       } catch (e) { console.error('najm version save', String((e as Error)?.message || e).slice(0, 200)); }
@@ -280,7 +289,9 @@ export async function POST(req: Request) {
       if (patched) console.log('najm patch edit', project.id, patched, charge);
       if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: true });
       const costLine = freeFix ? '\n\nإصلاح البلاغ مجاني، ولم تُخصم أي نجوم.' : `\n\n${isEdit ? "كلفة هذا التعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} نجمة${imgCount ? ` (منها ${imgCount} صورة مولّدة خصيصاً)` : ''}`;
-      await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + costLine, plan), suggest) });
+      const replyText = withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + costLine, plan), suggest);
+      if (!priv) await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', ...inChat, content: replyText });
+      else push(`\n<najm-reply>${encodeURIComponent(replyText)}</najm-reply>`); // shown once on this screen, never stored
       // najm_consume caps one call at 3,000 credits: split bigger charges (premium models) into parts
       for (let left = charge; left > 0; left -= 3000) {
         if (guest) await s.rpc('najm_consume_for', { p_project: project.id, p_cost: Math.min(left, 3000), p_reason: (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m + ' member' });

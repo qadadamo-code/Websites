@@ -10,7 +10,8 @@ const outline = (html: string) => html.replace(/<(script|style|svg|noscript|temp
 
 /** POST {projectId, message}: discuss a change with Najm before building it. Answers with a short plan, never changes the site. Open before the first build, then paid plans. Small fixed cost. */
 export async function POST(req: Request) {
-  const b = (await req.json().catch(() => ({}))) as { projectId?: string; message?: string };
+  const b = (await req.json().catch(() => ({}))) as { projectId?: string; message?: string; chatId?: string; private?: boolean };
+  const priv = b.private === true;
   const message = String(b.message || '').trim().slice(0, 4000);
   if (!b.projectId || !message) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
   const s = await sbServer();
@@ -50,8 +51,15 @@ Owner now says: """${message}"""`,
     if (!reply) return Response.json({ error: 'EMPTY' }, { status: 502 });
     if (p.owner === uid) await s.rpc('najm_consume', { p_cost: cost, p_reason: 'plan ' + p.id });
     else await s.rpc('najm_consume_for', { p_project: p.id, p_cost: cost, p_reason: 'plan ' + p.id + ' member' });
-    await s.from('najm_messages').insert({ project_id: p.id, owner: uid, role: 'user', content: message });
-    await s.from('najm_messages').insert({ project_id: p.id, owner: uid, role: 'assistant', content: reply });
+    if (!priv) {
+      let inChat: { chat_id?: string } = {};
+      if (typeof b.chatId === 'string' && /^[0-9a-f-]{36}$/i.test(b.chatId)) {
+        const { data: c } = await s.from('najm_chats').select('id').eq('id', b.chatId).eq('project_id', p.id).maybeSingle();
+        if (c?.id) inChat = { chat_id: c.id };
+      }
+      await s.from('najm_messages').insert({ project_id: p.id, owner: uid, role: 'user', content: message, ...inChat });
+      await s.from('najm_messages').insert({ project_id: p.id, owner: uid, role: 'assistant', content: reply, ...inChat });
+    }
     return Response.json({ reply, cost });
   } catch (e) {
     return Response.json({ error: gatewayErrorCode(e) }, { status: 502 });

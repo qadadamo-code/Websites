@@ -14,7 +14,7 @@ import { AccountBar } from '@/components/AccountBar';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
-import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2 } from 'lucide-react';
+import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2, Lock, MessagesSquare, ChevronDown, Trash2 } from 'lucide-react';
 import { readTable, toCsv, type Table } from '@/lib/sheet';
 import QRCode from 'qrcode';
 import { seoCheck, type SeoItem } from '@/lib/seoCheck';
@@ -50,6 +50,11 @@ export default function Builder() {
   const router = useRouter();
   const [project, setProject] = useState<Project | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  // side chats of this project (null = not available yet) and the private chat that is never stored
+  const [chats, setChats] = useState<{ id: string; title: string }[] | null>(null);
+  const [chatId, setChatId] = useState(''); const chatRef = useRef('');
+  const [priv, setPriv] = useState(false); const privRef = useRef(false);
+  const [chatMenu, setChatMenu] = useState(false); const [delAsk, setDelAsk] = useState(false);
   const [credits, setCredits] = useState<number | null>(null);
   const [plan, setPlan] = useState('free');
   const [input, setInput] = useState('');
@@ -113,13 +118,23 @@ export default function Builder() {
     const s = sb();
     const { data: u } = await s.auth.getUser();
     if (!u.user) { router.replace('/login?next=/build/' + id); return null; }
-    const [{ data: p }, { data: m }, { data: prof }] = await Promise.all([
+    const [{ data: p }, { data: cl, error: ce }, { data: prof }] = await Promise.all([
       s.from('najm_projects').select('id,name,slug,published,html,prompt,kind,model,building_since,owner,memory').eq('id', id).single(),
-      s.from('najm_messages').select('id,role,content').eq('project_id', id).order('id'),
+      s.from('najm_chats').select('id,title').eq('project_id', id).order('created_at'),
       s.from('najm_profiles').select('credits,plan,phone,is_admin').eq('id', u.user.id).single(),
     ]);
     if (!p) { router.replace('/dashboard'); return null; }
-    setProject(p); setMsgs((m as Msg[]) || []); setCredits(prof?.credits ?? 0);
+    const list = ce ? null : ((cl as { id: string; title: string }[]) || []);
+    setChats(list);
+    if (chatRef.current && !list?.some((c) => c.id === chatRef.current)) { chatRef.current = ''; setChatId(''); }
+    setProject(p); setCredits(prof?.credits ?? 0);
+    if (!privRef.current) {
+      const at = chatRef.current;
+      let q = s.from('najm_messages').select('id,role,content').eq('project_id', id);
+      if (list && at) q = q.eq('chat_id', at); else if (list && list.length) q = q.is('chat_id', null);
+      const { data: m } = await q.order('id');
+      if (!privRef.current && chatRef.current === at) setMsgs((m as Msg[]) || []);
+    }
     // An invited member works on the owner's plan and balance.
     const guest = (p as { owner?: string }).owner !== u.user.id && !prof?.is_admin;
     setMember(guest);
@@ -139,7 +154,7 @@ export default function Builder() {
     document.body.dataset.busy = '1';
     if (message || files.length) setMsgs((x) => [...x, { role: 'user', content: (message || '') + (files.length ? '[[att]]' + JSON.stringify(files) : '') }]);
     try {
-      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, attachments: files, issueId, brand: brandRef.current }) });
+      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, attachments: files, issueId, brand: brandRef.current, chatId: chatRef.current || undefined, private: privRef.current || undefined }) });
       brandRef.current = [];
       if (res.status === 402) {
         const j = await res.json().catch(() => ({}));
@@ -161,6 +176,8 @@ export default function Builder() {
       window.dispatchEvent(new CustomEvent('najm-live', { detail: 0 }));
       window.dispatchEvent(new Event('najm-credits'));
       if (finalCost) { setSpent(finalCost); setTimeout(() => setSpent(0), 4000); }
+      const privReply = acc.match(/<najm-reply>([^<]*)<\/najm-reply>/)?.[1];
+      if (privReply && privRef.current) { try { const tx = decodeURIComponent(privReply); setMsgs((x) => [...x, { role: 'assistant', content: tx }]); } catch { /* shown as done below */ } }
       if (/<najm-stop\/>/.test(acc)) { await load(); return; }
       const errCode = acc.match(/<najm-error>(\w+)<\/najm-error>/)?.[1];
       if (errCode) {
@@ -267,7 +284,7 @@ export default function Builder() {
     if (!project || talking) return;
     setTalking(true); setPlanText(''); setInput('');
     setMsgs((m) => [...m, { role: 'user', content: v }]);
-    const r = await fetch('/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: project.id, message: v }) }).catch(() => null);
+    const r = await fetch('/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: project.id, message: v, chatId: chatRef.current || undefined, private: privRef.current || undefined }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setTalking(false);
     if (r?.status === 402) { setMsgs((m) => m.slice(0, -1)); setInput(v); setPlanBlock(j?.error === 'PLAN_REQUIRED' ? 'PLAN_REQUIRED' : ''); setModal('credits'); return; }
@@ -290,6 +307,48 @@ export default function Builder() {
     brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! }));
     setInput(''); setAtts([]); run(v || (brandRef.current.length ? t('طبّق هوية الشعار المرفق على الموقع', 'Apply the attached logo’s brand to the site') : t('استخدم المرفقات', 'Use the attachments')), files);
   }
+  function openChat(to: string) {
+    if (busy || talking) return;
+    setChatMenu(false); setDelAsk(false);
+    privRef.current = false; setPriv(false); chatRef.current = to; setChatId(to); setMsgs([]); load();
+  }
+  function openPrivate() {
+    if (busy || talking) return;
+    setChatMenu(false); setDelAsk(false);
+    privRef.current = true; setPriv(true); chatRef.current = ''; setChatId(''); setMsgs([]);
+  }
+  async function newChat() {
+    if (!project || busy || talking || !chats) return;
+    const { data: u } = await sb().auth.getUser(); if (!u.user) return;
+    const title = t('محادثة ', 'Chat ') + (chats.length + 2);
+    const { data } = await sb().from('najm_chats').insert({ project_id: project.id, owner: u.user.id, title }).select('id,title').single();
+    if (!data) { setChatMenu(false); return; }
+    setChats((c) => [...(c || []), data as { id: string; title: string }]); openChat((data as { id: string }).id);
+  }
+  async function removeChat() {
+    const at = chatRef.current; if (!at || busy || talking) return;
+    if (!delAsk) { setDelAsk(true); return; }
+    await sb().from('najm_chats').delete().eq('id', at);
+    setChats((c) => (c || []).filter((x) => x.id !== at)); openChat('');
+  }
+  const chatName = priv ? t('محادثة خاصة', 'Private chat') : chatId ? (chats?.find((c) => c.id === chatId)?.title || t('محادثة', 'Chat')) : t('المحادثة الرئيسية', 'Main chat');
+  const chatBar = project?.html ? (
+    <div className={'chs' + (priv ? ' priv' : '')}>
+      <button type="button" className="chs-btn" onClick={() => { setChatMenu((x) => !x); setDelAsk(false); }} disabled={busy || talking} aria-haspopup="menu" aria-expanded={chatMenu}>
+        {priv ? <Lock size={14} /> : <MessagesSquare size={14} />}<b>{chatName}</b><ChevronDown size={14} />
+      </button>
+      {priv && <small>{t('ينفّذ نجم طلبك ولا يحفظ نص هذه المحادثة.', 'Najm does the work and keeps no text of this chat.')}</small>}
+      {chatMenu && (
+        <div className="chs-menu" role="menu">
+          <button type="button" role="menuitem" className={!priv && !chatId ? 'on' : ''} onClick={() => openChat('')}><MessagesSquare size={15} /><span>{t('المحادثة الرئيسية', 'Main chat')}</span></button>
+          {(chats || []).map((c) => <button key={c.id} type="button" role="menuitem" className={!priv && chatId === c.id ? 'on' : ''} onClick={() => openChat(c.id)}><MessagesSquare size={15} /><span>{c.title}</span></button>)}
+          {chats && chats.length < 12 && <button type="button" role="menuitem" onClick={newChat}><Plus size={15} /><span>{t('محادثة جديدة', 'New chat')}</span></button>}
+          <button type="button" role="menuitem" className={priv ? 'on' : ''} onClick={openPrivate}><Lock size={15} /><span>{t('محادثة خاصة', 'Private chat')}<small>{t('لا يُحفظ نصها', 'Its text is not saved')}</small></span></button>
+          {!priv && chatId && <button type="button" role="menuitem" className="del" onClick={removeChat}><Trash2 size={15} /><span>{delAsk ? t('اضغط مرة أخرى لتأكيد الحذف', 'Press again to delete') : t('حذف هذه المحادثة', 'Delete this chat')}</span></button>}
+        </div>
+      )}
+    </div>
+  ) : null;
   const plusMenu = (
     <div className="pm">
       <button type="button" className={'chip pm-btn' + (plus ? ' on' : '')} onClick={() => setPlus((x) => !x)} disabled={busy && !canQueue} aria-haspopup="menu" aria-expanded={plus} aria-label={t('إضافة', 'Add')} title={t('إضافة', 'Add')}><Plus size={18} /></button>
@@ -498,8 +557,12 @@ export default function Builder() {
       </div>
       <div className="builder">
         <aside className={'chat' + (tab === 'chat' ? '' : ' hide')}>
+          {chatBar}
           <div className="msgs">
-            {project?.prompt && msgs.length === 0 && !busy && (
+            {(priv || chatId) && msgs.length === 0 && !busy && !talking && (
+              <div className="msg assistant">{priv ? t('هذه محادثة خاصة. اكتب طلبك وسأنفّذه على موقعك، ولن يُحفظ نصها بعد خروجك منها.', 'This chat is private. Tell me what to change and I will do it; its text is not kept after you leave.') : t('محادثة جديدة لموقعك نفسه. اكتب طلبك.', 'A new chat for the same site. Tell me what you need.')}</div>
+            )}
+            {!priv && !chatId && project?.prompt && msgs.length === 0 && !busy && (
               <div className="msg assistant">{t('اضغط «ابنِ» ليبدأ نجم بناء مشروعك حسب وصفك.', 'Ready. Press “Build” to start from your description.')}</div>
             )}
             {msgs.map((m, i) => {
