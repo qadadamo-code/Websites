@@ -83,8 +83,9 @@ function CopyRow({ f, t }: { f: Field; t: (a: string, b: string) => string }) {
 function Billing() {
   const { t, lang } = useUI(); const router = useRouter(); const sp = useSearchParams();
   const [plan, setPlan] = useState(sp.get('plan') || 'start');
-  const [method, setMethod] = useState(paddleReady() ? 'card' : 'instapay');
+  const [method, setMethod] = useState(paddleReady() && PADDLE_ENV !== 'sandbox' ? 'card' : 'instapay');
   const [me, setMe] = useState<{ id: string; email?: string } | null>(null);
+  const [admin, setAdmin] = useState(false); // sandbox checkout is visible to admins only, so real customers never hit test mode
   const [ref, setRef] = useState(''); const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
   const [history, setHistory] = useState<{ id: string; plan: string; amount_egp: number; status: string; created_at: string }[]>([]);
@@ -92,12 +93,13 @@ function Billing() {
     const { data: u } = await sb().auth.getUser();
     if (!u.user) { router.replace('/login?next=' + encodeURIComponent('/billing' + window.location.search)); return; }
     setMe({ id: u.user.id, email: u.user.email || undefined });
+    sb().from('najm_profiles').select('is_admin').eq('id', u.user.id).maybeSingle().then(({ data }) => setAdmin(!!data?.is_admin));
     const { data } = await sb().from('najm_payments').select('id,plan,amount_egp,status,created_at').eq('user_id', u.user.id).order('created_at', { ascending: false });
     setHistory(data || []);
   }
   useEffect(() => { loadHistory(); }, []); // eslint-disable-line
   const p = PLANS.find((x) => x.id === plan) || PLANS[1];
-  const methods = METHODS.filter((x) => x.id !== 'card' || paddleReady(p.id));
+  const methods = METHODS.filter((x) => x.id !== 'card' || (paddleReady(p.id) && (PADDLE_ENV !== 'sandbox' || admin)));
   const m = methods.find((x) => x.id === method) || methods[0];
   const isCard = m.id === 'card';
   async function payCard() {
