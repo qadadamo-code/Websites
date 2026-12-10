@@ -6,6 +6,7 @@ import { Header } from '@/components/Header';
 import { Star } from '@/components/Logo';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
+import { siteLimit } from '@/lib/plans';
 type P = { id: string; name: string; slug: string | null; published: boolean; html: string | null; updated_at: string; folder?: string | null };
 export default function Dashboard() {
   const { t } = useUI(); const router = useRouter();
@@ -46,6 +47,11 @@ export default function Dashboard() {
     const { data: u } = await s.auth.getUser();
     const { data: src } = await s.from('najm_projects').select('name,prompt,kind,html,memory,model,folder').eq('id', p.id).single();
     if (!u.user || !src) { setBusy(''); setMsg(t('تعذّر نسخ المشروع.', 'Could not copy the project.')); return; }
+    if (src.html) {
+      const { data: pf } = await s.from('najm_profiles').select('plan,is_admin').eq('id', u.user.id).single();
+      const lim = siteLimit(pf?.plan, pf?.is_admin);
+      if (lim !== null && (projects || []).filter((x) => x.html).length >= lim) { setBusy(''); setMsg(lim === 1 ? t('باقتك تشمل موقعاً واحداً، فلا يمكن نسخه. الترقية إلى «أعمال» تتيح 5 مواقع.', 'Your plan covers one site, so it cannot be copied. Business allows 5 sites.') : t('وصلت إلى عدد المواقع في باقتك (5).', 'You reached the number of sites in your plan (5).')); return; }
+    }
     const { data, error } = await s.from('najm_projects').insert({ owner: u.user.id, name: (src.name + ' ' + t('(نسخة)', '(copy)')).slice(0, 80), prompt: src.prompt, kind: src.kind, html: src.html, memory: src.memory, model: src.model, folder: src.folder }).select('id,name,slug,published,html,updated_at,folder').single();
     setBusy('');
     if (error || !data) { setMsg(t('تعذّر نسخ المشروع: ', 'Could not copy: ') + (error?.message || '')); return; }

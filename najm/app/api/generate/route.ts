@@ -2,6 +2,7 @@ import { streamText } from 'ai';
 import { qualityReview } from '@/lib/qa';
 import { after } from 'next/server';
 import { sbServer } from '@/lib/supabase/server';
+import { siteLimit } from '@/lib/plans';
 import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC, playbookFor } from '@/lib/prompt';
 import { modelChain, gatewayErrorCode, creditsFor, MODELS, usageCost } from '@/lib/models';
 import { creditGuard } from '@/lib/credits';
@@ -67,6 +68,14 @@ export async function POST(req: Request) {
     : await s.from('najm_profiles').select('credits,phone,plan,plan_expires_at,is_admin').eq('id', uid).single();
 
   const isEdit = !!project.html;
+  // A plan covers a set number of built sites. A new build beyond it is refused before anything is charged.
+  if (!isEdit && profile) {
+    const lim = siteLimit(profile.plan, profile.is_admin);
+    if (lim !== null) {
+      const { count } = await s.from('najm_projects').select('id', { count: 'exact', head: true }).eq('owner', project.owner).not('html', 'is', null).is('archived_at', null).neq('id', project.id);
+      if ((count ?? 0) >= lim) return Response.json({ error: 'SITE_LIMIT', limit: lim, plan: profile.plan }, { status: 402 });
+    }
+  }
   const paid = !!profile && (profile.is_admin || (profile.plan && profile.plan !== 'free' && (!profile.plan_expires_at || new Date(profile.plan_expires_at) > new Date())));
   // Free accounts get a look-and-feel preview only: one starter build, no edits, no features.
   if (!paid && project.html) return Response.json({ error: 'PLAN_REQUIRED' }, { status: 402 });

@@ -138,7 +138,7 @@ export default function Builder() {
       if (res.status === 402) {
         const j = await res.json().catch(() => ({}));
         if (j?.error === 'NO_CREDITS' && !issueId && (message || files.length)) setHeld({ message, files, credits: Number(j.credits) || 0, at: Date.now() });
-        else { setPlanBlock(['PLAN_REQUIRED', 'PLAN_MODEL'].includes(j?.error) ? j.error : ''); setModal('credits'); }
+        else { setPlanBlock(['PLAN_REQUIRED', 'PLAN_MODEL', 'SITE_LIMIT'].includes(j?.error) ? j.error : ''); setModal('credits'); }
         setBusy(false); load(); return;
       }
       if (!res.ok || !res.body) throw new Error(await res.text());
@@ -659,6 +659,13 @@ export default function Builder() {
                 <h3>{t('تنزيل الكود ضمن باقة «احترافي»', 'Code download is part of the Pro plan')}</h3>
                 <p className="muted">{t('باقتك الحالية «بداية» تشمل البناء والتعديل والنشر على نجم. تنزيل ملف الكود كاملاً متاح في باقتي «احترافي» و«أعمال». رصيدك ومشاريعك تبقى كما هي عند الترقية.', 'Your current Start plan covers building, editing and publishing on Najm. Downloading the full code file is available on the Pro and Business plans. Your balance and projects stay as they are when you upgrade.')}</p>
                 <Link href="/billing?plan=pro" className="btn btn-mint">{t('الترقية إلى «احترافي»', 'Upgrade to Pro')}</Link>
+              </>) : planBlock === 'SITE_LIMIT' ? (<>
+                <h3>{plan === 'business' ? t('وصلت إلى عدد المواقع في باقتك', 'You reached the number of sites in your plan') : t('باقتك تشمل موقعاً واحداً', 'Your plan covers one site')}</h3>
+                <p className="muted">{plan === 'business' ? t('باقة «أعمال» تشمل 5 مواقع. احذف موقعاً لا تحتاجه من «مشاريعي» لتبني هذا، أو راسل الدعم لباقة أكبر. لم تُخصم أي نجوم.', 'Business covers 5 sites. Delete one you no longer need from My projects to build this one, or message support for a larger plan. No stars were charged.') : t('نجومك تُستخدم لتعديل موقعك الحالي وتطويره. لبناء مواقع أخرى رقِّ باقتك إلى «أعمال»، أو احذف موقعك الحالي من «مشاريعي». لم تُخصم أي نجوم.', 'Your stars go to editing and growing your current site. To build more sites, upgrade to Business, or delete your current site from My projects. No stars were charged.')}</p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <Link href="/dashboard" className="btn btn-dark">{t('افتح مشاريعي', 'Open my projects')}</Link>
+                  {plan !== 'business' && <Link href="/billing?plan=business" className="btn btn-ghost">{t('الترقية إلى «أعمال»', 'Upgrade to Business')}</Link>}
+                </div>
               </>) : planBlock ? (<>
                 <h3>{planBlock === 'PLAN_MODEL' ? t('هذا النموذج للباقات المدفوعة', 'This model is for paid plans') : t('تصميمك محفوظ وجاهز للإكمال', 'Your design is saved and ready to finish')}</h3>
                 <p className="muted">{planBlock === 'PLAN_MODEL' ? t('الحساب المجاني يستخدم النماذج الاقتصادية فقط. اشترك لاستخدام Claude وGemini Pro وChatGPT وغيرها.', 'Free accounts use the economical models only. Subscribe to use Claude, Gemini Pro, ChatGPT and more.') : t('اختر باقتك ليكمل نجم بقية الأقسام بالتصميم نفسه، ويفعّل الحجز والطلبات واللغتين، ثم عدّل وانشر على رابطك متى شئت.', 'Choose a plan and Najm completes the remaining sections in the same design, enables booking, orders and both languages, then edit and publish whenever you like.')}</p>

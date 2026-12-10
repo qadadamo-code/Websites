@@ -24,3 +24,10 @@ export const PACKS = [
   { id: 'p8', stars: 8000, price: 1499 },
 ];
 export const ANNUAL_PAID_MONTHS = 10;
+
+// How many built sites a paid plan covers at one time. Free accounts and admins are not limited here (free is limited by its balance).
+export const SITE_LIMIT: Record<string, number> = { start: 1, pro: 1, business: 5 };
+export function siteLimit(plan: string | null | undefined, isAdmin?: boolean | null): number | null {
+  if (isAdmin) return null;
+  return SITE_LIMIT[String(plan || '')] ?? null;
+}
