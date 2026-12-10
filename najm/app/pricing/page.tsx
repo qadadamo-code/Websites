@@ -12,7 +12,7 @@ import { usdLabel } from '@/lib/paddle';
 const SCOPE: Record<string, [string, string]> = {
   start: ['موقع واحد متكامل', 'One complete site'],
   pro: ['موقع أو نظام بمزايا متقدمة', 'A site or system, advanced features'],
-  business: ['مواقع عملائك أو فروعك', 'Sites for your clients or branches'],
+  business: ['حتى 5 مواقع لعملائك أو فروعك', 'Up to 5 sites for clients or branches'],
 };
 const FOR: Record<string, [string, string]> = {
   free: ['لترى الشكل العام لموقعك قبل أن تشترك.', 'See your site’s general look before you subscribe.'],
@@ -26,7 +26,7 @@ const ROWS: { g: [string, string]; rows: { l: [string, string]; v: [Cell, Cell, 
   { g: ['البناء', 'Building'], rows: [
     { l: ['معاينة الشكل العام للموقع', 'Preview of the general look'], v: [true, true, true, true] },
     { l: ['موقع كامل بكل أقسامه ومزاياه', 'Full site with every section and feature'], v: [false, true, true, true] },
-    { l: ['نطاق الباقة', 'Plan scope'], v: [['تصميم أول', 'First design'], ['موقع واحد', 'One site'], ['موقع أو نظام متقدم', 'Advanced site or system'], ['عدة مواقع', 'Several sites']] },
+    { l: ['نطاق الباقة', 'Plan scope'], v: [['تصميم أول', 'First design'], ['موقع واحد', 'One site'], ['موقع أو نظام متقدم', 'Advanced site or system'], ['حتى 5 مواقع', 'Up to 5 sites']] },
     { l: ['مستوى النماذج', 'Model tier'], v: [['اقتصادي', 'Economical'], ['متوازن', 'Balanced'], ['احترافي', 'Professional'], ['الأعلى', 'Highest']] },
     { l: ['صور مولّدة لكل عنصر', 'A generated photo per item'], v: [['حتى 2', 'Up to 2'], true, true, true] },
     { l: ['التعديل بالمحادثة والصوت', 'Edit by chat and voice'], v: [false, true, true, true] },
