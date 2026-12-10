@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUI } from './providers';
 import { sb } from '@/lib/supabase/client';
-import { PLANS } from '@/lib/plans';
+import { usePlans } from './usePlans';
 import { REWARDS, rewardProgress, type RewardState } from '@/lib/rewards';
 
 type Prof = { id: string; full_name: string | null; email?: string; phone: string | null; avatar_url?: string | null; credits: number; plan: string; plan_expires_at: string | null; is_admin: boolean; ref_code?: string | null };
@@ -38,6 +38,7 @@ function ago(iso: string, ar: boolean) {
 
 export function AccountBar({ compact = false }: { compact?: boolean } = {}) {
   const { t, lang, setLang, theme, setTheme } = useUI(); const router = useRouter();
+  const { PLANS } = usePlans();
   const [p, setP] = useState<Prof | null>(null);
   const [open, setOpen] = useState<'' | 'menu' | 'notif' | 'offers'>('');
   const [notifs, setNotifs] = useState<Notif[] | null>(null);

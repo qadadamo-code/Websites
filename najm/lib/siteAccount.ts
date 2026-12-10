@@ -1,0 +1,62 @@
+// Customer accounts for published sites: one-time codes and a signed, httpOnly session cookie per site.
+// These accounts belong to one site each and are not Najm platform accounts (no Supabase Auth user).
+import { createHmac, timingSafeEqual } from 'crypto';
+import { waReady } from './wa';
+import { mailReady } from './mail';
+
+const secret = () => process.env.NAJM_CRON_SECRET || '';
+export const ACCT_COOKIE = 'najm_acct';
+export const ACCT_DAYS = 30;
+export const SLUG_RE = /^[a-z0-9-]{1,64}$/;
+
+/** Which ways of receiving a code work right now (WhatsApp needs WA_TOKEN, WA_PHONE_ID and WA_OTP_TEMPLATE; email needs SMTP). */
+export function acctChannels() {
+  const base = !!secret();
+  return { wa: base && waReady() && !!process.env.WA_OTP_TEMPLATE, email: base && mailReady() };
+}
+
+const mac = (s: string) => createHmac('sha256', secret()).update('site-acct:' + s).digest('base64url');
+
+export function signSession(slug: string, id: number, days = ACCT_DAYS) {
+  const exp = Math.floor(Date.now() / 1000) + days * 86400;
+  const body = `v1.${slug}.${id}.${exp}`;
+  return body + '.' + mac(body);
+}
+
+/** The customer id in a valid cookie for this site, or null. */
+export function readSession(slug: string, value: string | undefined | null): number | null {
+  if (!value || !secret()) return null;
+  const parts = value.split('.');
+  if (parts.length !== 5 || parts[0] !== 'v1' || parts[1] !== slug) return null;
+  const id = Number(parts[2]), exp = Number(parts[3]);
+  if (!Number.isSafeInteger(id) || id <= 0 || !Number.isFinite(exp) || exp * 1000 < Date.now()) return null;
+  const want = Buffer.from(mac(parts.slice(0, 4).join('.')));
+  const got = Buffer.from(parts[4]);
+  if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
+  return id;
+}
+
+export const siteCodeHash = (slug: string, code: string) => createHmac('sha256', secret()).update(`site-otp:${slug}:${code}`).digest('hex');
+
+export function cleanEmail(raw: unknown): string | null {
+  const e = String(raw || '').trim().toLowerCase();
+  return e.length <= 200 && /^[^\s@<>"']{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/.test(e) ? e : null;
+}
+
+export const cookieOpts = (slug: string, maxAge: number) => ({
+  httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, path: '/s/' + slug, maxAge,
+});
+
+/** Read one cookie from a request header (route handlers on the sites origin). */
+export function cookieFrom(req: Request, name: string) {
+  const raw = req.headers.get('cookie') || '';
+  for (const part of raw.split(/;\s*/)) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i) === name) { try { return decodeURIComponent(part.slice(i + 1)); } catch { return part.slice(i + 1); } }
+  }
+  return null;
+}
+
+export const maskTarget = (t: string) => t.includes('@')
+  ? t.replace(/^(.{1,2})[^@]*(@.*)$/, '$1•••$2')
+  : '+' + t.slice(0, 3) + ' ••• ' + t.slice(-3);

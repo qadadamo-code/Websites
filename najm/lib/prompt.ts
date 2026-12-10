@@ -113,7 +113,7 @@ Seed nothing into the database automatically; show helpful empty states with an 
 
 
 export function playbookFor(kind: string) {
-  return kind === 'system' ? SYSTEM_PLAYBOOK : SITE_PLAYBOOK + PAY_DOC;
+  return kind === 'system' ? SYSTEM_PLAYBOOK : SITE_PLAYBOOK + PAY_DOC + ACCOUNT_DOC;
 }
 
 // Online payment inside published sites (the owner's own Paymob account, switched on in the project hub).
@@ -124,3 +124,11 @@ ONLINE PAYMENT (injected at runtime, do not define it): wherever the site sells 
   Always add the hidden attribute: najm shows these buttons only when the owner has switched online payment on, and keeps them hidden otherwise, so the site never shows a broken button.
   Item names and prices must be exactly the ones written on the page (plain digits), because najm checks each paid line against the page.
   Never collect card numbers, never build a payment form and never link to any other payment page: najm opens a secure checkout sheet and sends the customer to Paymob.`;
+
+// Customer accounts on published sites (switched on by the owner in the project sheet). najm shows the link only when they are on.
+export const ACCOUNT_DOC = `
+CUSTOMER ACCOUNTS (injected at runtime, do not define it): stores, menus and booking sites get ONE account link in the header actions (next to the language and theme toggles; also inside the mobile menu), written exactly as <a href="#" data-najm-account hidden>حسابي</a> (English: My account), styled like the other header links.
+  Always keep the hidden attribute: najm shows it only when the owner has switched customer accounts on, opens a secure sign-in with a one-time code, and leads to the customer's "My orders" page. When accounts are off it stays hidden and the site looks complete without it.
+  Never build a login form, a password field, a sign-up page or an orders history yourself, and never store customer data in localStorage as an account.
+  Optional, only if the site already has its own customer area: window.najm && najm.account && najm.account.me() returns a Promise with {name, phone, email} or null; listen to the 'najm-account' window event to update the page.
+  Order and booking forms keep a phone field (and email when it fits): najm matches each order to the signed-in customer by that verified phone or email.`;

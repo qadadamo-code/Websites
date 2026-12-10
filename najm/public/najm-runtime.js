@@ -1,4 +1,4 @@
-/* najm runtime: tracking, AI assistant, online payments, system database, PWA. Injected into every published najm site. */
+/* najm runtime: tracking, AI assistant, online payments, customer accounts, system database, PWA. Injected into every published najm site. */
 (function () {
   var me = document.currentScript || document.querySelector('script[data-slug]');
   if (!me) return;
@@ -7,6 +7,8 @@
   var isAr = (document.documentElement.lang || 'ar').indexOf('ar') === 0 || document.documentElement.dir === 'rtl';
   var T = function (ar, en) { return isAr ? ar : en; };
   var lastTrack = 0;
+  var acctOn = me.getAttribute('data-acct') === '1', lite = me.getAttribute('data-lite') === '1';
+  var who = null; // the signed-in customer of this site (customer accounts), when known
 
   function post(url, body) {
     return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true });
@@ -14,6 +16,8 @@
   var najm = window.najm = window.najm || {};
   najm.track = function (type, data, total) {
     lastTrack = Date.now();
+    // A signed-in customer's order or booking carries the verified phone or email, so it shows on their "My orders" page.
+    if (who && type !== 'visit' && data && typeof data === 'object' && !Array.isArray(data)) { var d2 = {}; for (var k in data) d2[k] = data[k]; d2._account = { phone: who.phone || null, email: who.email || null }; data = d2; }
     try { return post('/api/track', { slug: slug, type: type, data: data || {}, total: typeof total === 'number' ? total : null }).catch(function () {}); } catch (e) {}
   };
 
@@ -43,10 +47,10 @@
   window.open = function (u) { if (u) capture(String(u)); return _open.apply(window, arguments); };
 
   // One visit per session (for reports)
-  try { if (!sessionStorage.getItem('najm-v-' + slug)) { sessionStorage.setItem('najm-v-' + slug, '1'); post('/api/track', { slug: slug, type: 'visit', data: { ref: document.referrer.slice(0, 200), path: location.pathname, w: window.innerWidth } }).catch(function () {}); } } catch (e) {}
+  if (!lite) try { if (!sessionStorage.getItem('najm-v-' + slug)) { sessionStorage.setItem('najm-v-' + slug, '1'); post('/api/track', { slug: slug, type: 'visit', data: { ref: document.referrer.slice(0, 200), path: location.pathname, w: window.innerWidth } }).catch(function () {}); } } catch (e) {}
 
   // PWA: installable on phones
-  if ('serviceWorker' in navigator) {
+  if (!lite && 'serviceWorker' in navigator) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('/s/' + slug + '/sw.js', { scope: '/s/' + slug }).catch(function () {}); });
   }
 
@@ -64,7 +68,7 @@
   document.head.appendChild(css);
 
   // AI customer assistant
-  if (chatOn) {
+  if (chatOn && !lite) {
     var hist = [];
     var fab = document.createElement('button'); fab.className = 'nj-fab'; fab.setAttribute('aria-label', T('اسأل المساعد', 'Ask the assistant'));
     fab.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
@@ -161,6 +165,130 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', unhide); else unhide();
   }
   window.dispatchEvent(new Event('najm-pay-ready'));
+
+
+  // Customer accounts (switched on by the owner): sign in with a one-time code sent by WhatsApp or email.
+  // najm.account.me() -> customer or null, najm.account.signIn() opens the built-in sheet, najm.account.signOut().
+  // Elements with data-najm-account (hidden by default) become the account link; otherwise a small button is added.
+  var AAPI = '/s/' + slug + '/account/api', APAGE = '/s/' + slug + '/account';
+  var chans = { wa: false, email: false }, mePromise = null;
+  function aget(a) { return fetch(AAPI + '?a=' + a, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'ERR'); return j; }); }); }
+  function apost(b) { return fetch(AAPI, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error || 'ERR'); e.left = j.left; throw e; } return j; }); }); }
+  function setWho(c) { who = c || null; paint(); try { window.dispatchEvent(new CustomEvent('najm-account', { detail: who })); } catch (e) {} return who; }
+  var acss = document.createElement('style');
+  acss.textContent = (acctOn ? '' : '[data-najm-account]{display:none!important}') +
+    '.nj-acb{position:fixed;bottom:' + (chatOn ? 154 : 88) + 'px;' + (isAr ? 'left' : 'right') + ':23px;z-index:2147483644;width:46px;height:46px;border-radius:50%;border:2px solid #fff;cursor:pointer;background:#fff;color:#3A0F8C;box-shadow:0 10px 26px rgba(26,11,61,.3);display:grid;place-items:center;font:800 17px "IBM Plex Sans Arabic","Inter Tight",system-ui,sans-serif;padding:0}' +
+    '.nj-acb.in{background:#FCBB00;color:#1A0B3D}.nj-acb:focus-visible{outline:3px solid #7C4DFF;outline-offset:2px}' +
+    '.nj-acc .nj-tabs{display:flex;gap:6px;background:#F1EDF9;border-radius:14px;padding:4px}.nj-acc .nj-tabs button{flex:1;border:0;background:none;border-radius:11px;padding:9px;font:inherit;font-size:14px;font-weight:700;color:#6B6283;cursor:pointer}.nj-acc .nj-tabs button.on{background:#fff;color:#1A0B3D;box-shadow:0 2px 8px rgba(26,11,61,.12)}' +
+    '.nj-acc .nj-sub{margin:0;color:#6B6283;font-size:14px;line-height:1.7}.nj-acc .nj-code{font-size:26px;letter-spacing:.5em;text-align:center;font-weight:700}' +
+    '.nj-acc .nj-lk{background:none;border:0;color:#3A0F8C;font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:4px}.nj-acc .nj-lk[disabled]{color:#B3ABC7;cursor:default}' +
+    '.nj-acc .nj-ok{width:64px;height:64px;margin:4px auto;border-radius:50%;background:#E7FBF3;display:grid;place-items:center}';
+  document.head.appendChild(acss);
+  function sheet() {
+    return new Promise(function (resolve, reject) {
+      var o = document.createElement('div'); o.className = 'nj-pay nj-acc';
+      o.innerHTML = '<form novalidate></form>';
+      document.body.appendChild(o);
+      var f = o.querySelector('form'), ch = chans.wa ? 'wa' : 'email', ticket = '', to = '', timer = null, settled = false;
+      function close(val) { if (timer) clearInterval(timer); o.remove(); if (settled) return; settled = true; if (val) resolve(val); else reject(new Error('CANCELLED')); }
+      o.addEventListener('click', function (e) { if (e.target === o) close(who); });
+      document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { document.removeEventListener('keydown', esc); close(who); } });
+      var head = '<h3>' + T('تسجيل الدخول', 'Sign in') + '</h3>';
+      var foot = '<div class="nj-er" role="alert"></div>';
+      var cancel = '<button type="button" class="nj-x2">' + T('إلغاء', 'Cancel') + '</button>';
+      function wire() { var x = f.querySelector('.nj-x2'); if (x) x.onclick = function () { close(who); }; }
+      function err(m) { var e = f.querySelector('.nj-er'); if (e) e.textContent = m; }
+      function msg(code) {
+        return ({ phone: T('اكتب رقم هاتف صحيحاً مع مفتاح الدولة، مثل 01012345678.', 'Enter a valid phone number.'), email: T('اكتب بريداً إلكترونياً صحيحاً.', 'Enter a valid email address.'),
+          wait: T('انتظر قليلاً قبل طلب رمز جديد.', 'Please wait a moment before asking for a new code.'), rate: T('طلبات كثيرة. حاول بعد ساعة.', 'Too many requests. Try again in an hour.'),
+          send_failed: T('تعذّر إرسال الرمز الآن. حاول بعد قليل أو اختر طريقة أخرى.', 'Could not send the code now. Try again shortly or use the other option.'), channel: T('هذه الطريقة غير متاحة الآن.', 'This option is not available right now.'),
+          wrong: T('الرمز غير صحيح.', 'Wrong code.'), expired: T('انتهت صلاحية الرمز. اطلب رمزاً جديداً.', 'The code expired. Ask for a new one.'), locked: T('محاولات كثيرة. اطلب رمزاً جديداً.', 'Too many tries. Ask for a new code.'),
+          none: T('انتهت صلاحية الرمز. اطلب رمزاً جديداً.', 'The code expired. Ask for a new one.'), off: T('تسجيل الدخول غير متاح في هذا الموقع الآن.', 'Sign in is not available on this site right now.') })[code] || T('حدث خطأ، حاول مرة أخرى.', 'Something went wrong. Please try again.');
+      }
+      function step1(val) {
+        if (!chans.wa && !chans.email) { f.innerHTML = head + '<p class="nj-sub">' + T('تسجيل الدخول غير متاح الآن. حاول لاحقاً.', 'Sign in is not available right now. Please try again later.') + '</p>' + cancel; wire(); return; }
+        var tabs = chans.wa && chans.email ? '<div class="nj-tabs" role="tablist"><button type="button" role="tab" data-c="wa" class="' + (ch === 'wa' ? 'on' : '') + '">' + T('واتساب', 'WhatsApp') + '</button><button type="button" role="tab" data-c="email" class="' + (ch === 'email' ? 'on' : '') + '">' + T('البريد الإلكتروني', 'Email') + '</button></div>' : '';
+        f.innerHTML = head + '<p class="nj-sub">' + (bizName ? T('حسابك في ' + esc2(bizName) + ' لمتابعة طلباتك وحجوزاتك.', 'Your account at ' + esc2(bizName) + ' to follow your orders and bookings.') : T('سجّل الدخول لمتابعة طلباتك وحجوزاتك.', 'Sign in to follow your orders and bookings.')) + '</p>' + tabs +
+          (ch === 'wa' ? '<input name="t" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="' + T('رقم الهاتف على واتساب', 'Your WhatsApp number') + '">' : '<input name="t" type="email" inputmode="email" autocomplete="email" dir="ltr" placeholder="' + T('البريد الإلكتروني', 'Email address') + '">') +
+          foot + '<button class="nj-go">' + T('أرسل رمز الدخول', 'Send the code') + '</button>' + cancel;
+        wire();
+        var inp = f.querySelector('[name="t"]');
+        if (val) inp.value = val; else if (ch === 'wa') { try { inp.value = (JSON.parse(localStorage.getItem('najm-buyer') || '{}').phone) || ''; } catch (x) {} }
+        inp.focus();
+        Array.prototype.forEach.call(f.querySelectorAll('.nj-tabs button'), function (b) { b.onclick = function () { ch = b.getAttribute('data-c'); step1(); }; });
+        f.onsubmit = function (e) {
+          e.preventDefault(); var v = inp.value.trim(); if (!v) { err(msg(ch === 'wa' ? 'phone' : 'email')); return; }
+          var go = f.querySelector('.nj-go'); go.disabled = true; go.textContent = T('جارٍ الإرسال…', 'Sending…'); err('');
+          apost({ action: 'start', channel: ch, target: v }).then(function (j) { ticket = j.ticket; to = j.to || v; step2(v); }, function (x) { go.disabled = false; go.textContent = T('أرسل رمز الدخول', 'Send the code'); err(msg(x.message)); });
+        };
+      }
+      function step2(val) {
+        f.innerHTML = head + '<p class="nj-sub">' + (ch === 'wa' ? T('أرسلنا رمزاً من 6 أرقام على واتساب إلى ', 'We sent a 6 digit code on WhatsApp to ') : T('أرسلنا رمزاً من 6 أرقام إلى ', 'We sent a 6 digit code to ')) + '<b dir="ltr">' + esc2(to) + '</b></p>' +
+          '<input name="c" class="nj-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" placeholder="••••••">' + foot +
+          '<button class="nj-go">' + T('تأكيد', 'Confirm') + '</button><div style="display:flex;justify-content:space-between;gap:8px"><button type="button" class="nj-lk" data-a="back">' + T('تغيير ', 'Change ') + (ch === 'wa' ? T('الرقم', 'number') : T('البريد', 'email')) + '</button><button type="button" class="nj-lk" data-a="again" disabled></button></div>' + cancel;
+        wire();
+        var c = f.querySelector('[name="c"]'), again = f.querySelector('[data-a="again"]'), left = 45; c.focus();
+        function tick() { if (left > 0) { again.disabled = true; again.textContent = T('إعادة الإرسال بعد ', 'Resend in ') + left-- + T(' ث', 's'); } else { again.disabled = false; again.textContent = T('أعد إرسال الرمز', 'Resend the code'); clearInterval(timer); timer = null; } }
+        if (timer) clearInterval(timer); tick(); timer = setInterval(tick, 1000);
+        f.querySelector('[data-a="back"]').onclick = function () { if (timer) clearInterval(timer); timer = null; step1(val); };
+        again.onclick = function () { again.disabled = true; err(''); apost({ action: 'start', channel: ch, target: val }).then(function (j) { ticket = j.ticket; left = 45; if (timer) clearInterval(timer); tick(); timer = setInterval(tick, 1000); }, function (x) { again.disabled = false; err(msg(x.message)); }); };
+        c.oninput = function () { c.value = c.value.replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/\D/g, '').slice(0, 6); if (c.value.length === 6) f.requestSubmit ? f.requestSubmit() : f.onsubmit(new Event('submit')); };
+        f.onsubmit = function (e) {
+          if (e && e.preventDefault) e.preventDefault(); if (c.value.length !== 6) { err(msg('wrong')); return; }
+          var go = f.querySelector('.nj-go'); if (go.disabled) return; go.disabled = true; err('');
+          apost({ action: 'verify', ticket: ticket, code: c.value }).then(function (j) {
+            if (timer) clearInterval(timer); timer = null; setWho(j.customer);
+            if (!j.customer.name) step3(j.customer); else done(j.customer);
+          }, function (x) { go.disabled = false; c.value = ''; c.focus(); err(msg(x.message) + (x.message === 'wrong' && x.left > 0 ? T(' المحاولات المتبقية: ', ' Tries left: ') + x.left : '')); });
+        };
+      }
+      function step3(cu) {
+        f.innerHTML = '<h3>' + T('أهلاً بك', 'Welcome') + '</h3><p class="nj-sub">' + T('ما الاسم الذي تحب أن نناديك به؟ (اختياري)', 'What name should we call you? (optional)') + '</p>' +
+          '<input name="n" autocomplete="name" dir="auto" maxlength="80" placeholder="' + T('الاسم', 'Name') + '">' + foot + '<button class="nj-go">' + T('حفظ', 'Save') + '</button><button type="button" class="nj-x2">' + T('تخطَّ', 'Skip') + '</button>';
+        var n = f.querySelector('[name="n"]'); n.focus();
+        try { n.value = (JSON.parse(localStorage.getItem('najm-buyer') || '{}').name) || ''; } catch (x) {}
+        f.querySelector('.nj-x2').onclick = function () { done(cu); };
+        f.onsubmit = function (e) { e.preventDefault(); var v = n.value.trim(); if (!v) { done(cu); return; } apost({ action: 'name', name: v }).then(function (j) { cu.name = j.name || v; setWho(cu); done(cu); }, function () { done(cu); }); };
+      }
+      function done(cu) {
+        f.innerHTML = '<div class="nj-ok"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#12B886" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h3 style="justify-content:center">' + T('تم تسجيل الدخول', 'You are signed in') + '</h3><p class="nj-sub" style="text-align:center">' + T('تجد طلباتك وحجوزاتك في صفحة «طلباتي».', 'Find your orders and bookings on the My orders page.') + '</p>';
+        setTimeout(function () { close(cu); }, 900);
+      }
+      step1();
+    });
+  }
+  najm.account = {
+    enabled: acctOn,
+    page: APAGE,
+    me: function () {
+      if (!acctOn) return Promise.resolve(null);
+      if (!mePromise) mePromise = aget('me').then(function (j) { chans = j.channels || chans; return setWho(j.customer); }, function () { mePromise = null; return null; });
+      return mePromise;
+    },
+    signIn: function () {
+      if (!acctOn) return Promise.reject(new Error('OFF'));
+      return najm.account.me().then(function (c) { return c || sheet(); });
+    },
+    signOut: function () { mePromise = null; return apost({ action: 'signout' }).then(function () { setWho(null); }, function () { setWho(null); }); },
+    orders: function () { return acctOn ? aget('orders') : Promise.reject(new Error('OFF')); },
+  };
+  var acb = null;
+  function paint() {
+    var label = who ? (who.name || T('حسابي', 'My account')) : T('تسجيل الدخول', 'Sign in');
+    if (acb) { acb.className = 'nj-acb' + (who ? ' in' : ''); acb.innerHTML = who && who.name ? esc2(who.name.trim().charAt(0)) : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'; acb.setAttribute('aria-label', label); acb.title = label; }
+  }
+  function openAccount(e) { if (e) e.preventDefault(); najm.account.signIn().then(function () { location.href = APAGE; }, function () {}); }
+  if (acctOn && !lite) {
+    var setupAcct = function () {
+      var own = document.querySelectorAll('[data-najm-account]');
+      if (own.length) Array.prototype.forEach.call(own, function (el) { el.hidden = false; if (el.tagName === 'A' && (!el.getAttribute('href') || el.getAttribute('href') === '#')) el.setAttribute('href', APAGE); });
+      else { acb = document.createElement('button'); acb.type = 'button'; acb.onclick = openAccount; document.body.appendChild(acb); paint(); }
+      document.addEventListener('click', function (e) { var a = e.target && e.target.closest && e.target.closest('[data-najm-account]'); if (a) openAccount(e); }, true);
+      najm.account.me();
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupAcct); else setupAcct();
+  } else if (acctOn) najm.account.me();
+  window.dispatchEvent(new Event('najm-account-ready'));
 
   // Management systems: PIN + database
   if (kind === 'system') {

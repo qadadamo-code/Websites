@@ -13,11 +13,14 @@ import { PLANS } from '@/lib/plans';
 import { MODELS } from '@/lib/models';
 import { PasskeyBox } from '@/components/PasskeyBox';
 import { WaBox } from '@/components/WaBox';
+import { MfaBox } from '@/components/MfaBox';
+import { DevKeys } from './DevKeys';
+import { Partner } from './Partner';
 
 type Prof = { id: string; full_name: string | null; phone: string | null; company?: string | null; avatar_url?: string | null; credits: number; plan: string; plan_expires_at: string | null; created_at: string; ref_code?: string | null; paddle_customer_id?: string | null; paddle_status?: string | null };
 type Log = { id: number; delta: number; reason: string; created_at: string };
 type Pay = { id: string; plan: string; amount_egp: number; method: string; status: string; created_at: string };
-const TABS = ['profile', 'plan', 'usage', 'referral'] as const;
+const TABS = ['profile', 'plan', 'usage', 'referral', 'developers'] as const;
 type Tab = (typeof TABS)[number];
 
 function reasonLabel(r: string, t: (a: string, b: string) => string) {
@@ -103,7 +106,7 @@ function AccountInner() {
           <span className={'acc-plan' + (active ? ' on' : '')}>{t(plan.ar, plan.en)}{active ? ` · ${daysLeft} ${t('يوم', 'days')}` : ''}</span>
         </div>
         <nav>
-          {([['profile', t('الملف الشخصي', 'Profile'), 'user'], ['plan', t('الاشتراك والمدفوعات', 'Subscription'), 'card'], ['usage', t('الاستهلاك', 'Usage'), 'bolt'], ['referral', t('الدعوات', 'Referrals'), 'share']] as const).map(([k, l, ic]) => (
+          {([['profile', t('الملف الشخصي', 'Profile'), 'user'], ['plan', t('الاشتراك والمدفوعات', 'Subscription'), 'card'], ['usage', t('الاستهلاك', 'Usage'), 'bolt'], ['referral', t('الدعوات والعمولات', 'Referrals'), 'share'], ['developers', t('المطورون', 'Developers'), 'gear']] as const).map(([k, l, ic]) => (
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => go(k)}><Ico d={ic} s={17} /> {l}</button>
           ))}
           <button onClick={() => window.dispatchEvent(new Event('najm-support'))}><Ico d="chat" s={17} /> {t('الدعم الفني', 'Support')}</button>
@@ -135,6 +138,7 @@ function AccountInner() {
             <h3 style={{ marginTop: 28 }}>{t('الأمان', 'Security')}</h3>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><input className="input" style={{ maxWidth: 320 }} type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={t('كلمة مرور جديدة', 'New password')} /><button className="btn btn-ghost" onClick={changePassword}>{t('تغيير كلمة المرور', 'Change password')}</button></div>
             <PasskeyBox />
+            <MfaBox />
             <WaBox phone={form.phone} />
             {note && <p className="ab-msg">{note}</p>}
           </div>
@@ -185,10 +189,13 @@ function AccountInner() {
             {note && <p className="ab-msg">{note}</p>}
             <div className="acc-kpis" style={{ marginTop: 18 }}>
               <div className="card"><span className="muted">{t('سجّلوا عبر رابطك', 'Joined')}</span><b>{refs?.joined ?? 0}</b></div>
-              <div className="card"><span className="muted">{t('حصلت على', 'Earned')}</span><b>{(refs?.earned ?? 0).toLocaleString('en-US')}</b></div>
+              <div className="card"><span className="muted">{t('نجوم حصلت عليها', 'Stars earned')}</span><b>{(refs?.earned ?? 0).toLocaleString('en-US')}</b></div>
             </div>
           </div>
         )}
+        {tab === 'referral' && <Partner />}
+
+        {tab === 'developers' && <DevKeys />}
       </section>
     </main>
   );

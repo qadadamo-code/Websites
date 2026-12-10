@@ -14,6 +14,7 @@ import { BlogPanel } from '@/components/hub/BlogPanel';
 import { LogoMaker } from '@/components/hub/LogoMaker';
 import { PromoVideo } from '@/components/hub/PromoVideo';
 import { MembersBox } from '@/components/hub/MembersBox';
+import { IntegrationsBox } from '@/components/IntegrationsBox';
 
 type Ev = { id: number; type: string; data: Record<string, unknown>; total: number | null; status: string; created_at: string };
 type Proj = { id: string; name: string; slug: string | null; published: boolean; kind: string; memory: Record<string, unknown>; report_enabled: boolean; system_pin_hash?: string | null; domain?: string | null };
@@ -21,7 +22,7 @@ type DRes = { domain: string; tld: string; price: number | null; state: 'free' |
 type DOwn = { domain: string; status: string; expires_at: string | null };
 type Rep = { id: number; period: string; body: string; created_at: string };
 type Item = { title: string; caption: string; hashtags: string[]; image: string; format: string };
-type Tab = 'orders' | 'pay' | 'stats' | 'seo' | 'domain' | 'members' | 'ask' | 'content' | 'memory' | 'reports' | 'team' | 'wa';
+type Tab = 'orders' | 'pay' | 'stats' | 'seo' | 'domain' | 'members' | 'ask' | 'content' | 'memory' | 'reports' | 'team' | 'wa' | 'integrations';
 type Sv = { type: string; data: Record<string, unknown>; total: number | null; created_at: string };
 type Wa = { phone: string | null; verified: boolean; addon_until: string | null; msgs_left: number; designs_left: number; alerts: boolean };
 type Msg = { role: 'user' | 'assistant'; content: string };
@@ -195,7 +196,7 @@ export default function BusinessHub() {
   async function toggleReports() { if (!p) return; await sb().from('najm_projects').update({ report_enabled: !p.report_enabled }).eq('id', p.id); load(); }
   const toMe = (text: string) => `https://wa.me/${phone ? '2' + phone.replace(/^\+?2?/, '') : ''}?text=${encodeURIComponent(text)}`;
 
-  const TABS: [Tab, string, string][] = [['orders', 'الطلبات', 'Orders'], ['pay', 'الدفع الإلكتروني', 'Payments'], ['stats', 'الزوار', 'Visitors'], ['seo', 'الظهور في البحث', 'SEO'], ['domain', 'النطاق', 'Domain'], ['members', 'الأعضاء', 'Members'], ['ask', 'اسأل بياناتك', 'Ask'], ['content', 'المحتوى', 'Content'], ['memory', 'الذاكرة', 'Memory'], ['reports', 'التقارير', 'Reports'], ['team', 'نجم معك', 'Najm'], ['wa', 'واتساب', 'WhatsApp']];
+  const TABS: [Tab, string, string][] = [['orders', 'الطلبات', 'Orders'], ['pay', 'الدفع الإلكتروني', 'Payments'], ['stats', 'الزوار', 'Visitors'], ['seo', 'الظهور في البحث', 'SEO'], ['domain', 'النطاق', 'Domain'], ['members', 'الأعضاء', 'Members'], ['ask', 'اسأل بياناتك', 'Ask'], ['content', 'المحتوى', 'Content'], ['memory', 'الذاكرة', 'Memory'], ['reports', 'التقارير', 'Reports'], ['team', 'نجم معك', 'Najm'], ['wa', 'واتساب', 'WhatsApp'], ['integrations', 'الربط', 'Integrations']];
 
   return (
     <>
@@ -230,6 +231,7 @@ export default function BusinessHub() {
                     <td>{e.total ? Number(e.total).toLocaleString('en-US') : '–'}</td><td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{fmt(e.created_at)}</td>
                     <td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {e.status !== 'done' ? <button className="btn btn-ghost sm" onClick={() => setStatus(e, 'done')}>{t('تم', 'Done')}</button> : <span className="ok">{t('مكتمل', 'Done')}</span>}
+                      {e.type === 'order' && <a className="btn btn-ghost sm" target="_blank" rel="noopener" href={`/p/${id}/invoice/${e.id}`}>{t('فاتورة', 'Invoice')}</a>}
                       {ph && <a className="btn btn-ghost sm" target="_blank" href={`https://wa.me/${ph}?text=${encodeURIComponent(e.type === 'booking' ? 'مرحباً، نؤكد حجزك لدينا. بانتظارك.' : 'مرحباً، استلمنا طلبك ونعمل على تجهيزه.')}`}>{t('رد', 'Reply')}</a>}
                     </div></td></tr>);
                 })}</tbody></table></div>)}
@@ -237,6 +239,7 @@ export default function BusinessHub() {
         )}
 
         {tab === 'pay' && p && <PayBox projectId={p.id} slug={p.slug} published={p.published} />}
+        {tab === 'integrations' && p && <IntegrationsBox projectId={p.id} />}
 
         {tab === 'ask' && (
           <div className="card hub-chat">

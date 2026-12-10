@@ -1,7 +1,7 @@
 'use client';
 import { withSafeHead, PREVIEW_NAV } from '@/lib/safeRuntime';
 import { rewriteImages } from '@/lib/images';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Toggles } from '@/components/Header';
@@ -14,7 +14,7 @@ import { AccountBar } from '@/components/AccountBar';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
-import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2 } from 'lucide-react';
+import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2, Lock, MessagesSquare, ChevronDown, Trash2, UserRound } from 'lucide-react';
 import { readTable, toCsv, type Table } from '@/lib/sheet';
 import QRCode from 'qrcode';
 import { seoCheck, type SeoItem } from '@/lib/seoCheck';
@@ -41,7 +41,12 @@ const fmtSize = (n: number) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : 
 type Project = { id: string; name: string; slug: string | null; published: boolean; html: string | null; prompt: string | null; kind: string; model: string | null; memory?: Record<string, unknown> | null };
 
 // In the editor preview there is no server: fake najm.track and an in-memory najm.db so systems work while building.
-const PREVIEW_SHIM = `<script>(function(){var db={},n=1,ms=[],mn=1;function strip(d){var o={};for(var k in (d||{}))if(k!=='_member')o[k]=d[k];return o}window.najm={track:function(){},pay:{enabled:true,checkout:function(){var t=document.createElement('div');t.textContent='في الموقع المنشور يفتح هنا الدفع الآمن عبر Paymob';t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#1A0B3D;color:#fff;padding:12px 18px;border-radius:14px;font:600 14px system-ui';document.body.appendChild(t);setTimeout(function(){t.remove()},2600);return Promise.resolve({preview:true})}},db:{me:{role:'admin',member:null},list:function(c,o){var m=o&&o.member;return Promise.resolve((db[c]||[]).filter(function(x){return !m||String(x.member)===String(m)}).slice().reverse())},add:function(c,d){var r={id:n++,data:strip(d),created_at:new Date().toISOString(),member:d&&d._member!=null?String(d._member):null};(db[c]=db[c]||[]).push(r);return Promise.resolve(r)},update:function(c,id,d){var r=(db[c]||[]).find(function(x){return x.id===id});if(r)r.data=strip(d);return Promise.resolve(r)},remove:function(c,id){db[c]=(db[c]||[]).filter(function(x){return x.id!==id});return Promise.resolve({ok:true})},members:{list:function(){return Promise.resolve(ms.slice())},save:function(d,id){var r=ms.find(function(x){return x.id===id});if(r){if(d&&d.label)r.label=d.label}else{r={id:mn++,label:(d&&d.label)||''};ms.push(r)}return Promise.resolve({id:r.id,label:r.label})},remove:function(id){ms=ms.filter(function(x){return x.id!==id});return Promise.resolve({ok:true})}}}};window.najmReady=true;setTimeout(function(){window.dispatchEvent(new Event('najm-ready'));window.dispatchEvent(new Event('najm-pay-ready'));[].forEach.call(document.querySelectorAll('[data-najm-pay][hidden]'),function(b){b.hidden=false});document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-najm-pay]');if(b){e.preventDefault();najm.pay.checkout()}},true)},50)})()</script>`;
+const PREVIEW_SHIM = `<script>(function(){var db={},n=1,ms=[],mn=1;function strip(d){var o={};for(var k in (d||{}))if(k!=='_member')o[k]=d[k];return o}window.najm={track:function(){},account:{enabled:false,me:function(){return Promise.resolve(null)},signIn:function(){return Promise.reject(new Error('OFF'))},signOut:function(){return Promise.resolve()},orders:function(){return Promise.reject(new Error('OFF'))}},pay:{enabled:true,checkout:function(){var t=document.createElement('div');t.textContent='في الموقع المنشور يفتح هنا الدفع الآمن عبر Paymob';t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#1A0B3D;color:#fff;padding:12px 18px;border-radius:14px;font:600 14px system-ui';document.body.appendChild(t);setTimeout(function(){t.remove()},2600);return Promise.resolve({preview:true})}},db:{me:{role:'admin',member:null},list:function(c,o){var m=o&&o.member;return Promise.resolve((db[c]||[]).filter(function(x){return !m||String(x.member)===String(m)}).slice().reverse())},add:function(c,d){var r={id:n++,data:strip(d),created_at:new Date().toISOString(),member:d&&d._member!=null?String(d._member):null};(db[c]=db[c]||[]).push(r);return Promise.resolve(r)},update:function(c,id,d){var r=(db[c]||[]).find(function(x){return x.id===id});if(r)r.data=strip(d);return Promise.resolve(r)},remove:function(c,id){db[c]=(db[c]||[]).filter(function(x){return x.id!==id});return Promise.resolve({ok:true})},members:{list:function(){return Promise.resolve(ms.slice())},save:function(d,id){var r=ms.find(function(x){return x.id===id});if(r){if(d&&d.label)r.label=d.label}else{r={id:mn++,label:(d&&d.label)||''};ms.push(r)}return Promise.resolve({id:r.id,label:r.label})},remove:function(id){ms=ms.filter(function(x){return x.id!==id});return Promise.resolve({ok:true})}}}};window.najmReady=true;setTimeout(function(){window.dispatchEvent(new Event('najm-ready'));window.dispatchEvent(new Event('najm-pay-ready'));[].forEach.call(document.querySelectorAll('[data-najm-pay][hidden]'),function(b){b.hidden=false});document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-najm-pay]');if(b){e.preventDefault();najm.pay.checkout()}},true)},50)})()</script>`;
+
+// Compare frames (draft beside the live site): report scrolling to the builder so both sides stay aligned.
+const CMP_SYNC = `<script>(function(){var lock=0;addEventListener('scroll',function(){if(Date.now()<lock)return;parent.postMessage({najmCmp:{y:window.scrollY||0}},'*')},{passive:true});addEventListener('message',function(e){var d=e.data||{};if(typeof d.najmCmpY==='number'){lock=Date.now()+180;window.scrollTo(0,d.najmCmpY)}})})()</script>`;
+type Draft = { html: string; prompt: string | null; created_at: string; updated_at: string };
+const cmpDoc = (h: string) => withSafeHead(rewriteImages(h)).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV + CMP_SYNC);
 
 export default function Builder() {
   const { t, lang } = useUI();
@@ -50,6 +55,11 @@ export default function Builder() {
   const router = useRouter();
   const [project, setProject] = useState<Project | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  // side chats of this project (null = not available yet) and the private chat that is never stored
+  const [chats, setChats] = useState<{ id: string; title: string }[] | null>(null);
+  const [chatId, setChatId] = useState(''); const chatRef = useRef('');
+  const [priv, setPriv] = useState(false); const privRef = useRef(false);
+  const [chatMenu, setChatMenu] = useState(false); const [delAsk, setDelAsk] = useState(false);
   const [credits, setCredits] = useState<number | null>(null);
   const [plan, setPlan] = useState('free');
   const [input, setInput] = useState('');
@@ -89,6 +99,23 @@ export default function Builder() {
   const [editNote, setEditNote] = useState('');
   const frameRef = useRef<HTMLIFrameElement>(null);
   const scrollRef = useRef(0);
+  // Draft before applying: an AI edit waits beside the live site until the owner applies or discards it.
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draftsOn, setDraftsOn] = useState(false);
+  const [draftMode, setDraftModeState] = useState(false);
+  const draftModeRef = useRef(false);
+  const [cmpView, setCmpView] = useState<'slider' | 'side' | 'draft' | 'live'>('slider');
+  const [cmpPos, setCmpPos] = useState(50);
+  const [cmpDrag, setCmpDrag] = useState(false);
+  const [wide, setWide] = useState(false);
+  const [draftBusy, setDraftBusy] = useState(false);
+  const [draftNote, setDraftNote] = useState('');
+  const [draftStale, setDraftStale] = useState(false);
+  const [discardAsk, setDiscardAsk] = useState(false);
+  const cmpRef = useRef<HTMLDivElement>(null);
+  const liveFrame = useRef<HTMLIFrameElement>(null);
+  const draftFrame = useRef<HTMLIFrameElement>(null);
+  const setDraftMode = useCallback((on: boolean) => { draftModeRef.current = on; setDraftModeState(on); try { localStorage.setItem('najm-draft-mode-' + id, on ? '1' : '0'); } catch { /* private mode */ } }, [id]);
   const busy = running || resuming;
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -113,13 +140,28 @@ export default function Builder() {
     const s = sb();
     const { data: u } = await s.auth.getUser();
     if (!u.user) { router.replace('/login?next=/build/' + id); return null; }
-    const [{ data: p }, { data: m }, { data: prof }] = await Promise.all([
+    const [{ data: p }, { data: cl, error: ce }, { data: prof }, dr] = await Promise.all([
       s.from('najm_projects').select('id,name,slug,published,html,prompt,kind,model,building_since,owner,memory').eq('id', id).single(),
-      s.from('najm_messages').select('id,role,content').eq('project_id', id).order('id'),
+      s.from('najm_chats').select('id,title').eq('project_id', id).order('created_at'),
       s.from('najm_profiles').select('credits,plan,phone,is_admin').eq('id', u.user.id).single(),
+      s.from('najm_drafts').select('html,prompt,created_at,updated_at').eq('project_id', id).maybeSingle(),
     ]);
     if (!p) { router.replace('/dashboard'); return null; }
-    setProject(p); setMsgs((m as Msg[]) || []); setCredits(prof?.credits ?? 0);
+    setDraftsOn(!dr.error); setDraft(!dr.error && dr.data?.html ? (dr.data as Draft) : null);
+    // Try as draft: remembered per project; on by default once the site is published, so live visitors never see an unchecked edit.
+    let dm: string | null = null; try { dm = localStorage.getItem('najm-draft-mode-' + id); } catch { /* private mode */ }
+    const dOn = dm === null ? !!p.published : dm === '1'; draftModeRef.current = dOn; setDraftModeState(dOn);
+    const list = ce ? null : ((cl as { id: string; title: string }[]) || []);
+    setChats(list);
+    if (chatRef.current && !list?.some((c) => c.id === chatRef.current)) { chatRef.current = ''; setChatId(''); }
+    setProject(p); setCredits(prof?.credits ?? 0);
+    if (!privRef.current) {
+      const at = chatRef.current;
+      let q = s.from('najm_messages').select('id,role,content').eq('project_id', id);
+      if (list && at) q = q.eq('chat_id', at); else if (list && list.length) q = q.is('chat_id', null);
+      const { data: m } = await q.order('id');
+      if (!privRef.current && chatRef.current === at) setMsgs((m as Msg[]) || []);
+    }
     // An invited member works on the owner's plan and balance.
     const guest = (p as { owner?: string }).owner !== u.user.id && !prof?.is_admin;
     setMember(guest);
@@ -140,7 +182,7 @@ export default function Builder() {
     document.body.dataset.busy = '1';
     if (message || files.length) setMsgs((x) => [...x, { role: 'user', content: (message || '') + (files.length ? '[[att]]' + JSON.stringify(files) : '') }]);
     try {
-      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, attachments: files, issueId, brand: brandRef.current }) });
+      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, attachments: files, issueId, brand: brandRef.current, chatId: chatRef.current || undefined, private: privRef.current || undefined, draft: draftModeRef.current }) });
       brandRef.current = [];
       if (res.status === 402) {
         const j = await res.json().catch(() => ({}));
@@ -162,6 +204,8 @@ export default function Builder() {
       window.dispatchEvent(new CustomEvent('najm-live', { detail: 0 }));
       window.dispatchEvent(new Event('najm-credits'));
       if (finalCost) { setSpent(finalCost); setTimeout(() => setSpent(0), 4000); }
+      const privReply = acc.match(/<najm-reply>([^<]*)<\/najm-reply>/)?.[1];
+      if (privReply && privRef.current) { try { const tx = decodeURIComponent(privReply); setMsgs((x) => [...x, { role: 'assistant', content: tx }]); } catch { /* shown as done below */ } }
       if (/<najm-stop\/>/.test(acc)) { await load(); return; }
       const errCode = acc.match(/<najm-error>(\w+)<\/najm-error>/)?.[1];
       if (errCode) {
@@ -268,7 +312,7 @@ export default function Builder() {
     if (!project || talking) return;
     setTalking(true); setPlanText(''); setInput('');
     setMsgs((m) => [...m, { role: 'user', content: v }]);
-    const r = await fetch('/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: project.id, message: v }) }).catch(() => null);
+    const r = await fetch('/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: project.id, message: v, chatId: chatRef.current || undefined, private: privRef.current || undefined }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setTalking(false);
     if (r?.status === 402) { setMsgs((m) => m.slice(0, -1)); setInput(v); setPlanBlock(j?.error === 'PLAN_REQUIRED' ? 'PLAN_REQUIRED' : ''); setModal('credits'); return; }
@@ -291,6 +335,48 @@ export default function Builder() {
     brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! }));
     setInput(''); setAtts([]); run(v || (brandRef.current.length ? t('طبّق هوية الشعار المرفق على الموقع', 'Apply the attached logo’s brand to the site') : t('استخدم المرفقات', 'Use the attachments')), files);
   }
+  function openChat(to: string) {
+    if (busy || talking) return;
+    setChatMenu(false); setDelAsk(false);
+    privRef.current = false; setPriv(false); chatRef.current = to; setChatId(to); setMsgs([]); load();
+  }
+  function openPrivate() {
+    if (busy || talking) return;
+    setChatMenu(false); setDelAsk(false);
+    privRef.current = true; setPriv(true); chatRef.current = ''; setChatId(''); setMsgs([]);
+  }
+  async function newChat() {
+    if (!project || busy || talking || !chats) return;
+    const { data: u } = await sb().auth.getUser(); if (!u.user) return;
+    const title = t('محادثة ', 'Chat ') + (chats.length + 2);
+    const { data } = await sb().from('najm_chats').insert({ project_id: project.id, owner: u.user.id, title }).select('id,title').single();
+    if (!data) { setChatMenu(false); return; }
+    setChats((c) => [...(c || []), data as { id: string; title: string }]); openChat((data as { id: string }).id);
+  }
+  async function removeChat() {
+    const at = chatRef.current; if (!at || busy || talking) return;
+    if (!delAsk) { setDelAsk(true); return; }
+    await sb().from('najm_chats').delete().eq('id', at);
+    setChats((c) => (c || []).filter((x) => x.id !== at)); openChat('');
+  }
+  const chatName = priv ? t('محادثة خاصة', 'Private chat') : chatId ? (chats?.find((c) => c.id === chatId)?.title || t('محادثة', 'Chat')) : t('المحادثة الرئيسية', 'Main chat');
+  const chatBar = project?.html ? (
+    <div className={'chs' + (priv ? ' priv' : '')}>
+      <button type="button" className="chs-btn" onClick={() => { setChatMenu((x) => !x); setDelAsk(false); }} disabled={busy || talking} aria-haspopup="menu" aria-expanded={chatMenu}>
+        {priv ? <Lock size={14} /> : <MessagesSquare size={14} />}<b>{chatName}</b><ChevronDown size={14} />
+      </button>
+      {priv && <small>{t('ينفّذ نجم طلبك ولا يحفظ نص هذه المحادثة.', 'Najm does the work and keeps no text of this chat.')}</small>}
+      {chatMenu && (
+        <div className="chs-menu" role="menu">
+          <button type="button" role="menuitem" className={!priv && !chatId ? 'on' : ''} onClick={() => openChat('')}><MessagesSquare size={15} /><span>{t('المحادثة الرئيسية', 'Main chat')}</span></button>
+          {(chats || []).map((c) => <button key={c.id} type="button" role="menuitem" className={!priv && chatId === c.id ? 'on' : ''} onClick={() => openChat(c.id)}><MessagesSquare size={15} /><span>{c.title}</span></button>)}
+          {chats && chats.length < 12 && <button type="button" role="menuitem" onClick={newChat}><Plus size={15} /><span>{t('محادثة جديدة', 'New chat')}</span></button>}
+          <button type="button" role="menuitem" className={priv ? 'on' : ''} onClick={openPrivate}><Lock size={15} /><span>{t('محادثة خاصة', 'Private chat')}<small>{t('لا يُحفظ نصها', 'Its text is not saved')}</small></span></button>
+          {!priv && chatId && <button type="button" role="menuitem" className="del" onClick={removeChat}><Trash2 size={15} /><span>{delAsk ? t('اضغط مرة أخرى لتأكيد الحذف', 'Press again to delete') : t('حذف هذه المحادثة', 'Delete this chat')}</span></button>}
+        </div>
+      )}
+    </div>
+  ) : null;
   const plusMenu = (
     <div className="pm">
       <button type="button" className={'chip pm-btn' + (plus ? ' on' : '')} onClick={() => setPlus((x) => !x)} disabled={busy && !canQueue} aria-haspopup="menu" aria-expanded={plus} aria-label={t('إضافة', 'Add')} title={t('إضافة', 'Add')}><Plus size={18} /></button>
@@ -341,6 +427,76 @@ export default function Builder() {
       return;
     }
     setProject((p) => p ? { ...p, html: j.html } : p); setEdit(null);
+  }
+
+  // Draft compare: keep both sides scrolled together, follow the screen width, and drag the before/after handle.
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      const y = (e.data as { najmCmp?: { y?: unknown } } | null)?.najmCmp?.y;
+      if (typeof y !== 'number') return;
+      const a = liveFrame.current?.contentWindow, b = draftFrame.current?.contentWindow;
+      if (e.source === a) b?.postMessage({ najmCmpY: y }, '*'); else if (e.source === b) a?.postMessage({ najmCmpY: y }, '*');
+    };
+    window.addEventListener('message', on);
+    return () => window.removeEventListener('message', on);
+  }, []);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1100px)');
+    const f = () => setWide(mq.matches); f();
+    mq.addEventListener('change', f);
+    return () => mq.removeEventListener('change', f);
+  }, []);
+  useEffect(() => { if (draft) { setEditMode(false); setDiscardAsk(false); setDraftStale(false); setDraftNote(''); } }, [draft?.updated_at]); // eslint-disable-line
+  const view = cmpView === 'side' && !wide ? 'slider' : cmpView;
+  const cmpAt = (x: number) => { const r = cmpRef.current?.getBoundingClientRect(); if (!r || !r.width) return; setCmpPos(Math.min(98, Math.max(2, ((x - r.left) / r.width) * 100))); };
+  function cmpKey(e: React.KeyboardEvent) {
+    const step = e.shiftKey ? 10 : 3;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); setCmpPos((v) => Math.max(2, v - step)); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); setCmpPos((v) => Math.min(98, v + step)); }
+    else if (e.key === 'Home') { e.preventDefault(); setCmpPos(2); }
+    else if (e.key === 'End') { e.preventDefault(); setCmpPos(98); }
+  }
+  async function applyDraft(force = false) {
+    if (!draft || draftBusy || busy) return;
+    setDraftBusy(true); setDraftNote('');
+    const { data, error } = await sb().rpc('najm_draft_apply', { p_project: id, p_force: force });
+    setDraftBusy(false);
+    const r = (data || {}) as { ok?: boolean; error?: string };
+    if (error || !r.ok) {
+      if (r.error === 'STALE') { setDraftStale(true); setDraftNote(t('تغيّر موقعك الحالي بعد إنشاء هذه المسودة (استعادة نسخة أو تعديل نص أو كود). اعتمادها يستبدل تلك التغييرات، وتبقى كلها محفوظة في سجل النسخ.', 'Your live site changed after this draft was made (a restore, a text or a code edit). Applying it replaces those changes; everything stays in the version history.')); return; }
+      if (r.error === 'NO_DRAFT') { await load(); return; }
+      setDraftNote(r.error === 'BUSY' ? t('هناك عملية بناء جارية. انتظر حتى تنتهي.', 'A build is running. Wait until it finishes.') : t('تعذّر اعتماد المسودة. حاول مرة أخرى.', 'Could not apply the draft. Try again.'));
+      return;
+    }
+    await load();
+    setMsgs((x) => [...x, { role: 'assistant', content: project?.published
+      ? t('اعتمدتُ المسودة فأصبحت موقعك الحالي، وحُفظت في سجل النسخ. يظهر التغيير على موقعك المنشور خلال دقيقة.', 'Applied. The draft is now your live site and is saved in the version history. The published site updates within a minute.')
+      : t('اعتمدتُ المسودة فأصبحت موقعك الحالي، وحُفظت في سجل النسخ.', 'Applied. The draft is now your current site and is saved in the version history.') }]);
+  }
+  async function discardDraft() {
+    if (!draft || draftBusy || busy) return;
+    if (!discardAsk) { setDiscardAsk(true); return; }
+    setDraftBusy(true); setDraftNote('');
+    const { error } = await sb().from('najm_drafts').delete().eq('project_id', id);
+    setDraftBusy(false); setDiscardAsk(false);
+    if (error) { setDraftNote(t('تعذّر تجاهل المسودة. حاول مرة أخرى.', 'Could not discard the draft. Try again.')); return; }
+    await load();
+    setMsgs((x) => [...x, { role: 'assistant', content: t('تجاهلتُ المسودة، وبقي موقعك كما هو.', 'Discarded. Your site stays as it was.') }]);
+  }
+  // Customer accounts on the published site (owner switch).
+  const [acct, setAcct] = useState<boolean | null>(null);
+  const [acctOff, setAcctOff] = useState(false);
+  const [acctBusy, setAcctBusy] = useState(false);
+  async function loadAcct() {
+    const { data, error } = await sb().from('najm_site_accounts').select('enabled').eq('project_id', id).maybeSingle();
+    setAcctOff(!!error); setAcct(error ? null : !!data?.enabled);
+  }
+  async function toggleAcct() {
+    if (acct === null || acctBusy) return;
+    setAcctBusy(true);
+    const { data, error } = await sb().rpc('najm_site_accounts_set', { p_project: id, p_on: !acct });
+    setAcctBusy(false);
+    if (!error) setAcct(data === true);
   }
 
   const [dt, setDt] = useState<Table | null>(null); const [dtName, setDtName] = useState(''); const [dtErr, setDtErr] = useState(''); const [dtBusy, setDtBusy] = useState(false); const [dtNote, setDtNote] = useState('');
@@ -474,6 +630,11 @@ export default function Builder() {
   }
 
   const publicUrl = project?.slug ? `${SITES_ORIGIN}/s/${project.slug}` : '';
+  const liveDoc = useMemo(() => (draft && project?.html ? cmpDoc(project.html) : ''), [draft, project?.html]);
+  const draftDoc = useMemo(() => (draft?.html ? cmpDoc(draft.html) : ''), [draft?.html]); // eslint-disable-line
+  const canDraft = draftsOn && !!project?.html && plan !== 'free';
+  const rtl = lang === 'ar';
+  useEffect(() => { if (modal === 'tools' && acct === null && !acctOff) loadAcct(); }, [modal]); // eslint-disable-line
   const rawHtml = livePreview || project?.html || '';
   const frameHtml = rawHtml ? withSafeHead(rewriteImages(rawHtml)).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV + PREVIEW_EDIT) : '';
 
@@ -499,8 +660,12 @@ export default function Builder() {
       </div>
       <div className="builder">
         <aside className={'chat' + (tab === 'chat' ? '' : ' hide')}>
+          {chatBar}
           <div className="msgs">
-            {project?.prompt && msgs.length === 0 && !busy && (
+            {(priv || chatId) && msgs.length === 0 && !busy && !talking && (
+              <div className="msg assistant">{priv ? t('هذه محادثة خاصة. اكتب طلبك وسأنفّذه على موقعك، ولن يُحفظ نصها بعد خروجك منها.', 'This chat is private. Tell me what to change and I will do it; its text is not kept after you leave.') : t('محادثة جديدة لموقعك نفسه. اكتب طلبك.', 'A new chat for the same site. Tell me what you need.')}</div>
+            )}
+            {!priv && !chatId && project?.prompt && msgs.length === 0 && !busy && (
               <div className="msg assistant">{t('اضغط «ابنِ» ليبدأ نجم بناء مشروعك حسب وصفك.', 'Ready. Press “Build” to start from your description.')}</div>
             )}
             {msgs.map((m, i) => {
@@ -616,7 +781,12 @@ export default function Builder() {
                   placeholder={canQueue ? t('اكتب طلبك التالي الآن. يُرسل تلقائياً فور انتهاء نجم من الطلب الحالي.', 'Write your next request now. It is sent as soon as Najm finishes the current one.') : project?.html ? t('ما التعديل المطلوب؟ اكتب، أو سجّل صوتك، أو الصق رابطاً، أو اسحب الصور والملفات هنا', 'What should change? e.g. make the main color green and add a reviews section') : t('صِف مشروعك…', 'Tell us about your business…')}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
                 <div className="row">
-                  <span className="muted" style={{ fontSize: 12 }}>{canQueue ? '' : spent > 0 ? t(`خُصمت ${spent.toLocaleString('en-US')} نجمة على هذا الطلب`, `${spent.toLocaleString('en-US')} stars used`) : t('تُحسب النجوم حسب الاستهلاك الفعلي، وتظهر الكلفة أثناء العمل', 'You pay for actual usage, shown live while it works')}</span>
+                  {canDraft && !(spent > 0) ? (
+                    <button type="button" role="switch" aria-checked={draftMode || !!draft} className={'dr-tg' + (draftMode || draft ? ' on' : '')} disabled={!!draft} onClick={() => setDraftMode(!draftMode)}
+                      title={draft ? t('توجد مسودة بانتظارك، فتُضاف التعديلات القادمة إليها حتى تعتمدها أو تتجاهلها.', 'A draft is waiting, so the next edits refine it until you apply or discard it.') : t('يُحفظ التعديل مسودةً تقارنها بموقعك الحالي، ولا يتغيّر موقعك حتى تعتمدها.', 'The edit is saved as a draft to compare with your site. Nothing changes until you apply it.')}>
+                      <i aria-hidden="true" /><span>{draft ? t('التعديلات تُضاف إلى المسودة', 'Edits refine the draft') : t('جرّب كمسودة', 'Try as draft')}</span>
+                    </button>
+                  ) : <span className="muted" style={{ fontSize: 12 }}>{canQueue ? '' : spent > 0 ? t(`خُصمت ${spent.toLocaleString('en-US')} نجمة على هذا الطلب`, `${spent.toLocaleString('en-US')} stars used`) : t('تُحسب النجوم حسب الاستهلاك الفعلي، وتظهر الكلفة أثناء العمل', 'You pay for actual usage, shown live while it works')}</span>}
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     {plusMenu}
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />
@@ -636,7 +806,7 @@ export default function Builder() {
             </button>
             <div className="url">{publicUrl || 'najm · preview'}</div>
             {project?.published && <a className="chip" href={publicUrl} target="_blank" aria-label="open"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 3h7v7M10 14L21 3M21 14v7H3V3h7" /></svg></a>}
-            <button className={'chip te-chip' + (editMode ? ' on' : '')} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setEditMode((v) => !v); }} disabled={!project?.html || busy} aria-pressed={editMode} aria-label="edit text" title={t('تعديل النصوص مباشرة', 'Edit text directly')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg><span className="hide-sm">{t('تعديل النص', 'Edit text')}</span></button>
+            <button className={'chip te-chip' + (editMode ? ' on' : '')} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setEditMode((v) => !v); }} disabled={!project?.html || busy || !!draft} aria-pressed={editMode} aria-label="edit text" title={t('تعديل النصوص مباشرة', 'Edit text directly')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg><span className="hide-sm">{t('تعديل النص', 'Edit text')}</span></button>
             <button className="chip" onClick={openVersions} disabled={!project?.html || busy} aria-label="versions" title={t('سجل النسخ', 'Version history')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></svg></button>
             {plan !== 'free' && !member && <button className="chip" onClick={() => { setIssueNote(''); setModal('issue'); }} disabled={!project?.html || running} aria-label="report" title={t('الإبلاغ عن خطأ', 'Report a problem')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 22V4a1 1 0 0 1 1-1h11l-2 4 2 4H5" /></svg></button>}
             <button className="chip" onClick={openScan} disabled={!project?.html || busy} aria-label="safety scan" title={t('فحص الأمان', 'Safety scan')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z" /><path d="M9 12l2 2 4-4" /></svg></button>
@@ -645,6 +815,49 @@ export default function Builder() {
           </div>
           {busy ? (
             <BuildStage stream={stream} kind={project?.kind} resuming={resuming && !running} stopping={stopping} onStop={stopBuild} />
+          ) : draft && project?.html ? (
+            <div className="pv-stage dr-stage">
+              <div className="dr-bar" role="region" aria-label={t('مسودة بانتظار الاعتماد', 'Draft waiting for approval')}>
+                <div className="dr-info">
+                  <span className="dr-k"><i aria-hidden="true" />{t('مسودة بانتظار اعتمادك', 'Draft waiting for your approval')}</span>
+                  {draft.prompt && <b dir="auto" title={draft.prompt}>{draft.prompt}</b>}
+                  <small>{project.published ? t('موقعك المنشور لم يتغيّر، ولن يتغيّر حتى تعتمد المسودة.', 'Your published site is unchanged until you apply the draft.') : t('موقعك الحالي لم يتغيّر، ولن يتغيّر حتى تعتمد المسودة.', 'Your current site is unchanged until you apply the draft.')}</small>
+                </div>
+                <div className="dr-act">
+                  <button type="button" className={'btn sm ' + (discardAsk ? 'btn-dark' : 'btn-ghost')} disabled={draftBusy} onClick={discardDraft} onBlur={() => setDiscardAsk(false)}>{discardAsk ? t('تأكيد التجاهل', 'Confirm discard') : t('تجاهل', 'Discard')}</button>
+                  <button type="button" className="btn btn-mint sm" disabled={draftBusy} onClick={() => applyDraft(draftStale)}><Check size={15} />{draftBusy ? t('جارٍ التنفيذ…', 'Working…') : draftStale ? t('اعتمد رغم ذلك', 'Apply anyway') : t('اعتمد التعديل', 'Apply')}</button>
+                </div>
+              </div>
+              {draftNote && <p className="dr-note" role="status">{draftNote}</p>}
+              <div className="md-sw dr-views" role="radiogroup" aria-label={t('طريقة المقارنة', 'Compare view')}>
+                {(['slider', 'side', 'draft', 'live'] as const).filter((v) => v !== 'side' || wide).map((v) => (
+                  <button key={v} type="button" role="radio" aria-checked={view === v} className={view === v ? 'on' : ''} onClick={() => setCmpView(v)}>
+                    {({ slider: t('قبل وبعد', 'Before and after'), side: t('جنباً إلى جنب', 'Side by side'), draft: t('المسودة', 'Draft'), live: t('الحالي', 'Current') } as Record<string, string>)[v]}
+                  </button>))}
+              </div>
+              {view === 'side' ? (
+                <div className={'dr-side ' + device}>
+                  <figure><figcaption>{t('الحالي', 'Current')}</figcaption><iframe ref={liveFrame} srcDoc={liveDoc} sandbox="allow-scripts allow-popups allow-forms" title={t('الموقع الحالي', 'Current site')} /></figure>
+                  <figure><figcaption className="nw">{t('المسودة', 'Draft')}</figcaption><iframe ref={draftFrame} srcDoc={draftDoc} sandbox="allow-scripts allow-popups allow-forms" title={t('المسودة', 'Draft')} /></figure>
+                </div>
+              ) : view === 'slider' ? (
+                <div ref={cmpRef} className={'dr-cmp ' + device + (cmpDrag ? ' drag' : '')}>
+                  <iframe ref={liveFrame} srcDoc={liveDoc} sandbox="allow-scripts allow-popups allow-forms" title={t('الموقع الحالي', 'Current site')} />
+                  <iframe ref={draftFrame} className="dr-top" style={{ clipPath: rtl ? `inset(0 ${100 - cmpPos}% 0 0)` : `inset(0 0 0 ${cmpPos}%)` }} srcDoc={draftDoc} sandbox="allow-scripts allow-popups allow-forms" title={t('المسودة', 'Draft')} />
+                  <span className="dr-tag dr-before">{t('الحالي', 'Current')}</span>
+                  <span className="dr-tag dr-after">{t('المسودة', 'Draft')}</span>
+                  <div className="dr-handle" style={{ left: cmpPos + '%' }} role="slider" tabIndex={0} aria-label={t('اسحب للمقارنة بين الحالي والمسودة', 'Drag to compare the current site and the draft')} aria-valuemin={2} aria-valuemax={98} aria-valuenow={Math.round(cmpPos)} onKeyDown={cmpKey}
+                    onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setCmpDrag(true); cmpAt(e.clientX); }}
+                    onPointerMove={(e) => { if (cmpDrag) cmpAt(e.clientX); }}
+                    onPointerUp={(e) => { setCmpDrag(false); try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* released */ } }}
+                    onPointerCancel={() => setCmpDrag(false)}>
+                    <i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6" /></svg></i>
+                  </div>
+                </div>
+              ) : (
+                <div className="dr-one"><iframe className={'pv-frame ' + device} srcDoc={view === 'draft' ? draftDoc : liveDoc} sandbox="allow-scripts allow-popups allow-forms" title={view === 'draft' ? t('المسودة', 'Draft') : t('الموقع الحالي', 'Current site')} /></div>
+              )}
+            </div>
           ) : frameHtml ? (
             <div className="pv-stage">
               <iframe ref={frameRef} onLoad={() => syncFrame(editMode)} className={'pv-frame ' + device} srcDoc={frameHtml} sandbox="allow-scripts allow-popups allow-forms" title="preview" />
@@ -733,6 +946,11 @@ export default function Builder() {
                 <button type="button" disabled={!project?.html || busy} onClick={openVersions}><History size={18} /><span><b>{t('سجل النسخ', 'Version history')}</b><small>{t('ارجع إلى أي نسخة سابقة مجاناً', 'Go back to any earlier version for free')}</small></span><ChevronLeft size={16} className="tl-go" /></button>
                 <button type="button" disabled={!project?.html || busy} onClick={openScan}><ShieldCheck size={18} /><span><b>{t('فحص الأمان', 'Safety scan')}</b><small>{t('فحص آلي مجاني لكود الصفحة', 'A free automatic check of the page code')}</small></span><ChevronLeft size={16} className="tl-go" /></button>
                 <button type="button" disabled={!project?.html} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); } else { setModal(''); download(); } }}><Download size={18} /><span><b>{t('تنزيل الكود', 'Download the code')}</b><small>{t('ملف الصفحة كاملاً على جهازك', 'The full page file on your device')}</small></span><ChevronLeft size={16} className="tl-go" /></button>
+                {!member && plan !== 'free' && project?.kind !== 'system' && !acctOff && (
+                  <button type="button" role="switch" aria-checked={!!acct} disabled={acct === null || acctBusy} onClick={toggleAcct}><UserRound size={18} /><span><b>{t('حسابات لعملاء الموقع', 'Customer accounts')}</b>
+                    <small>{acct ? t('مفعّلة: يدخل عملاؤك برمز يصلهم على واتساب أو البريد، ويتابعون طلباتهم وحجوزاتهم في صفحة «طلباتي».', 'On: customers sign in with a code sent by WhatsApp or email and follow their orders and bookings on a My orders page.') : t('اسمح لعملائك بإنشاء حساب برقم الهاتف أو البريد ومتابعة طلباتهم وحجوزاتهم.', 'Let customers create an account with their phone or email and follow their orders and bookings.')}</small></span>
+                    <span className={'dr-sw' + (acct ? ' on' : '')} aria-hidden="true"><i /></span></button>)}
+                {!member && acct && project?.published && project.slug && <a href={`${SITES_ORIGIN}/s/${project.slug}/account`} target="_blank" rel="noopener"><ExternalLink size={18} /><span><b>{t('صفحة «طلباتي» لعملائك', 'Your customers’ My orders page')}</b><small dir="ltr">{`${SITES_ORIGIN.replace(/^https?:\/\//, '')}/s/${project.slug}/account`}</small></span><ChevronLeft size={16} className="tl-go" /></a>}
                 {!member && <Link href={'/p/' + id}><LayoutDashboard size={18} /><span><b>{t('إدارة النشاط', 'Business')}</b><small>{t('الطلبات، الزوار، الظهور في البحث، النطاق', 'Orders, visitors, search, domain')}</small></span><ChevronLeft size={16} className="tl-go" /></Link>}
                 <button type="button" onClick={() => { setModal(''); window.dispatchEvent(new Event('najm-support')); }}><LifeBuoy size={18} /><span><b>{t('الدعم', 'Support')}</b><small>{t('اسأل الدعم من داخل الموقع', 'Ask support inside the site')}</small></span><ChevronLeft size={16} className="tl-go" /></button>
               </div>
@@ -761,7 +979,7 @@ export default function Builder() {
                 <ul className="vh-list">{vers === null ? <li className="muted">{t('جارٍ التحميل…', 'Loading…')}</li> : vers.length === 0 ? <li className="muted">{t('لا توجد نسخ محفوظة بعد. تُحفظ النسخ بدءاً من تعديلك القادم.', 'No versions yet. They are saved from your next edit.')}</li>
                   : vers.map((v, i) => <li key={v.id}><button className={vSel === v.id ? 'on' : ''} onClick={() => pickVersion(v.id)}>
                     <b>{i === 0 ? t('الحالية', 'Current') : new Date(v.created_at).toLocaleString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b>
-                    <span>{v.label || '—'}</span><em>{({ build: t('بناء', 'Build'), edit: t('تعديل', 'Edit'), fix: t('إصلاح', 'Fix'), restore: t('استعادة', 'Restore'), base: t('أصلية', 'Original'), code: t('كود', 'Code'), manual: t('نص', 'Text') } as Record<string, string>)[v.kind] || v.kind}</em></button></li>)}</ul>
+                    <span>{v.label || '—'}</span><em>{({ build: t('بناء', 'Build'), edit: t('تعديل', 'Edit'), fix: t('إصلاح', 'Fix'), restore: t('استعادة', 'Restore'), base: t('أصلية', 'Original'), code: t('كود', 'Code'), manual: t('نص', 'Text'), draft: t('مسودة معتمدة', 'Applied draft') } as Record<string, string>)[v.kind] || v.kind}</em></button></li>)}</ul>
                 <div className="vh-pv">{vHtml ? <iframe srcDoc={vHtml} sandbox="allow-scripts" title="version" /> : <div className="muted vh-empty">{vSel ? t('جارٍ تحميل المعاينة…', 'Loading preview…') : ''}</div>}</div>
               </div>
               {vNote && <p className="err">{vNote}</p>}
