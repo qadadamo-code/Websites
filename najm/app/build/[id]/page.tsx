@@ -182,9 +182,26 @@ export default function Builder() {
       })();
     }
   }
+  const [talk, setTalk] = useState(false);
+  const [talking, setTalking] = useState(false);
+  const [planText, setPlanText] = useState('');
+  async function discuss(v: string) {
+    if (!project || talking) return;
+    setTalking(true); setPlanText(''); setInput('');
+    setMsgs((m) => [...m, { role: 'user', content: v }]);
+    const r = await fetch('/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: project.id, message: v }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setTalking(false);
+    if (r?.status === 402) { setMsgs((m) => m.slice(0, -1)); setInput(v); setPlanBlock(j?.error === 'PLAN_REQUIRED' ? 'PLAN_REQUIRED' : ''); setModal('credits'); return; }
+    if (!r || !r.ok || !j.reply) { setMsgs((m) => [...m, { role: 'assistant', content: t('تعذّر الرد الآن. لم تُخصم أي نجوم. حاول مرة أخرى.', 'Could not answer now. No stars were charged. Try again.') }]); return; }
+    setMsgs((m) => [...m, { role: 'assistant', content: j.reply }]); setPlanText(j.reply);
+  }
+  function runPlan() { const v = planText; setPlanText(''); setTalk(false); run(t('نفّذ هذه الخطة كما هي:\n', 'Carry out this plan as written:\n') + v); }
   function send() {
     const v = input.trim(); const files = atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size }));
     if ((!v && !files.length) || busy || uploading) return;
+    if (talk && v && project?.html) { discuss(v); return; }
+    setPlanText('');
     brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! }));
     setInput(''); setAtts([]); run(v || (brandRef.current.length ? t('طبّق هوية الشعار المرفق على الموقع', 'Apply the attached logo’s brand to the site') : t('استخدم المرفقات', 'Use the attachments')), files);
   }
@@ -382,6 +399,8 @@ export default function Builder() {
             {busy && <LivePlan stream={stream} resuming={resuming && !running} t={t} cost={running ? liveCost(model, 30000 + (project?.html?.length || 0), stream.length) : 0} />}
             <div ref={msgsEnd} />
           </div>
+          {planText && !busy && !talking && (
+            <div className="pl-act"><span className="muted">{t('لم يتغيّر شيء في الموقع بعد.', 'Nothing has changed in the site yet.')}</span><button className="btn btn-dark sm" onClick={runPlan}>{t('نفّذ هذه الخطة', 'Carry out this plan')}</button></div>)}
           <div className={'composer' + (drag ? ' drag' : '')}
             onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
             onDrop={(e) => { e.preventDefault(); setDrag(false); addFiles(e.dataTransfer.files); }}>
@@ -414,7 +433,8 @@ export default function Builder() {
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     <button className="chip" onClick={() => fileRef.current?.click()} disabled={busy} title={t('أرفق صوراً أو ملفات أو قائمة أو شعاراً', 'Attach images, files, menu, logo')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />
-                    <button className="btn btn-mint sm" onClick={send} disabled={busy || uploading || (!input.trim() && !atts.some((a) => a.url))}>{t('إرسال', 'Send')}</button>
+                    {project?.html && plan !== 'free' && <button type="button" className={'chip te-chip' + (talk ? ' on' : '')} aria-pressed={talk} onClick={() => setTalk((x) => !x)} disabled={busy || talking} title={t('ناقش الفكرة مع نجم واحصل على خطة قبل أي تعديل في الموقع', 'Discuss the idea with Najm and get a plan before anything changes')}>{t('نقاش أولاً', 'Discuss first')}</button>}
+                    <button className="btn btn-mint sm" onClick={send} disabled={busy || talking || uploading || (!input.trim() && !atts.some((a) => a.url))}>{talking ? <span className="spin" /> : talk && project?.html ? t('اسأل', 'Ask') : t('إرسال', 'Send')}</button>
                   </div>
                 </div>
               </div>

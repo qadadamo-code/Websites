@@ -985,3 +985,8 @@ html[dir=rtl] .pf-txt b.mono{text-align:right}
 .sc-it.mid .sc-h em{color:#b7791f;border-color:#b7791f}
 .sc-it p{margin:0;font-size:14px;line-height:1.7}
 .sc-it code{font-size:12.5px;padding:4px 8px;border-radius:8px;background:var(--card-2);max-width:100%;overflow:auto;white-space:nowrap}
+
+/* discuss-first mode */
+.pl-act{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line);font-size:13px}
+.msg{white-space:pre-wrap}
+.composer .te-chip{white-space:nowrap;flex:none}
