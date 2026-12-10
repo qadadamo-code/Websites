@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
-import { PLANS, WA_ADDON } from '@/lib/plans';
+import { usePlans } from '@/components/usePlans';
 
 type Row = { id: string; plan: string; amount_egp: number; method: string; status: string; created_at: string };
 type State = 'pending' | 'approved' | 'rejected';
@@ -15,6 +15,7 @@ const Cross = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" 
 
 function Done() {
   const { t } = useUI(); const sp = useSearchParams();
+  const { PLANS, WA_ADDON } = usePlans();
   const id = sp.get('plan') || 'start';
   const p = id === 'wa' ? { ar: WA_ADDON.ar, en: WA_ADDON.en, price: WA_ADDON.price } : id === 'pack' ? { ar: 'حزمة النجوم', en: 'Star pack', price: 0 } : id === 'domain' ? { ar: 'النطاق الخاص', en: 'Domain', price: 0 } : PLANS.find((x) => x.id === id) || PLANS[1];
   const card = sp.get('paid') === 'card';

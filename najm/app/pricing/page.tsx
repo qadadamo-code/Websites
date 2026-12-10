@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Check, Minus, Star as StarIcon, Plus, ShieldCheck, RotateCcw, Repeat, BadgeCheck, MessageCircle, Sparkles } from 'lucide-react';
 import { SiteHeader, SiteFooter, PageHero, SecHead, CtaBand, useReveal } from '@/components/SiteChrome';
 import { useUI } from '@/components/providers';
-import { PLANS, WA_ADDON } from '@/lib/plans';
+import { usePlans } from '@/components/usePlans';
 import { creditsFor } from '@/lib/models';
 import { usdLabel } from '@/lib/paddle';
 
@@ -51,6 +51,7 @@ const ROWS: { g: [string, string]; rows: { l: [string, string]; v: [Cell, Cell, 
 
 export default function Pricing() {
   const { t, lang } = useUI();
+  const { PLANS, WA_ADDON } = usePlans(); // lib/plans.ts defaults with the admin price override applied
   useReveal();
 
   const cell = (c: Cell) => c === true ? <Check size={18} strokeWidth={2.6} className="y" aria-label="yes" />

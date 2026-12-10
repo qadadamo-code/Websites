@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useUI } from './providers';
 import { sb } from '@/lib/supabase/client';
 import { Star } from './Logo';
+import { SupportAttach } from './SupportAttach';
 
 type M = { id: number; sender: 'user' | 'admin'; body: string; attachment: string | null; created_at: string };
 
@@ -70,7 +71,7 @@ export function SupportChat() {
             {ready === false && (
               <div className="sc-msg admin">{t('المحادثة غير متاحة الآن. راسلنا على info@theplanetco.com وسنرد عليك.', 'Chat is unavailable right now. Email info@theplanetco.com and we will reply.')}</div>
             )}
-            {msgs.map((m) => <div key={m.id} className={'sc-msg ' + m.sender} dir="auto">{m.body}<em>{new Date(m.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</em></div>)}
+            {msgs.map((m) => <div key={m.id} className={'sc-msg ' + m.sender} dir="auto">{m.body}<SupportAttach url={m.attachment} /><em>{new Date(m.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</em></div>)}
             {ready && msgs.length === 0 && <div className="sc-quick">{quick.map((q) => <button key={q} onClick={() => send(q)}>{q}</button>)}</div>}
             <div ref={end} />
           </div>
