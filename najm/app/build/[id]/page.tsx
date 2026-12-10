@@ -13,7 +13,7 @@ import { AccountBar } from '@/components/AccountBar';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
-import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText } from 'lucide-react';
+import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft } from 'lucide-react';
 import QRCode from 'qrcode';
 import { seoCheck, type SeoItem } from '@/lib/seoCheck';
 import { extractPalette, looksLikeLogo } from '@/lib/palette';
@@ -56,7 +56,7 @@ export default function Builder() {
   const [livePreview, setLivePreview] = useState('');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [tab, setTab] = useState<'chat' | 'preview'>('chat');
-  const [modal, setModal] = useState<'' | 'publish' | 'live' | 'review' | 'help' | 'credits' | 'issue' | 'versions' | 'code' | 'scan'>('');
+  const [modal, setModal] = useState<'' | 'publish' | 'live' | 'review' | 'tools' | 'help' | 'credits' | 'issue' | 'versions' | 'code' | 'scan'>('');
   const [code, setCode] = useState('');
   const [codeNote, setCodeNote] = useState('');
   const [codeBusy, setCodeBusy] = useState(false);
@@ -469,9 +469,10 @@ export default function Builder() {
           <AccountBar compact />
         </div>
       </div>
-      <div className="tabs-m">
-        <button className={'btn sm ' + (tab === 'chat' ? 'btn-mint' : 'btn-ghost')} onClick={() => setTab('chat')}>{t('المحادثة', 'Chat')}</button>
-        <button className={'btn sm ' + (tab === 'preview' ? 'btn-mint' : 'btn-ghost')} onClick={() => setTab('preview')}>{t('المعاينة', 'Preview')}</button>
+      <div className="tabs-m" role="tablist" aria-label={t('أقسام المشروع', 'Project sections')}>
+        <button type="button" role="tab" aria-selected={tab === 'chat'} className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}>{t('المحادثة', 'Chat')}</button>
+        <button type="button" role="tab" aria-selected={tab === 'preview'} className={tab === 'preview' ? 'on' : ''} onClick={() => setTab('preview')}>{t('المعاينة', 'Preview')}</button>
+        <button type="button" role="tab" aria-selected={false} onClick={() => setModal('tools')}>{t('المشروع', 'Project')}</button>
       </div>
       <div className="builder">
         <aside className={'chat' + (tab === 'chat' ? '' : ' hide')}>
@@ -684,6 +685,19 @@ export default function Builder() {
                   <button type="button" className="btn btn-ghost" onClick={shareLink}><Share2 size={16} />{t('شارك الرابط', 'Share the link')}</button>
                   {liveQr && <a className="btn btn-ghost" href={liveQr} download={(project?.slug || 'najm') + '-qr.png'}>{t('نزّل رمز QR', 'Download the QR code')}</a>}
                 </div>
+              </div>
+              <div><button className="btn btn-ghost sm" onClick={() => setModal('')}>{t('إغلاق', 'Close')}</button></div>
+            </>)}
+            {modal === 'tools' && (<>
+              <h3>{t('المشروع', 'Project')}</h3>
+              <div className="tl">
+                {!member && <button type="button" disabled={!project?.html || busy} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setNote(''); setModal('publish'); }}><Rocket size={18} /><span><b>{project?.published ? t('الموقع منشور', 'The site is live') : t('نشر الموقع', 'Publish the site')}</b><small>{project?.published ? t('حدّث النشر أو أوقفه', 'Update or stop publishing') : t('اجعل موقعك متاحاً للجميع برابط', 'Make your site open to everyone with a link')}</small></span><ChevronLeft size={16} className="tl-go" /></button>}
+                {!member && plan !== 'free' && <button type="button" disabled={!project?.html} onClick={openReview}><MessageSquareText size={18} /><span><b>{t('رابط مراجعة خاص', 'Private review link')}</b><small>{t('اعرض التصميم قبل النشر واستقبل الملاحظات', 'Show the design before publishing and collect notes')}</small></span><ChevronLeft size={16} className="tl-go" /></button>}
+                <button type="button" disabled={!project?.html || busy} onClick={openVersions}><History size={18} /><span><b>{t('سجل النسخ', 'Version history')}</b><small>{t('ارجع إلى أي نسخة سابقة مجاناً', 'Go back to any earlier version for free')}</small></span><ChevronLeft size={16} className="tl-go" /></button>
+                <button type="button" disabled={!project?.html || busy} onClick={openScan}><ShieldCheck size={18} /><span><b>{t('فحص الأمان', 'Safety scan')}</b><small>{t('فحص آلي مجاني لكود الصفحة', 'A free automatic check of the page code')}</small></span><ChevronLeft size={16} className="tl-go" /></button>
+                <button type="button" disabled={!project?.html} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); } else { setModal(''); download(); } }}><Download size={18} /><span><b>{t('تنزيل الكود', 'Download the code')}</b><small>{t('ملف الصفحة كاملاً على جهازك', 'The full page file on your device')}</small></span><ChevronLeft size={16} className="tl-go" /></button>
+                {!member && <Link href={'/p/' + id}><LayoutDashboard size={18} /><span><b>{t('إدارة النشاط', 'Business')}</b><small>{t('الطلبات، الزوار، الظهور في البحث، النطاق', 'Orders, visitors, search, domain')}</small></span><ChevronLeft size={16} className="tl-go" /></Link>}
+                <button type="button" onClick={() => { setModal(''); window.dispatchEvent(new Event('najm-support')); }}><LifeBuoy size={18} /><span><b>{t('الدعم', 'Support')}</b><small>{t('اسأل الدعم من داخل الموقع', 'Ask support inside the site')}</small></span><ChevronLeft size={16} className="tl-go" /></button>
               </div>
               <div><button className="btn btn-ghost sm" onClick={() => setModal('')}>{t('إغلاق', 'Close')}</button></div>
             </>)}

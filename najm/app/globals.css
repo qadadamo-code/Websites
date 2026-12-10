@@ -175,8 +175,10 @@ html[dir=ltr] .msg.assistant{align-self:flex-start}
   .g3,.g4,.why,.g2{grid-template-columns:1fr}
   .nav,.hide-sm{display:none}
   .builder{grid-template-columns:1fr;height:calc(100vh - 110px)}
-  .tabs-m{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line-2)}
-  .tabs-m button{flex:1}
+  .tabs-m{display:flex;gap:4px;margin:8px 12px;padding:4px;border:1px solid var(--line-2);border-radius:14px;background:var(--card-2)}
+  .tabs-m button{flex:1;border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--muted);padding:9px 6px;border-radius:10px;cursor:pointer;transition:background .18s,color .18s}
+  .tabs-m button.on{background:var(--night);color:#fff}
+  [data-theme=night] .tabs-m button.on{background:var(--text);color:var(--inv)}
   .builder .chat.hide,.builder .preview.hide{display:none}
   .b-top{gap:6px;padding:0 10px}
   .b-top .name{flex:1 1 0;min-width:0;width:0;max-width:none}
@@ -1232,3 +1234,8 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .rvn li{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;border:1px solid var(--line-2);border-radius:12px;padding:10px 12px}
 .rvn li>div{min-width:0}.rvn li em{font-style:normal;font-size:12.5px;color:var(--muted)}.rvn li p{font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 .rvn li.done{opacity:.6}.rvn li .btn{flex:none}
+.tl{display:flex;flex-direction:column;gap:6px}
+.tl>button,.tl>a{display:flex;align-items:center;gap:12px;width:100%;text-align:start;border:1px solid var(--line-2);background:none;color:inherit;font:inherit;border-radius:14px;padding:12px 14px;cursor:pointer;text-decoration:none}
+.tl>button:disabled{opacity:.45;cursor:default}.tl>button:not(:disabled):hover,.tl>a:hover{background:var(--card-2)}
+.tl>*>svg:first-child{flex:none;color:var(--muted)}.tl span{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.tl b{font-size:14.5px}.tl small{font-size:12.5px;color:var(--muted);line-height:1.5}
+.tl-go{flex:none;color:var(--muted)}[dir=ltr] .tl-go{transform:scaleX(-1)}
