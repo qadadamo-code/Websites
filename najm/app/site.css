@@ -79,11 +79,11 @@
 
 .hello{font-size:15px;color:var(--muted);font-weight:500}
 .ask{font-size:clamp(34px,5.4vw,58px);font-weight:700;line-height:1.2;margin-top:10px}
-.ask span{display:inline-block;margin-inline-end:.26em;opacity:0;filter:blur(10px);transform:translateY(10px)}
+.ask span{display:inline-block;margin-inline-end:.26em;opacity:0;transform:translateY(14px)}
 .stage.go .ask span{animation:wordIn .7s cubic-bezier(.2,.8,.2,1) forwards}
-@keyframes wordIn{to{opacity:1;filter:blur(0);transform:none}}
+@keyframes wordIn{to{opacity:1;transform:none}}
 .ask-sub{color:var(--muted);font-size:17px;line-height:1.8;margin-top:14px;max-width:600px}
-.a1,.a2,.a3,.a4{opacity:0;transform:translateY(14px);filter:blur(6px)}
+.a1,.a2,.a3,.a4{opacity:0;transform:translateY(14px)}
 .stage.go .a1{animation:wordIn .6s .15s ease forwards}
 .stage.go .a2{animation:wordIn .7s .85s ease forwards}
 .stage.go .a3{animation:wordIn .8s 1.05s cubic-bezier(.2,.8,.2,1) forwards}

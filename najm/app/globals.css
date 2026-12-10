@@ -1271,3 +1271,8 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .nd-orb svg.nc,.ob-orb svg.nc{animation:none}
 .orbit-w{position:relative;width:120px;height:120px;display:grid;place-items:center}.orbit-w .orbit{position:absolute;inset:0}.orbit-w .nc{position:relative}
 .lp-think .nc{flex:none}
+@media(max-width:720px){
+  .nd:not(.in) .nd-star{transition:opacity .25s,transform .25s}
+  .nd.near:not(.in) .nd-star{opacity:0;transform:translateY(16px) scale(.8);pointer-events:none}
+  body:has(.vc-bar){padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+}

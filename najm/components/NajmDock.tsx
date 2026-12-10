@@ -34,6 +34,15 @@ export function NajmDock() {
     return () => { window.removeEventListener('keydown', k); window.removeEventListener('mousedown', c); };
   }, [open]);
 
+  // On the phone home page the floating button must not sit on the request box: it waits until the box is out of view.
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    setNear(false);
+    if (path !== '/' || !('IntersectionObserver' in window)) return;
+    const el = document.querySelector('.stage .composer'); if (!el) return;
+    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { threshold: 0.15 });
+    io.observe(el); return () => io.disconnect();
+  }, [path]);
   if (HIDE.test(path)) return null;
   const fire = (name: string) => { setOpen(false); window.dispatchEvent(new Event(name)); };
   const fresh = () => { setOpen(false); if (path === '/') { window.scrollTo({ top: 0, behavior: 'smooth' }); (document.querySelector('.composer textarea') as HTMLTextAreaElement | null)?.focus(); } else router.push('/'); };
@@ -43,7 +52,7 @@ export function NajmDock() {
       {unread > 0 && !open && <b>{unread}</b>}
     </button>);
   return (
-    <div className={'nd' + (uid ? ' in' : '') + (busy ? ' busy' : '')}>
+    <div className={'nd' + (uid ? ' in' : '') + (busy ? ' busy' : '') + (near && !open ? ' near' : '')}>
       {open && (
         <div className="nd-sheet" ref={sheet} role="menu" aria-label={t('نجم', 'Najm')}>
           <p className="nd-hi">{t('أنا نجم. كيف أساعدك؟', 'I am Najm. How can I help?')}</p>

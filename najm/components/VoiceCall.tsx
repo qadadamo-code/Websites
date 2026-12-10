@@ -151,20 +151,27 @@ export function VoiceCall() {
       const startSession: Start = (process.env.NEXT_PUBLIC_NAJM_VOICE_TEST === '1' && w.__najmVoiceStart) || ((await import('@elevenlabs/client')).Conversation.startSession as unknown as Start);
       const clientTools: Record<string, (p: Record<string, string>) => Promise<string>> = {};
       Object.keys(tools.current).forEach((k) => { clientTools[k] = async (p) => { try { return await tools.current[k](p || {}); } catch { return 'The action failed on the page.'; } }; });
+      let failed = false;
       const c = await startSession({
         ...(j.token ? { conversationToken: j.token } : { agentId: j.agentId }), connectionType: 'webrtc', clientTools,
         onConnect: () => { if (call.current) call.current.at = Date.now(); setStage('live'); setLeft(max); },
         onDisconnect: () => { if (conv.current) { conv.current = null; finish(); } },
         onModeChange: (m: { mode: string }) => setSpeaking(m.mode === 'speaking'),
         onMessage: (m: { message?: string; role?: string; source?: string }) => { if (m.message && (m.role === 'agent' || m.source === 'ai')) setCaption(m.message); },
-        onError: () => { /* the disconnect handler closes the call */ },
+        onError: (msg: unknown) => {
+          failed = true;
+          // a refused or broken call must never look like a live one
+          const refused = /not authorized|access denied|3000/i.test(String(msg || ''));
+          hang(refused ? t('تعذّر الاتصال بنجم من هذا العنوان. حدّث الصفحة ثم حاول مجدداً.', 'Najm could not be reached from this address. Refresh the page and try again.') : t('انقطعت المكالمة. حاول مجدداً.', 'The call dropped. Try again.'));
+        },
       });
+      if (failed) { try { await c.endSession(); } catch { /* closed */ } return; }
       conv.current = c;
     } catch (e) {
       const denied = e instanceof Error && /NotAllowed|Permission|denied/i.test(e.name + e.message);
       conv.current = null; finish(denied ? t('اسمح باستخدام الميكروفون من إعدادات المتصفح ثم حاول مجدداً.', 'Allow microphone access in your browser settings and try again.') : t('تعذّر بدء المكالمة. حاول مجدداً.', 'Could not start the call. Try again.'));
     }
-  }, [stage, t, finish]);
+  }, [stage, t, finish, hang]);
 
   // countdown: the call ends by itself when the allowance is used
   useEffect(() => {
