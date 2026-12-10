@@ -23,7 +23,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $total += (int)round($cost * $qty); $n++;
             }
             if (!$n) throw new RuntimeException('اكتب صنف واحد على الأقل بالكمية');
-            update('receipts_in', $rid, ['total' => $total, 'paid' => post('paid') ? $total : 0]);
+            $paidAmt = post('paid') ? $total : min($total, to_cents(post('paid_amount')));
+            update('receipts_in', $rid, ['total' => $total, 'paid' => $paidAmt, 'paid_from' => (int)post('paid_from') ?: null]);
+            journal_purchase($rid, (int)post('paid_from'));
             db()->commit();
             audit('stock.receive', 'receipt', $rid, ['total' => $total, 'supplier' => $sup]);
             flash("اتسجل الاستلام ($n أصناف بقيمة " . money($total) . ')');
@@ -37,8 +39,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $have = stock_of((int)$pid);
                 $diff = round((float)$real - $have, 3);
                 if (abs($diff) < 0.0005) continue;
-                if ($diff > 0) stock_in((int)$pid, $diff, 0, 'adjust', ['note' => 'جرد: ' . post('note')]);
-                else stock_out((int)$pid, -$diff, 'adjust', ['note' => 'جرد: ' . post('note')]);
+                if ($diff > 0) { stock_in((int)$pid, $diff, 0, 'adjust', ['note' => 'جرد: ' . post('note')]); $val = -(int)round($diff * (int)product((int)$pid)['cost']); }
+                else $val = stock_out((int)$pid, -$diff, 'adjust', ['note' => 'جرد: ' . post('note')]);
+                journal_stock_adjust($val, 'تسوية جرد: ' . product((int)$pid)['name_ar']);
                 $n++;
             }
             db()->commit();
@@ -51,6 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$pid || $qty <= 0) throw new RuntimeException('اختار الصنف والكمية');
             db()->beginTransaction();
             $c = stock_out($pid, $qty, 'waste', ['note' => trim((string)post('reason'))]);
+            journal_stock_adjust($c, 'هالك: ' . product($pid)['name_ar'] . ' · ' . trim((string)post('reason')));
             db()->commit();
             audit('stock.waste', 'product', $pid, ['qty' => $qty, 'cost' => $c, 'reason' => post('reason')]);
             flash('اتسجل الهالك بتكلفة ' . money($c));
@@ -104,7 +108,10 @@ if ($tab === 'receive') {
       <div class="row"><div><label>المورد</label><input name="supplier" list="sups"><datalist id="sups"><?php foreach ($sups as $s) echo '<option value="' . e($s['name']) . '">'; ?></datalist></div><div><label>رقم فاتورة المورد</label><input name="ref"></div><div><label>ملاحظة</label><input name="note"></div></div>
       <table class="t" style="margin-top:14px" id="rl"><tr><th>الصنف</th><th>الكمية</th><th>سعر الوحدة (ج.م)</th><th>تاريخ الانتهاء (اختياري)</th></tr>
       <?php for ($i = 0; $i < 6; $i++): ?><tr><td><select name="pid[]" onchange="var o=this.selectedOptions[0];var c=this.closest('tr').querySelector('[name^=cost]');if(o&&!c.value)c.value=o.dataset.cost||''"><option value="">—</option><?= $opts ?></select></td><td><input name="qty[]" inputmode="decimal"></td><td><input name="cost[]" inputmode="decimal"></td><td><input type="date" name="exp[]"></td></tr><?php endfor; ?></table>
-      <label class="chk" style="margin-top:12px"><input type="checkbox" name="paid" value="1" checked> اتدفع للمورد</label>
+      <div class="row" style="margin-top:12px"><label class="chk"><input type="checkbox" name="paid" value="1" checked> اتدفع بالكامل للمورد</label>
+        <div><label>أو المدفوع جزئيًا (ج.م)</label><input name="paid_amount" inputmode="decimal" placeholder="0 = آجل بالكامل"></div>
+        <div><label>اتدفع من</label><select name="paid_from"><?php foreach (cash_accounts() as $ca): ?><option value="<?= $ca['id'] ?>"<?= $ca['code'] === '1110' ? ' selected' : '' ?>><?= e($ca['name']) ?></option><?php endforeach; ?></select></div></div>
+        <p class="help">اللي متدفعش بيتسجل على حساب المورد في <a href="finance.php?tab=suppliers">المالية ← الموردين</a>.</p>
       <div class="bar-actions" style="margin-top:16px"><button class="btn primary">تسجيل الاستلام</button></div>
       <p class="help">التكلفة المتوسطة للصنف بتتحدث لوحدها، وكل استلام بيعمل دفعة جديدة.</p>
     </form>

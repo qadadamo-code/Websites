@@ -37,92 +37,81 @@ $base = kj_base_path();
 
 <header class="nav" id="top">
   <a class="nav-logo" href="#top" aria-label="كاچو و بن"><img class="lg-d" src="assets/brand/logo.svg" alt="كاچو و بن"><img class="lg-l" src="assets/brand/logo-light.svg" alt=""></a>
-  <nav class="nav-links">
-    <a href="#shop" data-t="nav_shop">المنتجات</a><a href="#four" data-t="nav_story">إحنا مين</a><a href="#gifts" data-t="nav_gifts">الهدايا</a><a href="#visit" data-t="nav_visit">زورنا</a>
-  </nav>
+  <div class="nav-search"><svg viewBox="0 0 24 24"><path d="M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-4.3-4.3"/></svg><input id="q" type="search" autocomplete="off" data-ph="search_ph" placeholder="دوّر على بن، كاچو، عسل…"></div>
   <div class="nav-tools">
     <button class="pill" id="langBtn" aria-label="Language">EN</button>
     <button class="pill icon" id="themeBtn" aria-label="Theme"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1111 3a7 7 0 0010 10z"/></svg></button>
-    <button class="cart-btn" id="cartBtn"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.4 11.2a2 2 0 01-2 1.8H8.4a2 2 0 01-2-1.8zM9 8V6a3 3 0 016 0v2"/></svg><span data-t="cart">السلة</span><em id="cartCount">0</em></button>
+    <button class="cart-btn" id="cartBtn" aria-label="Cart"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.4 11.2a2 2 0 01-2 1.8H8.4a2 2 0 01-2-1.8zM9 8V6a3 3 0 016 0v2"/></svg><em id="cartCount">0</em></button>
   </div>
 </header>
 
-<main>
-  <section class="hero">
-    <div class="hero-pattern" aria-hidden="true"></div>
-    <div class="hero-copy">
-      <p class="eyebrow" data-t="eyebrow">محمصة البن والمكسرات والعسل</p>
-      <h1><span data-t="h1a">محمّص النهارده.</span><br><em data-t="h1b">مش من شهر.</em></h1>
-      <p class="lead" data-t="lead">بن على دفعات صغيرة، كاچو ومكسرات محمصة على الهادي من غير زيت، وعسل خام. تاريخ التحميص مكتوب على كل كيس.</p>
-      <div class="cta"><a class="btn honey" href="#shop" data-t="cta_shop">اطلب دلوقتي</a><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/<?= e($S['wa']) ?>?text=<?= rawurlencode('أهلًا كاچو و بن') ?>" data-t="cta_wa">اطلب على واتساب</a></div>
-      <ul class="facts"><li><b>4</b><span data-t="f1">حاجات بس، بنعملهم صح</span></li><li><b>100%</b><span data-t="f2">من غير إضافات</span></li><li><b><?= date('d/m') ?></b><span data-t="f3">آخر دفعة اتحمصت</span></li></ul>
-    </div>
-    <div class="hero-card">
-      <div class="ticket">
-        <div class="ticket-top"><span data-t="today_batch">دفعة النهارده</span><span class="live"><i></i><span data-t="fresh">طازة</span></span></div>
-        <h2 class="t-name" data-ar="<?= e($roast['name_ar']) ?>" data-en="<?= e($roast['name_en'] ?: $roast['name_ar']) ?>"><?= e($roast['name_ar']) ?></h2>
-        <dl>
-          <div><dt data-t="roast_level">التحميص</dt><dd><?= e($roast['level'] ?: 'وسط') ?></dd></div>
-          <div><dt data-t="origin">المصدر</dt><dd><?= e($roast['origin'] ?: '—') ?></dd></div>
-          <div><dt data-t="roasted_at">خرجت الساعة</dt><dd><?= e(date('g:i', strtotime($roast['at']))) ?> <?= date('A', strtotime($roast['at'])) === 'AM' ? 'ص' : 'م' ?></dd></div>
-          <div><dt data-t="date">التاريخ</dt><dd><?= e(date('d/m/Y', strtotime($roast['at']))) ?></dd></div>
-        </dl>
-        <div class="ticket-bottom"><img src="assets/brand/icon.svg" alt=""><span data-t="ticket_note">التاريخ ده هتلاقيه مطبوع على الكيس اللي هيوصلك.</span></div>
+<main class="store">
+  <div class="menu-col">
+    <section class="cover">
+      <div class="cover-img"><img src="assets/img/hero.webp" alt="" fetchpriority="high"></div>
+      <div class="store-card">
+        <div class="sc-logo"><img src="assets/brand/icon.svg" alt=""></div>
+        <div class="sc-main">
+          <h1 data-t="store_name">كاچو و بن</h1>
+          <p class="sc-tag" data-t="store_tag">محمصة بن، كاچو، مكسرات وعسل خام. بنوزن ونغلف طلبك ساعتها.</p>
+          <div class="sc-meta">
+            <span class="ok"><i></i><b data-t="<?= $S['open'] ? 'open_now' : 'closed_now' ?>"><?= $S['open'] ? 'بنستقبل الطلبات' : 'الطلب الأونلاين مقفول' ?></b></span>
+            <span><svg viewBox="0 0 24 24"><path d="M3 7h11v8H3zM14 10h4l3 3v2h-7M7 18a2 2 0 100-4 2 2 0 000 4zM17 18a2 2 0 100-4 2 2 0 000 4z"/></svg><span data-t="fee_lbl">التوصيل</span>&nbsp;<b><?= $S['fee'] ? e(money($S['fee'])) : '<span data-t="free">مجاني</span>' ?></b></span>
+            <?php if ($S['min']): ?><span><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.4 11.2a2 2 0 01-2 1.8H8.4a2 2 0 01-2-1.8zM9 8V6a3 3 0 016 0v2"/></svg><span data-t="min_lbl">أقل طلب</span>&nbsp;<b><?= e(money($S['min'])) ?></b></span><?php endif; ?>
+            <span><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v10H3zM9 20v-6h6v6"/></svg><span data-t="pickup_lbl">استلام من المحل</span></span>
+          </div>
+        </div>
+        <div class="batch" title="">
+          <small data-t="today_batch">دفعة النهارده</small>
+          <b data-ar="<?= e($roast['name_ar']) ?>" data-en="<?= e($roast['name_en'] ?: $roast['name_ar']) ?>"><?= e($roast['name_ar']) ?></b>
+          <span><?= e(date('d/m', strtotime($roast['at']))) ?> · <?= e(date('H:i', strtotime($roast['at']))) ?></span>
+        </div>
       </div>
-      <div class="seal" aria-hidden="true"><svg viewBox="0 0 200 200"><defs><path id="circ" d="M100,100 m-74,0 a74,74 0 1,1 148,0 a74,74 0 1,1 -148,0"/></defs><text><textPath href="#circ">محمص طازة · ROASTED FRESH · محمص طازة · ROASTED FRESH ·</textPath></text></svg><img src="assets/brand/icon-on-dark.svg" alt=""></div>
-    </div>
-  </section>
+    </section>
 
-  <section class="four" id="four">
-    <div class="sec-head"><p class="eyebrow" data-t="four_eyebrow">محمصة متخصصة، مش سوبر ماركت</p><h2 data-t="four_h">أربع حاجات بس، وبنعملهم صح.</h2></div>
-    <div class="four-grid">
-      <a class="tile coffee" href="#shop" data-line="coffee"><svg class="ill"><use href="#bean"/></svg><h3 data-t="l_coffee">البن</h3><p data-t="l_coffee_p">تحميص على دفعات صغيرة، والتاريخ على الكيس.</p><span class="more" data-t="see">شوف الأنواع</span></a>
-      <a class="tile nuts" href="#shop" data-line="nuts"><svg class="ill"><use href="#cashew"/></svg><h3 data-t="l_cashew">الكاچو</h3><p data-t="l_cashew_p">W240 للضيافة، وW320 للأكل اليومي.</p><span class="more" data-t="see">شوف الأنواع</span></a>
-      <a class="tile nuts2" href="#shop" data-line="nuts"><svg class="ill"><use href="#nut"/></svg><h3 data-t="l_nuts">المكسرات</h3><p data-t="l_nuts_p">محمصة على الهادي، من غير زيت.</p><span class="more" data-t="see">شوف الأنواع</span></a>
-      <a class="tile honey" href="#shop" data-line="honey"><svg class="ill"><use href="#drop"/></svg><h3 data-t="l_honey">العسل</h3><p data-t="l_honey_p">خام زي ما هو. لو جمّد في البرد، ده دليل مش عيب.</p><span class="more" data-t="see">شوف الأنواع</span></a>
-    </div>
-    <div class="values"><div><b data-t="v1">نقاء</b><span data-t="v1p">أورجانيك ومن غير أي إضافات.</span></div><div><b data-t="v2">طزاجة</b><span data-t="v2p">بنحمص كل يوم على دفعات صغيرة.</span></div><div><b data-t="v3">أمانة</b><span data-t="v3p">المصدر والوزن والسعر مكتوبين بوضوح.</span></div><div><b data-t="v4">عناية</b><span data-t="v4p">في التحميص والتعبئة والتغليف والخدمة.</span></div></div>
-  </section>
+    <section class="offers" id="offers" hidden><div class="offers-row" id="offersRow"></div></section>
 
-  <section class="shop" id="shop">
-    <div class="sec-head row"><div><p class="eyebrow" data-t="shop_eyebrow">اطلب أونلاين</p><h2 data-t="shop_h">اختار، وإحنا نوزن ونغلف.</h2></div><p class="muted" data-t="shop_note">الأسعار للكيلو أو للقطعة. اختار الوزن اللي يناسبك.</p></div>
-    <div class="chips" id="chips"></div>
-    <div class="products" id="products"></div>
-  </section>
+    <nav class="cats" id="cats" aria-label="الأقسام"><div class="cats-in" id="catsIn"></div></nav>
 
-  <section class="learn">
-    <div class="learn-copy"><p class="eyebrow" data-t="learn_eyebrow">اعرف منتجك</p><h2>W240 <span data-t="or">ولا</span> W320؟</h2><p data-t="learn_p">الرقم هو عدد الحبايات في الرطل. كل ما يقل، الحباية تكبر. الكبير للضيافة، والأصغر للأكل اليومي وفي الطبخ.</p></div>
-    <div class="learn-vis"><div class="nutc big"><svg><use href="#cashew"/></svg><b>W240</b><span data-t="w240">للضيافة</span></div><div class="nutc"><svg><use href="#cashew"/></svg><b>W320</b><span data-t="w320">للأكل اليومي</span></div></div>
-  </section>
+    <section class="menu" id="menu"></section>
+    <div class="noresult" id="noResult" hidden><svg viewBox="0 0 24 24"><path d="M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-4.3-4.3"/></svg><p data-t="no_result">مفيش نتايج. جرّب كلمة تانية.</p></div>
+  </div>
 
-  <section class="gifts" id="gifts">
-    <div class="gifts-in">
-      <div><p class="eyebrow" data-t="gifts_eyebrow">هدايا ومواسم</p><h2 data-t="gifts_h">متغلف بشكل يليق إنه يتقدم هدية.</h2><p data-t="gifts_p">علب كاچو و بن: بن وكاچو وعسل في علبة بني بشريط عسلي. وعلبة الياميش في رمضان، متعبية ومتغلفة بإيدينا. للشركات: كلمنا على الكميات.</p>
-        <div class="cta"><a class="btn honey" href="#shop" data-gifts="1" data-t="gifts_cta">شوف العلب</a><a class="btn ghost-l" target="_blank" rel="noopener" href="https://wa.me/<?= e($S['wa']) ?>?text=<?= rawurlencode('عايز أسأل عن هدايا الشركات') ?>" data-t="gifts_b2b">هدايا الشركات</a></div></div>
-      <div class="giftbox" aria-hidden="true"><div class="lid"></div><div class="box"><img src="assets/brand/logo-light.svg" alt=""></div><div class="ribbon"></div></div>
-    </div>
-  </section>
-
-  <section class="steps">
-    <div class="sec-head"><p class="eyebrow" data-t="steps_eyebrow">إزاي تطلب</p><h2 data-t="steps_h">اطلب في 3 خطوات.</h2></div>
-    <ol><li><b>1</b><span data-t="s1">اختار المنتج والوزن</span></li><li><b>2</b><span data-t="s2">ادفع كاش أو InstaPay أو فودافون كاش</span></li><li><b>3</b><span data-t="s3">استلم من المحل أو يوصلك لحد البيت</span></li></ol>
-  </section>
-
-  <section class="visit" id="visit">
-    <div><p class="eyebrow" data-t="visit_eyebrow">زورنا</p><h2 data-t="visit_h">ريحة البن هتدلك على المكان.</h2>
-      <dl><div><dt data-t="address">العنوان</dt><dd data-ar="<?= e($S['addr']) ?>" data-en="<?= e($S['addr_en']) ?>"><?= e($S['addr']) ?></dd></div><div><dt data-t="hours">المواعيد</dt><dd data-ar="<?= e($S['hours']) ?>" data-en="<?= e($S['hours_en']) ?>"><?= e($S['hours']) ?></dd></div><div><dt data-t="phone">تليفون وواتساب</dt><dd dir="ltr"><a href="tel:<?= e($S['phone']) ?>"><?= e($S['phone']) ?></a></dd></div></dl>
-      <a class="btn honey" target="_blank" rel="noopener" href="https://wa.me/<?= e($S['wa']) ?>" data-t="cta_wa">اطلب على واتساب</a></div>
-    <div class="visit-card"><img src="assets/brand/logo.svg" alt="كاچو و بن"><p data-t="visit_card">بنكلم بيوت وشباب بيهتموا بالجودة، وبنحب نشوفك في المحل. تذوق مجاني دايمًا.</p></div>
-  </section>
+  <aside class="cart-col" id="cartCol" aria-label="السلة"><div class="cart-panel" id="cartPanel"></div></aside>
 </main>
+
+<section class="about" id="about">
+  <div class="about-grid">
+    <div class="about-copy">
+      <p class="eyebrow" data-t="four_eyebrow">محمصة متخصصة، مش سوبر ماركت</p>
+      <h2 data-t="four_h">أربع حاجات بس، وبنعملهم صح.</h2>
+      <p data-t="about_p">بنحمص البن كل يوم على دفعات صغيرة، والكاچو والمكسرات على الهادي من غير زيت، والعسل خام زي ما هو. تاريخ التحميص أو التعبئة مطبوع على كل كيس، والوزن والسعر واضحين.</p>
+      <ul class="vals"><li><b data-t="v1">نقاء</b><span data-t="v1p">من غير أي إضافات.</span></li><li><b data-t="v2">طزاجة</b><span data-t="v2p">بنحمص كل يوم.</span></li><li><b data-t="v3">أمانة</b><span data-t="v3p">المصدر والوزن والسعر مكتوبين.</span></li><li><b data-t="v4">عناية</b><span data-t="v4p">في التعبئة والتغليف والخدمة.</span></li></ul>
+    </div>
+    <div class="about-tiles">
+      <a href="#menu" class="tile coffee" data-line="coffee"><svg class="ill"><use href="#bean"/></svg><b data-t="l_coffee">البن</b></a>
+      <a href="#menu" class="tile nuts" data-line="nuts"><svg class="ill"><use href="#cashew"/></svg><b data-t="l_cashew">الكاچو</b></a>
+      <a href="#menu" class="tile nuts2" data-line="nuts"><svg class="ill"><use href="#nut"/></svg><b data-t="l_nuts">المكسرات</b></a>
+      <a href="#menu" class="tile honey" data-line="honey"><svg class="ill"><use href="#drop"/></svg><b data-t="l_honey">العسل</b></a>
+    </div>
+  </div>
+  <div class="gifts-band">
+    <div><p class="eyebrow" data-t="gifts_eyebrow">هدايا ومواسم</p><h3 data-t="gifts_h">علب هدايا وياميش رمضان، متغلفة بإيدينا.</h3><p data-t="gifts_p">للشركات والمناسبات: كلمنا على الكميات والتغليف باسم شركتك.</p></div>
+    <a class="btn honey" target="_blank" rel="noopener" href="https://wa.me/<?= e($S['wa']) ?>?text=<?= rawurlencode('عايز أسأل عن هدايا الشركات') ?>" data-t="gifts_b2b">هدايا الشركات</a>
+  </div>
+  <div class="visit" id="visit">
+    <div><small data-t="address">العنوان</small><b data-ar="<?= e($S['addr']) ?>" data-en="<?= e($S['addr_en']) ?>"><?= e($S['addr']) ?></b></div>
+    <div><small data-t="hours">المواعيد</small><b data-ar="<?= e($S['hours']) ?>" data-en="<?= e($S['hours_en']) ?>"><?= e($S['hours']) ?></b></div>
+    <div><small data-t="phone">تليفون وواتساب</small><b dir="ltr"><a href="tel:<?= e($S['phone']) ?>"><?= e($S['phone']) ?></a></b></div>
+    <a class="btn dark" target="_blank" rel="noopener" href="https://wa.me/<?= e($S['wa']) ?>" data-t="cta_wa">اطلب على واتساب</a>
+  </div>
+</section>
 
 <footer class="foot"><img src="assets/brand/logo-light.svg" alt=""><p data-t="foot">كاچو و بن · محمصة البن والمكسرات والعسل</p><p class="small">© <?= date('Y') ?> · <a href="admin/" class="staff" data-t="staff">دخول الموظفين</a></p></footer>
 
-<div class="drawer" id="drawer" hidden><div class="drawer-in" role="dialog" aria-modal="true">
-  <div class="drawer-head"><h3 data-t="your_cart">سلتك</h3><button class="x" data-close aria-label="close">×</button></div>
-  <div class="drawer-body" id="cartBody"></div>
-  <div class="drawer-foot" id="cartFoot"></div>
-</div></div>
+<button class="cart-bar" id="cartBar" hidden><span class="cb-n" id="cbN">0</span><span data-t="view_cart">عرض السلة</span><b id="cbT"></b></button>
+
+<div class="sheet-wrap" id="sheetWrap" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" hidden></div>
 
 <script>window.KJ = <?= json_encode(['cat' => $cat, 's' => $S], JSON_UNESCAPED_UNICODE) ?>;</script>
