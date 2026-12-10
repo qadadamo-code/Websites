@@ -1,0 +1,107 @@
+import { NextResponse } from 'next/server';
+import { sbAnon } from '@/lib/supabase/server';
+import { waOtp } from '@/lib/wa';
+import { sendMail } from '@/lib/mail';
+import { normPhone, latinDigits, newCode } from '@/lib/otp';
+import { ACCT_COOKIE, ACCT_DAYS, SLUG_RE, acctChannels, signSession, readSession, siteCodeHash, cleanEmail, cookieOpts, cookieFrom, maskTarget } from '@/lib/siteAccount';
+
+// Customer accounts of one published site (sites origin). The session cookie is scoped to /s/{slug}.
+export const dynamic = 'force-dynamic';
+const SECRET = () => process.env.NAJM_CRON_SECRET || '';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const json = (b: unknown, status = 200) => NextResponse.json(b, { status, headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+type Customer = { id: number; phone: string | null; email: string | null; name: string | null };
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+
+async function slugOf(params: Promise<{ slug: string }>) {
+  const slug = (await params).slug.toLowerCase();
+  return SLUG_RE.test(slug) ? slug : null;
+}
+
+export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const slug = await slugOf(params);
+  if (!slug) return json({ error: 'bad' }, 400);
+  const a = new URL(req.url).searchParams.get('a') || 'me';
+  const rpc = sbAnon();
+  const id = readSession(slug, cookieFrom(req, ACCT_COOKIE));
+  if (a === 'orders') {
+    if (!id) return json({ error: 'auth' }, 401);
+    const { data } = await rpc.rpc('najm_site_customer_orders', { p_secret: SECRET(), p_slug: slug, p_id: id });
+    if (!data) return json({ error: 'auth' }, 401);
+    return json(data);
+  }
+  const [{ data: on }, me] = await Promise.all([
+    rpc.rpc('najm_site_accounts_enabled', { p_slug: slug }),
+    id ? rpc.rpc('najm_site_customer_get', { p_secret: SECRET(), p_slug: slug, p_id: id }) : Promise.resolve({ data: null }),
+  ]);
+  const ch = acctChannels();
+  return json({ enabled: on === true, channels: on === true ? ch : { wa: false, email: false }, customer: (me.data as Customer | null) || null });
+}
+
+export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const slug = await slugOf(params);
+  if (!slug) return json({ error: 'bad' }, 400);
+  // JSON only: a cross-site form cannot send it without a preflight that this route never allows.
+  if (!/^application\/json/i.test(req.headers.get('content-type') || '')) return json({ error: 'bad' }, 415);
+  let b: { action?: string; channel?: string; target?: string; ticket?: string; code?: string; name?: string } = {};
+  try { b = await req.json(); } catch { return json({ error: 'bad' }, 400); }
+  const rpc = sbAnon();
+
+  if (b.action === 'start') {
+    const ch = acctChannels();
+    const channel = b.channel === 'email' ? 'email' : 'wa';
+    if (!ch[channel]) return json({ error: 'channel' }, 503);
+    const target = channel === 'wa' ? normPhone(String(b.target || '')) : cleanEmail(b.target);
+    if (!target) return json({ error: channel === 'wa' ? 'phone' : 'email' }, 400);
+    const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
+    const code = newCode();
+    const { data, error } = await rpc.rpc('najm_site_otp_start', { p_secret: SECRET(), p_slug: slug, p_channel: channel, p_target: target, p_code_hash: siteCodeHash(slug, code), p_ip: ip });
+    const r = (data || {}) as { id?: string; name?: string; error?: string };
+    if (error || !r.id) return json({ error: r.error || 'fail' }, r.error === 'wait' || r.error === 'rate' ? 429 : r.error === 'off' ? 404 : 400);
+    let sent = false;
+    if (channel === 'wa') {
+      const w = await waOtp(target, code);
+      sent = w.ok;
+      if (!sent) console.error('site otp wa', JSON.stringify(w.j).slice(0, 300));
+    } else {
+      const site = (r.name || '').slice(0, 80);
+      const m = await sendMail(target, `رمز الدخول ${code}${site ? ' · ' + site : ''}`,
+        `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;color:#1A0B3D;font-size:15px;line-height:1.8"><p>رمز الدخول إلى حسابك${site ? ' في ' + esc(site) : ''}:</p><p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:8px 0" dir="ltr">${code}</p><p style="color:#6b6385">صالح لمدة عشر دقائق. إن لم تطلب هذا الرمز فتجاهل الرسالة.</p></div>`,
+        `رمز الدخول إلى حسابك${site ? ' في ' + site : ''}: ${code}\nصالح لمدة عشر دقائق. إن لم تطلب هذا الرمز فتجاهل الرسالة.`);
+      sent = m.ok;
+    }
+    if (!sent) {
+      await rpc.rpc('najm_site_otp_fail', { p_secret: SECRET(), p_id: r.id });
+      return json({ error: 'send_failed' }, 502);
+    }
+    return json({ ok: true, ticket: r.id, ttl: 600, to: maskTarget(target) });
+  }
+
+  if (b.action === 'verify') {
+    const ticket = String(b.ticket || '');
+    const code = latinDigits(String(b.code || '')).replace(/\D/g, '');
+    if (!UUID.test(ticket) || code.length !== 6) return json({ error: 'wrong' }, 400);
+    const { data } = await rpc.rpc('najm_site_otp_verify', { p_secret: SECRET(), p_slug: slug, p_id: ticket, p_code_hash: siteCodeHash(slug, code) });
+    const r = (data || {}) as { ok?: boolean; error?: string; left?: number; new?: boolean; customer?: Customer };
+    if (!r.ok || !r.customer) return json({ error: r.error || 'wrong', left: r.left }, 400);
+    const res = json({ ok: true, new: !!r.new, customer: r.customer });
+    res.cookies.set(ACCT_COOKIE, signSession(slug, r.customer.id), cookieOpts(slug, ACCT_DAYS * 86400));
+    return res;
+  }
+
+  if (b.action === 'signout') {
+    const res = json({ ok: true });
+    res.cookies.set(ACCT_COOKIE, '', cookieOpts(slug, 0));
+    return res;
+  }
+
+  if (b.action === 'name') {
+    const id = readSession(slug, cookieFrom(req, ACCT_COOKIE));
+    if (!id) return json({ error: 'auth' }, 401);
+    const name = String(b.name || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    const { data } = await rpc.rpc('najm_site_customer_name', { p_secret: SECRET(), p_slug: slug, p_id: id, p_name: name });
+    return json({ ok: data === true, name });
+  }
+
+  return json({ error: 'bad' }, 400);
+}
