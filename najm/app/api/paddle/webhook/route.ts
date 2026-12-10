@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { adminMail, mailReady } from '@/lib/mail';
 import { sbAnon } from '@/lib/supabase/server';
 import { planForPrice } from '@/lib/paddle';
-import { PLANS } from '@/lib/plans';
+import { effectivePlans } from '@/lib/planOverride';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +39,8 @@ export async function POST(req: Request) {
   const list = isTxn ? all : [all.find((x) => x.plan !== 'wa') || all[0]].filter(Boolean);
   if (!list.length) list.push({ plan: null as unknown as string, total: 0 });
   const baseId = ev.event_id || `${type}:${d.id}`;
+  // stars per plan follow the admin override (the card price itself is fixed in Paddle)
+  const { PLANS } = effectivePlans(await sbAnon().rpc('najm_plans_public').then((r) => (r.error ? null : r.data), () => null));
   let data: unknown = null;
   for (let i = 0; i < list.length; i++) {
     const { plan, total } = list[i];

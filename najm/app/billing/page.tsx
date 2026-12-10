@@ -2,15 +2,18 @@
 import Link from 'next/link';
 import { domainPrice, validDomain } from '@/lib/domains';
 import type React from 'react';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
-import { PLANS as BASE, WA_ADDON, PACKS, ANNUAL_PAID_MONTHS } from '@/lib/plans';
-const PLANS = [...BASE, { id: WA_ADDON.id, ar: WA_ADDON.ar, en: WA_ADDON.en, price: WA_ADDON.price, credits: 0,
+import { PLANS as BASE, WA_ADDON, ANNUAL_PAID_MONTHS, type Plan } from '@/lib/plans';
+import { usePlans } from '@/components/usePlans';
+// Prices come from usePlans(): lib/plans.ts defaults with the admin override applied (transfer prices and stars only).
+const withWa = (base: Plan[], waPrice: number) => [...base, { id: WA_ADDON.id, ar: WA_ADDON.ar, en: WA_ADDON.en, price: waPrice, credits: 0,
   featuresAr: ['إضافة على أي باقة', `${WA_ADDON.msgs} رسالة شهرياً مع نجم عبر واتساب`, `${WA_ADDON.designs} تصميماً إعلانياً`, 'تنبيه فوري بكل طلب وحجز وتقييم', 'التقرير اليومي على واتساب', 'تعديل موقعك برسالة نصية أو صوتية'],
   featuresEn: ['Add-on to any plan', `${WA_ADDON.msgs} WhatsApp messages / month`, `${WA_ADDON.designs} ad designs`, 'Instant alerts for orders, bookings, reviews', 'Nightly report on WhatsApp', 'Edit your site by text or voice'] }];
+const DEFAULT_ALL = withWa(BASE, WA_ADDON.price);
 import { Star } from '@/components/Logo';
 import { PADDLE_ENV, PADDLE_TOKEN, PADDLE_PRICES, PADDLE_USD, paddleReady, payAmount } from '@/lib/paddle';
 
@@ -83,8 +86,7 @@ function CopyRow({ f, t }: { f: Field; t: (a: string, b: string) => string }) {
 
 export default function P() { return <Suspense><Billing /></Suspense>; }
 
-const MAIN = BASE.filter((x) => x.price > 0);
-const WA = PLANS.find((x) => x.id === 'wa')!;
+const MAIN0 = BASE.filter((x) => x.price > 0);
 const METHOD_NOTE: Record<string, [string, string]> = {
   card: ['تفعيل فوري، ويتجدد تلقائياً', 'Instant activation, renews automatically'],
   instapay: ['تحويل ثم رفع الإيصال', 'Transfer, then upload the receipt'],
@@ -95,9 +97,14 @@ const Radio = ({ on }: { on: boolean }) => <span className={'ck-radio' + (on ? '
 
 function Billing() {
   const { t, lang } = useUI(); const router = useRouter(); const sp = useSearchParams();
+  const eff = usePlans();
+  const PLANS = useMemo(() => withWa(eff.PLANS, eff.WA_ADDON.price), [eff]);
+  const MAIN = PLANS.filter((x) => x.price > 0 && x.id !== 'wa');
+  const WA = PLANS.find((x) => x.id === 'wa')!;
+  const PACKS = eff.PACKS;
   const q = sp.get('plan') || 'start';
   // plan: a main plan id, or 'none' when buying only the add-on. wa: add-on switch.
-  const [plan, setPlan] = useState(MAIN.some((x) => x.id === q) ? q : q === 'wa' ? 'none' : 'start');
+  const [plan, setPlan] = useState(MAIN0.some((x) => x.id === q) ? q : q === 'wa' ? 'none' : 'start');
   const [wa, setWa] = useState(q === 'wa' || sp.get('wa') === '1');
   const [method, setMethod] = useState(paddleReady() && PADDLE_ENV !== 'sandbox' ? 'card' : 'instapay');
   const [me, setMe] = useState<{ id: string; email?: string } | null>(null);
@@ -130,7 +137,7 @@ function Billing() {
   const main = isPack || isDomain ? null : main0 && year ? { ...main0, price: main0.price * ANNUAL_PAID_MONTHS, credits: main0.credits * 12 } : main0;
   const packItem = { id: 'pack', ar: `حزمة ${pk.stars.toLocaleString('en-US')} نجمة`, en: `${pk.stars.toLocaleString('en-US')} star pack`, price: pk.price, credits: pk.stars, featuresAr: [], featuresEn: [] };
   const domainItem = { id: 'domain', ar: dName, en: dName, price: dPrice || 0, credits: 0, featuresAr: [], featuresEn: [] };
-  const items = (isDomain ? [domainItem] : isPack ? [packItem] : [main, wa ? WA : null].filter(Boolean)) as typeof PLANS;
+  const items = (isDomain ? [domainItem] : isPack ? [packItem] : [main, wa ? WA : null].filter(Boolean)) as typeof DEFAULT_ALL;
   // card checkout (Paddle) covers monthly plans only; packs, annual and discount codes go through transfer
   const cardOk = !isDomain && !isPack && !year && !disc && items.length > 0 && items.every((x) => paddleReady(x.id)) && (PADDLE_ENV !== 'sandbox' || admin);
   const methods = METHODS.filter((x) => x.id !== 'card' || cardOk);
@@ -178,7 +185,7 @@ function Billing() {
     // one payment row per item, so the plan and the add-on are each reviewed and activated on their own
     const { data: made, error } = await s.from('najm_payments').insert(items.map((x) => ({ user_id: u.user!.id, plan: x.id, amount_egp: off(x.price), method: m.id, reference: ref, receipt_path: path, months: x.id === 'pack' || x.id === 'wa' || x.id === 'domain' ? 1 : months, stars: x.id === 'pack' ? pk.stars : null, coupon: disc && !isDomain ? disc.code : null, ...(x.id === 'domain' ? { domain: dName, project_id: dProject } : {}) }))).select('id');
     setBusy(false);
-    if (error) { setErr(error.message); return; }
+    if (error) { setErr(/PRICE_CHANGED/.test(error.message) ? t('تغيّر سعر هذا الطلب للتو. حدّث الصفحة لترى السعر الحالي ثم أرسل الإيصال مرة أخرى.', 'The price of this order just changed. Reload the page to see the current price, then submit the receipt again.') : error.message); return; }
     // invoice email + WhatsApp; the page does not wait for them
     if (made?.length) fetch('/api/billing/notify', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true, body: JSON.stringify({ kind: 'received', ids: made.map((r) => r.id) }) }).catch(() => {});
     router.push('/billing/done?plan=' + doneId + (main && wa ? '&wa=1' : '') + (made?.length ? '&ids=' + made.map((r) => r.id).join(',') : ''));
@@ -186,7 +193,7 @@ function Billing() {
   const statusLabel = (st: string) => ({ pending: t('قيد المراجعة', 'Pending'), approved: t('مفعّل', 'Approved'), rejected: t('مرفوض', 'Rejected') } as Record<string, string>)[st] || st;
 
   const payBtn = (
-    <button className="ck-pay" onClick={isCard ? payCard : submit} disabled={busy || !me || !items.length}>
+    <button className="ck-pay" onClick={isCard ? payCard : submit} disabled={busy || !me || !items.length || !eff.ready}>
       {busy ? (isCard ? t('جارٍ فتح صفحة الدفع…', 'Opening checkout…') : t('جارٍ الإرسال…', 'Sending…')) : isCard ? t('ادفع الآن', 'Pay now') : t('أرسل الإيصال', 'Submit receipt')}
     </button>
   );
