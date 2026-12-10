@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 95;
+const DATA_VERSION = 96;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1625,6 +1625,19 @@ function migrate(array &$t): void {
             $M[$j]['parent'] = 'k95_h';
             unset($M[$j]['title']);
             if (($i = find_index($M, 'j90_1')) >= 0) $M[$i]['parent'] = 'k95_m';
+        }
+    }
+    if ($v < 96) {
+        // 2026-12-10: أبناء خضر بن خليل بن محمود بن عبدالسلام: محمد، زكي، إبراهيم (من رسالة الوالد)
+        $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
+        $p = 'm1'; $ok = true;
+        foreach (['عبدالسلام', 'محمود', 'خليل', 'خضر'] as $n) { $f = null;
+            foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) { $f = $x['id']; break; }
+            if (!$f) { $ok = false; break; } $p = $f; }
+        if ($ok) { $q = 0;
+            foreach (['محمد', 'زكي', 'إبراهيم'] as $n) { $has = false;
+                foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) { $has = true; break; }
+                if (!$has) $add(['id' => 'z96_' . (++$q), 'parent' => $p, 'name' => $n]); }
         }
     }
     $t['members'] = $M;
