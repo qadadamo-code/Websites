@@ -1,4 +1,5 @@
 'use client';
+import { weakPassword, weakPasswordText } from '@/lib/password';
 import { payAmount } from '@/lib/paddle';
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -71,7 +72,7 @@ function AccountInner() {
     setSaving(false); setNote(error ? t('لم يُحفظ، حاول مجدداً', 'Not saved, try again') : t('تم الحفظ', 'Saved')); load();
   }
   async function changePassword() {
-    if (pw.length < 8) { setNote(t('يجب أن تتكون كلمة المرور من 8 أحرف أو أكثر', 'Password must be 8+ characters')); return; }
+    const weak = weakPassword(pw); if (weak) { setNote(weakPasswordText(weak, t)); return; }
     const { error } = await sb().auth.updateUser({ password: pw });
     setPw(''); setNote(error ? error.message : t('تم تغيير كلمة المرور', 'Password changed'));
   }

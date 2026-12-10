@@ -17,7 +17,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const { data } = await sbAnon().rpc('najm_site_brain', { p_slug: slug });
   const b = Array.isArray(data) ? data[0] : data;
   if (!b) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
-  const { data: paid } = await sbAnon().rpc('najm_charge_site', { p_slug: slug, p_cost: ACTION_CREDITS.chat });
+  const { data: paid } = await sbAnon().rpc('najm_charge_site_s', { p_secret: process.env.NAJM_CRON_SECRET || '', p_slug: slug, p_cost: ACTION_CREDITS.chat });
   if (!paid) return new Response('المساعد غير متاح حالياً. تواصل معنا مباشرة عبر زر واتساب في الموقع. / The assistant is unavailable right now, please use the WhatsApp button.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const clean = messages.slice(-12).map((m) => ({ role: m.role === 'assistant' ? 'assistant' as const : 'user' as const, content: String(m.content || '').slice(0, 1200) }));
   const result = streamText({

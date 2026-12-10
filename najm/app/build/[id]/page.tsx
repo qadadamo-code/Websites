@@ -18,6 +18,7 @@ import { extractPalette, looksLikeLogo } from '@/lib/palette';
 import { readBuild, useBuildClock, buildNow } from '@/components/buildPhase';
 import { PREVIEW_EDIT } from '@/lib/textEdit';
 import { scanHtml, type Finding } from '@/lib/scan';
+import { SITES_ORIGIN } from '@/lib/env';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
 type Att = { key: string; name: string; type: string; size: number; url?: string; err?: string; colors?: string[]; brand?: boolean };
@@ -174,7 +175,7 @@ export default function Builder() {
         try {
           const r = await fetch('/api/upload-url', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, name: f.name }) });
           const j = await r.json();
-          if (!r.ok) return fail(j.error === 'AUTH' ? t('سجّل الدخول من جديد', 'Please sign in again') : t('تعذّر الرفع', 'Upload failed'));
+          if (!r.ok) return fail(j.error === 'AUTH' ? t('سجّل الدخول من جديد', 'Please sign in again') : j.error === 'TYPE' ? t('نوع الملف غير مسموح', 'File type not allowed') : t('تعذّر الرفع', 'Upload failed'));
           const { error } = await s.storage.from('najm-uploads').uploadToSignedUrl(j.path, j.token, f, { contentType: f.type || 'application/octet-stream' });
           if (error) return fail(/size|large|exceed/i.test(error.message) ? t('الملف كبير جداً', 'File too large') : t('تعذّر الرفع', 'Upload failed'));
           setAtts((x) => x.map((a) => a.key === key ? { ...a, url: j.publicUrl } : a));
@@ -319,7 +320,7 @@ export default function Builder() {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rewriteImages(project.html)], { type: 'text/html' })); a.download = (project.slug || 'najm-site') + '.html'; a.click();
   }
 
-  const publicUrl = project?.slug ? `${typeof window !== 'undefined' ? window.location.origin : ''}/s/${project.slug}` : '';
+  const publicUrl = project?.slug ? `${SITES_ORIGIN}/s/${project.slug}` : '';
   const rawHtml = livePreview || project?.html || '';
   const frameHtml = rawHtml ? withSafeHead(rewriteImages(rawHtml)).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV + PREVIEW_EDIT) : '';
 

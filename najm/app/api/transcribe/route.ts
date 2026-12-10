@@ -1,9 +1,13 @@
 import { generateText } from 'ai';
+import { sbServer } from '@/lib/supabase/server';
 import { VOICE_MODEL, gatewayErrorCode } from '@/lib/models';
 
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
+  // Speech-to-text costs money per call: signed-in accounts only.
+  const { data: auth } = await (await sbServer()).auth.getUser();
+  if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
   const form = await req.formData().catch(() => null);
   const file = form?.get('audio');
   if (!(file instanceof Blob) || file.size === 0) return Response.json({ error: 'NO_AUDIO' }, { status: 400 });

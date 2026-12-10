@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   if (id) {
     const { data } = await s.from('najm_versions').select('html').eq('id', Number(id)).single();
     if (!data) return new Response('Not found', { status: 404 });
-    return new Response(data.html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    return new Response(data.html, { headers: { 'content-type': 'text/plain; charset=utf-8', 'x-content-type-options': 'nosniff', 'content-disposition': 'attachment', 'cache-control': 'no-store' } });
   }
   const project = u.searchParams.get('project') || '';
   const { data, error } = await s.from('najm_versions').select('id,label,kind,created_at').eq('project_id', project).order('created_at', { ascending: false }).limit(60);

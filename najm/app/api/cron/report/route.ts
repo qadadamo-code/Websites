@@ -6,7 +6,8 @@ export const maxDuration = 300;
 
 export async function GET(req: Request) {
   const secret = process.env.NAJM_CRON_SECRET || '';
-  if (!secret || req.headers.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) return new Response('unauthorized', { status: 401 });
+  const cron = process.env.CRON_SECRET || '';
+  if (!secret || cron.length < 16 || req.headers.get('authorization') !== `Bearer ${cron}`) return new Response('unauthorized', { status: 401 });
   const weekly = new Date().getUTCDay() === 4; // Thursday night = weekly summary too (Egyptian weekend starts Friday)
   const sb = sbAnon();
   let done = 0;

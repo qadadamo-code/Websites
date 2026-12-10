@@ -1,4 +1,5 @@
 import { SUPABASE_URL } from './env';
+import { safeFetch, readCapped } from './safeFetch';
 
 export type Attachment = { url: string; name: string; type: string; size: number };
 type Part = { type: 'text'; text: string } | { type: 'image'; image: URL } | { type: 'file'; data: URL; mediaType: string; filename?: string };
@@ -25,9 +26,10 @@ export function findLinks(text: string): string[] {
 }
 
 async function fetchText(url: string, max: number) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(12000), redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0 (compatible; NajmBot/1.0)' } });
+  const r = await safeFetch(url, { timeout: 12000, headers: { 'user-agent': 'Mozilla/5.0 (compatible; NajmBot/1.0)' } });
   if (!r.ok) throw new Error('HTTP ' + r.status);
-  return (await r.text()).slice(0, max);
+  if (!/^(text\/|application\/(json|xml|xhtml))/i.test(r.headers.get('content-type') || 'text/html')) throw new Error('NOT_TEXT');
+  return (await readCapped(r, max * 3)).slice(0, max);
 }
 
 function absUrl(src: string, base: string) {
@@ -61,7 +63,7 @@ const GENERIC_FONT = /^(inherit|initial|unset|sans-serif|serif|monospace|system-
 export async function findIdentity(html: string, url: string) {
   let css = (html.match(/<style[\s\S]*?<\/style>/gi) || []).join('\n') + '\n' + (html.match(/\sstyle=["'][^"']+["']/gi) || []).join('\n');
   const sheets = [...html.matchAll(/<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi)].map((m) => absUrl(m[0].match(/href=["']([^"']+)["']/i)?.[1] || '', url)).filter(Boolean).slice(0, 3);
-  const got = await Promise.all(sheets.map((u) => fetch(u, { signal: AbortSignal.timeout(7000), headers: { 'user-agent': 'Mozilla/5.0 (compatible; NajmBot/1.0)' } }).then((r) => (r.ok ? r.text() : '')).then((t) => t.slice(0, 500_000)).catch(() => '')));
+  const got = await Promise.all(sheets.map((u) => safeFetch(u, { timeout: 7000, headers: { 'user-agent': 'Mozilla/5.0 (compatible; NajmBot/1.0)' } }).then((r) => (r.ok ? readCapped(r, 500_000) : '')).catch(() => '')));
   css += '\n' + got.join('\n');
   const count = new Map<string, number>();
   for (const m of css.matchAll(/#([0-9a-f]{6}|[0-9a-f]{3})\b/gi)) {
@@ -86,7 +88,7 @@ export async function findIdentity(html: string, url: string) {
 async function viewable(u: string) {
   if (/\.svg(\?|$)/i.test(u)) return false;
   try {
-    const r = await fetch(u, { method: 'GET', signal: AbortSignal.timeout(7000), headers: { 'user-agent': 'Mozilla/5.0 (compatible; NajmBot/1.0)', range: 'bytes=0-2047' } });
+    const r = await safeFetch(u, { timeout: 7000, headers: { 'user-agent': 'Mozilla/5.0 (compatible; NajmBot/1.0)', range: 'bytes=0-2047' } });
     const type = r.headers.get('content-type') || '';
     const len = Number((r.headers.get('content-range') || '').split('/')[1] || r.headers.get('content-length') || 0);
     try { await r.body?.cancel(); } catch { /* ignore */ }

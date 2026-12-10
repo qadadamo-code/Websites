@@ -18,12 +18,30 @@ async function siteFor(host: string): Promise<string | null> {
   return slug;
 }
 
+// Published customer sites contain code written by customers. They are served from their own origin
+// (SITES_HOST), never from the app origin, so that code cannot read an app session or call the app as a signed-in user.
+const SITES_HOST = (process.env.NEXT_PUBLIC_SITES_HOST || 'najm-six.vercel.app').toLowerCase();
+const APP_HOST = (process.env.NEXT_PUBLIC_APP_HOST || 'najm.theplanetco.com').toLowerCase();
+const SITE_PATH = /^\/(s\/|api\/(track|agent|db|img)(\/|$))/;
+const FILE = /\.[a-z0-9]{2,5}$/i;
+
 export async function middleware(req: NextRequest) {
   const host = (req.headers.get('host') || '').toLowerCase().replace(/:\d+$/, '');
   const path = req.nextUrl.pathname;
+  if (host === SITES_HOST) {
+    // The sites origin serves published sites and their public APIs only. Everything else belongs to the app origin.
+    if (!SITE_PATH.test(path) && !FILE.test(path)) return NextResponse.redirect(new URL(path + req.nextUrl.search, 'https://' + APP_HOST), 308);
+    const out = NextResponse.next();
+    // An old app session on this origin must not stay readable by site code.
+    for (const c of req.cookies.getAll()) if (c.name.startsWith('sb-')) out.cookies.set(c.name, '', { maxAge: 0, path: '/' });
+    return out;
+  }
+  if (host && OWN.test(host) && !/^(localhost|127\.0\.0\.1)$/.test(host) && path.startsWith('/s/')) {
+    return NextResponse.redirect(new URL(path + req.nextUrl.search, 'https://' + SITES_HOST), 308);
+  }
   if (host && !OWN.test(host)) {
     // Customer domain: the home page is their site; site assets and APIs pass; every other Najm page goes back to their home.
-    if (/^\/(api|s)\//.test(path) || /\.[a-z0-9]{2,5}$/i.test(path)) return NextResponse.next();
+    if (SITE_PATH.test(path) || FILE.test(path)) return NextResponse.next();
     const slug = await siteFor(host);
     if (!slug) return new NextResponse('Site not found', { status: 404 });
     if (path === '/') return NextResponse.rewrite(new URL('/s/' + slug, req.url));

@@ -1,4 +1,5 @@
 'use client';
+import { SITES_ORIGIN } from '@/lib/env';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -190,7 +191,7 @@ export default function BusinessHub() {
           <div><span className="eyebrow">{t('إدارة النشاط', 'Business')}</span><h1>{p?.name || '…'}</h1>
             {p && !p.published && <p className="muted" style={{ marginTop: 6 }}>{t('انشر الموقع لتبدأ الطلبات والحجوزات بالوصول إلى هنا.', 'Publish the site to start receiving orders and bookings here.')}</p>}</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {p?.published && p.slug && <a className="btn btn-ghost" href={'/s/' + p.slug} target="_blank">{t('افتح الموقع', 'Open site')}</a>}
+            {p?.published && p.slug && <a className="btn btn-ghost" href={SITES_ORIGIN + '/s/' + p.slug} target="_blank" rel="noopener">{t('افتح الموقع', 'Open site')}</a>}
             <Link className="btn btn-mint" href={'/build/' + id}><Star size={14} color="#1A0B3D" /> {t('المحرر', 'Editor')}</Link>
           </div>
         </div>

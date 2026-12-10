@@ -1,4 +1,5 @@
 'use client';
+import { weakPassword, weakPasswordText, PW_MIN } from '@/lib/password';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -15,13 +16,15 @@ const FP = () => (<svg width="19" height="19" viewBox="0 0 24 24" fill="none" st
 const Eye = ({ off }: { off?: boolean }) => (<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">{off ? <path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.7 9.7 0 0112 5c6 0 9.5 7 9.5 7a17 17 0 01-3.1 3.9M6.6 6.6C3.9 8.3 2.5 12 2.5 12S6 19 12 19c1.6 0 3-.4 4.3-1" /> : <><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></>}</svg>);
 
 function strength(pw: string) {
-  let s = 0; if (pw.length >= 8) s++; if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) s++; if (/\d/.test(pw)) s++; if (/[^A-Za-z0-9]/.test(pw) || pw.length >= 12) s++;
+  let s = 0; if (pw.length >= 10) s++; if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) s++; if (/\d/.test(pw)) s++; if (/[^A-Za-z0-9]/.test(pw) || pw.length >= 12) s++;
   return s;
 }
 
 export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
   const { t, lang } = useUI(); const router = useRouter(); const sp = useSearchParams();
-  const next = sp.get('next') || '/dashboard';
+  const rawNext = sp.get('next') || '/dashboard';
+  // only paths inside this site: never an outside address or a script link
+  const next = /^\/(?![\/\\])/.test(rawNext) && !/[\x00-\x1f]/.test(rawNext) ? rawNext : '/dashboard';
   const [mode, setMode] = useState<Mode>(initial);
   const [name, setName] = useState(''); const [phone, setPhone] = useState('');
   const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [show, setShow] = useState(false);
@@ -74,6 +77,7 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
     setBusy('pw');
     if (mode === 'signup') {
       if (!terms) { setErr(t('يجب الموافقة على الشروط', 'Please accept the terms')); setBusy(''); return; }
+      const weak = weakPassword(pw, email); if (weak) { setErr(weakPasswordText(weak, t)); setBusy(''); return; }
       const { data, error } = await s.auth.signUp({ email, password: pw, options: { data: { app: 'najm', full_name: name, phone }, emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` } });
       if (error) { setErr(friendly(error.message)); setBusy(''); return; }
       if (!data.session) {
@@ -189,7 +193,7 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
           {(mode === 'login' || mode === 'signup') && (
             <label className="field">
               <span className="au-lbl">{t('كلمة المرور', 'Password')}{mode === 'login' && <button type="button" className="ab-link" onClick={() => setMode('forgot')}>{t('نسيتها؟', 'Forgot?')}</button>}</span>
-              <span className="au-pw"><input className="input" dir="ltr" type={show ? 'text' : 'password'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'signup' ? 8 : 6} value={pw} onChange={(e) => setPw(e.target.value)} required /><button type="button" onClick={() => setShow(!show)} aria-label="show"><Eye off={show} /></button></span>
+              <span className="au-pw"><input className="input" dir="ltr" type={show ? 'text' : 'password'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'signup' ? PW_MIN : 6} value={pw} onChange={(e) => setPw(e.target.value)} required /><button type="button" onClick={() => setShow(!show)} aria-label="show"><Eye off={show} /></button></span>
               {mode === 'signup' && pw && <span className="au-meter"><i className={'s' + st} style={{ width: st * 25 + '%' }} /><em>{[t('ضعيفة', 'Weak'), t('ضعيفة', 'Weak'), t('مقبولة', 'Fair'), t('قوية', 'Strong'), t('قوية جداً', 'Very strong')][st]}</em></span>}
             </label>
           )}

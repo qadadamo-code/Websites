@@ -19,3 +19,7 @@
 -- najm_member_guard_t (a member may change only html, updated_at, building_since, model).
 
 -- v15 (applied 2026-12-10 as migration najm_v15_project_folder): alter table najm_projects add column folder text;
+
+-- v16 security (2026-12-10): table najm_pin_fails (RLS, no policies), najm_charge_site_s(p_secret, slug, cost)
+-- replaces the anonymous najm_charge_site (now always returns false), najm_db returns {"error":"unauthorized"|"locked"}
+-- instead of raising and locks a system after 10 wrong PINs in 15 minutes.

@@ -5,6 +5,7 @@ import { useUI } from '@/components/providers';
 // Only things that are live on the site. Add newest first.
 const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
   { d: '2026-12-10', ar: [
+    ['تشديد الحماية', 'مواقع العملاء تُعرض من نطاق مستقل عن حسابات المنصة، مع فحص الروابط والملفات المرفوعة، وكلمات مرور أقوى، وترويسات حماية للمتصفح.'],
     ['دعوة أعضاء إلى المشروع', 'صاحب المشروع يدعو حتى خمسة أشخاص بالبريد ليعدّلوا معه في المنشئ.'],
     ['طلب نطاق خاص من داخل نجم', 'ابحث عن النطاق من «إدارة النشاط» واطلبه، ويُربط بموقعك بعد مراجعة الدفع.'],
     ['تعديل النص مباشرة', 'اضغط أي نص في المعاينة وعدّله دون استهلاك نجوم.'],
@@ -16,6 +17,7 @@ const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
     ['صفحة الدفع الجديدة', 'الباقة والإضافات في طلب واحد، مع صفحة تتابع حالة الدفع لحظياً.'],
     ['اتجاه الكتابة التلقائي', 'كل حقل نص يتبع لغة ما تكتبه: العربية من اليمين والإنجليزية من اليسار.'],
   ], en: [
+    ['Security hardening', 'Customer sites are served from an origin separate from platform accounts, with checks on links and uploaded files, stronger passwords and browser protection headers.'],
     ['Invite members to a project', 'The owner invites up to five people by email to edit together in the builder.'],
     ['Order a custom domain inside Najm', 'Search for a domain under Business and order it. It is linked to your site after the payment is reviewed.'],
     ['Edit text directly', 'Click any text in the preview and change it without spending stars.'],

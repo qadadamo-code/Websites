@@ -26,7 +26,7 @@ export function VoiceButton({ onText, className = 'chip', size = 18 }: { onText:
           const res = await fetch('/api/transcribe', { method: 'POST', body: fd });
           const j = await res.json();
           if (j.text) onText(j.text);
-          else alertLite(j.error === 'GATEWAY_CREDIT' ? t('خدمة الصوت متوقفة مؤقتاً.', 'Voice is temporarily unavailable.') : t('تعذّر فهم التسجيل، حاول مجدداً.', 'Could not transcribe, try again.'));
+          else alertLite(j.error === 'AUTH' ? t('سجّل الدخول أولاً لاستخدام التسجيل الصوتي.', 'Sign in first to use voice input.') : j.error === 'GATEWAY_CREDIT' ? t('خدمة الصوت متوقفة مؤقتاً.', 'Voice is temporarily unavailable.') : t('تعذّر فهم التسجيل، حاول مجدداً.', 'Could not transcribe, try again.'));
         } catch { alertLite(t('حدث خطأ، حاول مجدداً.', 'Something went wrong.')); }
         setState('idle');
       };

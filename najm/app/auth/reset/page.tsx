@@ -1,4 +1,5 @@
 'use client';
+import { weakPassword, weakPasswordText } from '@/lib/password';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUI } from '@/components/providers';
@@ -11,7 +12,7 @@ export default function ResetPassword() {
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr('');
-    if (pw.length < 8) return setErr(t('يجب أن تتكون كلمة المرور من 8 أحرف أو أكثر.', 'Password must be at least 8 characters.'));
+    const weak = weakPassword(pw); if (weak) return setErr(weakPasswordText(weak, t));
     if (pw !== pw2) return setErr(t('كلمتا المرور غير متطابقتين.', 'Passwords do not match.'));
     setBusy(true);
     const { error } = await sb().auth.updateUser({ password: pw });
