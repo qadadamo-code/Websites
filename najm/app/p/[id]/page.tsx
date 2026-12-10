@@ -124,6 +124,7 @@ export default function BusinessHub() {
     const m: Record<string, string> = {}; Object.entries(proj.memory || {}).forEach(([k, v]) => { m[k] = String(v ?? ''); }); setMem(m);
   }, [id, router]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { const q = new URLSearchParams(window.location.search).get('tab'); if (q === 'seo') setTab('seo'); }, []);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [chat]);
 
   useEffect(() => {
@@ -145,6 +146,22 @@ export default function BusinessHub() {
 
   async function setStatus(e: Ev, status: string) { await sb().from('najm_events').update({ status }).eq('id', e.id); setEvents((x) => x.map((y) => (y.id === e.id ? { ...y, status } : y))); }
 
+  const [upBusy, setUpBusy] = useState(''); const [upErr, setUpErr] = useState('');
+  async function upSeo(key: 'seo_image' | 'seo_icon', f?: File) {
+    if (!f || !p) return; setUpErr('');
+    if (!/^image\/(png|jpeg|webp|x-icon|vnd\.microsoft\.icon)$/.test(f.type)) { setUpErr(t('اختر صورة بصيغة PNG أو JPG أو WebP.', 'Choose a PNG, JPG or WebP image.')); return; }
+    if (f.size > 4 * 1024 * 1024) { setUpErr(t('الصورة أكبر من 4 ميغابايت.', 'The image is larger than 4 MB.')); return; }
+    setUpBusy(key);
+    try {
+      const r = await fetch('/api/upload-url', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: p.id, name: f.name }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      const { error } = await sb().storage.from('najm-uploads').uploadToSignedUrl(j.path, j.token, f, { contentType: f.type });
+      if (error) throw new Error(error.message);
+      setMem((m) => ({ ...m, [key]: j.publicUrl })); setSaved(t('رُفعت الصورة. اضغط «حفظ» لتطبيقها.', 'Uploaded. Press Save to apply it.'));
+    } catch { setUpErr(t('تعذّر رفع الصورة. حاول مرة أخرى.', 'Could not upload the image. Try again.')); }
+    setUpBusy('');
+  }
   async function saveMemory() {
     if (!p) return; setSaved('');
     const memory = { ...p.memory, ...mem, chat_enabled: mem.chat_enabled !== 'false' };
@@ -299,7 +316,19 @@ export default function BusinessHub() {
             <p className="muted">{t('هذه البيانات تظهر في نتائج البحث وعند مشاركة رابط موقعك. تُطبَّق على الموقع المنشور خلال دقيقة من الحفظ.', 'Shown in search results and when your link is shared. Applied to the live site within a minute of saving.')}</p>
             <label className="field">{t('عنوان الصفحة', 'Page title')} <small className="muted" dir="ltr">{(mem.seo_title || '').length}/60</small><input className="input" dir="auto" maxLength={90} value={mem.seo_title || ''} onChange={(e) => setMem({ ...mem, seo_title: e.target.value })} placeholder={p?.name || ''} /></label>
             <label className="field">{t('وصف الصفحة', 'Description')} <small className="muted" dir="ltr">{(mem.seo_desc || '').length}/160</small><textarea className="input" dir="auto" maxLength={300} style={{ height: 'auto', minHeight: 80, padding: 12 }} value={mem.seo_desc || ''} onChange={(e) => setMem({ ...mem, seo_desc: e.target.value })} /></label>
-            <label className="field">{t('رابط صورة المشاركة (https، بمقاس 1200×630)', 'Share image URL (https, 1200×630)')}<input className="input" dir="ltr" value={mem.seo_image || ''} onChange={(e) => setMem({ ...mem, seo_image: e.target.value })} placeholder="https://" /></label>
+            <div className="seo-up">
+              <div className="seo-up-i">
+                <span className="seo-th wide">{/^https:\/\//.test(mem.seo_image || '') ? <img src={mem.seo_image} alt="" /> : null}</span>
+                <div><b>{t('صورة المشاركة', 'Share image')}</b><small className="muted">{t('تظهر عند مشاركة الرابط. المقاس الأفضل 1200×630.', 'Shown when the link is shared. Best size 1200×630.')}</small>
+                  <div className="seo-up-a"><label className="btn btn-ghost sm">{upBusy === 'seo_image' ? t('جارٍ الرفع…', 'Uploading…') : t('ارفع صورة', 'Upload image')}<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { upSeo('seo_image', e.target.files?.[0]); e.target.value = ''; }} /></label>{mem.seo_image && <button type="button" className="btn btn-ghost sm" onClick={() => setMem({ ...mem, seo_image: '' })}>{t('إزالة', 'Remove')}</button>}</div></div>
+              </div>
+              <div className="seo-up-i">
+                <span className="seo-th">{/^https:\/\//.test(mem.seo_icon || '') ? <img src={mem.seo_icon} alt="" /> : null}</span>
+                <div><b>{t('أيقونة الموقع', 'Site icon')}</b><small className="muted">{t('شعارك في تبويب المتصفح. صورة مربعة.', 'Your logo in the browser tab. A square image.')}</small>
+                  <div className="seo-up-a"><label className="btn btn-ghost sm">{upBusy === 'seo_icon' ? t('جارٍ الرفع…', 'Uploading…') : t('ارفع أيقونة', 'Upload icon')}<input type="file" accept="image/png,image/jpeg,image/webp,image/x-icon" hidden onChange={(e) => { upSeo('seo_icon', e.target.files?.[0]); e.target.value = ''; }} /></label>{mem.seo_icon && <button type="button" className="btn btn-ghost sm" onClick={() => setMem({ ...mem, seo_icon: '' })}>{t('إزالة', 'Remove')}</button>}</div></div>
+              </div>
+            </div>
+            {upErr && <div className="err">{upErr}</div>}
             <div className="seo-prev"><small className="muted">{t('المعاينة في نتائج البحث', 'Search preview')}</small><span dir="ltr">najm.theplanetco.com/s/{p?.slug || '…'}</span><b dir="auto">{mem.seo_title || p?.name}</b><p dir="auto">{mem.seo_desc || t('أضف وصفاً من جملة أو جملتين يشرح ما يقدمه نشاطك.', 'Add one or two sentences about what your business offers.')}</p></div>
             <button className="btn btn-mint" onClick={saveMemory}>{t('حفظ', 'Save')}</button>
             {saved && <div className="ok">{saved}</div>}

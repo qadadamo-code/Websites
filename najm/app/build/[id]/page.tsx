@@ -13,7 +13,9 @@ import { AccountBar } from '@/components/AccountBar';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
-import { Phone, Plus, Paperclip, History } from 'lucide-react';
+import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2 } from 'lucide-react';
+import QRCode from 'qrcode';
+import { seoCheck, type SeoItem } from '@/lib/seoCheck';
 import { extractPalette, looksLikeLogo } from '@/lib/palette';
 import { readBuild, useBuildClock, buildNow } from '@/components/buildPhase';
 import { BuildBar } from '@/components/BuildBar';
@@ -34,7 +36,7 @@ function parseMsg(content: string) {
   return { text: text.trim(), atts, sug, plan };
 }
 const fmtSize = (n: number) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-type Project = { id: string; name: string; slug: string | null; published: boolean; html: string | null; prompt: string | null; kind: string; model: string | null };
+type Project = { id: string; name: string; slug: string | null; published: boolean; html: string | null; prompt: string | null; kind: string; model: string | null; memory?: Record<string, unknown> | null };
 
 // In the editor preview there is no server: fake najm.track and an in-memory najm.db so systems work while building.
 const PREVIEW_SHIM = `<script>(function(){var db={},n=1,ms=[],mn=1;function strip(d){var o={};for(var k in (d||{}))if(k!=='_member')o[k]=d[k];return o}window.najm={track:function(){},db:{me:{role:'admin',member:null},list:function(c,o){var m=o&&o.member;return Promise.resolve((db[c]||[]).filter(function(x){return !m||String(x.member)===String(m)}).slice().reverse())},add:function(c,d){var r={id:n++,data:strip(d),created_at:new Date().toISOString(),member:d&&d._member!=null?String(d._member):null};(db[c]=db[c]||[]).push(r);return Promise.resolve(r)},update:function(c,id,d){var r=(db[c]||[]).find(function(x){return x.id===id});if(r)r.data=strip(d);return Promise.resolve(r)},remove:function(c,id){db[c]=(db[c]||[]).filter(function(x){return x.id!==id});return Promise.resolve({ok:true})},members:{list:function(){return Promise.resolve(ms.slice())},save:function(d,id){var r=ms.find(function(x){return x.id===id});if(r){if(d&&d.label)r.label=d.label}else{r={id:mn++,label:(d&&d.label)||''};ms.push(r)}return Promise.resolve({id:r.id,label:r.label})},remove:function(id){ms=ms.filter(function(x){return x.id!==id});return Promise.resolve({ok:true})}}}};window.najmReady=true;setTimeout(function(){window.dispatchEvent(new Event('najm-ready'))},50)})()</script>`;
@@ -54,7 +56,7 @@ export default function Builder() {
   const [livePreview, setLivePreview] = useState('');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [tab, setTab] = useState<'chat' | 'preview'>('chat');
-  const [modal, setModal] = useState<'' | 'publish' | 'help' | 'credits' | 'issue' | 'versions' | 'code' | 'scan'>('');
+  const [modal, setModal] = useState<'' | 'publish' | 'live' | 'help' | 'credits' | 'issue' | 'versions' | 'code' | 'scan'>('');
   const [code, setCode] = useState('');
   const [codeNote, setCodeNote] = useState('');
   const [codeBusy, setCodeBusy] = useState(false);
@@ -110,7 +112,7 @@ export default function Builder() {
     const { data: u } = await s.auth.getUser();
     if (!u.user) { router.replace('/login?next=/build/' + id); return null; }
     const [{ data: p }, { data: m }, { data: prof }] = await Promise.all([
-      s.from('najm_projects').select('id,name,slug,published,html,prompt,kind,model,building_since,owner').eq('id', id).single(),
+      s.from('najm_projects').select('id,name,slug,published,html,prompt,kind,model,building_since,owner,memory').eq('id', id).single(),
       s.from('najm_messages').select('id,role,content').eq('project_id', id).order('id'),
       s.from('najm_profiles').select('credits,plan,phone,is_admin').eq('id', u.user.id).single(),
     ]);
@@ -367,8 +369,16 @@ export default function Builder() {
     if (on && clean.length < 3) { setNote(t('يجب أن يتكون الرابط من 3 أحرف إنجليزية على الأقل', 'Use at least 3 latin letters')); return; }
     const { error } = await sb().from('najm_projects').update({ published: on, slug: on ? clean : project.slug, published_at: on ? new Date().toISOString() : null }).eq('id', project.id);
     if (error) { setNote(error.message.includes('duplicate') ? t('الرابط مستخدم، اختر رابطاً آخر', 'That link is taken') : error.message); return; }
-    setSlug(clean); await load(); setNote(on ? t('تم النشر', 'Published') : t('تم إيقاف النشر', 'Unpublished'));
+    setSlug(clean); await load();
+    if (!on) { setNote(t('تم إيقاف النشر', 'Unpublished')); return; }
+    setNote(''); setCopied(false); setLiveQr('');
+    QRCode.toDataURL(`${SITES_ORIGIN}/s/${clean}`, { width: 480, margin: 1, color: { dark: '#1A0B3D', light: '#FFFFFF' } }).then(setLiveQr, () => setLiveQr(''));
+    setModal('live');
   }
+  const [copied, setCopied] = useState(false); const [liveQr, setLiveQr] = useState('');
+  async function copyLink() { try { await navigator.clipboard.writeText(publicUrl); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { setCopied(false); } }
+  function shareLink() { const nav = navigator as Navigator & { share?: (d: { title?: string; url: string }) => Promise<void> }; if (nav.share) nav.share({ title: project?.name || '', url: publicUrl }).catch(() => {}); else copyLink(); }
+  function fixSeo(list: SeoItem[]) { setModal(''); setTalk(false); setInput(t('نفّذ هذه التحسينات لمحركات البحث دون تغيير شكل الصفحة أو نصوصها: ', 'Apply these search improvements without changing the look or the copy: ') + list.map((i) => t(i.fixAr || i.ar, i.fixEn || i.en)).join(' ')); }
 
   async function report(want: 'fix' | 'refund') {
     if (!project || issueText.trim().length < 3) { setIssueNote(t('صف المشكلة باختصار أولاً.', 'Describe the problem first.')); return; }
@@ -617,15 +627,40 @@ export default function Builder() {
             {modal === 'publish' && (<>
               <h3>{t('انشر موقعك', 'Publish your site')}</h3>
               <label className="field">{t('رابط الموقع (أحرف إنجليزية)', 'Site link (latin letters)')}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, direction: 'ltr' }}><span className="muted" style={{ fontSize: 13 }}>/s/</span><input className="input" style={{ flex: 1 }} value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="my-business" /></div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, direction: 'ltr' }}><span className="muted" style={{ fontSize: 13 }}>/s/</span><input className="input" style={{ flex: 1, minWidth: 0 }} value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="my-business" /></div>
               </label>
               {project?.published && <a href={publicUrl} target="_blank" className="ok" dir="ltr">{publicUrl}</a>}
+              {(() => { const items = seoCheck(project?.html || '', project?.memory); const bad = items.filter((i) => !i.ok); const page = bad.filter((i) => i.where === 'page'); const sett = bad.filter((i) => i.where === 'settings');
+                return (<div className="sq">
+                  <div className="sq-h"><b>{t('جاهزية الظهور في البحث', 'Search readiness')}</b><span className={bad.length ? 'sq-n' : 'sq-n ok'} dir="ltr">{items.length - bad.length}/{items.length}</span></div>
+                  {bad.length === 0 ? <ul><li className="ok"><Check size={15} /><span>{t('كل شيء جاهز للظهور في البحث والمشاركة.', 'Everything is ready for search and sharing.')}</span></li></ul>
+                    : <ul>{bad.map((i) => <li key={i.id} title={t(i.fixAr || '', i.fixEn || '')}><CircleAlert size={15} /><span>{t(i.ar, i.en)}</span></li>)}</ul>}
+                  {bad.length > 0 && <div className="sq-a">
+                    {sett.length > 0 && <Link className="btn btn-ghost sm" href={`/p/${id}?tab=seo`}>{t('أكمل بيانات البحث', 'Complete search details')}</Link>}
+                    {page.length > 0 && <button type="button" className="btn btn-ghost sm" onClick={() => fixSeo(page)}>{t('اطلب من نجم إصلاح الصفحة', 'Ask Najm to fix the page')}</button>}
+                  </div>}
+                  {bad.length > 0 && <small className="muted">{t('هذه ملاحظات للتحسين ولا تمنع النشر.', 'These are suggestions and do not block publishing.')}</small>}
+                </div>); })()}
               {note && <div className={note.includes('تم') || note.includes('ublished') ? 'ok' : 'err'}>{note}</div>}
               <div style={{ display: 'flex', gap: 8 }}>
-                <button className="btn btn-mint" onClick={() => publish(true)}>{project?.published ? t('تحديث النشر', 'Update') : t('انشر الآن', 'Publish now')}</button>
+                <button className="btn btn-dark" onClick={() => publish(true)}>{project?.published ? t('تحديث النشر', 'Update') : t('انشر الآن', 'Publish now')}</button>
                 {project?.published && <button className="btn btn-ghost" onClick={() => publish(false)}>{t('إيقاف النشر', 'Unpublish')}</button>}
               </div>
-              <p className="muted" style={{ fontSize: 13 }}>{t('تريد نطاقاً خاصاً مثل mybrand.com؟ متاح من باقة «بداية».', 'Want your own domain? Available from the Start plan.')} <Link href="/billing" style={{ color: 'var(--mint)' }}>{t('الباقات', 'Plans')}</Link></p>
+              <p className="muted" style={{ fontSize: 13 }}>{t('تريد نطاقاً خاصاً مثل mybrand.com؟ اربطه من صفحة المشروع.', 'Want your own domain? Connect it from the project page.')} <Link href={`/p/${id}`} style={{ color: 'var(--mint)' }}>{t('صفحة المشروع', 'Project page')}</Link></p>
+            </>)}
+            {modal === 'live' && (<>
+              <div className="lv-top"><span className="lv-dot" /><h3>{t('موقعك أصبح مباشراً', 'Your site is live')}</h3></div>
+              <p className="muted">{t('يستطيع أي شخص فتح موقعك الآن من هذا الرابط. كل تعديل تنشره يظهر عليه خلال دقيقة.', 'Anyone can open your site from this link now. Every edit you publish shows on it within a minute.')}</p>
+              <div className="lv-url"><a href={publicUrl} target="_blank" dir="ltr">{publicUrl.replace(/^https?:\/\//, '')}</a><button type="button" className="btn btn-ghost sm" onClick={copyLink}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? t('نُسخ', 'Copied') : t('نسخ', 'Copy')}</button></div>
+              <div className="lv-row">
+                {liveQr && <img className="lv-qr" src={liveQr} alt={t('رمز QR لرابط الموقع', 'QR code of the site link')} />}
+                <div className="lv-act">
+                  <a className="btn btn-dark" href={publicUrl} target="_blank"><ExternalLink size={16} />{t('افتح الموقع', 'Open the site')}</a>
+                  <button type="button" className="btn btn-ghost" onClick={shareLink}><Share2 size={16} />{t('شارك الرابط', 'Share the link')}</button>
+                  {liveQr && <a className="btn btn-ghost" href={liveQr} download={(project?.slug || 'najm') + '-qr.png'}>{t('نزّل رمز QR', 'Download the QR code')}</a>}
+                </div>
+              </div>
+              <div><button className="btn btn-ghost sm" onClick={() => setModal('')}>{t('إغلاق', 'Close')}</button></div>
             </>)}
             {modal === 'versions' && (<>
               <h3>{t('سجل النسخ', 'Version history')}</h3>

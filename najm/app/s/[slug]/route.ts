@@ -25,6 +25,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   let seoHead = '';
   if (sTitle) { html = html.replace(/<title>[\s\S]*?<\/title>/i, ''); seoHead += `<title>${esc(sTitle)}</title><meta property="og:title" content="${esc(sTitle)}">`; }
   if (sDesc) { html = html.replace(/<meta[^>]+name=["']description["'][^>]*>/i, ''); seoHead += `<meta name="description" content="${esc(sDesc)}"><meta property="og:description" content="${esc(sDesc)}">`; }
+  const sIcon = /^https:\/\//.test(seo('seo_icon')) ? seo('seo_icon') : '';
+  if (sIcon) { html = html.replace(/<link[^>]+rel=["'](?:shortcut )?icon["'][^>]*>/gi, ''); seoHead += `<link rel="icon" href="${esc(sIcon)}">`; }
   if (sImg) seoHead += `<meta property="og:image" content="${esc(sImg)}"><meta name="twitter:card" content="summary_large_image">`;
   html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, head + seoHead + '</head>') : head + seoHead + html;
   html = html.replace(/<\/body>/i, script + (row.plan === 'free' ? BADGE : '') + '</body>');
