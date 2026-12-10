@@ -163,7 +163,6 @@ export function AccountBar({ compact = false }: { compact?: boolean } = {}) {
             <Link href="/account?tab=referral" onClick={() => setOpen('')}><Ico d="share" /> {t('الدعوات', 'Affiliate program')}</Link>
             <button onClick={() => { setOpen(''); window.dispatchEvent(new Event('najm-support')); }}><Ico d="chat" /> {t('الدعم الفني', 'Support chat')}</button>
             <Link href="/#faq" onClick={() => setOpen('')}><Ico d="help" /> {t('مركز المساعدة', 'Help center')}</Link>
-            <a href="https://wa.me/201203101104" target="_blank" rel="noreferrer"><Ico d="globe" /> {t('مجتمع نجم', 'Join community')}</a>
             {p.is_admin && <Link href="/admin" onClick={() => setOpen('')}><Ico d="shield" /> {t('لوحة الإدارة', 'Admin console')}</Link>}
             <div className="ab-sep" />
             <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}><Ico d="globe" /> {t('اللغة', 'Language')}<em>{lang === 'ar' ? 'العربية' : 'English'}</em></button>

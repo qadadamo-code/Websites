@@ -9,7 +9,6 @@ import { Logo } from './Logo';
 import { Toggles } from './Header';
 import { useUI } from './providers';
 import { sb } from '@/lib/supabase/client';
-import { WHATSAPP } from '@/lib/env';
 
 /** One shared presence channel per tab, so "browsing now" on the About page is a real live number. */
 let presenceCh: ReturnType<ReturnType<typeof sb>['channel']> | null = null;
@@ -69,7 +68,7 @@ export function SiteFooter() {
           <div><h5>{t('المنصة', 'Product')}</h5><Link href="/features">{t('المزايا', 'Features')}</Link><Link href="/pricing">{t('الأسعار', 'Pricing')}</Link><Link href="/about">{t('عن نجم', 'About')}</Link></div>
           <div><h5>{t('الحساب', 'Account')}</h5><Link href="/signup">{t('إنشاء حساب', 'Sign up')}</Link><Link href="/login">{t('تسجيل الدخول', 'Log in')}</Link><Link href="/dashboard">{t('مشاريعي', 'My projects')}</Link></div>
           <div><h5>{t('قانوني', 'Legal')}</h5><Link href="/privacy">{t('سياسة الخصوصية', 'Privacy policy')}</Link><Link href="/terms">{t('شروط الاستخدام', 'Terms of use')}</Link><Link href="/refund">{t('سياسة الاسترداد', 'Refund policy')}</Link></div>
-          <div><h5>{t('التواصل', 'Contact')}</h5><a href={`https://wa.me/${WHATSAPP}`} target="_blank" rel="noopener">WhatsApp</a><a href="mailto:info@theplanetco.com">info@theplanetco.com</a><a href="https://theplanetco.com" target="_blank" rel="noopener">theplanetco.com</a></div>
+          <div><h5>{t('التواصل', 'Contact')}</h5><a href="mailto:info@theplanetco.com">info@theplanetco.com</a><a href="https://theplanetco.com" target="_blank" rel="noopener">theplanetco.com</a></div>
         </div>
         <div className="sf-base"><span>© 2026 Planet Creative Marketing</span><span>{t('القاهرة، مصر', 'Cairo, Egypt')}</span></div>
       </div>

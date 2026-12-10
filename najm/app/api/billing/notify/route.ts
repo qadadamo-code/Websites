@@ -1,5 +1,5 @@
 import { sbServer } from '@/lib/supabase/server';
-import { sendMail, mailReady } from '@/lib/mail';
+import { sendMail, mailReady, adminMail } from '@/lib/mail';
 import { waNotify, waReady } from '@/lib/wa';
 import { receivedMail, reviewedMail, type PayRow } from '@/lib/billingMail';
 
@@ -35,6 +35,7 @@ export async function POST(req: Request) {
     const { data: pr } = await s.from('najm_profiles').select('full_name,phone').eq('id', owner).maybeSingle();
     email = u.user.email || ''; name = pr?.full_name || ''; phone = pr?.phone || '';
     mail = receivedMail(name, fresh);
+    if (mailReady()) await adminMail('إيصال دفع جديد بانتظار المراجعة', [['العميل', name || '-'], ['البريد', email || '-'], ['الباقة', fresh.map((p) => p.plan).join(' + ')], ['المبلغ', fresh.reduce((n, p) => n + p.amount_egp, 0).toLocaleString('en-US') + ' EGP'], ['الطريقة', fresh[0].method]]);
   } else {
     const { data: me } = await s.from('najm_profiles').select('is_admin').eq('id', u.user.id).maybeSingle();
     if (!me?.is_admin) return Response.json({ error: 'FORBIDDEN' }, { status: 403 });

@@ -18,6 +18,7 @@ export default function Dashboard() {
       if (!u.user) { router.replace('/login?next=/dashboard'); return; }
       const { data: prof } = await s.rpc('najm_ensure_profile', { p_name: null, p_phone: null });
       setProfile(prof);
+      try { if (Date.now() - new Date(u.user.created_at).getTime() < 15 * 60_000 && !localStorage.getItem('najm-welcomed')) { localStorage.setItem('najm-welcomed', '1'); fetch('/api/welcome', { method: 'POST' }).catch(() => {}); } } catch { /* storage blocked */ }
       const rf = localStorage.getItem('najm-ref'); if (rf) { s.rpc('najm_set_referrer', { p_code: rf }).then(({ error }) => { if (!error) localStorage.removeItem('najm-ref'); }); }
       const { data } = await s.from('najm_projects').select('id,name,slug,published,html,updated_at').eq('owner', u.user.id).order('updated_at', { ascending: false });
       setProjects(data || []);

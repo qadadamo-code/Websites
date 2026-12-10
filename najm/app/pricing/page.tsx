@@ -6,7 +6,6 @@ import { SiteHeader, SiteFooter, PageHero, SecHead, CtaBand, useReveal } from '@
 import { useUI } from '@/components/providers';
 import { PLANS, WA_ADDON } from '@/lib/plans';
 import { MODELS, creditsFor } from '@/lib/models';
-import { WHATSAPP } from '@/lib/env';
 import { usdLabel } from '@/lib/paddle';
 
 const FOR: Record<string, [string, string]> = {
@@ -39,7 +38,7 @@ const ROWS: { g: [string, string]; rows: { l: [string, string]; v: [Cell, Cell, 
   { g: ['الجودة والدعم', 'Quality and support'], rows: [
     { l: ['فحص جودة تلقائي لكل نسخة', 'Automatic quality check on every version'], v: [true, true, true, true] },
     { l: ['إصلاح مجاني أو استرداد النجوم عند الخطأ', 'Free fix or star refund on errors'], v: [false, true, true, true] },
-    { l: ['الدعم الفني', 'Support'], v: [['البريد', 'Email'], ['واتساب', 'WhatsApp'], ['أولوية', 'Priority'], ['مدير حساب', 'Account manager']] },
+    { l: ['الدعم الفني', 'Support'], v: [['البريد', 'Email'], ['محادثة الدعم', 'Support chat'], ['أولوية', 'Priority'], ['مدير حساب', 'Account manager']] },
   ] },
 ];
 
@@ -120,7 +119,7 @@ export default function Pricing() {
                 <p>{calc.over ? t('احتياجك أكبر من باقة «أعمال». تواصل معنا لباقة مخصصة.', 'You need more than Business. Contact us for a custom plan.')
                   : t(`تستخدم ${calc.pct}% من نجوم الباقة، والباقي ينتقل إلى الشهر التالي.`, `You use ${calc.pct}% of the plan’s stars; the rest rolls over.`)}</p>
               </div>
-              {calc.over ? <a className="sb sb-gold sb-lg" href={`https://wa.me/${WHATSAPP}`} target="_blank" rel="noopener">{t('تواصل معنا', 'Contact us')}</a>
+              {calc.over ? <a className="sb sb-gold sb-lg" href="mailto:info@theplanetco.com">{t('راسلنا بالبريد', 'Email us')}</a>
                 : <Link href={'/billing?plan=' + calc.plan.id} className="sb sb-gold sb-lg">{t('اشترك في ', 'Get ') + t(calc.plan.ar, calc.plan.en)}</Link>}
             </div>
           </div>

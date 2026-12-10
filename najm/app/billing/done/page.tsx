@@ -6,7 +6,6 @@ import { Header } from '@/components/Header';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { PLANS, WA_ADDON } from '@/lib/plans';
-import { WHATSAPP } from '@/lib/env';
 
 type Row = { id: string; plan: string; amount_egp: number; method: string; status: string; created_at: string };
 type State = 'pending' | 'approved' | 'rejected';
@@ -89,7 +88,7 @@ function Done() {
           {!ok && !bad && at && <p className="dn-live"><i />{t('آخر تحديث للحالة', 'Status last checked')} <span dir="ltr">{at.toLocaleTimeString('en-GB')}</span></p>}
           <div className="dn-actions">
             {bad ? <Link href="/billing" className="dn-btn">{t('إعادة إرسال الإيصال', 'Send the receipt again')}</Link> : <Link href="/dashboard" className="dn-btn">{ok ? t('افتح مشاريعي', 'Open my projects') : t('العودة إلى مشاريعي', 'Back to my projects')}</Link>}
-            <a className="dn-btn ghost" target="_blank" rel="noopener" href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent('مرحباً، بخصوص اشتراكي في نجم: ' + nameAr)}`}>{t('تواصل معنا عبر واتساب', 'Contact us on WhatsApp')}</a>
+            <button type="button" className="dn-btn ghost" onClick={() => window.dispatchEvent(new Event('najm-support'))}>{t('تواصل مع الدعم', 'Contact support')}</button>
           </div>
         </div>
       </main>

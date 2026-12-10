@@ -10,7 +10,6 @@ import { PLANS as BASE, WA_ADDON } from '@/lib/plans';
 const PLANS = [...BASE, { id: WA_ADDON.id, ar: WA_ADDON.ar, en: WA_ADDON.en, price: WA_ADDON.price, credits: 0,
   featuresAr: ['إضافة على أي باقة', `${WA_ADDON.msgs} رسالة شهرياً مع فريقك عبر واتساب`, `${WA_ADDON.designs} تصميماً إعلانياً`, 'تنبيه فوري بكل طلب وحجز وتقييم', 'التقرير اليومي على واتساب', 'تعديل موقعك برسالة نصية أو صوتية'],
   featuresEn: ['Add-on to any plan', `${WA_ADDON.msgs} WhatsApp messages / month`, `${WA_ADDON.designs} ad designs`, 'Instant alerts for orders, bookings, reviews', 'Nightly report on WhatsApp', 'Edit your site by text or voice'] }];
-import { WHATSAPP } from '@/lib/env';
 import { Star } from '@/components/Logo';
 import { PADDLE_ENV, PADDLE_TOKEN, PADDLE_PRICES, PADDLE_USD, paddleReady, payAmount } from '@/lib/paddle';
 
@@ -260,7 +259,7 @@ function Billing() {
                         </div>
                       </div>
                     ) : (
-                      <p className="muted">{t('لتفاصيل التحويل، تواصل معنا عبر واتساب وسنرسل لك البيانات فوراً.', 'Message us on WhatsApp for transfer details.')} <a className="ck-link" target="_blank" rel="noopener" href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent('مرحباً، أريد الاشتراك في نجم عبر ' + m.ar)}`}>WhatsApp</a></p>
+                      <p className="muted">{t('لتفاصيل التحويل، راسل الدعم وسنرسل لك البيانات.', 'Message support for transfer details.')} <button type="button" className="ck-link" style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', font: 'inherit' }} onClick={() => window.dispatchEvent(new Event('najm-support'))}>{t('محادثة الدعم', 'Support chat')}</button></p>
                     )}
                     <p className="ck-step" id="ck-receipt"><b>{t('ثانياً:', 'Then:')}</b> {t('ارفع صورة الإيصال. لقطة شاشة من التطبيق تكفي.', 'upload the receipt. A screenshot is enough.')}</p>
                     <label className={'ck-drop' + (file ? ' has' : '')}>

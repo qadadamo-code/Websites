@@ -21,7 +21,7 @@ export default function Terms() {
             <h2>الدفع بالبطاقة</h2><p>مدفوعات البطاقة وPayPal تتم عبر Paddle.com، وهي البائع المسجَّل (Merchant of Record) لهذه الطلبات. تتولى Paddle تحصيل المبلغ والضرائب وخدمة العملاء الخاصة بالدفع والاسترداد، وتُحتسب الأسعار فيها بالدولار الأمريكي. اشتراك البطاقة يتجدد تلقائياً كل 30 يوماً حتى تلغيه من حسابك.</p>
             <h2>الذكاء الاصطناعي</h2><p>المحتوى والصور مولّدة آلياً، وقد تحتاج إلى مراجعة. راجع الأسعار والعناوين والمعلومات القانونية في موقعك قبل نشره.</p>
             <h2>توفر الخدمة</h2><p>نعمل على أن تكون الخدمة متاحة دائماً، لكننا لا نضمن خلوها من الانقطاع. نحتفظ بنسخ احتياطية من المشاريع بانتظام.</p>
-            <h2>التواصل</h2><p>لأي استفسار: info@theplanetco.com أو واتساب من صفحة الدعم.</p>
+            <h2>التواصل</h2><p>لأي استفسار: info@theplanetco.com أو محادثة الدعم داخل نجم.</p>
           </> : <>
             <h2>Who we are</h2><p>Najm is owned and operated by Mohammed T. Qadada, trading as Planet Creative Marketing (theplanetco.com). “We” in these terms means the owner under that trading name.</p>
             <h2>Account</h2><p>You are responsible for keeping your credentials safe and for all activity under your account. Information you provide must be accurate.</p>
@@ -31,7 +31,7 @@ export default function Terms() {
             <h2>Card payments</h2><p>Card and PayPal orders are processed by our online reseller Paddle.com. Paddle.com is the Merchant of Record for those orders; it handles payment, taxes, and payment-related customer service and returns. Card prices are in US dollars. Card subscriptions renew automatically every 30 days until you cancel from your account.</p>
             <h2>AI output</h2><p>Content and images are generated automatically and may need review. Check prices, addresses and legal information on your site before publishing.</p>
             <h2>Availability</h2><p>We aim for continuous availability but cannot guarantee it is uninterrupted. Projects are backed up regularly.</p>
-            <h2>Contact</h2><p>info@theplanetco.com or WhatsApp from the support page.</p>
+            <h2>Contact</h2><p>info@theplanetco.com or the support chat inside Najm.</p>
           </>}
         </article>
       </main>

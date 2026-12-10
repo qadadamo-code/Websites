@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { adminMail, mailReady } from '@/lib/mail';
 import { sbAnon } from '@/lib/supabase/server';
 import { planForPrice } from '@/lib/paddle';
 import { PLANS } from '@/lib/plans';
@@ -58,5 +59,6 @@ export async function POST(req: Request) {
     if (r.error) { console.error('paddle webhook', type, r.error.message); return new Response('db error', { status: 500 }); }
     data = r.data;
   }
+  if (isTxn && mailReady()) await adminMail('اشتراك جديد بالبطاقة عبر Paddle', [['المستخدم', String(uid)], ['الباقات', list.map((x) => x.plan).join(' + ')], ['المبلغ', (grand ? (grand / 100).toFixed(2) : '-') + ' ' + (d.currency_code || '')], ['المعاملة', String(d.id || '-')]]);
   return Response.json({ ok: true, result: data });
 }
