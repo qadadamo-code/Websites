@@ -5,7 +5,8 @@ import { SupportChat } from '@/components/SupportChat';
 export const metadata: Metadata = {
   title: 'نجم | منصة بناء المواقع والأنظمة بالذكاء الاصطناعي',
   description: 'نجم منصة من بلانت كرييتيف ماركتينج تبني المواقع والمتاجر وقوائم المطاعم والأنظمة من وصف مكتوب أو صوتي، وتنشرها مباشرة.',
-  icons: { icon: '/icon.svg' },
+  icons: { icon: '/icon.svg', apple: '/apple-icon.png' },
+  appleWebApp: { capable: true, title: 'نجم', statusBarStyle: 'black-translucent' },
 };
 export const viewport: Viewport = { themeColor: '#1A0B3D', width: 'device-width', initialScale: 1 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {

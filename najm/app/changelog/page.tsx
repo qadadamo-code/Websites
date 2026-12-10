@@ -5,6 +5,8 @@ import { useUI } from '@/components/providers';
 // Only things that are live on the site. Add newest first.
 const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
   { d: '2026-12-10', ar: [
+    ['أدوات مجانية', 'منشئ فواتير، مولّد رمز QR، ضغط الصور وألوان الشعار. تعمل داخل المتصفح بلا حساب.'],
+    ['نجم كتطبيق', 'ثبّت نجم على الجوال أو سطح المكتب وافتحه كأي تطبيق.'],
     ['نجم يختار النموذج المناسب', 'لم تعد تختار النموذج بنفسك. نجم يحدد الأنسب لكل طلب: نموذج للتصميم، وآخر للمنطق والحسابات، ونموذج مختلف يراجع النتيجة.'],
     ['التزام أدق بطلباتك', 'نجم يحتفظ بقائمة متطلباتك في كل مشروع ويراجعها عند كل بناء وتعديل، ويتذكر رابطك وشعارك الحقيقي.'],
     ['صفحة خاصة لكل شريك أو موظف', 'في الأنظمة: لكل شخص رمز دخول خاص، ولا يرى إلا بياناته. العزل يتم على الخادم لا في الصفحة.'],
@@ -20,6 +22,8 @@ const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
     ['صفحة الدفع الجديدة', 'الباقة والإضافات في طلب واحد، مع صفحة تتابع حالة الدفع لحظياً.'],
     ['اتجاه الكتابة التلقائي', 'كل حقل نص يتبع لغة ما تكتبه: العربية من اليمين والإنجليزية من اليسار.'],
   ], en: [
+    ['Free tools', 'Invoice maker, QR code generator, image compressor and logo colours. They run in the browser with no account.'],
+    ['Najm as an app', 'Install Najm on your phone or desktop and open it like any app.'],
     ['Najm picks the right model', 'You no longer choose a model. Najm picks the best one for each request: one for design, another for logic and calculations, and a different one to review the result.'],
     ['Closer to what you asked', 'Najm keeps a list of your requirements per project and checks it on every build and edit, and remembers your link and your real logo.'],
     ['A private page per partner or employee', 'In systems: each person gets a personal PIN and sees only their own data. Isolation is enforced on the server, not in the page.'],
