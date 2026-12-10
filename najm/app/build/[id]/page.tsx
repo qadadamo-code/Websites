@@ -165,6 +165,7 @@ export default function Builder() {
     // An invited member works on the owner's plan and balance.
     const guest = (p as { owner?: string }).owner !== u.user.id && !prof?.is_admin;
     setMember(guest);
+    if (guest) { const { data: role } = await s.rpc('najm_member_role', { p_project: id }); if (role === 'orders' || role === 'viewer') { router.replace('/p/' + id + (role === 'orders' ? '/orders' : '/view')); return null; } } // only editors use the builder
     if (guest) { const { data: pay } = await s.rpc('najm_payer', { p_project: id }); const py = pay as { plan?: string; plan_expires_at?: string | null; is_admin?: boolean } | null; setPlan(py && (py.is_admin || (py.plan !== 'free' && (!py.plan_expires_at || new Date(py.plan_expires_at) > new Date()))) ? 'member' : 'free'); }
     else setPlan(prof?.is_admin ? 'admin' : (prof?.plan || 'free'));
     setSlug(p.slug || ''); setModel(p.model || 'fast');

@@ -44,8 +44,8 @@ Write the copy in ${LANGS[lang || 'ar'] || LANGS.ar}, native-sounding marketing 
       image: `https://image.pollinations.ai/prompt/${encodeURIComponent(it.image_prompt)}?width=${it.format === 'story' || it.format === 'reel' ? 720 : 1080}&height=${it.format === 'story' || it.format === 'reel' ? 1280 : 1080}&nologo=true&seed=${Date.now() % 100000 + i}`,
     }));
     await s.rpc('najm_consume', { p_cost: ACTION_CREDITS.content, p_reason: 'content ' + p.id });
-    await s.from('najm_content').insert({ project_id: p.id, owner: auth.user.id, kind: kind || 'post', content: { topic, items } });
-    return Response.json({ items });
+    const { data: saved } = await s.from('najm_content').insert({ project_id: p.id, owner: auth.user.id, kind: kind || 'post', content: { topic, items } }).select('id').single();
+    return Response.json({ items, contentId: saved?.id ?? null });
   } catch (e) {
     return Response.json({ error: gatewayErrorCode(e) }, { status: 502 });
   }

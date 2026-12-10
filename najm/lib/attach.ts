@@ -21,7 +21,8 @@ function privateHost(h: string) {
 }
 
 export function findLinks(text: string): string[] {
-  const m = text.match(/https?:\/\/[^\s<>"')]+/gi) || [];
+  // A rebuild brief from "start from my current site" lists asset files after its marker: those are material, not pages to open.
+  const m = text.split('\nREBUILD BRIEF')[0].match(/https?:\/\/[^\s<>"')]+/gi) || [];
   return [...new Set(m)].filter((u) => { try { const x = new URL(u); return !privateHost(x.hostname); } catch { return false; } }).slice(0, 3);
 }
 

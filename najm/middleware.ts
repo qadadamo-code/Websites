@@ -41,10 +41,16 @@ export async function middleware(req: NextRequest) {
   }
   if (host && !OWN.test(host)) {
     // Customer domain: the home page is their site; site assets and APIs pass; every other Najm page goes back to their home.
-    if (SITE_PATH.test(path) || FILE.test(path)) return NextResponse.next();
+    const blogPath = /^\/(blog(\/[^/]+)?\/?|sitemap\.xml)$/.test(path);
+    if (!blogPath && (SITE_PATH.test(path) || FILE.test(path))) return NextResponse.next();
     const slug = await siteFor(host);
     if (!slug) return new NextResponse('Site not found', { status: 404 });
     if (path === '/') return NextResponse.rewrite(new URL('/s/' + slug, req.url));
+    if (blogPath) {
+      // The site's blog and sitemap on its own domain: links inside them stay on this domain.
+      const headers = new Headers(req.headers); headers.set('x-najm-domain', '1');
+      return NextResponse.rewrite(new URL('/s/' + slug + path.replace(/\/$/, ''), req.url), { request: { headers } });
+    }
     return NextResponse.redirect(new URL('/', req.url));
   }
   if (!APP.test(path)) return NextResponse.next();

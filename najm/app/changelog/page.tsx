@@ -4,6 +4,23 @@ import { useUI } from '@/components/providers';
 
 // Only things that are live on the site. Add newest first.
 const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
+  { d: '2026-12-11', ar: [
+    ['مدونة حقيقية لموقعك', 'انشر مقالات أدوات المحتوى في مدونة موقعك بضغطة، بصفحة لكل مقال وعنوان ووصف لمحركات البحث وخريطة موقع، وألغِ النشر متى شئت.'],
+    ['منشورات جاهزة للنشر', 'نزّل صورة المنشور وانسخ نصه، أو انسخهما معاً، أو شاركهما مباشرة من الجوال إلى إنستغرام وفيسبوك وواتساب.'],
+    ['ابدأ من موقعك الحالي', 'الصق رابط موقعك، فيقرأ نجم محتواه وألوانه وشعاره وصوره ويبني نسخة جديدة أفضل منه. أو ارفع صورة تصميم أو ملف PDF ليبني على روحه.'],
+    ['مصمم الشعار', 'شعارات بصيغة SVG من اسم نشاطك ومجاله وألوانك، بمعاينة على خلفية فاتحة وداكنة، واجعل أحدها شعار موقعك وأيقونته أو نزّله SVG أو PNG.'],
+    ['أدوار لأعضاء المشروع', 'لكل عضو دور: محرّر يعدّل الموقع، أو مسؤول طلبات يرى الطلبات والحجوزات فقط، أو مشاهد يطّلع دون تعديل. والصلاحيات مطبّقة على الخادم.'],
+    ['البحث في مشاريعك', 'ابحث في لوحة التحكم باسم المشروع أو رابطه أو مجلده.'],
+    ['فيديو إعلاني قصير', 'إعلان متحرك مدته 8 ثوانٍ بمقاس الستوري من صورك ونصك، يُسجَّل داخل متصفحك وتنزّله ملف فيديو مجاناً.'],
+  ], en: [
+    ['A real blog for your site', 'Publish articles from the content tools to your site’s blog in one tap, with a page per article, search title and description and a sitemap. Unpublish anytime.'],
+    ['Posts ready to publish', 'Download the post image and copy its text, copy both together, or share them from your phone straight to Instagram, Facebook and WhatsApp.'],
+    ['Start from your current site', 'Paste your site link and Najm reads its content, colours, logo and photos, then builds a new, better version. Or upload a design image or PDF to build on its style.'],
+    ['Logo maker', 'SVG logos from your business name, field and colours, previewed on light and dark, set one as your site logo and icon or download it as SVG or PNG.'],
+    ['Roles for project members', 'Each member has a role: editor changes the site, orders sees orders and bookings only, viewer looks without changing anything. Enforced on the server.'],
+    ['Search your projects', 'Search the dashboard by project name, link or folder.'],
+    ['Short promo video', 'An 8 second animated Story-size promo from your photos and words, recorded in your browser and downloaded as a video file, free.'],
+  ] },
   { d: '2026-12-10', ar: [
     ['أدوات مجانية', 'منشئ فواتير، مولّد رمز QR، ضغط الصور وألوان الشعار. تعمل داخل المتصفح بلا حساب.'],
     ['نجم كتطبيق', 'ثبّت نجم على الجوال أو سطح المكتب وافتحه كأي تطبيق.'],

@@ -7,11 +7,16 @@ import { Star } from '@/components/Logo';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { siteLimit } from '@/lib/plans';
+import '@/components/hub/hub.css';
+/** Search text: case and common Arabic letter variants do not matter. */
+const norm = (v: string) => v.toLowerCase().normalize('NFKC').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u0652\u0640]/g, '').trim();
 type P = { id: string; name: string; slug: string | null; published: boolean; html: string | null; updated_at: string; folder?: string | null };
 export default function Dashboard() {
   const { t } = useUI(); const router = useRouter();
   const [projects, setProjects] = useState<P[] | null>(null);
   const [shared, setShared] = useState<P[]>([]);
+  const [roles, setRoles] = useState<Record<string, string>>({});
+  const [q, setQ] = useState('');
   const [profile, setProfile] = useState<{ credits: number; plan: string; full_name: string | null; is_admin: boolean; plan_expires_at?: string | null } | null>(null);
   useEffect(() => {
     (async () => {
@@ -28,8 +33,10 @@ export default function Dashboard() {
       // projects other people invited this account to
       const mail = (u.user.email || '').toLowerCase();
       if (mail) {
-        const { data: ms } = await s.from('najm_members').select('project_id').eq('email', mail);
+        const r1 = await s.from('najm_members').select('project_id,role').eq('email', mail);
+        const ms = (r1.error ? (await s.from('najm_members').select('project_id').eq('email', mail)).data : r1.data) as { project_id: string; role?: string }[] | null;
         const ids = (ms || []).map((m) => m.project_id);
+        setRoles(Object.fromEntries((ms || []).map((m) => [m.project_id, m.role || 'editor'])));
         if (ids.length) { const { data: sh } = await s.from('najm_projects').select('id,name,slug,published,html,updated_at').in('id', ids).order('updated_at', { ascending: false }); setShared(sh || []); }
       }
     })();
@@ -40,7 +47,12 @@ export default function Dashboard() {
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
   const folders = Array.from(new Set((projects || []).map((p) => p.folder).filter(Boolean) as string[])).sort();
-  const shown = (projects || []).filter((p) => !folder || p.folder === folder);
+  const nq = norm(q);
+  const hit = (p: P) => !nq || [p.name, p.slug || '', p.folder || ''].some((v) => norm(v).includes(nq));
+  const shown = (projects || []).filter((p) => (!folder || p.folder === folder) && hit(p));
+  const sharedShown = shared.filter(hit);
+  const memberHref = (pid: string) => (roles[pid] === 'orders' ? '/p/' + pid + '/orders' : roles[pid] === 'viewer' ? '/p/' + pid + '/view' : '/build/' + pid);
+  const roleText = (pid: string) => (roles[pid] === 'orders' ? t('الطلبات', 'Orders') : roles[pid] === 'viewer' ? t('مشاهد', 'Viewer') : t('محرّر', 'Editor'));
   async function duplicate(p: P) {
     if (busy) return; setBusy(p.id); setMsg('');
     const s = sb();
@@ -85,15 +97,23 @@ export default function Dashboard() {
           </div>
         </div>
         <h2 style={{ fontSize: 22, margin: '36px 0 16px' }}>{t('مشاريعك', 'Your projects')}</h2>
+        {((projects || []).length + shared.length > 1 || q) && (
+          <div className="dsh-search">
+            <input className="input" type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ابحث باسم المشروع أو الرابط أو المجلد', 'Search by project name, link or folder')} aria-label={t('بحث في المشاريع', 'Search projects')} />
+            {q && <button className="btn btn-ghost sm" onClick={() => setQ('')}>{t('مسح', 'Clear')}</button>}
+          </div>)}
+        {q && shown.length === 0 && sharedShown.length === 0 && (
+          <div className="card empty"><h3>{t('لا توجد مشاريع تطابق بحثك', 'No projects match your search')}</h3><p className="muted">{t('جرّب كلمة أخرى، أو امسح البحث لترى كل مشاريعك.', 'Try another word, or clear the search to see all your projects.')}</p><button className="btn btn-ghost" onClick={() => setQ('')}>{t('امسح البحث', 'Clear search')}</button></div>
+        )}
         {projects && projects.length === 0 && shared.length === 0 && (
           <div className="card empty"><Star size={40} /><h3>{t('لا توجد مشاريع بعد', 'Nothing built yet')}</h3><p className="muted">{t('صِف فكرتك بجملة ليبدأ نجم البناء.', 'Describe your idea and Najm starts.')}</p><Link href="/" className="btn btn-mint">{t('ابنِ أول مشروع', 'Build your first site')}</Link></div>
         )}
-        {shared.length > 0 && (<>
+        {sharedShown.length > 0 && (<>
           <div className="grid g3" style={{ marginBottom: 28 }}>
-            {shared.map((p) => (
-              <Link key={p.id} href={'/build/' + p.id} className="card proj">
+            {sharedShown.map((p) => (
+              <Link key={p.id} href={memberHref(p.id)} className="card proj">
                 <div className="thumb">{p.html ? <iframe srcDoc={p.html} sandbox="" loading="lazy" title={p.name} /> : <div className="gen"><Star size={30} /></div>}</div>
-                <div className="proj-b"><b>{p.name}</b><span className="badge">{t('مشترك معك', 'Shared with you')}</span><span className="muted" style={{ fontSize: 13 }}>{new Date(p.updated_at).toLocaleDateString('en-GB')}</span></div>
+                <div className="proj-b"><b>{p.name}</b><span className="badge">{t('مشترك معك', 'Shared with you')} · {roleText(p.id)}</span><span className="muted" style={{ fontSize: 13 }}>{new Date(p.updated_at).toLocaleDateString('en-GB')}</span></div>
               </Link>))}
           </div>
         </>)}
