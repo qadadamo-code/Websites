@@ -30,8 +30,16 @@ export default function Home() {
     const qs = new URLSearchParams(location.search);
     const rf = qs.get('ref'); if (rf) localStorage.setItem('najm-ref', rf);
     const k = qs.get('kind'); if (k) setKind(k);
+    // after the welcome questions: open with the customer's own type of work and a ready first request
+    let st: ReturnType<typeof setTimeout> | null = null;
+    try {
+      const pr = localStorage.getItem('najm-persona'); if (pr && PERSONAS.some((p) => p.id === pr)) setPersona(pr);
+      const raw = localStorage.getItem('najm-starter');
+      if (raw) { localStorage.removeItem('najm-starter'); const s = JSON.parse(raw) as { kind: string; text: string }; if (s?.text && KINDS.some((x) => x.id === s.kind)) { setKind(s.kind); st = setTimeout(() => typeIn(String(s.text).slice(0, 300)), 900); } }
+    } catch { /* ignore */ }
     const id = setTimeout(() => setReady(true), 60);
-    return () => { clearTimeout(id); if (timer.current) clearInterval(timer.current); };
+    return () => { clearTimeout(id); if (st) clearTimeout(st); if (timer.current) clearInterval(timer.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // grow the composer with its text

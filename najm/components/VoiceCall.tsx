@@ -181,7 +181,7 @@ export function VoiceCall() {
   useEffect(() => { if (!note) return; const id = setTimeout(() => setNote(null), 9000); return () => clearTimeout(id); }, [note]);
 
   if (!on || path.startsWith('/s/') || path.startsWith('/admin') || path.startsWith('/p/') || path.startsWith('/go')) return null;
-  const inBuilder = path.startsWith('/build/');
+  const inBuilder = path.startsWith('/build/') || path.startsWith('/welcome');
   const name = t('نجم', 'Najm');
 
   return (

@@ -36,7 +36,7 @@ export function SupportChat() {
   }, [open, unread, uid]);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs, open]);
 
-  if (!uid || path.startsWith('/s/') || path.startsWith('/admin')) return null;
+  if (!uid || path.startsWith('/s/') || path.startsWith('/admin') || path.startsWith('/welcome')) return null;
   const hideBubble = path.startsWith('/build/');
 
   async function send(body: string) {

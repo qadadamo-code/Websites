@@ -1084,3 +1084,41 @@ html[dir=rtl] .pf-txt b.mono{text-align:right}
 @media(max-width:640px){.vc-open{bottom:16px;inset-inline-start:14px;padding:6px}[dir="rtl"] .vc-open{padding:6px}.vc-open-tx{display:none}.vc-bar{bottom:12px;inset-inline-start:12px}.vc-note{bottom:76px;inset-inline-start:12px}}
 @media(max-width:980px){body:has(.ck-bar) .vc-open,body:has(.ck-bar) .vc-bar{bottom:calc(92px + env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){.vc-cur{transition:opacity .2s}.vc-open-ic::after,.vc-bar.speak .vc-orb i{animation:none}}
+
+/* welcome questions */
+.ob{min-height:100dvh;position:relative;overflow:hidden;background:var(--bg);color:var(--text);display:flex;flex-direction:column;align-items:center;padding:18px 20px 40px}
+.ob-sky{position:absolute;inset:0;pointer-events:none}
+.ob-sky i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.34}
+.ob-sky i:first-child{width:520px;height:520px;background:#B794FF;top:-220px;inset-inline-start:-160px;animation:obFloat 14s ease-in-out infinite}
+.ob-sky i:last-child{width:420px;height:420px;background:#FCBB00;bottom:-240px;inset-inline-end:-140px;opacity:.16;animation:obFloat 18s ease-in-out infinite reverse}
+@keyframes obFloat{50%{transform:translate3d(30px,24px,0) scale(1.06)}}
+.ob-top{position:relative;z-index:1;width:100%;max-width:640px;display:flex;align-items:center;gap:14px}
+.ob-back{width:40px;height:40px;border-radius:12px;border:1px solid var(--line-2);background:var(--card);color:var(--text);display:grid;place-items:center;cursor:pointer;flex:none}
+.ob-back:disabled{opacity:0;pointer-events:none}
+.ob-bar{flex:1;display:flex;gap:6px}
+.ob-bar span{flex:1;height:4px;border-radius:4px;background:var(--line-2);transition:background .35s}
+.ob-bar span.on{background:var(--text)}
+.ob-skip{height:40px;padding:0 12px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:14.5px;cursor:pointer;border-radius:10px;flex:none}
+.ob-skip:hover{color:var(--text)}
+.ob-in{position:relative;z-index:1;width:100%;max-width:640px;margin:auto 0;padding-top:28px;display:flex;flex-direction:column;align-items:center;text-align:center;animation:obIn .45s cubic-bezier(.2,.7,.2,1) both}
+@keyframes obIn{from{opacity:0;transform:translateY(14px)}}
+.ob-orb{position:relative;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:#1A0B3D;margin-bottom:18px;box-shadow:0 10px 30px -10px rgba(58,15,140,.55)}
+.ob-orb span{position:absolute;inset:-7px;border-radius:50%;border:1.5px solid color-mix(in srgb,#B794FF 60%,transparent);animation:obPulse 2.6s ease-out infinite}
+.ob-orb svg{animation:obSpin 9s linear infinite}
+@keyframes obPulse{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.35);opacity:0}}
+@keyframes obSpin{to{transform:rotate(360deg)}}
+.ob-hi{font-size:15.5px;color:var(--muted);margin:0 0 10px;line-height:1.7}
+.ob h1{font-size:clamp(26px,5.2vw,36px);line-height:1.3;margin:0;font-weight:700;letter-spacing:-.01em}
+.ob-sub{color:var(--muted);font-size:15.5px;margin:8px 0 26px}
+.ob-grid{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.ob-c{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:118px;padding:18px 10px;border-radius:18px;border:1px solid var(--line-2);background:var(--card);color:var(--text);font:inherit;cursor:pointer;transition:border-color .2s,transform .2s,box-shadow .2s,background .2s;animation:obIn .4s cubic-bezier(.2,.7,.2,1) both}
+.ob-c:hover{transform:translateY(-2px);border-color:var(--line)}
+.ob-c:focus-visible{outline:2px solid #B794FF;outline-offset:2px}
+.ob-c.on{border-color:var(--text);box-shadow:0 0 0 3px color-mix(in srgb,var(--text) 10%,transparent)}
+.ob-c b{font-size:15px;font-weight:600;line-height:1.4}
+.ob-ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:color-mix(in srgb,#B794FF 16%,transparent);color:#3A0F8C}
+[data-theme=night] .ob-ic{color:#D9C6FF}
+.ob-ok{position:absolute;top:10px;inset-inline-end:10px}
+.ob-note{margin:22px 0 0;font-size:13px;color:var(--muted)}
+@media(max-width:560px){.ob-grid{grid-template-columns:repeat(2,1fr);gap:10px}.ob-c{min-height:104px}}
+@media(prefers-reduced-motion:reduce){.ob-sky i,.ob-orb span,.ob-orb svg,.ob-in,.ob-c{animation:none}}
