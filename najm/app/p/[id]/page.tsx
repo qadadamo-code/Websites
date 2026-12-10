@@ -14,7 +14,7 @@ type DRes = { domain: string; tld: string; price: number | null; state: 'free' |
 type DOwn = { domain: string; status: string; expires_at: string | null };
 type Rep = { id: number; period: string; body: string; created_at: string };
 type Item = { title: string; caption: string; hashtags: string[]; image: string; format: string };
-type Tab = 'orders' | 'stats' | 'seo' | 'domain' | 'ask' | 'content' | 'memory' | 'reports' | 'team' | 'wa';
+type Tab = 'orders' | 'stats' | 'seo' | 'domain' | 'members' | 'ask' | 'content' | 'memory' | 'reports' | 'team' | 'wa';
 type Sv = { type: string; data: Record<string, unknown>; total: number | null; created_at: string };
 type Wa = { phone: string | null; verified: boolean; addon_until: string | null; msgs_left: number; designs_left: number; alerts: boolean };
 type Msg = { role: 'user' | 'assistant'; content: string };
@@ -50,6 +50,19 @@ export default function BusinessHub() {
   const [tab, setTab] = useState<Tab>('orders');
   const [dq, setDq] = useState(''); const [dres, setDres] = useState<DRes[] | null>(null); const [dbusy, setDbusy] = useState(false); const [dmsg, setDmsg] = useState('');
   const [down, setDown] = useState<DOwn[]>([]);
+  const [mem2, setMem2] = useState<{ id: number; email: string; created_at: string }[]>([]); const [inv, setInv] = useState(''); const [invMsg, setInvMsg] = useState(''); const [invBusy, setInvBusy] = useState(false);
+  const loadMembers = useCallback(async () => { const { data } = await sb().from('najm_members').select('id,email,created_at').eq('project_id', id).order('id'); setMem2(data || []); }, [id]);
+  useEffect(() => { if (tab === 'members') loadMembers(); }, [tab, loadMembers]);
+  async function invite() {
+    const e = inv.trim().toLowerCase(); if (!e || invBusy) return;
+    setInvBusy(true); setInvMsg('');
+    const { data, error } = await sb().rpc('najm_invite_member', { p_project: id, p_email: e });
+    setInvBusy(false);
+    if (error) { const m = error.message; setInvMsg(m.includes('BAD_EMAIL') ? t('اكتب بريداً إلكترونياً صحيحاً.', 'Enter a valid email.') : m.includes('SELF') ? t('هذا بريدك أنت.', 'That is your own email.') : m.includes('PLAN_REQUIRED') ? t('دعوة الأعضاء متاحة في الباقات المدفوعة.', 'Inviting members needs a paid plan.') : m.includes('LIMIT') ? t('الحد الأقصى خمسة أعضاء لكل مشروع.', 'Up to five members per project.') : t('تعذّرت الدعوة. حاول مرة أخرى.', 'Could not invite. Try again.')); return; }
+    setInv(''); setInvMsg(data === 'notified' ? t('أُضيف العضو ووصله إشعار داخل نجم.', 'Member added and notified inside Najm.') : t('أُضيف البريد. يظهر له المشروع عند تسجيله في نجم بهذا البريد.', 'Email added. The project appears once they sign up with this email.'));
+    loadMembers();
+  }
+  async function removeMember(mid: number) { await sb().from('najm_members').delete().eq('id', mid); loadMembers(); }
   useEffect(() => { if (tab === 'domain') sb().from('najm_domains').select('domain,status,expires_at').eq('project_id', id).then(({ data }) => setDown((data as DOwn[]) || [])); }, [tab, id]);
   async function findDomain() {
     const name = dq.trim(); if (name.length < 2 || dbusy) return;
@@ -99,12 +112,13 @@ export default function BusinessHub() {
     const { data: u } = await s.auth.getUser();
     if (!u.user) { router.replace('/login?next=/p/' + id); return; }
     const [{ data: proj }, { data: ev }, { data: rep }, { data: prof }] = await Promise.all([
-      s.from('najm_projects').select('id,name,slug,published,kind,memory,report_enabled,system_pin_hash,domain').eq('id', id).single(),
+      s.from('najm_projects').select('id,name,slug,published,kind,memory,report_enabled,system_pin_hash,domain,owner').eq('id', id).single(),
       s.from('najm_events').select('id,type,data,total,status,created_at').eq('project_id', id).order('id', { ascending: false }).limit(500),
       s.from('najm_reports').select('id,period,body,created_at').eq('project_id', id).order('id', { ascending: false }).limit(30),
       s.from('najm_profiles').select('phone').eq('id', u.user.id).single(),
     ]);
     if (!proj) { router.replace('/dashboard'); return; }
+    if ((proj as { owner?: string }).owner !== u.user.id && (await s.rpc('najm_member_of', { p_project: id })).data === true) { router.replace('/build/' + id); return; } // invited members work in the builder only
     setP(proj); setEvents(ev || []); setReports(rep || []); setPhone(prof?.phone || '');
     const m: Record<string, string> = {}; Object.entries(proj.memory || {}).forEach(([k, v]) => { m[k] = String(v ?? ''); }); setMem(m);
   }, [id, router]);
@@ -166,7 +180,7 @@ export default function BusinessHub() {
   async function toggleReports() { if (!p) return; await sb().from('najm_projects').update({ report_enabled: !p.report_enabled }).eq('id', p.id); load(); }
   const toMe = (text: string) => `https://wa.me/${phone ? '2' + phone.replace(/^\+?2?/, '') : ''}?text=${encodeURIComponent(text)}`;
 
-  const TABS: [Tab, string, string][] = [['orders', 'الطلبات', 'Orders'], ['stats', 'الزوار', 'Visitors'], ['seo', 'الظهور في البحث', 'SEO'], ['domain', 'النطاق', 'Domain'], ['ask', 'اسأل بياناتك', 'Ask'], ['content', 'المحتوى', 'Content'], ['memory', 'الذاكرة', 'Memory'], ['reports', 'التقارير', 'Reports'], ['team', 'المساعدون', 'AI team'], ['wa', 'واتساب', 'WhatsApp']];
+  const TABS: [Tab, string, string][] = [['orders', 'الطلبات', 'Orders'], ['stats', 'الزوار', 'Visitors'], ['seo', 'الظهور في البحث', 'SEO'], ['domain', 'النطاق', 'Domain'], ['members', 'الأعضاء', 'Members'], ['ask', 'اسأل بياناتك', 'Ask'], ['content', 'المحتوى', 'Content'], ['memory', 'الذاكرة', 'Memory'], ['reports', 'التقارير', 'Reports'], ['team', 'المساعدون', 'AI team'], ['wa', 'واتساب', 'WhatsApp']];
 
   return (
     <>
@@ -288,6 +302,22 @@ export default function BusinessHub() {
             <div className="seo-prev"><small className="muted">{t('المعاينة في نتائج البحث', 'Search preview')}</small><span dir="ltr">najm.theplanetco.com/s/{p?.slug || '…'}</span><b dir="auto">{mem.seo_title || p?.name}</b><p dir="auto">{mem.seo_desc || t('أضف وصفاً من جملة أو جملتين يشرح ما يقدمه نشاطك.', 'Add one or two sentences about what your business offers.')}</p></div>
             <button className="btn btn-mint" onClick={saveMemory}>{t('حفظ', 'Save')}</button>
             {saved && <div className="ok">{saved}</div>}
+          </div>
+        )}
+
+        {tab === 'members' && (
+          <div className="card dm">
+            <h3 style={{ margin: 0 }}>{t('أعضاء المشروع', 'Project members')}</h3>
+            <p className="muted">{t('أضف بريد من تريد أن يعدّل هذا المشروع معك. العضو يفتح المنشئ ويعدّل بالمحادثة أو مباشرة، وتُخصم النجوم من رصيدك أنت. النشر والنطاق والإعدادات تبقى لك وحدك.', 'Add the email of anyone who should edit this project with you. Members edit in the builder; stars come from your balance. Publishing, domain and settings stay yours.')}</p>
+            <form className="dm-find" onSubmit={(e) => { e.preventDefault(); invite(); }}>
+              <input className="input" dir="ltr" type="email" value={inv} onChange={(e) => setInv(e.target.value)} placeholder="name@example.com" />
+              <button className="btn btn-dark" disabled={invBusy || !inv.trim()}>{invBusy ? t('جارٍ الإضافة…', 'Adding…') : t('أضف عضواً', 'Add member')}</button>
+            </form>
+            {invMsg && <div className="ok">{invMsg}</div>}
+            {mem2.length > 0 ? (
+              <ul className="dm-list">{mem2.map((m) => <li key={m.id}><b dir="ltr">{m.email}</b><span className="dm-st">{t('أُضيف في', 'Added')} {new Date(m.created_at).toLocaleDateString('en-GB')}</span><button className="btn btn-ghost sm" onClick={() => removeMember(m.id)}>{t('إزالة', 'Remove')}</button></li>)}</ul>
+            ) : <p className="muted">{t('لا يوجد أعضاء بعد.', 'No members yet.')}</p>}
+            <small className="muted">{t('حتى خمسة أعضاء لكل مشروع. تستطيع إزالة أي عضو في أي وقت.', 'Up to five members per project. Remove any member anytime.')}</small>
           </div>
         )}
 

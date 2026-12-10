@@ -11,3 +11,9 @@
 -- v13 (applied 2026-12-10): domains. najm_projects.domain (+unique index, guard trigger: only admins change it),
 -- najm_payments.domain/project_id, table najm_domains (paid|active|failed), rpc najm_site_by_host (middleware),
 -- rpc najm_admin_domain(p_domain, 'activate'|'fail'), najm_review_payment handles plan 'domain'.
+
+-- v14 (applied 2026-12-10 as migration najm_v14_members): project members.
+-- Table najm_members (project_id, owner, email, unique per project), functions najm_member_of,
+-- najm_owns, najm_invite_member (paid owner, max 5), najm_payer, najm_consume_for (stars charged
+-- to the owner), member policies on najm_projects / najm_messages / najm_versions, and trigger
+-- najm_member_guard_t (a member may change only html, updated_at, building_since, model).

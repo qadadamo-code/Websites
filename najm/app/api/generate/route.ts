@@ -45,9 +45,14 @@ export async function POST(req: Request) {
   if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
   const uid = auth.user.id;
 
-  const { data: project } = await s.from('najm_projects').select('*').eq('id', projectId).eq('owner', uid).single();
+  // The project owner, or a member the owner invited. A member's work is charged to the owner's balance.
+  const { data: found } = await s.from('najm_projects').select('*').eq('id', projectId).single();
+  const guest = !!found && found.owner !== uid && (await s.rpc('najm_member_of', { p_project: projectId })).data === true;
+  const project = found && (found.owner === uid || guest) ? found : null;
   if (!project) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
-  const { data: profile } = await s.from('najm_profiles').select('credits,phone,plan,plan_expires_at,is_admin').eq('id', uid).single();
+  const { data: profile } = guest
+    ? { data: (await s.rpc('najm_payer', { p_project: project.id })).data as { credits: number; phone?: string | null; plan: string; plan_expires_at: string | null; is_admin: boolean } | null }
+    : await s.from('najm_profiles').select('credits,phone,plan,plan_expires_at,is_admin').eq('id', uid).single();
 
   const isEdit = !!project.html;
   const chosenKey = model || project.model || 'auto';
@@ -61,7 +66,9 @@ export async function POST(req: Request) {
   const freeFix = !!(issueId && isEdit && (await s.rpc('najm_issue_claim', { p_issue: issueId, p_project: project.id })).data === true);
   // Minimum balance to start = half the model's listed price (the real charge is usage based), so a build never runs far past the balance.
   const cost = Math.max(30, Math.round(creditsFor(chosenKey) * 0.5));
-  const blocked = freeFix ? null : await creditGuard(s, uid, cost);
+  const blocked = freeFix ? null : guest
+    ? (!profile || profile.credits < cost ? Response.json({ error: 'NO_CREDITS', credits: profile?.credits ?? 0 }, { status: 402 }) : null)
+    : await creditGuard(s, uid, cost);
   if (blocked || !profile) return blocked || Response.json({ error: 'NO_CREDITS' }, { status: 402 });
 
   const userText = (message || '').trim() || project.prompt || (atts.length ? 'استخدم المرفقات' : '');
@@ -187,7 +194,7 @@ export async function POST(req: Request) {
       const inTok = u?.inputTokens || Math.round((SYSTEM.length + brief.length) / 3.6);
       const outTok = u?.outputTokens || Math.round(text.length / 3.6);
       // No cap: the owner pays exactly what was used (limited only by the balance left).
-      const { data: bal } = await s.from('najm_profiles').select('credits').eq('id', uid).single();
+      const { data: bal } = guest ? { data: (await s.rpc('najm_payer', { p_project: project.id })).data as { credits: number } | null } : await s.from('najm_profiles').select('credits').eq('id', uid).single();
       const charge = freeFix ? 0 : Math.min(usageCost(modelKey, inTok, outTok) + imgCount * IMG_CREDITS, Math.max(0, bal?.credits ?? 0));
       if (patched) console.log('najm patch edit', project.id, patched, charge);
       if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: true });
@@ -195,7 +202,8 @@ export async function POST(req: Request) {
       await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + costLine, plan), suggest) });
       // najm_consume caps one call at 3,000 credits: split bigger charges (premium models) into parts
       for (let left = charge; left > 0; left -= 3000) {
-        await s.rpc('najm_consume', { p_cost: Math.min(left, 3000), p_reason: (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m });
+        if (guest) await s.rpc('najm_consume_for', { p_project: project.id, p_cost: Math.min(left, 3000), p_reason: (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m + ' member' });
+        else await s.rpc('najm_consume', { p_cost: Math.min(left, 3000), p_reason: (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m });
       }
       push(`\n<najm-cost>${charge}</najm-cost>`);
       close();

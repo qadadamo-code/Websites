@@ -12,11 +12,13 @@ export async function POST(req: Request) {
   const { data: auth } = await s.auth.getUser();
   if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
   const uid = auth.user.id;
-  const [{ data: p }, { data: profile }] = await Promise.all([
-    s.from('najm_projects').select('id,html,building_since').eq('id', b.projectId).eq('owner', uid).single(),
-    s.from('najm_profiles').select('plan,plan_expires_at,is_admin').eq('id', uid).single(),
+  // owner or invited member; the plan that counts is the project owner's
+  const [{ data: p }, { data: payer }] = await Promise.all([
+    s.from('najm_projects').select('id,html,building_since').eq('id', b.projectId).single(),
+    s.rpc('najm_payer', { p_project: b.projectId }),
   ]);
-  if (!p || !p.html) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
+  const profile = payer as { plan: string; plan_expires_at: string | null; is_admin: boolean } | null;
+  if (!p || !p.html || !profile) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
   const paid = !!profile && (profile.is_admin || (profile.plan && profile.plan !== 'free' && (!profile.plan_expires_at || new Date(profile.plan_expires_at) > new Date())));
   if (!paid) return Response.json({ error: 'PLAN_REQUIRED' }, { status: 402 });
   if (p.building_since && Date.now() - new Date(p.building_since).getTime() < 15 * 60_000) return Response.json({ error: 'BUSY' }, { status: 409 });

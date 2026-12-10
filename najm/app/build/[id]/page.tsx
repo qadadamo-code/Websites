@@ -69,6 +69,7 @@ export default function Builder() {
   const [drag, setDrag] = useState(false);
   const [resuming, setResuming] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
+  const [member, setMember] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [edit, setEdit] = useState<{ text: string; idx: number; total: number } | null>(null);
   const [editVal, setEditVal] = useState('');
@@ -88,12 +89,17 @@ export default function Builder() {
     const { data: u } = await s.auth.getUser();
     if (!u.user) { router.replace('/login?next=/build/' + id); return null; }
     const [{ data: p }, { data: m }, { data: prof }] = await Promise.all([
-      s.from('najm_projects').select('id,name,slug,published,html,prompt,kind,model,building_since').eq('id', id).single(),
+      s.from('najm_projects').select('id,name,slug,published,html,prompt,kind,model,building_since,owner').eq('id', id).single(),
       s.from('najm_messages').select('id,role,content').eq('project_id', id).order('id'),
       s.from('najm_profiles').select('credits,plan,phone,is_admin').eq('id', u.user.id).single(),
     ]);
     if (!p) { router.replace('/dashboard'); return null; }
-    setProject(p); setMsgs((m as Msg[]) || []); setCredits(prof?.credits ?? 0); setPlan(prof?.is_admin ? 'admin' : (prof?.plan || 'free'));
+    setProject(p); setMsgs((m as Msg[]) || []); setCredits(prof?.credits ?? 0);
+    // An invited member works on the owner's plan and balance.
+    const guest = (p as { owner?: string }).owner !== u.user.id && !prof?.is_admin;
+    setMember(guest);
+    if (guest) { const { data: pay } = await s.rpc('najm_payer', { p_project: id }); const py = pay as { plan?: string; plan_expires_at?: string | null; is_admin?: boolean } | null; setPlan(py && (py.is_admin || (py.plan !== 'free' && (!py.plan_expires_at || new Date(py.plan_expires_at) > new Date()))) ? 'member' : 'free'); }
+    else setPlan(prof?.is_admin ? 'admin' : (prof?.plan || 'free'));
     setSlug(p.slug || ''); setModel(p.model || 'fast');
     const since = (p as { building_since?: string | null }).building_since;
     setResuming(!!since && Date.now() - new Date(since).getTime() < 6 * 60 * 1000);
@@ -282,12 +288,12 @@ export default function Builder() {
         <Link href="/dashboard" className="chip" aria-label="back">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ transform: 'var(--flip, none)' }}><path d="M15 18l-6-6 6-6" /></svg>
         </Link>
-        {project && <input className="name" defaultValue={project.name} onBlur={(e) => saveName(e.target.value)} />}
+        {project && <input className="name" defaultValue={project.name} readOnly={member} onBlur={(e) => { if (!member) saveName(e.target.value); }} />}
         <div className="end">
-          <Link className="btn btn-ghost sm hide-sm" href={'/p/' + id}>{t('إدارة النشاط', 'Business')}</Link>
+          {member ? <span className="pill hide-sm">{t('مشروع مشترك معك', 'Shared with you')}</span> : <Link className="btn btn-ghost sm hide-sm" href={'/p/' + id}>{t('إدارة النشاط', 'Business')}</Link>}
           <button className="btn btn-ghost sm hide-sm" onClick={() => window.dispatchEvent(new Event('najm-support'))}>{t('الدعم', 'Support')}</button>
           <Toggles />
-          <button className="btn btn-mint sm" disabled={!project?.html || busy} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setNote(''); setModal('publish'); }}>{project?.published ? t('منشور', 'Live') : t('نشر', 'Publish')}</button>
+          {!member && <button className="btn btn-mint sm" disabled={!project?.html || busy} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setNote(''); setModal('publish'); }}>{project?.published ? t('منشور', 'Live') : t('نشر', 'Publish')}</button>}
           <AccountBar compact />
         </div>
       </div>
@@ -401,7 +407,7 @@ export default function Builder() {
             {project?.published && <a className="chip" href={publicUrl} target="_blank" aria-label="open"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 3h7v7M10 14L21 3M21 14v7H3V3h7" /></svg></a>}
             <button className={'chip te-chip' + (editMode ? ' on' : '')} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setEditMode((v) => !v); }} disabled={!project?.html || busy} aria-pressed={editMode} aria-label="edit text" title={t('تعديل النصوص مباشرة', 'Edit text directly')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg><span className="hide-sm">{t('تعديل النص', 'Edit text')}</span></button>
             <button className="chip" onClick={openVersions} disabled={!project?.html || busy} aria-label="versions" title={t('سجل النسخ', 'Version history')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></svg></button>
-            {plan !== 'free' && <button className="chip" onClick={() => { setIssueNote(''); setModal('issue'); }} disabled={!project?.html || running} aria-label="report" title={t('الإبلاغ عن خطأ', 'Report a problem')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 22V4a1 1 0 0 1 1-1h11l-2 4 2 4H5" /></svg></button>}
+            {plan !== 'free' && !member && <button className="chip" onClick={() => { setIssueNote(''); setModal('issue'); }} disabled={!project?.html || running} aria-label="report" title={t('الإبلاغ عن خطأ', 'Report a problem')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 22V4a1 1 0 0 1 1-1h11l-2 4 2 4H5" /></svg></button>}
             <button className="chip" onClick={() => plan === 'free' ? (setPlanBlock('PLAN_REQUIRED'), setModal('credits')) : download()} disabled={!project?.html} aria-label="download" title={t('تنزيل الكود', 'Download code')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg></button>
           </div>
           {busy ? (

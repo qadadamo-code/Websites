@@ -10,6 +10,7 @@ type P = { id: string; name: string; slug: string | null; published: boolean; ht
 export default function Dashboard() {
   const { t } = useUI(); const router = useRouter();
   const [projects, setProjects] = useState<P[] | null>(null);
+  const [shared, setShared] = useState<P[]>([]);
   const [profile, setProfile] = useState<{ credits: number; plan: string; full_name: string | null; is_admin: boolean; plan_expires_at?: string | null } | null>(null);
   useEffect(() => {
     (async () => {
@@ -23,6 +24,13 @@ export default function Dashboard() {
       const rf = localStorage.getItem('najm-ref'); if (rf) { s.rpc('najm_set_referrer', { p_code: rf }).then(({ error }) => { if (!error) localStorage.removeItem('najm-ref'); }); }
       const { data } = await s.from('najm_projects').select('id,name,slug,published,html,updated_at').eq('owner', u.user.id).order('updated_at', { ascending: false });
       setProjects(data || []);
+      // projects other people invited this account to
+      const mail = (u.user.email || '').toLowerCase();
+      if (mail) {
+        const { data: ms } = await s.from('najm_members').select('project_id').eq('email', mail);
+        const ids = (ms || []).map((m) => m.project_id);
+        if (ids.length) { const { data: sh } = await s.from('najm_projects').select('id,name,slug,published,html,updated_at').in('id', ids).order('updated_at', { ascending: false }); setShared(sh || []); }
+      }
     })();
   }, [router]);
   async function logout() { await sb().auth.signOut(); router.replace('/'); }
@@ -44,9 +52,18 @@ export default function Dashboard() {
           </div>
         </div>
         <h2 style={{ fontSize: 22, margin: '36px 0 16px' }}>{t('مشاريعك', 'Your projects')}</h2>
-        {projects && projects.length === 0 && (
+        {projects && projects.length === 0 && shared.length === 0 && (
           <div className="card empty"><Star size={40} /><h3>{t('لا توجد مشاريع بعد', 'Nothing built yet')}</h3><p className="muted">{t('صِف فكرتك بجملة ليبدأ نجم البناء.', 'Describe your idea and Najm starts.')}</p><Link href="/" className="btn btn-mint">{t('ابنِ أول مشروع', 'Build your first site')}</Link></div>
         )}
+        {shared.length > 0 && (<>
+          <div className="grid g3" style={{ marginBottom: 28 }}>
+            {shared.map((p) => (
+              <Link key={p.id} href={'/build/' + p.id} className="card proj">
+                <div className="thumb">{p.html ? <iframe srcDoc={p.html} sandbox="" loading="lazy" title={p.name} /> : <div className="gen"><Star size={30} /></div>}</div>
+                <div className="proj-b"><b>{p.name}</b><span className="badge">{t('مشترك معك', 'Shared with you')}</span><span className="muted" style={{ fontSize: 13 }}>{new Date(p.updated_at).toLocaleDateString('en-GB')}</span></div>
+              </Link>))}
+          </div>
+        </>)}
         <div className="grid g3">
           {projects?.map((p) => (
             <Link key={p.id} href={'/build/' + p.id} className="card proj">
