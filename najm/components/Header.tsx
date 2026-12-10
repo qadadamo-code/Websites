@@ -6,6 +6,7 @@ import { useUI } from './providers';
 import { sb } from '@/lib/supabase/client';
 import { AccountBar } from './AccountBar';
 import { Sun, Moon } from 'lucide-react';
+import { Announce } from './Announce';
 export function Toggles() {
   const { lang, setLang, theme, setTheme } = useUI();
   return (
@@ -41,6 +42,8 @@ export function Header({ minimal = false }: { minimal?: boolean }) {
     return () => { if (timer) clearInterval(timer); };
   }, []);
   return (
+    <>
+    <Announce />
     <header className="header">
       <div className="wrap header-in">
         <Link href="/" className="brand"><Logo size={30} /></Link>
@@ -72,5 +75,6 @@ export function Header({ minimal = false }: { minimal?: boolean }) {
         </div>
       </div>
     </header>
+    </>
   );
 }

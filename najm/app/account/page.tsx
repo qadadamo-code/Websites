@@ -143,6 +143,7 @@ function AccountInner() {
               </div>
               <div className="acc-sub-act"><Link href="/billing" className="btn btn-mint">{active ? t('تجديد أو ترقية', 'Renew or upgrade') : t('ترقية الباقة', 'Upgrade')}</Link><Link href="/billing#checkout" className="btn btn-ghost">{t('شحن النجوم', 'Top up')}</Link>{p.paddle_customer_id && <button className="btn btn-ghost" onClick={async () => { const r = await fetch('/api/paddle/portal', { method: 'POST' }); const j = await r.json().catch(() => ({})); if (j.url) window.open(j.url, '_blank', 'noopener'); else alert(t('تعذّر فتح صفحة الاشتراك، حاول لاحقاً.', 'Could not open the subscription page.')); }}>{t('إدارة الاشتراك والبطاقة', 'Manage subscription & card')}</button>}</div>
             </div>
+            <Coupon onDone={() => location.reload()} />
             <div className="card acc-card">
               <h3>{t('سجل المدفوعات', 'Payment history')}</h3>
               {pays.length === 0 ? <p className="muted">{t('لا توجد مدفوعات بعد.', 'No payments yet.')}</p> : (
@@ -185,4 +186,32 @@ function AccountInner() {
 
 export default function Account() {
   return (<><Header minimal /><Suspense fallback={null}><AccountInner /></Suspense></>);
+}
+
+function Coupon({ onDone }: { onDone: () => void }) {
+  const { t } = useUI();
+  const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  async function redeem() {
+    if (!code.trim() || busy) return; setBusy(true); setMsg(null);
+    const { data, error } = await sb().rpc('najm_redeem_coupon', { p_code: code.trim() });
+    setBusy(false);
+    if (error) {
+      const m = error.message || '';
+      setMsg({ ok: false, text: m.includes('EXPIRED') ? t('انتهت صلاحية هذه القسيمة.', 'This coupon has expired.') : m.includes('USED_UP') ? t('استُنفدت استخدامات هذه القسيمة.', 'This coupon is used up.') : m.includes('ALREADY') ? t('استخدمت هذه القسيمة من قبل.', 'You already used this coupon.') : m.includes('HAS_PLAN') ? t('لديك باقة فعّالة مختلفة. يمكنك استخدام القسيمة بعد انتهائها.', 'You have a different active plan. Use the coupon after it ends.') : m.includes('INVALID') ? t('الرمز غير صحيح.', 'Invalid code.') : t('تعذّر تفعيل القسيمة الآن. حاول لاحقاً.', 'Could not redeem right now. Try later.') });
+      return;
+    }
+    const d = (data || {}) as { kind?: string; stars?: number; plan?: string; days?: number };
+    setMsg({ ok: true, text: d.kind === 'plan' ? t(`فُعّلت الباقة لمدة ${d.days} يوماً${d.stars ? ` وأُضيفت ${d.stars.toLocaleString('en-US')} نجمة` : ''}.`, `Plan activated for ${d.days} days${d.stars ? ` and ${d.stars} stars added` : ''}.`) : t(`أُضيفت ${(d.stars || 0).toLocaleString('en-US')} نجمة إلى رصيدك.`, `${d.stars || 0} stars added to your balance.`) });
+    setCode(''); setTimeout(onDone, 1800);
+  }
+  return (
+    <div className="card acc-card">
+      <h3>{t('لديك قسيمة؟', 'Have a coupon?')}</h3>
+      <form className="cpn" onSubmit={(e) => { e.preventDefault(); redeem(); }}>
+        <input className="input" dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} placeholder="NAJM-XXXXXX" />
+        <button className="btn btn-ghost" disabled={!code.trim() || busy}>{busy ? t('جارٍ التفعيل…', 'Redeeming…') : t('تفعيل', 'Redeem')}</button>
+      </form>
+      {msg && <p className={'cpn-msg ' + (msg.ok ? 'ok' : 'bad')}>{msg.text}</p>}
+    </div>
+  );
 }

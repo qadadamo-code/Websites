@@ -38,7 +38,7 @@ const ROWS: { g: [string, string]; rows: { l: [string, string]; v: [Cell, Cell, 
   { g: ['الجودة والدعم', 'Quality and support'], rows: [
     { l: ['فحص جودة تلقائي لكل نسخة', 'Automatic quality check on every version'], v: [true, true, true, true] },
     { l: ['إصلاح مجاني أو استرداد النجوم عند الخطأ', 'Free fix or star refund on errors'], v: [false, true, true, true] },
-    { l: ['الدعم الفني', 'Support'], v: [['البريد', 'Email'], ['محادثة الدعم', 'Support chat'], ['أولوية', 'Priority'], ['مدير حساب', 'Account manager']] },
+    { l: ['الدعم الفني', 'Support'], v: [['البريد', 'Email'], ['محادثة الدعم', 'Support chat'], ['أولوية', 'Priority'], ['أولوية قصوى', 'Top priority']] },
   ] },
 ];
 

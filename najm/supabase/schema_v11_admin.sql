@@ -1,0 +1,3 @@
+-- v11: coupons, announcements, tracked QR links (tables applied 2026-12-10).
+-- Functions still to apply: najm_redeem_coupon, najm_admin_update_user, najm_admin_delete_user,
+-- najm_admin_project, najm_link_hit, najm_set_source (see admin page / account page / app/go).
