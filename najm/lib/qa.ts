@@ -167,7 +167,7 @@ export async function qualityReview(input: string, ctx: { request: string; kind:
 4. spelling or grammar mistakes, broken sentences, mixed languages inside one sentence;
 5. the same paragraph repeated, empty headings or buttons with no text;
 6. Arabic-Indic digits (use 0-9).
-Do not invent facts the owner did not give; for unknown facts prefer neutral wording. Do not restyle or rewrite good copy.
+When a name is wrong, REPLACE the wrong text with the right one; never insert the corrected name next to the old one, so the name is never shown twice in the same header, sidebar or brand area. If the brand area already shows the name twice (for example a short name and the full name side by side, or text repeating a logo image), remove the extra one. Never change, remove or add <img> tags, logo markup or image URLs.\nDo not invent facts the owner did not give; for unknown facts prefer neutral wording. Do not restyle or rewrite good copy.
 Answer ONLY JSON: {"fixes":[{"find":"exact substring copied from the HTML","replace":"corrected text","why":"short Arabic reason"}]}. "find" must be copied character for character from the HTML and be unique. Max 15 fixes. If nothing is wrong answer {"fixes":[]}.`,
         prompt: `Owner request:\n"""${ctx.request.slice(0, 3000)}"""\n${ctx.phone ? `Owner phone: ${ctx.phone}\n` : ''}${left.length ? `Code checker notes: ${left.join(' | ')}\n` : ''}\nVisible text of the page:\n${visibleText(html)}\n\nHTML (for exact substrings):\n${html.slice(0, 60000)}`,
       });

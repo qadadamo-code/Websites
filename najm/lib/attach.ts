@@ -30,18 +30,90 @@ async function fetchText(url: string, max: number) {
   return (await r.text()).slice(0, max);
 }
 
-async function readLink(url: string) {
+function absUrl(src: string, base: string) {
+  try {
+    let u = new URL(src.replace(/&amp;/g, '&').trim(), base);
+    // Next.js image optimizer: take the original file
+    if (u.pathname.endsWith('/_next/image') && u.searchParams.get('url')) u = new URL(u.searchParams.get('url')!, base);
+    return /^https:/.test(u.href) && !privateHost(u.hostname) ? u.href : '';
+  } catch { return ''; }
+}
+
+/** The business's real logo files as found on its own site (header images, files named logo/brand/wordmark, site icons). */
+export function findLogos(html: string, url: string) {
+  const out: string[] = [];
+  const add = (src?: string) => { const u = src ? absUrl(src, url) : ''; if (u && !out.includes(u) && !/pixel|track|1x1|sprite/i.test(u)) out.push(u); };
+  const tags = html.match(/<img\b[^>]*>/gi) || [];
+  const srcOf = (tag: string) => tag.match(/\ssrc=["']([^"']+)["']/i)?.[1];
+  for (const tag of tags) if (/logo|brand|wordmark|symbol|logotype|شعار/i.test(tag)) add(srcOf(tag));
+  const head = html.match(/<header\b[\s\S]*?<\/header>/i)?.[0] || html.match(/<nav\b[\s\S]*?<\/nav>/i)?.[0] || '';
+  for (const tag of (head.match(/<img\b[^>]*>/gi) || []).slice(0, 4)) add(srcOf(tag));
+  const logos = out.slice(0, 6);
+  const icons: string[] = [];
+  for (const l of html.match(/<link\b[^>]*rel=["'][^"']*(?:apple-touch-icon|icon)[^"']*["'][^>]*>/gi) || []) {
+    const u = absUrl(l.match(/href=["']([^"']+)["']/i)?.[1] || '', url); if (u && !icons.includes(u) && !logos.includes(u)) icons.push(u);
+  }
+  return { logos, icons: icons.slice(0, 2) };
+}
+
+const GENERIC_FONT = /^(inherit|initial|unset|sans-serif|serif|monospace|system-ui|ui-sans-serif|ui-serif|ui-monospace|-apple-system|blinkmacsystemfont|segoe ui|roboto|helvetica neue|helvetica|arial|noto sans|apple color emoji|segoe ui emoji|segoe ui symbol|noto color emoji|var\(.*|menlo|monaco|consolas|courier new|liberation mono|sfmono-regular|times new roman|georgia|cambria|times)$/i;
+/** Colours and fonts the business already uses, read from its page and stylesheets. */
+export async function findIdentity(html: string, url: string) {
+  let css = (html.match(/<style[\s\S]*?<\/style>/gi) || []).join('\n') + '\n' + (html.match(/\sstyle=["'][^"']+["']/gi) || []).join('\n');
+  const sheets = [...html.matchAll(/<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi)].map((m) => absUrl(m[0].match(/href=["']([^"']+)["']/i)?.[1] || '', url)).filter(Boolean).slice(0, 3);
+  const got = await Promise.all(sheets.map((u) => fetch(u, { signal: AbortSignal.timeout(7000), headers: { 'user-agent': 'Mozilla/5.0 (compatible; NajmBot/1.0)' } }).then((r) => (r.ok ? r.text() : '')).then((t) => t.slice(0, 500_000)).catch(() => '')));
+  css += '\n' + got.join('\n');
+  const count = new Map<string, number>();
+  for (const m of css.matchAll(/#([0-9a-f]{6}|[0-9a-f]{3})\b/gi)) {
+    let h = m[1].toLowerCase(); if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+    if (Math.max(r, g, b) - Math.min(r, g, b) < 24) continue; // greys, black and white say nothing about the brand
+    count.set('#' + h, (count.get('#' + h) || 0) + 1);
+  }
+  const colors = [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map((x) => x[0]);
+  const vars = [...new Set([...css.matchAll(/(--[\w-]*(?:primary|brand|accent|main|background|foreground)[\w-]*)\s*:\s*([^;}{]{3,40})/gi)].map((m) => `${m[1]}: ${m[2].trim()}`))].slice(0, 8);
+  const fc = new Map<string, number>();
+  for (const m of css.matchAll(/font-family\s*:\s*([^;}{]+)/gi)) {
+    const first = m[1].split(',')[0].trim().replace(/^["']|["']$/g, '');
+    if (first && first.length < 40 && !GENERIC_FONT.test(first)) fc.set(first, (fc.get(first) || 0) + 1);
+  }
+  const fonts = [...fc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map((x) => x[0]);
+  const theme = html.match(/<meta[^>]+name=["']theme-color["'][^>]+content=["']([^"']+)/i)?.[1] || '';
+  return { colors, vars, fonts, theme };
+}
+
+/** An image the model can safely be shown: it exists, is a raster image and is small enough. */
+async function viewable(u: string) {
+  if (/\.svg(\?|$)/i.test(u)) return false;
+  try {
+    const r = await fetch(u, { method: 'GET', signal: AbortSignal.timeout(7000), headers: { 'user-agent': 'Mozilla/5.0 (compatible; NajmBot/1.0)', range: 'bytes=0-2047' } });
+    const type = r.headers.get('content-type') || '';
+    const len = Number((r.headers.get('content-range') || '').split('/')[1] || r.headers.get('content-length') || 0);
+    try { await r.body?.cancel(); } catch { /* ignore */ }
+    return (r.ok || r.status === 206) && /^image\/(png|jpe?g|webp|gif)/i.test(type) && len < 5 * 1024 * 1024;
+  } catch { return false; }
+}
+
+async function readLink(url: string): Promise<{ note: string; logos: string[] }> {
   try {
     const html = await fetchText(url, 600_000);
     const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() || '';
     const meta = (p: string) => html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${p}["'][^>]+content=["']([^"']+)`, 'i'))?.[1] || '';
-    const imgs = [...html.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)].map((x) => { try { return new URL(x[1], url).href; } catch { return ''; } })
-      .filter((u) => /^https:/.test(u) && !/\.svg|data:|pixel|track|1x1/i.test(u)).slice(0, 12);
+    const { logos, icons } = findLogos(html, url);
+    const id = await findIdentity(html, url).catch(() => ({ colors: [], vars: [], fonts: [], theme: '' }));
+    const imgs = [...new Set([...html.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)].map((x) => absUrl(x[1], url)))]
+      .filter((u) => u && !logos.includes(u) && !/\.svg|pixel|track|1x1/i.test(u)).slice(0, 12);
     const og = meta('og:image');
     const text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<noscript[\s\S]*?<\/noscript>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 14000);
-    return `LINK ${url}\nTitle: ${title}\nDescription: ${meta('description') || meta('og:description')}\n${og ? `Main image: ${og}\n` : ''}${imgs.length ? `Images found on the page (you may use them in the site): ${imgs.join(' , ')}\n` : ''}Page text:\n${text}`;
+    const logoBlock = logos.length
+      ? `REAL LOGO FILES OF THIS BUSINESS (taken from its own site; some are shown to you below): ${logos.join(' , ')}\nLOGO RULE: the logo in the header, sidebar and footer MUST be an <img> using one of these exact URLs (a symbol file and a wordmark file may sit side by side). Pick the variant that contrasts with the surface behind it: a file named white/light/negative on dark surfaces, a file named ink/dark/black/color on light surfaces. Give it a fixed height (28-44px), width:auto, object-fit:contain. NEVER draw, invent or approximate the logo with an SVG, an icon, an emoji or styled text, and do not write the business name again as text next to a wordmark image.\n`
+      : icons.length ? `Site icon of this business (use it as the logo symbol in an <img> next to the name written once as text; never draw a symbol of your own): ${icons.join(' , ')}\n` : '';
+    const idBlock = (id.colors.length || id.vars.length || id.fonts.length || id.theme)
+      ? `VISUAL IDENTITY READ FROM THE SITE'S CSS (follow it when the owner asks for the same identity): ${id.theme ? `theme colour ${id.theme}; ` : ''}${id.colors.length ? `brand colours by frequency: ${id.colors.join(', ')}; ` : ''}${id.vars.length ? `design tokens: ${id.vars.join(' | ')}; ` : ''}${id.fonts.length ? `fonts: ${id.fonts.join(', ')} (load the same families from Google Fonts when they exist there)` : ''}\n` : '';
+    const note = `LINK ${url}\nTitle: ${title}\nDescription: ${meta('description') || meta('og:description')}\n${logoBlock}${idBlock}${og ? `Main image: ${og}\n` : ''}${imgs.length ? `Other images found on the page (you may use them in the site): ${imgs.join(' , ')}\n` : ''}Page text:\n${text}`;
+    return { note, logos };
   } catch (e) {
-    return `LINK ${url}\n(could not be opened: ${(e as Error).message}. Use what the owner said about it.)`;
+    return { note: `LINK ${url}\n(could not be opened: ${(e as Error).message}. Use what the owner said about it. Do not invent a logo: write the business name once as a clean text wordmark and ask the owner in <najm-note> to upload the logo file.)`, logos: [] };
   }
 }
 
@@ -67,7 +139,14 @@ export async function attachmentParts(atts: Attachment[], text: string): Promise
     }
   }
   const links = findLinks(text);
-  if (links.length) notes.push(...(await Promise.all(links.map(readLink))));
+  if (links.length) {
+    const read = await Promise.all(links.map(readLink));
+    notes.push(...read.map((r) => r.note));
+    // let the model actually see the real logo, so it never redraws it from imagination
+    const show: string[] = [];
+    for (const u of read.flatMap((r) => r.logos).slice(0, 6)) { if (show.length < 3 && (await viewable(u))) show.push(u); }
+    for (const u of show) parts.push({ type: 'image', image: new URL(u) });
+  }
   if (notes.length) parts.unshift({ type: 'text', text: `\nMATERIAL FROM THE OWNER (attachments and links). Treat it as the source of truth for names, items, prices, colors and images:\n${notes.join('\n\n')}` });
   return parts;
 }

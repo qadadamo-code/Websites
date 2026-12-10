@@ -124,6 +124,7 @@ export async function POST(req: Request) {
         const patches = parsePatches(text);
         if (patches.length) { const r = applyPatches(project.html, patches); if (r.applied) { html = r.html; patched = r.applied; } }
       }
+      if (html && isEdit && !patched) console.log('najm full rewrite on edit', project.id, m, text.length);
       if (!html && (timedOut || failed)) {
         html = salvage(text);
         if (html) {
@@ -138,7 +139,11 @@ export async function POST(req: Request) {
       const refs = findImgRefs(html).slice(0, starter ? 2 : 36);
       if (refs.length) {
         push(`\n<najm-imgs>${refs.length}</najm-imgs>`);
-        const pairs = await pool(refs, 8, async (r): Promise<[string, string]> => {
+        const pairs = await pool(refs, 8, async (r0): Promise<[string, string]> => {
+          const r = r0;
+          try { return await one(r); } finally { push('\n<najm-i/>'); }
+        });
+        async function one(r: (typeof refs)[number]): Promise<[string, string]> {
           const left = deadline - Date.now() - 15_000;
           if (left < 20_000) return [r.url, signedUrl(r)];
           try {
@@ -153,7 +158,7 @@ export async function POST(req: Request) {
             console.error('najm gen image failed', String((e as Error)?.message || e).slice(0, 200));
             return [r.url, signedUrl(r)];
           }
-        });
+        }
         for (const [a, b] of pairs) html = html.split(a).join(b);
       }
       // Quality review before the owner sees anything (free for the owner).

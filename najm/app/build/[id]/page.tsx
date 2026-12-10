@@ -16,6 +16,7 @@ import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
 import { extractPalette, looksLikeLogo } from '@/lib/palette';
+import { readBuild, useBuildClock, buildNow } from '@/components/buildPhase';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
 type Att = { key: string; name: string; type: string; size: number; url?: string; err?: string; colors?: string[]; brand?: boolean };
@@ -69,6 +70,7 @@ export default function Builder() {
   const [spent, setSpent] = useState(0);
   const [drag, setDrag] = useState(false);
   const [resuming, setResuming] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
   const busy = running || resuming;
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -191,7 +193,9 @@ export default function Builder() {
     await load(); setModal(''); setTab('preview');
     setMsgs((x) => [...x, { role: 'assistant', content: t('استعدتُ النسخة المختارة وأصبحت هي الموقع الحالي، دون خصم أي نجوم. النسخة التي كانت قبلها محفوظة في السجل.', 'Restored the selected version as your current site, free. The previous one is kept in the history.') }]);
   }
-  function applySuggestion(v: string) { setInput(v); setTimeout(() => taRef.current?.focus(), 30); }
+  const pickedText = (sug: string[]) => { const list = sug.filter((x) => picked.includes(x)); return list.length === 1 ? list[0] : t('نفّذ التالي معاً:', 'Do all of the following:') + '\n' + list.map((x, i) => `${i + 1}. ${x}`).join('\n'); };
+  function runPicked(sug: string[]) { if (busy) return; const v = pickedText(sug); setPicked([]); run(v); }
+  function editPicked(sug: string[]) { setInput(pickedText(sug)); setPicked([]); setTimeout(() => taRef.current?.focus(), 30); }
 
   async function saveName(name: string) { if (!project || !name.trim()) return; await sb().from('najm_projects').update({ name: name.trim() }).eq('id', project.id); }
 
@@ -295,8 +299,20 @@ export default function Builder() {
                       <small>{t('الباقات تبدأ من 499 جنيهاً، وتصميمك محفوظ في حسابك.', 'Plans start at 499 EGP, and your design stays saved in your account.')}</small>
                     </div>
                   ) : p.sug.length > 0 && last && (
-                    <div className="sugs"><span className="muted">{t('اقتراحات للخطوة التالية:', 'Najm suggests:')}</span>
-                      {p.sug.map((x) => <button key={x} className="sug" onClick={() => applySuggestion(x)}><Star size={11} /> {x}</button>)}
+                    <div className="sg">
+                      <div className="sg-h"><b>{t('اقتراحات للخطوة التالية', 'Suggested next steps')}</b><span>{t('اختر واحداً أو أكثر', 'Pick one or more')}</span></div>
+                      <div className="sg-list">
+                        {p.sug.map((x) => { const on = picked.includes(x); return (
+                          <button key={x} type="button" role="checkbox" aria-checked={on} className={'sg-i' + (on ? ' on' : '')} onClick={() => setPicked((v) => on ? v.filter((y) => y !== x) : [...v, x])}>
+                            <i aria-hidden="true">{on && <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 6.3 4.9 8.6 9.5 3.6" /></svg>}</i><span>{x}</span>
+                          </button>); })}
+                      </div>
+                      {picked.filter((x) => p.sug.includes(x)).length > 0 && (
+                        <div className="sg-bar">
+                          <button type="button" className="sg-go" onClick={() => runPicked(p.sug)}>{picked.filter((x) => p.sug.includes(x)).length === 1 ? t('نفّذ الاقتراح المحدد', 'Run the selected step') : t(`نفّذ ${picked.filter((x) => p.sug.includes(x)).length} اقتراحات معاً`, `Run ${picked.filter((x) => p.sug.includes(x)).length} steps together`)}</button>
+                          <button type="button" className="sg-edit" onClick={() => editPicked(p.sug)}>{t('عدّل قبل الإرسال', 'Edit before sending')}</button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -438,10 +454,12 @@ function LivePlan({ stream, resuming, t, cost }: { stream: string; resuming: boo
   const code = stream.slice(Math.max(0, stream.search(/<!DOCTYPE html>/i)));
   const started = /<!DOCTYPE html>|<najm-patch>/i.test(stream);
   const finished = /<\/html>|<\/najm-patch>/i.test(stream);
-  const imgs = Number(stream.match(/<najm-imgs>(\d+)<\/najm-imgs>/)?.[1] || 0);
   const qa = [...stream.matchAll(/<najm-qa>([^<]*)<\/najm-qa>/g)].map((m) => m[1]).pop();
   const summary = stream.match(/<najm-note>([\s\S]*?)(<\/najm-note>|$)/)?.[1];
   const steps = plan?.steps || [];
+  const b = readBuild(stream);
+  const { idle } = useBuildClock(stream, b.phase);
+  const now = buildNow(b, t, idle);
   // a step is done once a later planned section has started; the current one is the last section found
   const seen = steps.map((s) => started && new RegExp(`id=["']${s.id}["']`, 'i').test(code));
   const lastSeen = seen.lastIndexOf(true);
@@ -462,8 +480,7 @@ function LivePlan({ stream, resuming, t, cost }: { stream: string; resuming: boo
           </ol>
           {!started && <span className="lp-think small">{t('بدأت كتابة الكود…', 'Starting to write the code…')}<i className="dots"><b /><b /><b /></i></span>}
           {cost > 0 && <span className="lp-cost">{t('الكلفة حتى الآن', 'Cost so far')}: <b>{cost.toLocaleString('en-US')}</b> {t('نجمة', 'stars')}</span>}
-          {imgs > 0 && !qa && !/<najm-cost>/.test(stream) && <span className="lp-think small">{t(`جارٍ إنشاء ${imgs} صورة خاصة بكل عنصر وقسم…`, `Creating ${imgs} custom photos for each item…`)}<i className="dots"><b /><b /><b /></i></span>}
-          {qa === 'start' && <span className="lp-think small">{t('أراجع الموقع قبل تسليمه: الكود والصور والنصوص والأرقام…', 'Reviewing the site before delivery: code, images, text, numbers…')}<i className="dots"><b /><b /><b /></i></span>}
+          {started && b.phase !== 'done' && (b.phase !== 'write' || idle >= 7) && <span className="lp-now"><i /><span><b>{now.title}</b><small>{now.sub}</small></span></span>}
           {qa && qa !== 'start' && <span className="lp-cost">{t('مراجعة الجودة', 'Quality review')}: <b>{qa.split('|')[0]}</b> {t('فحصاً', 'checks')}{Number(qa.split('|')[1]) ? t(`، أُصلحت ${qa.split('|')[1]} ملاحظة`, `, ${qa.split('|')[1]} fixed`) : t('، بلا ملاحظات', ', all clear')}</span>}
           {finished && <p className="lp-sum"><b>{t('الملخص', 'Summary')}</b>{summary || t('جارٍ إعداد الملخص…', 'Preparing the summary…')}</p>}
         </>
