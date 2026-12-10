@@ -1,4 +1,5 @@
 'use client';
+import { NajmChar } from '@/components/NajmChar';
 import { withSafeHead, PREVIEW_NAV } from '@/lib/safeRuntime';
 import { rewriteImages } from '@/lib/images';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -96,7 +97,7 @@ export function BuildStage({ stream, kind, resuming, stopping, onStop }: { strea
   if (!code) {
     return (
       <div className="bs-wait">
-        <div className="orbit"><Star size={28} /></div>
+        <div className="orbit-w"><div className="orbit" /><NajmChar size={64} mood="think" follow={false} /></div>
         <h3>{resuming ? t('البناء مستمر على الخادم', 'Still building on the server') : t('نجم يخطط لمشروعك', 'Najm is planning your site')}</h3>
         <p className="muted">{resuming ? t('لا داعي للانتظار في الصفحة، سيظهر المشروع هنا فور اكتماله.', 'No need to wait here, it will appear as soon as it is done.') : t('يحلل الطلب ويختار الأقسام والألوان والصور، ثم يبدأ كتابة الكود أمامك خلال ثوانٍ.', 'Reading the brief and choosing sections, colors and images… code starts in a few seconds.')}</p>
         <div className="bs-steps">{steps.map((s, i) => <span key={i} className={i === 0 ? 'cur' : ''}><i />{t(s.ar, s.en)}</span>)}</div>

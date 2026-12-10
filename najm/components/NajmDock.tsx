@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { House, LayoutGrid, Mic, MessageCircle, Plus, X } from 'lucide-react';
-import { Star } from '@/components/Logo';
+import { NajmChar } from '@/components/NajmChar';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 
@@ -39,7 +39,7 @@ export function NajmDock() {
   const fresh = () => { setOpen(false); if (path === '/') { window.scrollTo({ top: 0, behavior: 'smooth' }); (document.querySelector('.composer textarea') as HTMLTextAreaElement | null)?.focus(); } else router.push('/'); };
   const star = (
     <button className={'nd-star' + (open ? ' on' : '')} onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" aria-label={t('نجم: كيف أساعدك؟', 'Najm: how can I help?')}>
-      <span className="nd-orb" aria-hidden><i /><i />{open ? <X size={20} color="#fff" /> : <Star size={20} color="#FCBB00" />}</span>
+      <span className="nd-orb" aria-hidden><i /><i />{open ? <X size={20} color="#fff" /> : <NajmChar size={36} mood={unread > 0 ? 'happy' : 'idle'} />}</span>
       {unread > 0 && !open && <b>{unread}</b>}
     </button>);
   return (

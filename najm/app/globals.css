@@ -1245,3 +1245,29 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .dt-tb{overflow:auto;max-height:260px;border:1px solid var(--line-2);border-radius:12px}
 .dt-tb table{border-collapse:collapse;width:100%;font-size:13px}.dt-tb th,.dt-tb td{padding:8px 10px;text-align:start;border-bottom:1px solid var(--line-2);white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
 .dt-tb th{position:sticky;top:0;background:var(--card-2);font-weight:600}.dt-tb tr:last-child td{border-bottom:0}
+/* Najm the character */
+.nc{display:block;overflow:visible;--ex:0px;--ey:0px}
+.nc-star{fill:#FCBB00}
+.nc-body{transform-origin:0 0;animation:ncFloat 4.2s ease-in-out infinite}
+.nc-face{transform:translate(var(--ex),var(--ey));transition:transform .18s ease-out}
+.nc-eyes ellipse{fill:#1A0B3D;transform-box:fill-box;transform-origin:center;animation:ncBlink 4.6s infinite}
+.nc-smile{display:none}.nc-smile path{fill:none;stroke:#1A0B3D;stroke-width:3;stroke-linecap:round}
+.nc-mouth{fill:#1A0B3D;display:none;transform-box:fill-box;transform-origin:center}
+.nc-sp path{fill:#B794FF;opacity:0;transform-box:fill-box;transform-origin:center}
+.nc.think .nc-face{transform:translate(0,-3.5px)}
+.nc.think .nc-body{animation:ncThink 1.6s ease-in-out infinite}
+.nc.think .nc-sp path{animation:ncSpark 1.6s ease-in-out infinite}.nc.think .nc-sp path+path{animation-delay:.8s}
+.nc.happy .nc-eyes{display:none}.nc.happy .nc-smile{display:block}
+.nc.happy .nc-body{animation:ncHop .7s cubic-bezier(.3,1.6,.5,1) 2}
+.nc.happy .nc-sp path{animation:ncSpark 1.1s ease-out 2}
+.nc.talk .nc-mouth{display:block;animation:ncTalk .34s ease-in-out infinite alternate}
+@keyframes ncFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(2.5deg)}}
+@keyframes ncBlink{0%,92%,100%{transform:scaleY(1)}95.5%{transform:scaleY(.1)}}
+@keyframes ncThink{0%,100%{transform:rotate(-5deg) scale(1)}50%{transform:rotate(5deg) scale(1.04)}}
+@keyframes ncHop{0%,100%{transform:translateY(0) scale(1)}45%{transform:translateY(-9px) scale(1.07)}}
+@keyframes ncSpark{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1)}}
+@keyframes ncTalk{from{transform:scaleY(.5)}to{transform:scaleY(1.9)}}
+@media (prefers-reduced-motion:reduce){.nc-body,.nc-eyes ellipse,.nc-sp path,.nc-mouth{animation:none!important}}
+.nd-orb svg.nc,.ob-orb svg.nc{animation:none}
+.orbit-w{position:relative;width:120px;height:120px;display:grid;place-items:center}.orbit-w .orbit{position:absolute;inset:0}.orbit-w .nc{position:relative}
+.lp-think .nc{flex:none}

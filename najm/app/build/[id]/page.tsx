@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Toggles } from '@/components/Header';
 import { Star } from '@/components/Logo';
+import { NajmChar } from '@/components/NajmChar';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { creditsFor, liveCost } from '@/lib/models';
@@ -663,7 +664,7 @@ export default function Builder() {
               )}
             </div>
           ) : (
-            <div className="gen"><Star size={46} /><p className="muted">{t('تظهر المعاينة هنا', 'Your preview appears here')}</p></div>
+            <div className="gen"><NajmChar size={72} /><p className="muted">{t('تظهر المعاينة هنا', 'Your preview appears here')}</p></div>
           )}
         </section>
       </div>
@@ -848,7 +849,7 @@ function LivePlan({ stream, resuming, t, cost }: { stream: string; resuming: boo
   return (
     <div className="msg assistant live-plan" dir="auto">
       {!plan ? (
-        <span className="lp-think"><Star size={12} /> {resuming ? t('البناء مستمر على الخادم، وسيظهر هنا فور اكتماله…', 'Still building on the server, it will show here when done…') : t('نجم يحلل طلبك ويخطط…', 'Najm is reading your request and planning…')}<i className="dots"><b /><b /><b /></i></span>
+        <span className="lp-think"><NajmChar size={22} mood="think" follow={false} /> {resuming ? t('البناء مستمر على الخادم، وسيظهر هنا فور اكتماله…', 'Still building on the server, it will show here when done…') : t('نجم يحلل طلبك ويخطط…', 'Najm is reading your request and planning…')}<i className="dots"><b /><b /><b /></i></span>
       ) : (
         <>
           {plan.intro && <p className="lp-intro">{plan.intro}</p>}

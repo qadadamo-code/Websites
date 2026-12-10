@@ -1,4 +1,5 @@
 'use client';
+import { NajmChar } from '@/components/NajmChar';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Store, Gem, Megaphone, CodeXml, PenTool, User, Globe, ShoppingBag, Utensils, CalendarDays, LayoutDashboard, Sparkles, Coffee, Briefcase, HeartPulse, BookOpen, LayoutGrid, Share2, Users, Search, ArrowLeft, ArrowRight, Check } from 'lucide-react';
@@ -67,7 +68,7 @@ export default function Welcome() {
         <button className="ob-skip" onClick={() => finish(ans, true)} disabled={busy}>{t('تخطٍّ', 'Skip')}</button>
       </header>
       <section className="ob-in" key={step.key}>
-        <div className="ob-orb" aria-hidden><span /><Star size={22} color="#FCBB00" /></div>
+        <div className="ob-orb" aria-hidden><span /><NajmChar size={40} greet /></div>
         {i === 0 && <p className="ob-hi">{name ? t(`أهلاً ${name}، أنا نجم.`, `Hi ${name}, I am Najm.`) : t('أهلاً بك، أنا نجم.', 'Hi, I am Najm.')} {t('أربعة أسئلة سريعة لأجهّز لك تجربتك.', 'Four quick questions to set things up for you.')}</p>}
         <h1>{t(step.ar, step.en)}</h1>
         <p className="ob-sub">{t(step.subAr, step.subEn)}</p>

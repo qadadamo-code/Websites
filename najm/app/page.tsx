@@ -1,4 +1,5 @@
 'use client';
+import { NajmChar } from '@/components/NajmChar';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -97,7 +98,7 @@ export default function Home() {
         <section className={'stage' + (ready ? ' go' : '')}>
           <div className="stage-sky" aria-hidden><i /><i /><i /></div>
           <div className="sx stage-in">
-            <div className="orb" aria-hidden><span className="orb-ring" /><span className="orb-ring r2" /><span className="orb-core"><Star size={26} color="#FCBB00" /></span></div>
+            <div className="orb" aria-hidden><span className="orb-ring" /><span className="orb-ring r2" /><span className="orb-core"><NajmChar size={44} greet /></span></div>
             <p className="hello a1">{t('أهلاً بك، أنا نجم.', 'Hi, I am Najm.')}</p>
             <h1 className="ask">{(lang === 'ar' ? ['ما', 'المشروع', 'الذي', 'تريد', 'بناءه؟'] : ['What', 'do', 'you', 'want', 'to', 'build?']).map((w, i) => <span key={i} style={{ animationDelay: 0.35 + i * 0.09 + 's' }}>{w}</span>)}</h1>
             <p className="ask-sub a2">{t('صِف مشروعك بجملة، وسأبني لك موقعاً أو متجراً أو تطبيقاً أو نظام إدارة جاهزاً للنشر.', 'Describe your project in a sentence and I will build a website, store, app or business system ready to publish.')}</p>
