@@ -13,7 +13,7 @@ import { AccountBar } from '@/components/AccountBar';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
-import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2 } from 'lucide-react';
+import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText } from 'lucide-react';
 import QRCode from 'qrcode';
 import { seoCheck, type SeoItem } from '@/lib/seoCheck';
 import { extractPalette, looksLikeLogo } from '@/lib/palette';
@@ -56,7 +56,7 @@ export default function Builder() {
   const [livePreview, setLivePreview] = useState('');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [tab, setTab] = useState<'chat' | 'preview'>('chat');
-  const [modal, setModal] = useState<'' | 'publish' | 'live' | 'help' | 'credits' | 'issue' | 'versions' | 'code' | 'scan'>('');
+  const [modal, setModal] = useState<'' | 'publish' | 'live' | 'review' | 'help' | 'credits' | 'issue' | 'versions' | 'code' | 'scan'>('');
   const [code, setCode] = useState('');
   const [codeNote, setCodeNote] = useState('');
   const [codeBusy, setCodeBusy] = useState(false);
@@ -295,6 +295,7 @@ export default function Builder() {
         <div className="pm-menu" role="menu">
           <button type="button" role="menuitem" onClick={() => { setPlus(false); fileRef.current?.click(); }}><Paperclip size={16} /><span><b>{t('صور أو ملفات', 'Images or files')}</b><small>{t('شعار، صور، قائمة أسعار، ملف PDF', 'Logo, photos, price list, PDF')}</small></span></button>
           {process.env.NEXT_PUBLIC_NAJM_VOICE_AGENT && <button type="button" role="menuitem" onClick={() => { setPlus(false); window.dispatchEvent(new Event('najm-voice')); }}><Phone size={16} /><span><b>{t('تحدّث مع نجم', 'Talk to Najm')}</b><small>{t('مكالمة صوتية يشرح فيها ويساعدك', 'A voice call that guides you')}</small></span></button>}
+          {project?.html && !member && plan !== 'free' && <button type="button" role="menuitem" onClick={() => { setPlus(false); openReview(); }}><MessageSquareText size={16} /><span><b>{t('رابط مراجعة خاص', 'Private review link')}</b><small>{t('اعرض التصميم على عميلك أو شريكك قبل النشر', 'Show the design to your client or partner before publishing')}</small></span></button>}
           {project?.html && <button type="button" role="menuitem" onClick={() => { setPlus(false); openVersions(); }}><History size={16} /><span><b>{t('سجل النسخ', 'Version history')}</b><small>{t('ارجع إلى أي نسخة سابقة مجاناً', 'Go back to any earlier version for free')}</small></span></button>}
         </div>)}
     </div>);
@@ -338,6 +339,30 @@ export default function Builder() {
     setProject((p) => p ? { ...p, html: j.html } : p); setEdit(null);
   }
 
+  type RvNote = { id: number; name: string; body: string; done: boolean; created_at: string };
+  const [rv, setRv] = useState<{ token: string; expires_at: string } | null>(null); const [rvNotes, setRvNotes] = useState<RvNote[]>([]);
+  const [rvBusy, setRvBusy] = useState(false); const [rvErr, setRvErr] = useState(''); const [rvCopied, setRvCopied] = useState(false); const [rvOff, setRvOff] = useState(false);
+  const rvUrl = rv ? `${SITES_ORIGIN}/s/review/${rv.token}` : '';
+  async function openReview() {
+    setModal('review'); setRvErr(''); setRvCopied(false); setRvOff(false);
+    const s = sb();
+    const [l, n] = await Promise.all([
+      s.from('najm_review_links').select('token,expires_at').eq('project_id', id).gt('expires_at', new Date().toISOString()).maybeSingle(),
+      s.from('najm_review_notes').select('id,name,body,done,created_at').eq('project_id', id).order('id', { ascending: false }).limit(30),
+    ]);
+    if (l.error) { setRvOff(true); setRv(null); setRvNotes([]); return; }
+    setRv(l.data || null); setRvNotes((n.data as RvNote[]) || []);
+  }
+  async function setReview(on: boolean) {
+    setRvBusy(true); setRvErr('');
+    const { data, error } = await sb().rpc('najm_review_link', { p_project: id, p_on: on });
+    setRvBusy(false);
+    const r = (data || {}) as { ok?: boolean; token?: string | null; expires_at?: string; error?: string };
+    if (error || !r.ok) { setRvErr(r.error === 'PLAN_REQUIRED' ? t('رابط المراجعة متاح في الباقات المدفوعة.', 'The review link is available on paid plans.') : t('تعذّر تنفيذ الطلب. حاول مرة أخرى.', 'Could not do that. Try again.')); return; }
+    setRv(on && r.token ? { token: r.token, expires_at: r.expires_at || '' } : null);
+  }
+  async function copyReview() { try { await navigator.clipboard.writeText(rvUrl); setRvCopied(true); setTimeout(() => setRvCopied(false), 2500); } catch { setRvCopied(false); } }
+  function useNote(n: RvNote) { sb().rpc('najm_review_note_done', { p_id: n.id }).then(() => {}, () => {}); setRvNotes((x) => x.map((y) => y.id === n.id ? { ...y, done: true } : y)); setModal(''); setTalk(false); setInput(t('نفّذ هذه الملاحظة من مراجع التصميم دون تغيير أي شيء آخر: ', 'Apply this reviewer note without changing anything else: ') + n.body); }
   async function openVersions() {
     setModal('versions'); setVers(null); setVSel(null); setVHtml(''); setVNote('');
     const r = await fetch('/api/versions?project=' + id).then((x) => x.json()).catch(() => ({}));
@@ -660,6 +685,22 @@ export default function Builder() {
                   {liveQr && <a className="btn btn-ghost" href={liveQr} download={(project?.slug || 'najm') + '-qr.png'}>{t('نزّل رمز QR', 'Download the QR code')}</a>}
                 </div>
               </div>
+              <div><button className="btn btn-ghost sm" onClick={() => setModal('')}>{t('إغلاق', 'Close')}</button></div>
+            </>)}
+            {modal === 'review' && (<>
+              <h3>{t('رابط مراجعة خاص', 'Private review link')}</h3>
+              <p className="muted">{t('رابط سري يعرض تصميمك الحالي لمن ترسله إليه، دون نشر الموقع. يستطيع المراجع أن يكتب ملاحظاته، وتصلك هنا. يعمل الرابط 14 يوماً وتستطيع إلغاءه متى شئت.', 'A secret link that shows your current design to whoever you send it to, without publishing. The reviewer can write notes and they arrive here. It works for 14 days and you can cancel it any time.')}</p>
+              {rvOff ? <div className="err">{t('هذه الميزة لم تُفعَّل بعد. ستعمل قريباً.', 'This feature is not switched on yet.')}</div> : rv ? (<>
+                <div className="lv-url"><a href={rvUrl} target="_blank" dir="ltr">{rvUrl.replace(/^https?:\/\//, '')}</a><button type="button" className="btn btn-ghost sm" onClick={copyReview}>{rvCopied ? <Check size={15} /> : <Copy size={15} />}{rvCopied ? t('نُسخ', 'Copied') : t('نسخ', 'Copy')}</button></div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><a className="btn btn-dark sm" href={rvUrl} target="_blank">{t('افتح الرابط', 'Open the link')}</a><button type="button" className="btn btn-ghost sm" disabled={rvBusy} onClick={() => setReview(false)}>{t('إلغاء الرابط', 'Cancel the link')}</button></div>
+              </>) : <div><button type="button" className="btn btn-dark" disabled={rvBusy} onClick={() => setReview(true)}>{rvBusy ? t('جارٍ الإنشاء…', 'Creating…') : t('أنشئ رابط المراجعة', 'Create the review link')}</button></div>}
+              {rvErr && <div className="err">{rvErr}</div>}
+              {!rvOff && (<div className="rvn">
+                <b>{t('ملاحظات المراجعين', 'Reviewer notes')}{rvNotes.length > 0 && <span dir="ltr"> {rvNotes.length}</span>}</b>
+                {rvNotes.length === 0 ? <p className="muted">{t('لا توجد ملاحظات بعد.', 'No notes yet.')}</p> : <ul>{rvNotes.map((n) => <li key={n.id} className={n.done ? 'done' : ''}>
+                  <div><em dir="auto">{n.name || t('مراجع', 'Reviewer')}</em><p dir="auto">{n.body}</p></div>
+                  <button type="button" className="btn btn-ghost sm" onClick={() => useNote(n)}>{n.done ? t('نفّذها مجدداً', 'Apply again') : t('نفّذها', 'Apply')}</button></li>)}</ul>}
+              </div>)}
               <div><button className="btn btn-ghost sm" onClick={() => setModal('')}>{t('إغلاق', 'Close')}</button></div>
             </>)}
             {modal === 'versions' && (<>
