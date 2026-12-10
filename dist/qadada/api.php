@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 96;
+const DATA_VERSION = 97;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1639,6 +1639,10 @@ function migrate(array &$t): void {
                 foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) { $has = true; break; }
                 if (!$has) $add(['id' => 'z96_' . (++$q), 'parent' => $p, 'name' => $n]); }
         }
+    }
+    if ($v < 97) {
+        // 2026-12-10: بهاء بن خليل بن غطاس → بهاء الدين (طلب محمد)
+        foreach ($M as $i => $x) if (($x['parent'] ?? '') === 'g5' && trim((string)$x['name']) === 'بهاء') { $M[$i]['name'] = 'بهاء الدين'; break; }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
