@@ -35,6 +35,8 @@ export function SupportChat() {
     sb().from('najm_support').update({ seen_by_user: true }).eq('user_id', uid).eq('sender', 'admin').eq('seen_by_user', false).then(() => setUnread(0));
   }, [open, unread, uid]);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs, open]);
+  useEffect(() => { window.dispatchEvent(new CustomEvent('najm-unread', { detail: unread })); }, [unread]);
+  useEffect(() => { window.dispatchEvent(new CustomEvent('najm-busy', { detail: open })); }, [open]);
 
   if (!uid || path.startsWith('/s/') || path.startsWith('/admin') || path.startsWith('/welcome')) return null;
   const hideBubble = path.startsWith('/build/');

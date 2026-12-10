@@ -18,6 +18,7 @@ export function VoiceCall() {
   const { t } = useUI(); const path = usePathname() || ''; const router = useRouter();
   const [on, setOn] = useState(false);
   const [stage, setStage] = useState<Stage>('idle');
+  useEffect(() => { window.dispatchEvent(new CustomEvent('najm-call', { detail: stage !== 'idle' })); }, [stage]);
   const [speaking, setSpeaking] = useState(false);
   const [muted, setMuted] = useState(false);
   const [caption, setCaption] = useState('');
