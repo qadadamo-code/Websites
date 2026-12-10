@@ -9,7 +9,7 @@ import { Ico } from '@/components/AccountBar';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { LOW_CHOICES, lowAt, setLowAt } from '@/lib/lowStars';
-import { PLANS } from '@/lib/plans';
+import { usePlans } from '@/components/usePlans';
 import { MODELS } from '@/lib/models';
 import { PasskeyBox } from '@/components/PasskeyBox';
 import { WaBox } from '@/components/WaBox';
@@ -31,6 +31,7 @@ function reasonLabel(r: string, t: (a: string, b: string) => string) {
 }
 
 function AccountInner() {
+  const { PLANS } = usePlans();
   const { t } = useUI(); const router = useRouter(); const sp = useSearchParams();
   const [tab, setTab] = useState<Tab>((TABS as readonly string[]).includes(sp.get('tab') || '') ? (sp.get('tab') as Tab) : 'profile');
   const [low, setLow] = useState(-1);
