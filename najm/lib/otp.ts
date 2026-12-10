@@ -26,7 +26,7 @@ export function otpConfig() {
   const base = waReady() && !!secret();
   const num = (process.env.NEXT_PUBLIC_NAJM_WA || '').replace(/\D/g, '');
   const send = base && !!process.env.WA_OTP_TEMPLATE;
-  const tap = base && num.length >= 8;
+  const tap = base && num.length >= 8 && !!process.env.WA_APP_SECRET; // tap-to-confirm needs signed inbound messages
   return { send, tap, login: (send || tap) && !!process.env.SUPABASE_SERVICE_ROLE_KEY, num };
 }
 
