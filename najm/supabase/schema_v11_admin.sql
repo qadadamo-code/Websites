@@ -1,3 +1,6 @@
 -- v11: coupons, announcements, tracked QR links (tables applied 2026-12-10).
 -- Functions still to apply: najm_redeem_coupon, najm_admin_update_user, najm_admin_delete_user,
 -- najm_admin_project, najm_link_hit, najm_set_source (see admin page / account page / app/go).
+-- 2026-12-10: all v11 functions applied except najm_admin_delete_user (needs the Auth admin API / service role key).
+-- v12 (applied): najm_payments.months/coupon/stars, najm_coupons.percent, najm_coupon_check, najm_review_payment (packs, annual, coupon use),
+-- najm_consume (low balance notice), najm_cron_expiry (reminder 3 days before a plan ends).

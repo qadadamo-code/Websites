@@ -882,3 +882,16 @@ html[dir=rtl] .pf-txt b.mono{text-align:right}
 .ann button{position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:8px;border:0;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
 /* coupon box (account) */
 .cpn{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.cpn .input{flex:1;min-width:180px;font-family:var(--font-en);letter-spacing:.06em;text-transform:uppercase}.cpn-msg{margin-top:10px;font-size:14px}.cpn-msg.ok{color:#1c9c6b}.cpn-msg.bad{color:#d6455d}
+
+/* checkout: mode + period switches, discount code, packs */
+.ck-seg{display:inline-flex;gap:4px;padding:4px;border-radius:14px;background:var(--card-2);border:1px solid var(--line-2);margin-top:16px}
+.ck-seg button{border:0;background:none;color:var(--muted);font:inherit;font-size:14.5px;font-weight:600;padding:9px 18px;border-radius:10px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.ck-seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(20,10,50,.12)}
+.ck-seg em{font-style:normal;font-size:11.5px;font-weight:700;color:#8a6a00;background:#FCBB0026;padding:2px 7px;border-radius:99px}
+.ck-seg.sm{margin-top:0;margin-inline-start:auto}.ck-seg.sm button{font-size:13px;padding:6px 12px}
+.ck-h{flex-wrap:wrap}
+.ck-note{margin-top:12px;font-size:13.5px;color:var(--muted);line-height:1.7}
+.ck-code{display:flex;gap:6px;margin:12px 0 4px}.ck-code .input{flex:1;min-width:0;padding:10px 12px;font-size:14px;text-transform:uppercase;font-family:var(--font-en)}
+.ck-code button{border:1px solid var(--line);background:none;color:var(--text);font:inherit;font-size:13.5px;font-weight:600;padding:0 14px;border-radius:11px;cursor:pointer}.ck-code button:disabled{opacity:.45;cursor:default}
+.ck-code-msg{font-size:13px;color:#d6455d;margin:2px 0 6px}
+.ck-disc{color:#1c9c6b}.ck-disc .ck-x{margin-inline-start:6px}

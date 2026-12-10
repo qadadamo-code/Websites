@@ -107,7 +107,7 @@ function AccountInner() {
 
       <section className="acc-main">
         <div className="acc-kpis">
-          <div className="card"><span className="muted">{t('النجوم', 'Stars')}</span><b>{p.credits.toLocaleString('en-US')}</b><Link href="/billing" className="ab-link">{t('شحن', 'Top up')}</Link></div>
+          <div className="card"><span className="muted">{t('النجوم', 'Stars')}</span><b>{p.credits.toLocaleString('en-US')}</b><Link href="/billing?mode=pack" className="ab-link">{t('شحن', 'Top up')}</Link></div>
           <div className="card"><span className="muted">{t('استهلاك 30 يوماً', 'Used, 30 days')}</span><b>{spent30.toLocaleString('en-US')}</b><small className="muted">{builds} {t('بناء وتعديل', 'builds & edits')}</small></div>
           <div className="card"><span className="muted">{t('المشاريع', 'Projects')}</span><b>{projects}</b><small className="muted">{published} {t('منشور', 'live')}</small></div>
           <div className="card"><span className="muted">{t('عضو منذ', 'Member since')}</span><b style={{ fontSize: 20 }}>{new Date(p.created_at).toLocaleDateString('en-GB')}</b></div>
@@ -141,7 +141,7 @@ function AccountInner() {
                 <p className="muted">{active ? t(`فعّالة حتى ${new Date(p.plan_expires_at!).toLocaleDateString('en-GB')} (متبقٍ ${daysLeft} يوماً)${p.paddle_status === 'active' ? '، تجديد تلقائي' : p.paddle_status === 'canceled' ? '، أُلغي التجديد' : ''}`, `Active until ${new Date(p.plan_expires_at!).toLocaleDateString('en-GB')} (${daysLeft} days left)`) : t('أنت على الباقة المجانية. رقِّ باقتك لتحصل على نجوم أكثر، وربط نطاقك، وإزالة شارة نجم.', 'You are on the free plan. Upgrade for more stars, your domain, and no badge.')}</p>
                 {active && <div className="acc-bar"><i style={{ width: Math.max(4, Math.min(100, (daysLeft / 30) * 100)) + '%' }} /></div>}
               </div>
-              <div className="acc-sub-act"><Link href="/billing" className="btn btn-mint">{active ? t('تجديد أو ترقية', 'Renew or upgrade') : t('ترقية الباقة', 'Upgrade')}</Link><Link href="/billing#checkout" className="btn btn-ghost">{t('شحن النجوم', 'Top up')}</Link>{p.paddle_customer_id && <button className="btn btn-ghost" onClick={async () => { const r = await fetch('/api/paddle/portal', { method: 'POST' }); const j = await r.json().catch(() => ({})); if (j.url) window.open(j.url, '_blank', 'noopener'); else alert(t('تعذّر فتح صفحة الاشتراك، حاول لاحقاً.', 'Could not open the subscription page.')); }}>{t('إدارة الاشتراك والبطاقة', 'Manage subscription & card')}</button>}</div>
+              <div className="acc-sub-act"><Link href="/billing" className="btn btn-mint">{active ? t('تجديد أو ترقية', 'Renew or upgrade') : t('ترقية الباقة', 'Upgrade')}</Link><Link href="/billing?mode=pack" className="btn btn-ghost">{t('شحن النجوم', 'Top up')}</Link>{p.paddle_customer_id && <button className="btn btn-ghost" onClick={async () => { const r = await fetch('/api/paddle/portal', { method: 'POST' }); const j = await r.json().catch(() => ({})); if (j.url) window.open(j.url, '_blank', 'noopener'); else alert(t('تعذّر فتح صفحة الاشتراك، حاول لاحقاً.', 'Could not open the subscription page.')); }}>{t('إدارة الاشتراك والبطاقة', 'Manage subscription & card')}</button>}</div>
             </div>
             <Coupon onDone={() => location.reload()} />
             <div className="card acc-card">
@@ -197,7 +197,7 @@ function Coupon({ onDone }: { onDone: () => void }) {
     setBusy(false);
     if (error) {
       const m = error.message || '';
-      setMsg({ ok: false, text: m.includes('EXPIRED') ? t('انتهت صلاحية هذه القسيمة.', 'This coupon has expired.') : m.includes('USED_UP') ? t('استُنفدت استخدامات هذه القسيمة.', 'This coupon is used up.') : m.includes('ALREADY') ? t('استخدمت هذه القسيمة من قبل.', 'You already used this coupon.') : m.includes('HAS_PLAN') ? t('لديك باقة فعّالة مختلفة. يمكنك استخدام القسيمة بعد انتهائها.', 'You have a different active plan. Use the coupon after it ends.') : m.includes('INVALID') ? t('الرمز غير صحيح.', 'Invalid code.') : t('تعذّر تفعيل القسيمة الآن. حاول لاحقاً.', 'Could not redeem right now. Try later.') });
+      setMsg({ ok: false, text: m.includes('EXPIRED') ? t('انتهت صلاحية هذه القسيمة.', 'This coupon has expired.') : m.includes('USED_UP') ? t('استُنفدت استخدامات هذه القسيمة.', 'This coupon is used up.') : m.includes('ALREADY') ? t('استخدمت هذه القسيمة من قبل.', 'You already used this coupon.') : m.includes('DISCOUNT') ? t('هذا كود خصم، أدخله في صفحة الدفع.', 'This is a discount code; enter it at checkout.') : m.includes('HAS_PLAN') ? t('لديك باقة فعّالة مختلفة. يمكنك استخدام القسيمة بعد انتهائها.', 'You have a different active plan. Use the coupon after it ends.') : m.includes('INVALID') ? t('الرمز غير صحيح.', 'Invalid code.') : t('تعذّر تفعيل القسيمة الآن. حاول لاحقاً.', 'Could not redeem right now. Try later.') });
       return;
     }
     const d = (data || {}) as { kind?: string; stars?: number; plan?: string; days?: number };

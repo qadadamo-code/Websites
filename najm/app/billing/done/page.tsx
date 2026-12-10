@@ -16,10 +16,10 @@ const Cross = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" 
 function Done() {
   const { t } = useUI(); const sp = useSearchParams();
   const id = sp.get('plan') || 'start';
-  const p = id === 'wa' ? { ar: WA_ADDON.ar, en: WA_ADDON.en, price: WA_ADDON.price } : PLANS.find((x) => x.id === id) || PLANS[1];
+  const p = id === 'wa' ? { ar: WA_ADDON.ar, en: WA_ADDON.en, price: WA_ADDON.price } : id === 'pack' ? { ar: 'حزمة النجوم', en: 'Star pack', price: 0 } : PLANS.find((x) => x.id === id) || PLANS[1];
   const card = sp.get('paid') === 'card';
   const both = sp.get('wa') === '1' && id !== 'wa';
-  const nameAr = (id === 'wa' ? '' : 'باقة ') + p.ar + (both ? ' مع ' + WA_ADDON.ar : ''); const nameEn = p.en + (both ? ' + ' + WA_ADDON.en : '');
+  const nameAr = (id === 'wa' || id === 'pack' ? '' : 'باقة ') + p.ar + (both ? ' مع ' + WA_ADDON.ar : ''); const nameEn = p.en + (both ? ' + ' + WA_ADDON.en : '');
   const ids = (sp.get('ids') || '').split(',').filter((x) => UUID.test(x)).slice(0, 4);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [at, setAt] = useState<Date | null>(null);

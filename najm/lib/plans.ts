@@ -16,3 +16,11 @@ export const PLANS: Plan[] = [
 // Add-on (not a main plan): Najm team on WhatsApp
 export const WA_ADDON = { id: 'wa', ar: 'مساعدو نجم على واتساب', en: 'Najm AI assistants on WhatsApp', price: 1199, msgs: 600, designs: 25 };
 export const DFY_PRICE = 9299;
+
+// Star top-up packs (one-off, no plan change) and annual billing (pay 10 months, get 12).
+export const PACKS = [
+  { id: 'p1', stars: 1000, price: 249 },
+  { id: 'p3', stars: 3000, price: 649 },
+  { id: 'p8', stars: 8000, price: 1499 },
+];
+export const ANNUAL_PAID_MONTHS = 10;

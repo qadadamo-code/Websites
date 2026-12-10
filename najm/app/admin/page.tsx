@@ -10,14 +10,14 @@ import { PLANS } from '@/lib/plans';
 import { MODELS } from '@/lib/models';
 import QRCode from 'qrcode';
 
-type Pay = { id: string; user_id: string; plan: string; amount_egp: number; method: string; reference: string | null; receipt_path: string | null; status: string; created_at: string; reviewed_at?: string | null };
+type Pay = { id: string; user_id: string; plan: string; amount_egp: number; method: string; reference: string | null; receipt_path: string | null; status: string; created_at: string; reviewed_at?: string | null; months?: number | null; coupon?: string | null; stars?: number | null };
 type Prof = { id: string; full_name: string | null; phone: string | null; company?: string | null; avatar_url?: string | null; credits: number; plan: string; plan_expires_at: string | null; is_admin: boolean; suspended?: boolean; created_at: string; last_seen_at?: string | null };
 type Help = { id: string; user_id: string; project_id: string | null; phone: string | null; message: string | null; status: string; created_at: string };
 type Proj = { id: string; name: string; slug: string | null; published: boolean; owner: string; kind: string; updated_at: string; created_at?: string; archived_at?: string | null };
 type Log = { user_id: string; delta: number; reason: string; created_at: string };
 type Sup = { id: number; user_id: string; sender: 'user' | 'admin'; body: string; created_at: string; seen_by_admin: boolean };
 type Tab = 'overview' | 'users' | 'payments' | 'support' | 'help' | 'projects' | 'broadcast' | 'coupons' | 'links';
-type Coupon = { code: string; kind: 'stars' | 'plan'; stars: number; plan: string | null; days: number; max_uses: number | null; used: number; expires_at: string | null; active: boolean; note: string | null; created_at: string };
+type Coupon = { code: string; kind: 'stars' | 'plan'; percent: number; stars: number; plan: string | null; days: number; max_uses: number | null; used: number; expires_at: string | null; active: boolean; note: string | null; created_at: string };
 type CUse = { code: string; user_id: string; created_at: string };
 type Ann = { id: number; title: string; body: string | null; link: string | null; cta: string | null; plan: string | null; active: boolean; starts_at: string; ends_at: string | null; created_at: string };
 type LinkT = { code: string; label: string; target: string; scans: number; signups: number; last_scan: string | null; created_at: string };
@@ -54,7 +54,7 @@ export default function Admin() {
   const [thread, setThread] = useState<string | null>(null); const [reply, setReply] = useState('');
   const [bc, setBc] = useState({ title: '', body: '', link: '', plan: '' }); const [toast, setToast] = useState('');
   const [coupons, setCoupons] = useState<Coupon[]>([]); const [uses, setUses] = useState<CUse[]>([]); const [anns, setAnns] = useState<Ann[]>([]); const [links, setLinks] = useState<LinkT[]>([]);
-  const [cf, setCf] = useState({ code: '', kind: 'stars', stars: '1000', plan: 'start', days: '30', max: '', exp: '', note: '' });
+  const [cf, setCf] = useState({ code: '', kind: 'stars', percent: '20', stars: '1000', plan: 'start', days: '30', max: '', exp: '', note: '' });
   const [af, setAf] = useState({ title: '', body: '', link: '', cta: '', plan: '', ends: '' });
   const [lf, setLf] = useState({ label: '', code: '', target: '/signup' });
   const [qr, setQr] = useState<{ code: string; url: string } | null>(null); const [openC, setOpenC] = useState<string | null>(null);
@@ -146,7 +146,7 @@ export default function Admin() {
   const filtered = users.filter((u) => (planF === 'all' || eff(u) === planF || (planF === 'suspended' && u.suspended)) && (!q || [u.full_name, u.phone, emails[u.id], u.company].some((x) => x && x.toLowerCase().includes(q.toLowerCase()))));
 
   async function review(p: Pay, approve: boolean) {
-    const credits = p.plan === 'wa' ? 0 : PLANS.find((x) => x.id === p.plan)?.credits || 0;
+    const credits = p.plan === 'wa' || p.plan === 'pack' ? 0 : PLANS.find((x) => x.id === p.plan)?.credits || 0;
     const { error } = await sb().rpc('najm_review_payment', { p_id: p.id, p_approve: approve, p_credits: credits });
     if (!error) fetch('/api/billing/notify', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true, body: JSON.stringify({ kind: 'reviewed', ids: [p.id] }) }).catch(() => {}); // email + WhatsApp to the customer
     flash(error ? error.message : approve ? t('تم التفعيل', 'Approved') : t('رُفضت الدفعة', 'Rejected')); load();
@@ -198,7 +198,7 @@ export default function Admin() {
   }
   async function addCoupon() {
     const code = (cf.code.trim() || 'NAJM-' + rnd(6)).toUpperCase().replace(/[^A-Z0-9-]/g, '');
-    const { error } = await sb().from('najm_coupons').insert({ code, kind: cf.kind, stars: Math.max(0, parseInt(cf.stars, 10) || 0), plan: cf.kind === 'plan' ? cf.plan : null, days: Math.max(1, parseInt(cf.days, 10) || 30), max_uses: cf.max ? Math.max(1, parseInt(cf.max, 10) || 1) : null, expires_at: cf.exp ? new Date(cf.exp + 'T23:59:59').toISOString() : null, note: cf.note || null });
+    const { error } = await sb().from('najm_coupons').insert({ code, kind: cf.kind === 'plan' ? 'plan' : 'stars', percent: cf.kind === 'discount' ? Math.min(90, Math.max(1, parseInt(cf.percent, 10) || 0)) : 0, stars: cf.kind === 'discount' ? 0 : Math.max(0, parseInt(cf.stars, 10) || 0), plan: cf.kind === 'plan' ? cf.plan : null, days: Math.max(1, parseInt(cf.days, 10) || 30), max_uses: cf.max ? Math.max(1, parseInt(cf.max, 10) || 1) : null, expires_at: cf.exp ? new Date(cf.exp + 'T23:59:59').toISOString() : null, note: cf.note || null });
     flash(error ? (error.code === '23505' ? t('هذا الرمز مستخدم من قبل', 'Code already exists') : error.message) : t(`أُنشئت القسيمة ${code}`, `Coupon ${code} created`)); if (!error) { setCf({ ...cf, code: '', note: '' }); load(); }
   }
   async function setCoupon(c: Coupon, active: boolean) { const { error } = await sb().from('najm_coupons').update({ active }).eq('code', c.code); if (error) flash(error.message); load(); }
@@ -287,7 +287,7 @@ export default function Admin() {
             <div className="card" style={{ overflowX: 'auto' }}>
               <table className="table"><thead><tr><th>{t('التاريخ', 'Date')}</th><th>{t('العميل', 'Client')}</th><th>{t('الباقة', 'Plan')}</th><th>{t('المبلغ', 'Amount')}</th><th>{t('الطريقة', 'Method')}</th><th>{t('المرجع', 'Ref')}</th><th>{t('الحالة', 'Status')}</th><th></th></tr></thead>
                 <tbody>{pays.map((p) => { const u = userOf(p.user_id); return (
-                  <tr key={p.id}><td>{new Date(p.created_at).toLocaleString('en-GB')}</td><td>{u?.full_name}<br /><span className="muted">{emails[p.user_id]}<br />{u?.phone}</span></td><td>{p.plan}</td><td dir="ltr">{payAmount(p)}</td><td>{p.method}</td><td dir="ltr">{p.reference}</td><td><span className={'pill ' + p.status}>{p.status}</span></td>
+                  <tr key={p.id}><td>{new Date(p.created_at).toLocaleString('en-GB')}</td><td>{u?.full_name}<br /><span className="muted">{emails[p.user_id]}<br />{u?.phone}</span></td><td>{p.plan === 'pack' ? t(`حزمة ${(p.stars || 0).toLocaleString('en-US')} نجمة`, `${p.stars || 0} star pack`) : p.plan}{(p.months || 1) > 1 && <><br /><em className="pill approved">{t('سنوي', 'Yearly')}</em></>}{p.coupon && <><br /><span className="muted" dir="ltr">{p.coupon}</span></>}</td><td dir="ltr">{payAmount(p)}</td><td>{p.method}</td><td dir="ltr">{p.reference}</td><td><span className={'pill ' + p.status}>{p.status}</span></td>
                     <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{p.receipt_path && <button className="btn btn-ghost sm" onClick={() => receipt(p.receipt_path!)}>{t('الإيصال', 'Receipt')}</button>}
                       {p.status === 'pending' && <><button className="btn btn-mint sm" onClick={() => review(p, true)}>{t('تفعيل', 'Approve')}</button><button className="btn btn-ghost sm" onClick={() => review(p, false)}>{t('ارفض', 'Reject')}</button></>}</td></tr>); })}</tbody></table>
             </div>
@@ -333,13 +333,13 @@ export default function Admin() {
             <>
               <div className="card acc-card">
                 <h2>{t('قسيمة أو عرض جديد', 'New coupon or offer')}</h2>
-                <p className="muted" style={{ marginBottom: 14 }}>{t('القسيمة رمز يُدخله المشترك في صفحة حسابه. نوعان: نجوم إضافية، أو باقة خاصة لمدة تحدّدها (مع نجوم اختيارية).', 'A coupon is a code the subscriber enters on the account page. Two kinds: bonus stars, or a special plan for a period you choose.')}</p>
+                <p className="muted" style={{ marginBottom: 14 }}>{t('ثلاثة أنواع: نجوم إضافية أو باقة خاصة لمدة تحدّدها، ويُدخل المشترك رمزهما في صفحة حسابه. أو خصم بنسبة مئوية يُدخل رمزه في صفحة الدفع عند التحويل.', 'A coupon is a code the subscriber enters on the account page. Two kinds: bonus stars, or a special plan for a period you choose.')}</p>
                 <div className="acc-grid">
-                  <label>{t('النوع', 'Kind')}<select className="input" value={cf.kind} onChange={(e) => setCf({ ...cf, kind: e.target.value })}><option value="stars">{t('نجوم إضافية', 'Bonus stars')}</option><option value="plan">{t('باقة خاصة لمدة محدّدة', 'Special plan for a period')}</option></select></label>
+                  <label>{t('النوع', 'Kind')}<select className="input" value={cf.kind} onChange={(e) => setCf({ ...cf, kind: e.target.value })}><option value="stars">{t('نجوم إضافية', 'Bonus stars')}</option><option value="plan">{t('باقة خاصة لمدة محدّدة', 'Special plan for a period')}</option><option value="discount">{t('خصم بنسبة عند الدفع بالتحويل', 'Percent discount at transfer checkout')}</option></select></label>
                   <label>{t('الرمز (يُولَّد تلقائياً إن تُرك فارغاً)', 'Code (auto if empty)')}<input className="input" dir="ltr" value={cf.code} onChange={(e) => setCf({ ...cf, code: e.target.value.toUpperCase() })} placeholder="NAJM-XXXXXX" /></label>
                   {cf.kind === 'plan' && <label>{t('الباقة', 'Plan')}<select className="input" value={cf.plan} onChange={(e) => setCf({ ...cf, plan: e.target.value })}>{PLANS.filter((p) => p.id !== 'free').map((p) => <option key={p.id} value={p.id}>{t(p.ar, p.en)}</option>)}</select></label>}
                   {cf.kind === 'plan' && <label>{t('المدة بالأيام', 'Days')}<input className="input" dir="ltr" inputMode="numeric" value={cf.days} onChange={(e) => setCf({ ...cf, days: e.target.value })} /></label>}
-                  <label>{t('عدد النجوم', 'Stars')}<input className="input" dir="ltr" inputMode="numeric" value={cf.stars} onChange={(e) => setCf({ ...cf, stars: e.target.value })} /></label>
+                  {cf.kind === 'discount' ? <label>{t('نسبة الخصم %', 'Discount %')}<input className="input" dir="ltr" inputMode="numeric" value={cf.percent} onChange={(e) => setCf({ ...cf, percent: e.target.value })} /></label> : <label>{t('عدد النجوم', 'Stars')}<input className="input" dir="ltr" inputMode="numeric" value={cf.stars} onChange={(e) => setCf({ ...cf, stars: e.target.value })} /></label>}
                   <label>{t('أقصى عدد استخدامات (فارغ = بلا حد)', 'Max uses (empty = unlimited)')}<input className="input" dir="ltr" inputMode="numeric" value={cf.max} onChange={(e) => setCf({ ...cf, max: e.target.value })} /></label>
                   <label>{t('ينتهي في (اختياري)', 'Expires (optional)')}<input className="input" type="date" dir="ltr" value={cf.exp} onChange={(e) => setCf({ ...cf, exp: e.target.value })} /></label>
                   <label>{t('ملاحظة داخلية', 'Internal note')}<input className="input" dir="auto" value={cf.note} onChange={(e) => setCf({ ...cf, note: e.target.value })} /></label>
@@ -351,7 +351,7 @@ export default function Admin() {
                   <tbody>{coupons.length === 0 && <tr><td colSpan={6} className="muted">{t('لا توجد قسائم بعد.', 'No coupons yet.')}</td></tr>}
                     {coupons.map((c) => { const us = uses.filter((u) => u.code === c.code); const dead = !!c.expires_at && new Date(c.expires_at) < new Date(); return [
                       <tr key={c.code}><td><button className="ad-code" dir="ltr" onClick={() => copy(c.code)} title={t('نسخ', 'Copy')}>{c.code}</button>{c.note && <><br /><span className="muted">{c.note}</span></>}</td>
-                        <td>{c.kind === 'plan' ? t(`باقة ${PLANS.find((p) => p.id === c.plan)?.ar || c.plan} لمدة ${c.days} يوماً${c.stars ? ` + ${c.stars.toLocaleString('en-US')} نجمة` : ''}`, `${c.plan} for ${c.days} days${c.stars ? ` + ${c.stars} stars` : ''}`) : t(`${c.stars.toLocaleString('en-US')} نجمة`, `${c.stars} stars`)}</td>
+                        <td>{c.percent > 0 ? t(`خصم ${c.percent}% عند الدفع`, `${c.percent}% off at checkout`) : c.kind === 'plan' ? t(`باقة ${PLANS.find((p) => p.id === c.plan)?.ar || c.plan} لمدة ${c.days} يوماً${c.stars ? ` + ${c.stars.toLocaleString('en-US')} نجمة` : ''}`, `${c.plan} for ${c.days} days${c.stars ? ` + ${c.stars} stars` : ''}`) : t(`${c.stars.toLocaleString('en-US')} نجمة`, `${c.stars} stars`)}</td>
                         <td><button className="ab-link" onClick={() => setOpenC(openC === c.code ? null : c.code)} dir="ltr">{c.used}{c.max_uses ? ' / ' + c.max_uses : ''}</button></td>
                         <td>{c.expires_at ? new Date(c.expires_at).toLocaleDateString('en-GB') : '—'}</td>
                         <td><span className={'pill ' + (c.active && !dead ? 'approved' : 'rejected')}>{dead ? t('منتهية', 'Expired') : c.active ? t('فعّالة', 'Active') : t('موقوفة', 'Paused')}</span></td>

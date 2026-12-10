@@ -25,5 +25,6 @@ export async function GET(req: Request) {
     }
   }
   const { data: archived } = await sb.rpc('najm_cron_archive', { p_secret: secret });
-  return Response.json({ ok: true, reports: done, archived });
+  const { data: expiry } = await sb.rpc('najm_cron_expiry', { p_secret: secret }); // in-site reminder 3 days before a plan ends
+  return Response.json({ ok: true, reports: done, archived, expiry });
 }
