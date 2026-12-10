@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { SUPABASE_URL, SUPABASE_KEY } from './lib/env';
 
-const OWN = /(^|\.)theplanetco\.com$|\.vercel\.app$|^localhost$|^127\.0\.0\.1$/;
+const OWN = /(^|\.)(theplanetco|asknajm|najmbot)\.com$|\.vercel\.app$|^localhost$|^127\.0\.0\.1$/;
 const APP = /^\/(dashboard|p|build|billing|admin|account|api)(\/|$)/;
 const hosts = new Map<string, { slug: string | null; at: number }>();
 /** A customer's own domain: which published site does it show? Cached for a minute. */
