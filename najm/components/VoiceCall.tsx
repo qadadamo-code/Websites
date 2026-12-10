@@ -153,7 +153,8 @@ export function VoiceCall() {
       Object.keys(tools.current).forEach((k) => { clientTools[k] = async (p) => { try { return await tools.current[k](p || {}); } catch { return 'The action failed on the page.'; } }; });
       let failed = false;
       const c = await startSession({
-        ...(j.token ? { conversationToken: j.token } : { agentId: j.agentId }), connectionType: 'webrtc', clientTools,
+        // a public agent checks the page address on a websocket; a token call uses WebRTC
+        ...(j.token ? { conversationToken: j.token, connectionType: 'webrtc' } : { agentId: j.agentId, connectionType: 'websocket' }), clientTools,
         onConnect: () => { if (call.current) call.current.at = Date.now(); setStage('live'); setLeft(max); },
         onDisconnect: () => { if (conv.current) { conv.current = null; finish(); } },
         onModeChange: (m: { mode: string }) => setSpeaking(m.mode === 'speaking'),
