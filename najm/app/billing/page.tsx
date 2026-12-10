@@ -82,7 +82,10 @@ function CopyRow({ f, t }: { f: Field; t: (a: string, b: string) => string }) {
 
 function Billing() {
   const { t, lang } = useUI(); const router = useRouter(); const sp = useSearchParams();
-  const [plan, setPlan] = useState(sp.get('plan') || 'start');
+  const [plan, setPlanRaw] = useState(sp.get('plan') || 'start');
+  const [base, setBase] = useState(sp.get('plan') && sp.get('plan') !== 'wa' ? sp.get('plan')! : 'start'); // last chosen main plan, restored when the add-on is removed
+  const setPlan = (id: string) => { if (id !== 'wa') setBase(id); setPlanRaw(id); };
+  const toggleWa = () => setPlanRaw(plan === 'wa' ? base : 'wa');
   const [method, setMethod] = useState(paddleReady() && PADDLE_ENV !== 'sandbox' ? 'card' : 'instapay');
   const [me, setMe] = useState<{ id: string; email?: string } | null>(null);
   const [admin, setAdmin] = useState(false); // sandbox checkout is visible to admins only, so real customers never hit test mode
@@ -166,7 +169,7 @@ function Billing() {
 
         {PLANS.filter((x) => x.id === 'wa').map((x) => (
           <section key={x.id} className="wrap">
-            <article className={'pay-wa' + (plan === 'wa' ? ' on' : '')} onClick={() => setPlan('wa')}>
+            <article className={'pay-wa' + (plan === 'wa' ? ' on' : '')} onClick={toggleWa}>
               <div className="pw-copy">
                 <span className="pp-badge">{t('إضافة على أي باقة', 'Add-on for any plan')}</span>
                 <h2>{t(x.ar, x.en)}</h2>
@@ -175,7 +178,8 @@ function Billing() {
               </div>
               <div className="pw-side">
                 <div className="pp-price">{x.price.toLocaleString('en-US')}<small>{t('جنيه / شهرياً', 'EGP / mo')}</small></div>
-                <button type="button" className="pp-btn" onClick={(e) => { e.stopPropagation(); setPlan('wa'); document.getElementById('checkout')?.scrollIntoView({ behavior: 'smooth' }); }}>{plan === 'wa' ? t('مختارة، تابع إلى الدفع', 'Selected, continue') : t('إضافة الخدمة', 'Add the team')}</button>
+                <button type="button" className="pp-btn" onClick={(e) => { e.stopPropagation(); setPlanRaw('wa'); document.getElementById('checkout')?.scrollIntoView({ behavior: 'smooth' }); }}>{plan === 'wa' ? t('مختارة، تابع إلى الدفع', 'Selected, continue') : t('إضافة الخدمة', 'Add the team')}</button>
+                {plan === 'wa' && <button type="button" className="pw-remove" onClick={(e) => { e.stopPropagation(); setPlanRaw(base); }}>{t('إزالة الإضافة', 'Remove add-on')}</button>}
                 <div className="pw-chat">
                   <div className="b in"><b>{t('ثريا', 'Thuraya')}:</b> {t('طلب جديد: 3 وجبات، 640 جنيهاً', 'New order, 3 meals, 640 EGP')}</div>
                   <div className="b out">{t('غيّر صورة الواجهة إلى صورة المشويات', 'Change the hero photo to the grill')}</div>

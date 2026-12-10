@@ -650,3 +650,6 @@ html[dir=rtl] .pf-txt b.mono{text-align:right}
 .nx li::before{content:"";position:absolute;inset-inline-start:0;top:6px;width:14px;height:14px;border-radius:50%;background:#FCBB00 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3 4.9 8.6 9.5 3.6' fill='none' stroke='%231A0B3D' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center/10px no-repeat}
 .nx .btn{width:100%;justify-content:center}
 .nx small{font-size:12px;color:#A99BD0;text-align:center}
+
+.pw-remove{background:none;border:0;padding:6px 0 0;margin:0 auto;display:block;font:inherit;font-size:13.5px;font-weight:600;color:#b3261e;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.pw-remove:hover{color:#8c1d18}
