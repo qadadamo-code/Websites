@@ -194,3 +194,18 @@ begin
 end $$;
 revoke all on function public.najm_member_event_status(bigint, text) from public, anon;
 grant execute on function public.najm_member_event_status(bigint, text) to authenticated;
+
+-- Drafts (v25): only owners and editors write them or apply them.
+drop policy if exists najm_drafts_ins on najm_drafts;
+drop policy if exists najm_drafts_upd on najm_drafts;
+drop policy if exists najm_drafts_del on najm_drafts;
+create policy najm_drafts_ins on najm_drafts for insert with check ((najm_owns(project_id) or najm_member_edits(project_id)) and created_by = auth.uid());
+create policy najm_drafts_upd on najm_drafts for update using (najm_owns(project_id) or najm_member_edits(project_id)) with check ((najm_owns(project_id) or najm_member_edits(project_id)) and created_by = auth.uid());
+create policy najm_drafts_del on najm_drafts for delete using (najm_owns(project_id) or najm_member_edits(project_id));
+do $do$
+declare d text;
+begin
+  d := pg_get_functiondef('public.najm_draft_apply(uuid, boolean)'::regprocedure);
+  d := replace(d, 'if uid is null or not (najm_owns(p_project) or najm_member_of(p_project)) then', 'if uid is null or not (najm_owns(p_project) or najm_member_edits(p_project)) then');
+  execute d;
+end $do$;
