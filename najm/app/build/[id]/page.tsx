@@ -237,7 +237,7 @@ export default function Builder() {
 
   function download() {
     if (!project?.html) return;
-    if (plan !== 'pro' && plan !== 'business') { setModal('credits'); return; }
+    if (plan !== 'pro' && plan !== 'business') { setPlanBlock('PLAN_DOWNLOAD'); setModal('credits'); return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rewriteImages(project.html)], { type: 'text/html' })); a.download = (project.slug || 'najm-site') + '.html'; a.click();
   }
 
@@ -432,7 +432,11 @@ export default function Builder() {
               </div>
             </>)}
             {modal === 'credits' && (<>
-              {planBlock ? (<>
+              {planBlock === 'PLAN_DOWNLOAD' ? (<>
+                <h3>{t('تنزيل الكود ضمن باقة «احترافي»', 'Code download is part of the Pro plan')}</h3>
+                <p className="muted">{t('باقتك الحالية «بداية» تشمل البناء والتعديل والنشر على نجم. تنزيل ملف الكود كاملاً متاح في باقتي «احترافي» و«أعمال». رصيدك ومشاريعك تبقى كما هي عند الترقية.', 'Your current Start plan covers building, editing and publishing on Najm. Downloading the full code file is available on the Pro and Business plans. Your balance and projects stay as they are when you upgrade.')}</p>
+                <Link href="/billing?plan=pro" className="btn btn-mint">{t('الترقية إلى «احترافي»', 'Upgrade to Pro')}</Link>
+              </>) : planBlock ? (<>
                 <h3>{planBlock === 'PLAN_MODEL' ? t('هذا النموذج للباقات المدفوعة', 'This model is for paid plans') : t('تصميمك محفوظ وجاهز للإكمال', 'Your design is saved and ready to finish')}</h3>
                 <p className="muted">{planBlock === 'PLAN_MODEL' ? t('الحساب المجاني يستخدم النماذج الاقتصادية فقط. اشترك لاستخدام Claude وGemini Pro وChatGPT وغيرها.', 'Free accounts use the economical models only. Subscribe to use Claude, Gemini Pro, ChatGPT and more.') : t('اختر باقتك ليكمل نجم بقية الأقسام بالتصميم نفسه، ويفعّل الحجز والطلبات واللغتين، ثم عدّل وانشر على رابطك متى شئت.', 'Choose a plan and Najm completes the remaining sections in the same design, enables booking, orders and both languages, then edit and publish whenever you like.')}</p>
                 <Link href="/billing" className="btn btn-mint">{t('اختر باقتك', 'Choose a plan')}</Link>
