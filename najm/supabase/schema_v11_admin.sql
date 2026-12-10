@@ -23,3 +23,9 @@
 -- v16 security (2026-12-10): table najm_pin_fails (RLS, no policies), najm_charge_site_s(p_secret, slug, cost)
 -- replaces the anonymous najm_charge_site (now always returns false), najm_db returns {"error":"unauthorized"|"locked"}
 -- instead of raising and locks a system after 10 wrong PINs in 15 minutes.
+
+-- v17 (2026-12-10, applied through migrations najm_v17_brain_lessons_tables + najm_v17_lessons_functions):
+--   najm_projects.brain jsonb (source links, real logo files, standing requirements), najm_records.scope,
+--   najm_db_members (member PINs, RLS on, no policies), najm_lessons (shared vocabulary, admin-only RLS),
+--   najm_learn(p_secret, p_items), najm_lessons_get(p_secret, p_limit).
+--   najm_db with member PINs and private my_* collections: see schema_v17_db_roles.sql (run in the SQL editor).

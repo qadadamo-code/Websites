@@ -93,15 +93,22 @@
     var pin = sessionStorage.getItem(key) || '';
     function call(op, collection, id, data) {
       return post('/api/db/' + slug, { pin: pin, op: op, collection: collection, id: id, data: data }).then(function (r) {
-        return r.json().then(function (j) { if (r.status === 401) { sessionStorage.removeItem(key); lock(); throw new Error('PIN'); } if (j.error) throw new Error(j.error); return j.result; });
+        return r.json().then(function (j) { if (r.status === 401) { sessionStorage.removeItem(key); lock(); throw new Error('PIN'); } if (j.error) throw new Error(j.error); if (j.result && j.result.error === 'forbidden') throw new Error('FORBIDDEN'); return j.result; });
       });
     }
     najm.db = {
-      list: function (c) { return call('list', c); },
+      me: { role: 'admin', member: null },
+      list: function (c, o) { return call('list', c, null, o && o.member != null ? { _member: String(o.member) } : null); },
       add: function (c, d) { return call('add', c, null, d); },
       update: function (c, id, d) { return call('update', c, id, d); },
       remove: function (c, id) { return call('remove', c, id); },
+      members: {
+        list: function () { return call('members', 'x'); },
+        save: function (d, id) { return call('member_set', 'x', id || null, d).then(function (r) { if (r && r.error) throw new Error(r.error); return r; }); },
+        remove: function (id) { return call('member_remove', 'x', id); },
+      },
     };
+    function who(r) { return r.json().then(function (j) { var x = j && j.result; if (x && x.role) najm.db.me = { role: x.role, member: x.member || null }; }).catch(function () {}); }
     function ready() { window.najmReady = true; window.dispatchEvent(new Event('najm-ready')); }
     function lock() {
       if (document.querySelector('.nj-pin')) return;
@@ -112,11 +119,11 @@
       f.onsubmit = function (e) {
         e.preventDefault(); pin = i.value;
         post('/api/db/' + slug, { pin: pin, op: 'check', collection: 'x' }).then(function (r) {
-          if (r.ok) { sessionStorage.setItem(key, pin); o.remove(); ready(); } else { er.textContent = T('الرمز غلط', 'Wrong PIN'); i.value = ''; }
+          if (r.ok) { sessionStorage.setItem(key, pin); who(r).then(function () { o.remove(); ready(); }); } else { er.textContent = T('الرمز غلط', 'Wrong PIN'); i.value = ''; }
         });
       };
     }
-    if (pin) post('/api/db/' + slug, { pin: pin, op: 'check', collection: 'x' }).then(function (r) { r.ok ? ready() : (sessionStorage.removeItem(key), lock()); });
+    if (pin) post('/api/db/' + slug, { pin: pin, op: 'check', collection: 'x' }).then(function (r) { if (r.ok) who(r).then(ready); else { sessionStorage.removeItem(key); lock(); } });
     else if (document.body) lock(); else document.addEventListener('DOMContentLoaded', lock);
   }
 })();

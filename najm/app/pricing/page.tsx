@@ -5,7 +5,7 @@ import { Check, Minus, Star as StarIcon, Plus, ShieldCheck, RotateCcw, Repeat, B
 import { SiteHeader, SiteFooter, PageHero, SecHead, CtaBand, useReveal } from '@/components/SiteChrome';
 import { useUI } from '@/components/providers';
 import { PLANS, WA_ADDON } from '@/lib/plans';
-import { MODELS, creditsFor } from '@/lib/models';
+import { creditsFor } from '@/lib/models';
 import { usdLabel } from '@/lib/paddle';
 
 const FOR: Record<string, [string, string]> = {
@@ -20,7 +20,7 @@ const ROWS: { g: [string, string]; rows: { l: [string, string]; v: [Cell, Cell, 
   { g: ['البناء', 'Building'], rows: [
     { l: ['معاينة الشكل العام للموقع', 'Preview of the general look'], v: [true, true, true, true] },
     { l: ['موقع كامل بكل أقسامه ومزاياه', 'Full site with every section and feature'], v: [false, true, true, true] },
-    { l: ['النماذج المتاحة', 'Available models'], v: [['الاقتصادية', 'Economical'], ['الكل', 'All'], ['الكل', 'All'], ['الكل', 'All']] },
+    { l: ['مستوى النماذج', 'Model tier'], v: [['اقتصادي', 'Economical'], ['متوازن', 'Balanced'], ['احترافي', 'Professional'], ['الأعلى', 'Highest']] },
     { l: ['صور مولّدة لكل عنصر', 'A generated photo per item'], v: [['حتى 2', 'Up to 2'], true, true, true] },
     { l: ['التعديل بالمحادثة والصوت', 'Edit by chat and voice'], v: [false, true, true, true] },
   ] },
@@ -42,7 +42,8 @@ const ROWS: { g: [string, string]; rows: { l: [string, string]; v: [Cell, Cell, 
   ] },
 ];
 
-const CALC_MODELS = ['fast', 'gemini', 'claude', 'gpt'] as const;
+const CALC_MODELS = ['fast', 'kimi', 'claude', 'gpt'] as const;
+const CALC_LEVEL: Record<(typeof CALC_MODELS)[number], [string, string]> = { fast: ['اقتصادي', 'Economical'], kimi: ['متوازن', 'Balanced'], claude: ['احترافي', 'Professional'], gpt: ['الأعلى', 'Highest'] };
 
 export default function Pricing() {
   const { t, lang } = useUI();
@@ -107,8 +108,8 @@ export default function Pricing() {
               <div className="calc-row"><label>{t('مواقع جديدة شهرياً', 'New sites a month')}<output>{sites}</output></label><input type="range" min={0} max={20} value={sites} onChange={(e) => setSites(+e.target.value)} /></div>
               <div className="calc-row"><label>{t('تعديلات شهرياً', 'Edits a month')}<output>{edits}</output></label><small>{t('مثل «غيّر الألوان» أو «أضف قسماً للعروض»', 'Like “change the colours” or “add an offers section”')}</small><input type="range" min={0} max={200} step={5} value={edits} onChange={(e) => setEdits(+e.target.value)} /></div>
               <div className="calc-row"><label>{t('صور مولّدة لكل موقع', 'Generated photos per site')}<output>{imgs}</output></label><input type="range" min={0} max={30} value={imgs} onChange={(e) => setImgs(+e.target.value)} /></div>
-              <div className="calc-row"><label>{t('النموذج', 'Model')}</label>
-                <div className="seg">{CALC_MODELS.map((k) => <button key={k} className={mk === k ? 'on' : ''} onClick={() => setMk(k)}>{t(MODELS[k].ar, MODELS[k].en)}</button>)}</div></div>
+              <div className="calc-row"><label>{t('مستوى النماذج', 'Model tier')}</label><small>{t('نجم يختار النموذج لكل طلب ضمن مستوى باقتك.', 'Najm picks the model for each request within your plan tier.')}</small>
+                <div className="seg">{CALC_MODELS.map((k) => <button key={k} className={mk === k ? 'on' : ''} onClick={() => setMk(k)}>{t(CALC_LEVEL[k][0], CALC_LEVEL[k][1])}</button>)}</div></div>
             </div>
             <div className="calc-out">
               <div><small>{t('ما تحتاجه تقريباً', 'You need about')}</small><div className="calc-need">{calc.need.toLocaleString('en-US')}<span>{t('نجمة', 'stars')}</span></div></div>
@@ -159,7 +160,7 @@ export default function Pricing() {
           <SecHead k={t('أسئلة شائعة', 'FAQ')} title={t('أسئلة عن الدفع والنجوم', 'Questions about payment and stars')} />
           <div className="qa">{[
             [t('كيف أدفع؟', 'How do I pay?'), t('عبر إنستاباي أو فودافون كاش أو تحويل بنكي. ترفع صورة الإيصال من صفحة الفوترة، وتُفعَّل باقتك بعد المراجعة.', 'Via InstaPay, Vodafone Cash or bank transfer. Upload the receipt on the billing page and your plan is activated after review.')],
-            [t('كيف تُحسب النجوم؟', 'How are stars counted?'), t('حسب حجم العمل الفعلي والنموذج المختار. التعديل الصغير يكلف جزءاً بسيطاً من البناء الكامل، والصورة المولّدة 25 نجمة.', 'By the actual work and the chosen model. A small edit costs a fraction of a full build; a generated photo is 25 stars.')],
+            [t('كيف تُحسب النجوم؟', 'How are stars counted?'), t('حسب حجم العمل الفعلي والنموذج الذي يختاره نجم لطلبك. التعديل الصغير يكلف جزءاً بسيطاً من البناء الكامل، والصورة المولّدة 25 نجمة.', 'By the actual work and the model Najm picks for your request. A small edit costs a fraction of a full build; a generated photo is 25 stars.')],
             [t('ماذا يحدث عند انتهاء الباقة؟', 'What happens when a plan ends?'), t('تبقى مشاريعك محفوظة ويتوقف التعديل والنشر حتى التجديد. بعد 90 يوماً دون تجديد تُؤرشف المشاريع، وتعود عند التجديد.', 'Your projects stay saved; editing and publishing pause until renewal. After 90 days they are archived, and restored on renewal.')],
             [t('هل تنتقل النجوم المتبقية إلى الشهر التالي؟', 'Do unused stars roll over?'), t('نعم، يبقى رصيدك كما هو وتُضاف إليه نجوم الباقة عند التجديد.', 'Yes, your balance stays and the plan’s stars are added on renewal.')],
             [t('هل يُخصم شيء إذا فشل الطلب؟', 'Am I charged if a request fails?'), t('لا. يُخصم الطلب فقط عند اكتماله وحفظه. وإن ظهر خطأ في النتيجة، أبلغ عنه لنصلحه مجاناً أو نعيد نجومك.', 'No. You are charged only when it completes. If the result has an error, report it for a free fix or a refund.')],

@@ -5,6 +5,9 @@ import { useUI } from '@/components/providers';
 // Only things that are live on the site. Add newest first.
 const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
   { d: '2026-12-10', ar: [
+    ['نجم يختار النموذج المناسب', 'لم تعد تختار النموذج بنفسك. نجم يحدد الأنسب لكل طلب: نموذج للتصميم، وآخر للمنطق والحسابات، ونموذج مختلف يراجع النتيجة.'],
+    ['التزام أدق بطلباتك', 'نجم يحتفظ بقائمة متطلباتك في كل مشروع ويراجعها عند كل بناء وتعديل، ويتذكر رابطك وشعارك الحقيقي.'],
+    ['صفحة خاصة لكل شريك أو موظف', 'في الأنظمة: لكل شخص رمز دخول خاص، ولا يرى إلا بياناته. العزل يتم على الخادم لا في الصفحة.'],
     ['تشديد الحماية', 'مواقع العملاء تُعرض من نطاق مستقل عن حسابات المنصة، مع فحص الروابط والملفات المرفوعة، وكلمات مرور أقوى، وترويسات حماية للمتصفح.'],
     ['دعوة أعضاء إلى المشروع', 'صاحب المشروع يدعو حتى خمسة أشخاص بالبريد ليعدّلوا معه في المنشئ.'],
     ['طلب نطاق خاص من داخل نجم', 'ابحث عن النطاق من «إدارة النشاط» واطلبه، ويُربط بموقعك بعد مراجعة الدفع.'],
@@ -17,6 +20,9 @@ const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
     ['صفحة الدفع الجديدة', 'الباقة والإضافات في طلب واحد، مع صفحة تتابع حالة الدفع لحظياً.'],
     ['اتجاه الكتابة التلقائي', 'كل حقل نص يتبع لغة ما تكتبه: العربية من اليمين والإنجليزية من اليسار.'],
   ], en: [
+    ['Najm picks the right model', 'You no longer choose a model. Najm picks the best one for each request: one for design, another for logic and calculations, and a different one to review the result.'],
+    ['Closer to what you asked', 'Najm keeps a list of your requirements per project and checks it on every build and edit, and remembers your link and your real logo.'],
+    ['A private page per partner or employee', 'In systems: each person gets a personal PIN and sees only their own data. Isolation is enforced on the server, not in the page.'],
     ['Security hardening', 'Customer sites are served from an origin separate from platform accounts, with checks on links and uploaded files, stronger passwords and browser protection headers.'],
     ['Invite members to a project', 'The owner invites up to five people by email to edit together in the builder.'],
     ['Order a custom domain inside Najm', 'Search for a domain under Business and order it. It is linked to your site after the payment is reviewed.'],

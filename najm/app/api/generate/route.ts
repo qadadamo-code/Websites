@@ -3,14 +3,26 @@ import { qualityReview } from '@/lib/qa';
 import { after } from 'next/server';
 import { sbServer } from '@/lib/supabase/server';
 import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC, playbookFor } from '@/lib/prompt';
-import { modelChain, gatewayErrorCode, creditsFor, MODELS, usageCost, FREE_MAX_CREDITS } from '@/lib/models';
+import { modelChain, gatewayErrorCode, creditsFor, MODELS, usageCost } from '@/lib/models';
 import { creditGuard } from '@/lib/credits';
 import { extract, withSuggest, withPlan, parsePatches, applyPatches } from '@/lib/extract';
 import { rewriteImages } from '@/lib/images';
 import { findImgRefs, genImage, hashKey, pool, signedUrl, IMG_CREDITS } from '@/lib/genimg';
-import { cleanAttachments, attachmentParts, attachmentFooter } from '@/lib/attach';
+import { cleanAttachments, material, attachmentFooter, findLinks } from '@/lib/attach';
+import { cleanBrain, understand, ledgerBlock, lessonsBlock, pickModel, reviewerFor, mentionsLogo, type Lesson } from '@/lib/brain';
 
 export const maxDuration = 800;
+
+// What earlier owners taught Najm about wording (approved or seen from two different accounts), cached briefly.
+let lessonCache: { at: number; list: Lesson[] } = { at: 0, list: [] };
+async function sharedLessons(s: Awaited<ReturnType<typeof sbServer>>): Promise<Lesson[]> {
+  if (Date.now() - lessonCache.at < 5 * 60_000) return lessonCache.list;
+  try {
+    const { data } = await s.rpc('najm_lessons_get', { p_secret: process.env.NAJM_CRON_SECRET || '', p_limit: 200 });
+    lessonCache = { at: Date.now(), list: Array.isArray(data) ? (data as Lesson[]) : [] };
+  } catch { lessonCache = { at: Date.now(), list: lessonCache.list }; }
+  return lessonCache.list;
+}
 
 const STARTER_RULE = `
 
@@ -36,7 +48,7 @@ function salvage(text: string): string {
 
 
 export async function POST(req: Request) {
-  const { projectId, message, model, attachments, issueId, brand } = (await req.json()) as { projectId: string; message?: string; model?: string; attachments?: unknown; issueId?: number; brand?: unknown };
+  const { projectId, message, attachments, issueId, brand } = (await req.json()) as { projectId: string; message?: string; attachments?: unknown; issueId?: number; brand?: unknown };
   const brandKit = (Array.isArray(brand) ? brand : []).slice(0, 2).map((b) => ({ name: String(b?.name || 'logo').slice(0, 80), url: String(b?.url || ''), colors: (Array.isArray(b?.colors) ? b.colors : []).filter((c: unknown) => typeof c === 'string' && /^#[0-9A-F]{6}$/i.test(c)).slice(0, 4) as string[] })).filter((b) => b.colors.length);
   const BRAND = brandKit.length ? `\n\nBRAND KIT FROM THE OWNER'S LOGO (extracted from the image pixels, highest priority for colour): ${brandKit.map((b) => `"${b.name}" (${b.url}) colours by dominance: ${b.colors.join(', ')}`).join(' ; ')}. Build the whole colour system from these: the most saturated one is the primary (buttons, links, highlights), the second is the accent, derive tints and shades for backgrounds, borders and hover states, keep text contrast at WCAG AA (never put light text on light tints). Use the logo image itself in the header and footer, sized so it stays sharp. Pick fonts whose personality matches the logo (geometric logo: geometric sans; calligraphic Arabic logo: a matching Arabic display face for headings).` : '';
   const atts = cleanAttachments(attachments);
@@ -55,37 +67,61 @@ export async function POST(req: Request) {
     : await s.from('najm_profiles').select('credits,phone,plan,plan_expires_at,is_admin').eq('id', uid).single();
 
   const isEdit = !!project.html;
-  const chosenKey = model || project.model || 'auto';
-  // Free accounts use the economical models only, so a free account can never cost Planet more than a few pounds.
   const paid = !!profile && (profile.is_admin || (profile.plan && profile.plan !== 'free' && (!profile.plan_expires_at || new Date(profile.plan_expires_at) > new Date())));
-  if (!paid && creditsFor(chosenKey) > FREE_MAX_CREDITS) return Response.json({ error: 'PLAN_MODEL' }, { status: 402 });
   // Free accounts get a look-and-feel preview only: one starter build, no edits, no features.
   if (!paid && project.html) return Response.json({ error: 'PLAN_REQUIRED' }, { status: 402 });
+  if (!profile) return Response.json({ error: 'NO_CREDITS' }, { status: 402 });
   const starter = !paid && !isEdit;
+
+  const userText = (message || '').trim() || project.prompt || (atts.length ? 'استخدم المرفقات' : '');
+  if (!userText) return Response.json({ error: 'EMPTY' }, { status: 400 });
+
+  // Understanding step: what the owner wants now, what must keep holding from earlier messages, and which model suits the work.
+  const brain = cleanBrain(project.brain);
+  let earlier: string[] = [];
+  if (isEdit && !brain.reqs?.length) {
+    // projects made before Najm kept a requirements list: rebuild it once from the conversation
+    try {
+      const { data: old } = await s.from('najm_messages').select('content').eq('project_id', project.id).eq('role', 'user').order('created_at', { ascending: false }).limit(12);
+      earlier = (old || []).map((m) => String(m.content || '').split('\n\n[[att]]')[0]).filter(Boolean).reverse();
+      if (!brain.links?.length) brain.links = [...new Set(earlier.flatMap((t) => findLinks(t)))].slice(0, 3);
+    } catch { /* the build goes on without history */ }
+  }
+  const lessons = await sharedLessons(s);
+  const logoTalk = mentionsLogo(userText);
+  const reread = !!brain.links?.length && (logoTalk || (!brain.logos?.length && !brain.tried));
+  const [und, mat] = await Promise.all([
+    understand({ text: userText, kind: project.kind, isEdit, prev: brain.reqs || [], earlier, lessons, banned: [project.name || ''], timeoutMs: earlier.length ? 12_000 : 8_000 }),
+    material(atts, userText, brain.links || [], reread),
+  ]);
+  const extra = mat.parts;
+  brain.links = [...new Set([...mat.links, ...(brain.links || [])])].slice(0, 4);
+  if (mat.logos.length) brain.logos = mat.logos;
+  if (brandKit.length) brain.logos = [...new Set([...brandKit.map((b) => b.url).filter((x) => /^https:\/\//.test(x)), ...(brain.logos || [])])].slice(0, 6);
+  if (reread || mat.links.length) brain.tried = true;
+  brain.reqs = und.reqs;
+
+  const chosenKey = pickModel({ kind: project.kind, isEdit, paid, plan: profile.plan, isAdmin: profile.is_admin, balance: profile.credits, u: und, hasFiles: atts.some((a) => a.type.startsWith('image/') || a.type === 'application/pdf'), text: userText });
   // A reported problem is fixed for free, once per reported build.
   const freeFix = !!(issueId && isEdit && (await s.rpc('najm_issue_claim', { p_issue: issueId, p_project: project.id })).data === true);
   // Minimum balance to start = half the model's listed price (the real charge is usage based), so a build never runs far past the balance.
   const cost = Math.max(30, Math.round(creditsFor(chosenKey) * 0.5));
   const blocked = freeFix ? null : guest
-    ? (!profile || profile.credits < cost ? Response.json({ error: 'NO_CREDITS', credits: profile?.credits ?? 0 }, { status: 402 }) : null)
+    ? (profile.credits < cost ? Response.json({ error: 'NO_CREDITS', credits: profile.credits ?? 0 }, { status: 402 }) : null)
     : await creditGuard(s, uid, cost);
-  if (blocked || !profile) return blocked || Response.json({ error: 'NO_CREDITS' }, { status: 402 });
-
-  const userText = (message || '').trim() || project.prompt || (atts.length ? 'استخدم المرفقات' : '');
-  if (!userText) return Response.json({ error: 'EMPTY' }, { status: 400 });
+  if (blocked) return blocked;
 
   const chosen = chosenKey;
-  if (model && model !== project.model) await s.from('najm_projects').update({ model }).eq('id', project.id);
-
-  await s.from('najm_projects').update({ building_since: new Date().toISOString() }).eq('id', project.id);
+  await s.from('najm_projects').update({ building_since: new Date().toISOString(), model: chosen, brain }).eq('id', project.id);
   const { data: userMsg } = await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'user', content: userText + attachmentFooter(atts) }).select('id').single();
+  // What this message taught about wording goes to the shared vocabulary (general expressions only, no customer data).
+  if (und.lessons.length) after(async () => { try { await s.rpc('najm_learn', { p_secret: process.env.NAJM_CRON_SECRET || '', p_items: und.lessons }); } catch { /* optional */ } });
 
   const mem = memoryBlock(project.memory);
   const brief0 = isEdit
     ? `${playbookFor(project.kind)}\n\nCurrent website HTML:\n${project.html}\n${mem}${project.kind === 'system' ? SYSTEM_DB_DOC : ''}\n${freeFix ? 'The owner REPORTED A DEFECT in the current page. Find its root cause and fix it completely without changing anything else. Defect report:' : 'Requested change from the owner:'}\n"""${userText}"""`
     : briefMessage(userText, project.kind, profile.phone, project.memory) + (starter ? STARTER_RULE : '');
-  const brief = brief0 + BRAND;
-  const extra = await attachmentParts(atts, userText);
+  const brief = brief0 + BRAND + ledgerBlock(und, brain) + lessonsBlock(lessons, userText);
   const messages = [{ role: 'user' as const, content: [{ type: 'text' as const, text: brief }, ...extra] }];
 
   const enc = new TextEncoder();
@@ -172,10 +208,11 @@ export async function POST(req: Request) {
       push('\n<najm-qa>start</najm-qa>');
       let qaLine = '';
       try {
-        const qa = await qualityReview(html, { request: userText, kind: project.kind, phone: profile.phone, timeoutMs: Math.min(90_000, deadline - Date.now() - 20_000) });
+        const qa = await qualityReview(html, { request: userText, kind: project.kind, phone: profile.phone, timeoutMs: Math.min(90_000, deadline - Date.now() - 20_000), reviewer: reviewerFor(m), reqs: und.reqs });
         html = qa.html;
         push(`\n<najm-qa>${qa.checks}|${qa.fixed.length}</najm-qa>`);
         qaLine = `\nمراجعة الجودة: ${qa.checks} فحصاً${qa.fixed.length ? `، وأصلحتُ ${qa.fixed.length}: ${qa.fixed.slice(0, 4).join('، ')}` : '، بلا ملاحظات'}.`;
+        if (qa.unmet?.length) qaLine += `\nنقاط تحتاج متابعة: ${qa.unmet.join('؛ ')}.`;
         if (qa.left.length) console.log('najm qa left', project.id, qa.left.join(' | ').slice(0, 300));
       } catch (e) { console.error('najm qa crashed', String((e as Error)?.message || e).slice(0, 200)); }
       await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id);
@@ -218,5 +255,5 @@ export async function POST(req: Request) {
     close();
   })();
   after(job);
-  return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'x-najm-cost': String(cost) } });
+  return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'x-najm-cost': String(cost), 'x-najm-model': chosen } });
 }

@@ -121,12 +121,20 @@ async function readLink(url: string): Promise<{ note: string; logos: string[] }>
 
 /** Builds the extra message parts for attachments and links found in the owner's text. */
 export async function attachmentParts(atts: Attachment[], text: string): Promise<Part[]> {
+  return (await material(atts, text)).parts;
+}
+
+/** Same as attachmentParts, plus what was found, so the project can remember its source link and real logo files.
+ *  `remembered` links (given in an earlier message) are read again when `reread` is set, e.g. when the owner says the logo is still wrong. */
+export async function material(atts: Attachment[], text: string, remembered: string[] = [], reread = false): Promise<{ parts: Part[]; links: string[]; logos: string[] }> {
   const parts: Part[] = [];
+  const foundLogos: string[] = [];
   const notes: string[] = [];
   for (const a of atts) {
     const isImg = a.type.startsWith('image/');
     const isPdf = a.type === 'application/pdf' || /\.pdf$/i.test(a.name);
     if (isImg) {
+      if (/logo|brand|wordmark|شعار|لوجو|لوغو/i.test(a.name)) foundLogos.push(a.url);
       notes.push(`IMAGE "${a.name}": ${a.url} (shown to you below). If it is a logo, product, dish, place or team photo, USE this exact URL in the site where it fits; if it is a reference/screenshot, follow its style.`);
       if (a.size <= MODEL_FILE_MAX) parts.push({ type: 'image', image: new URL(a.url) });
     } else if (isPdf && a.size <= MODEL_FILE_MAX) {
@@ -140,7 +148,8 @@ export async function attachmentParts(atts: Attachment[], text: string): Promise
       notes.push(`FILE "${a.name}" (${a.type || 'file'}, ${Math.round(a.size / 1024)} KB): ${a.url}. Link to it from the site if relevant (e.g. a "download menu/profile" button).`);
     }
   }
-  const links = findLinks(text);
+  const fresh = findLinks(text);
+  const links = [...new Set([...fresh, ...(reread ? remembered : [])])].slice(0, 3);
   if (links.length) {
     const read = await Promise.all(links.map(readLink));
     notes.push(...read.map((r) => r.note));
@@ -148,9 +157,10 @@ export async function attachmentParts(atts: Attachment[], text: string): Promise
     const show: string[] = [];
     for (const u of read.flatMap((r) => r.logos).slice(0, 6)) { if (show.length < 3 && (await viewable(u))) show.push(u); }
     for (const u of show) parts.push({ type: 'image', image: new URL(u) });
+    foundLogos.push(...read.flatMap((r) => r.logos));
   }
   if (notes.length) parts.unshift({ type: 'text', text: `\nMATERIAL FROM THE OWNER (attachments and links). Treat it as the source of truth for names, items, prices, colors and images:\n${notes.join('\n\n')}` });
-  return parts;
+  return { parts, links: fresh, logos: [...new Set(foundLogos)].slice(0, 6) };
 }
 
 /** Stored with the user message so the chat can show the attachments again. */

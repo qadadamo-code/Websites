@@ -6,7 +6,7 @@ import { FAST_MODEL } from './models';
 // Step 1 fixes mechanical problems in code. Step 2 asks a fast model to read the page
 // like a customer would and return exact find/replace fixes. Planet pays for this step.
 
-export type QaResult = { html: string; checks: number; fixed: string[]; left: string[] };
+export type QaResult = { html: string; checks: number; fixed: string[]; left: string[]; unmet?: string[] };
 
 const AR_DIGITS = /[٠-٩۰-۹]/g;
 const toLatin = (c: string) => String((c.charCodeAt(0) & 0xf) % 10);
@@ -129,12 +129,13 @@ function parseJson(text: string): { fixes?: Fix[] } {
   try { return JSON.parse(m[0]); } catch { return {}; }
 }
 
-export async function qualityReview(input: string, ctx: { request: string; kind: string; phone?: string | null; timeoutMs: number }): Promise<QaResult> {
+export async function qualityReview(input: string, ctx: { request: string; kind: string; phone?: string | null; timeoutMs: number; reviewer?: string; reqs?: string[] }): Promise<QaResult> {
   const st = staticFix(input);
   let html = st.html;
   const fixed = [...st.fixed];
   const left = [...st.left];
   let checks = st.checks;
+  const unmet: string[] = [];
   const until = Date.now() + Math.max(5_000, ctx.timeoutMs);
 
   // Repair each script that fails to parse (rare, but it would kill the page's interactivity).
@@ -158,25 +159,33 @@ export async function qualityReview(input: string, ctx: { request: string; kind:
   if (ms > 10_000) {
     checks += 6;
     try {
-      const { text } = await generateText({
-        model: FAST_MODEL, abortSignal: AbortSignal.timeout(Math.min(60_000, ms)),
+      const review = (model: string, wait: number) => generateText({
+        model, abortSignal: AbortSignal.timeout(wait),
         system: `You are a strict QA reviewer for a generated ${ctx.kind} web page. Compare the page with the owner's request and find REAL defects only:
 1. wrong or inconsistent business name, city, phone, prices or facts vs the request (the request wins);
 2. placeholder or dummy text (lorem ipsum, "Your Company", "Product 1", "TODO", "{{...}}", "undefined", fake emails like example.com);
 3. an image description that does not match the item or section it sits in;
 4. spelling or grammar mistakes, broken sentences, mixed languages inside one sentence;
 5. the same paragraph repeated, empty headings or buttons with no text;
-6. Arabic-Indic digits (use 0-9).
+6. Arabic-Indic digits (use 0-9);
+7. a STANDING REQUIREMENT of the owner (listed in the prompt) that the page plainly breaks. Fix it through "fixes" when a text replacement is enough; otherwise list it in "unmet".
+
 When a name is wrong, REPLACE the wrong text with the right one; never insert the corrected name next to the old one, so the name is never shown twice in the same header, sidebar or brand area. If the brand area already shows the name twice (for example a short name and the full name side by side, or text repeating a logo image), remove the extra one. Never change, remove or add <img> tags, logo markup or image URLs.\nDo not invent facts the owner did not give; for unknown facts prefer neutral wording. Do not restyle or rewrite good copy.
-Answer ONLY JSON: {"fixes":[{"find":"exact substring copied from the HTML","replace":"corrected text","why":"short Arabic reason"}]}. "find" must be copied character for character from the HTML and be unique. Max 15 fixes. If nothing is wrong answer {"fixes":[]}.`,
-        prompt: `Owner request:\n"""${ctx.request.slice(0, 3000)}"""\n${ctx.phone ? `Owner phone: ${ctx.phone}\n` : ''}${left.length ? `Code checker notes: ${left.join(' | ')}\n` : ''}\nVisible text of the page:\n${visibleText(html)}\n\nHTML (for exact substrings):\n${html.slice(0, 60000)}`,
+Answer ONLY JSON: {"fixes":[{"find":"exact substring copied from the HTML","replace":"corrected text","why":"short Arabic reason"}]}. "find" must be copied character for character from the HTML and be unique. Max 15 fixes. Add "unmet":["short Arabic sentence"] (max 3) ONLY for a standing requirement you are certain the HTML does not satisfy and that you could not fix by text replacement; otherwise omit it. If nothing is wrong answer {"fixes":[]}.`,
+        prompt: `Owner request:\n"""${ctx.request.slice(0, 3000)}"""\n${ctx.phone ? `Owner phone: ${ctx.phone}\n` : ''}${ctx.reqs?.length ? `Standing requirements of the owner:\n${ctx.reqs.map((r, i) => `${i + 1}. ${r}`).join('\n')}\n` : ''}${left.length ? `Code checker notes: ${left.join(' | ')}\n` : ''}\nVisible text of the page:\n${visibleText(html)}\n\nHTML (for exact substrings):\n${html.slice(0, 60000)}`,
       });
-      const r = applyFixes(html, parseJson(text).fixes || []);
+      const first = ctx.reviewer && ctx.reviewer !== FAST_MODEL ? ctx.reviewer : FAST_MODEL;
+      let text = '';
+      try { text = (await review(first, Math.min(first === FAST_MODEL ? 60_000 : 40_000, ms))).text; }
+      catch (e) { if (first === FAST_MODEL || until - Date.now() < 15_000) throw e; text = (await review(FAST_MODEL, Math.min(45_000, until - Date.now()))).text; }
+      const parsed = parseJson(text) as { fixes?: Fix[]; unmet?: unknown };
+      for (const u of (Array.isArray(parsed.unmet) ? parsed.unmet : []).slice(0, 3)) if (typeof u === 'string' && u.trim()) unmet.push(u.trim().slice(0, 160));
+      const r = applyFixes(html, parsed.fixes || []);
       if (r.n) { html = r.html; fixed.push(...(r.done.length ? r.done : [`صحّحت ${r.n} ملاحظة في المحتوى`])); }
     } catch (e) { console.error('najm qa review failed', String((e as Error)?.message || e).slice(0, 200)); }
   }
 
   // Never hand back something worse: the result must still be a full page.
-  if (!/<\/html>/i.test(html) && /<\/html>/i.test(input)) return { html: st.html, checks, fixed: st.fixed, left };
-  return { html, checks, fixed, left };
+  if (!/<\/html>/i.test(html) && /<\/html>/i.test(input)) return { html: st.html, checks, fixed: st.fixed, left, unmet };
+  return { html, checks, fixed, left, unmet };
 }

@@ -1,4 +1,5 @@
 'use client';
+import { AdminLessons } from '@/components/AdminLessons';
 import { payAmount } from '@/lib/paddle';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -16,7 +17,7 @@ type Help = { id: string; user_id: string; project_id: string | null; phone: str
 type Proj = { id: string; name: string; slug: string | null; published: boolean; owner: string; kind: string; updated_at: string; created_at?: string; archived_at?: string | null };
 type Log = { user_id: string; delta: number; reason: string; created_at: string };
 type Sup = { id: number; user_id: string; sender: 'user' | 'admin'; body: string; created_at: string; seen_by_admin: boolean };
-type Tab = 'overview' | 'users' | 'payments' | 'support' | 'help' | 'projects' | 'broadcast' | 'coupons' | 'links' | 'log' | 'domains';
+type Tab = 'overview' | 'users' | 'payments' | 'support' | 'help' | 'projects' | 'broadcast' | 'coupons' | 'links' | 'log' | 'domains' | 'lessons';
 type Dom = { domain: string; user_id: string; project_id: string | null; price_egp: number; status: string; expires_at: string | null; created_at: string };
 type ALog = { id: number; admin: string; action: string; target: string | null; detail: string | null; created_at: string };
 type Canned = { id: number; title: string; body: string };
@@ -275,7 +276,7 @@ export default function Admin() {
   const threads = sup ? [...new Set(sup.map((m) => m.user_id))].map((id) => { const ms = sup.filter((m) => m.user_id === id); return { id, last: ms[ms.length - 1], unread: ms.filter((m) => m.sender === 'user' && !m.seen_by_admin).length }; }).sort((a, b) => +new Date(b.last.created_at) - +new Date(a.last.created_at)) : [];
   type NavI = [Tab, string, Parameters<typeof Ico>[0]['d'], number?];
   const NAV: [string, NavI[]][] = [
-    [t('المتابعة', 'Monitor'), [['overview', t('نظرة عامة', 'Overview'), 'bolt'], ['payments', t('المدفوعات', 'Payments'), 'card', pendingPays], ['support', t('الدعم', 'Support'), 'chat', supThreads], ['log', t('سجل الإجراءات', 'Action log'), 'folder']]],
+    [t('المتابعة', 'Monitor'), [['overview', t('نظرة عامة', 'Overview'), 'bolt'], ['payments', t('المدفوعات', 'Payments'), 'card', pendingPays], ['support', t('الدعم', 'Support'), 'chat', supThreads], ['log', t('سجل الإجراءات', 'Action log'), 'folder'], ['lessons', t('تعلّم نجم', 'Learning'), 'bolt']]],
     [t('الإدارة', 'Manage'), [['users', t('المشتركون', 'Subscribers'), 'user'], ['projects', t('المشاريع', 'Projects'), 'folder'], ['domains', t('النطاقات', 'Domains'), 'share', doms.filter((d) => d.status === 'paid').length], ...((help.length ? [['help', t('طلبات سابقة', 'Old requests'), 'help', newHelp]] : []) as NavI[])]],
     [t('النمو', 'Growth'), [['coupons', t('القسائم والعروض', 'Coupons & offers'), 'gift'], ['links', t('روابط QR', 'QR links'), 'share'], ['broadcast', t('الإعلانات', 'Announcements'), 'bell']]],
   ];
@@ -390,6 +391,7 @@ export default function Admin() {
             </div>
           )}
 
+          {tab === 'lessons' && <AdminLessons />}
           {tab === 'log' && (
             <div className="card" style={{ overflowX: 'auto' }}>
               <div className="ad-tools"><b>{t('سجل إجراءات الإدارة', 'Admin action log')}</b><span className="muted">{t('آخر 400 إجراء', 'Last 400 actions')}</span></div>

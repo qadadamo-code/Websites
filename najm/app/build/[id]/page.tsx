@@ -10,7 +10,6 @@ import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { creditsFor, liveCost } from '@/lib/models';
 import { AccountBar } from '@/components/AccountBar';
-import { ModelPicker } from '@/components/ModelPicker';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
@@ -35,7 +34,7 @@ const fmtSize = (n: number) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : 
 type Project = { id: string; name: string; slug: string | null; published: boolean; html: string | null; prompt: string | null; kind: string; model: string | null };
 
 // In the editor preview there is no server: fake najm.track and an in-memory najm.db so systems work while building.
-const PREVIEW_SHIM = `<script>(function(){var db={},n=1;window.najm={track:function(){},db:{list:function(c){return Promise.resolve((db[c]||[]).slice().reverse())},add:function(c,d){var r={id:n++,data:d,created_at:new Date().toISOString()};(db[c]=db[c]||[]).push(r);return Promise.resolve(r)},update:function(c,id,d){var r=(db[c]||[]).find(function(x){return x.id===id});if(r)r.data=d;return Promise.resolve(r)},remove:function(c,id){db[c]=(db[c]||[]).filter(function(x){return x.id!==id});return Promise.resolve({ok:true})}}};window.najmReady=true;setTimeout(function(){window.dispatchEvent(new Event('najm-ready'))},50)})()</script>`;
+const PREVIEW_SHIM = `<script>(function(){var db={},n=1,ms=[],mn=1;function strip(d){var o={};for(var k in (d||{}))if(k!=='_member')o[k]=d[k];return o}window.najm={track:function(){},db:{me:{role:'admin',member:null},list:function(c,o){var m=o&&o.member;return Promise.resolve((db[c]||[]).filter(function(x){return !m||String(x.member)===String(m)}).slice().reverse())},add:function(c,d){var r={id:n++,data:strip(d),created_at:new Date().toISOString(),member:d&&d._member!=null?String(d._member):null};(db[c]=db[c]||[]).push(r);return Promise.resolve(r)},update:function(c,id,d){var r=(db[c]||[]).find(function(x){return x.id===id});if(r)r.data=strip(d);return Promise.resolve(r)},remove:function(c,id){db[c]=(db[c]||[]).filter(function(x){return x.id!==id});return Promise.resolve({ok:true})},members:{list:function(){return Promise.resolve(ms.slice())},save:function(d,id){var r=ms.find(function(x){return x.id===id});if(r){if(d&&d.label)r.label=d.label}else{r={id:mn++,label:(d&&d.label)||''};ms.push(r)}return Promise.resolve({id:r.id,label:r.label})},remove:function(id){ms=ms.filter(function(x){return x.id!==id});return Promise.resolve({ok:true})}}}};window.najmReady=true;setTimeout(function(){window.dispatchEvent(new Event('najm-ready'))},50)})()</script>`;
 
 export default function Builder() {
   const { t, lang } = useUI();
@@ -118,15 +117,16 @@ export default function Builder() {
     document.body.dataset.busy = '1';
     if (message || files.length) setMsgs((x) => [...x, { role: 'user', content: (message || '') + (files.length ? '[[att]]' + JSON.stringify(files) : '') }]);
     try {
-      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, model, attachments: files, issueId, brand: brandRef.current }) });
+      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, attachments: files, issueId, brand: brandRef.current }) });
       brandRef.current = [];
       if (res.status === 402) { const j = await res.json().catch(() => ({})); setPlanBlock(['PLAN_REQUIRED', 'PLAN_MODEL'].includes(j?.error) ? j.error : ''); setModal('credits'); setBusy(false); load(); return; }
       if (!res.ok || !res.body) throw new Error(await res.text());
+      const mk = res.headers.get('x-najm-model') || model; setModel(mk); // Najm chose the model for this request
       const reader = res.body.getReader(); const dec = new TextDecoder(); let acc = ''; let last = 0;
       while (true) {
         const { done, value } = await reader.read(); if (done) break;
         acc += dec.decode(value, { stream: true }); setStream(acc);
-        window.dispatchEvent(new CustomEvent('najm-live', { detail: liveCost(model, 30000 + (project?.html?.length || 0), acc.length) }));
+        window.dispatchEvent(new CustomEvent('najm-live', { detail: liveCost(mk, 30000 + (project?.html?.length || 0), acc.length) }));
         const now = Date.now();
         if (now - last > 2500) { last = now; const i = acc.search(/<!DOCTYPE html>/i); if (i >= 0) setLivePreview(acc.slice(i)); }
       }
@@ -140,8 +140,8 @@ export default function Builder() {
         setMsgs((x) => [...x, { role: 'assistant', content: errCode === 'GATEWAY_CREDIT'
           ? t('خدمة البناء متوقفة مؤقتاً من جهتنا. لم تُخصم منك أي نجوم، وفريقنا يعمل على الإصلاح. حاول بعد قليل.', 'The builder is temporarily paused on our side. No stars were used. Please try again shortly.')
           : errCode === 'TIMEOUT'
-          ? t('الطلب أكبر من أن يكتمل بهذا النموذج في الوقت المتاح. لم تُخصم منك نجوم. قسّم الطلب إلى خطوتين أو اختر نموذجاً أسرع.', 'This request was too big for this model to finish in time. No stars were used. Try splitting it, or use a faster model.')
-          : t('لم يكتمل البناء هذه المرة. لم تُخصم منك نجوم، حاول مجدداً أو غيّر النموذج.', 'The build did not finish. No stars were used. Try again or switch model.') }]);
+          ? t('الطلب أكبر من أن يكتمل بهذا النموذج في الوقت المتاح. لم تُخصم منك نجوم. قسّم الطلب إلى خطوتين وأعد المحاولة.', 'This request was too big to finish in time. No stars were used. Split it into two steps and try again.')
+          : t('لم يكتمل البناء هذه المرة. لم تُخصم منك نجوم، حاول مجدداً.', 'The build did not finish. No stars were used. Please try again.') }]);
         return;
       }
       await new Promise((r) => setTimeout(r, 1200));
@@ -418,7 +418,6 @@ export default function Builder() {
                 </div>))}
               </div>
             )}
-            <div style={{ marginBottom: 10 }}><ModelPicker value={model} onChange={setModel} disabled={busy} free={plan === 'free'} /></div>
             {!project?.html && !busy && project?.prompt ? (
               <div style={{ display: 'flex', gap: 8 }}>
                 <button className="chip" onClick={() => fileRef.current?.click()} title={t('أرفق شعاراً أو صوراً أو قائمة أو ملفات', 'Attach logo, photos, menu, files')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
