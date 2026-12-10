@@ -1,0 +1,31 @@
+// Ready-made starting points: each one is a full brief Najm builds from, then the owner edits by chat.
+export type Template = { id: string; cat: 'food' | 'store' | 'services' | 'company' | 'landing' | 'system'; ar: string; en: string; dAr: string; dEn: string; kind: 'website' | 'landing' | 'system'; bg: string; fg: string; ac: string; prompt: string };
+export const TPL_CATS: [Template['cat'] | 'all', string, string][] = [['all', 'الكل', 'All'], ['food', 'مطاعم ومقاهٍ', 'Food'], ['store', 'متاجر', 'Stores'], ['services', 'خدمات', 'Services'], ['company', 'شركات', 'Companies'], ['landing', 'صفحات هبوط', 'Landing pages'], ['system', 'أنظمة', 'Systems']];
+export const TEMPLATES: Template[] = [
+  { id: 'restaurant', cat: 'food', ar: 'مطعم بقائمة وطلب', en: 'Restaurant with menu', dAr: 'قائمة بتصنيفات وأسعار، سلة، وطلب عبر واتساب أو نموذج.', dEn: 'Menu with categories and prices, cart, ordering.', kind: 'website', bg: '#1C1410', fg: '#F6EDE0', ac: '#E0752D',
+    prompt: 'موقع لمطعم: واجهة رئيسية بصورة قوية، قائمة طعام بتصنيفات وأسعار، سلة مشتريات وطلب عبر واتساب أو نموذج، قسم العروض، آراء العملاء، ساعات العمل والعنوان مع خريطة. تصميم داكن دافئ.' },
+  { id: 'cafe', cat: 'food', ar: 'مقهى ومخبوزات', en: 'Cafe & bakery', dAr: 'قائمة مشروبات ومخبوزات، حجز طاولة، ومعرض صور.', dEn: 'Drinks and bakes menu, table booking, gallery.', kind: 'website', bg: '#F4ECE1', fg: '#3B2A20', ac: '#A8623A',
+    prompt: 'موقع لمقهى ومخبوزات: واجهة هادئة، قائمة مشروبات ومخبوزات بأسعار، نموذج حجز طاولة، معرض صور للمكان، ساعات العمل والموقع. ألوان كريمية وبنية.' },
+  { id: 'fashion', cat: 'store', ar: 'متجر أزياء', en: 'Fashion store', dAr: 'منتجات بتصنيفات وبحث وعرض سريع، سلة، وطلب.', dEn: 'Products with categories, search, quick view, cart.', kind: 'website', bg: '#FFFFFF', fg: '#111111', ac: '#111111',
+    prompt: 'متجر إلكتروني للأزياء: منتجات بتصنيفات ومقاسات وألوان، بحث وفلترة، عرض سريع للمنتج، سلة وإتمام طلب بنموذج، قسم الجديد والأكثر مبيعاً، سياسة الاستبدال. تصميم أبيض بسيط وراقٍ.' },
+  { id: 'perfume', cat: 'store', ar: 'متجر عطور وهدايا', en: 'Perfume & gifts', dAr: 'مجموعات مميزة، بطاقات منتجات فاخرة، وسلة.', dEn: 'Featured collections, premium product cards, cart.', kind: 'website', bg: '#14110F', fg: '#EFE6D8', ac: '#C9A45C',
+    prompt: 'متجر عطور وهدايا فاخر: مجموعات مميزة، بطاقات منتجات بأسعار وأحجام، سلة وطلب، قسم الهدايا، آراء العملاء. تصميم أسود وذهبي فاخر.' },
+  { id: 'clinic', cat: 'services', ar: 'عيادة بحجز مواعيد', en: 'Clinic with booking', dAr: 'الخدمات، الأطباء، وحجز موعد بالتاريخ والوقت.', dEn: 'Services, doctors and appointment booking.', kind: 'website', bg: '#F3F8FA', fg: '#0F2B3A', ac: '#1C8AA6',
+    prompt: 'موقع لعيادة طبية: الخدمات والتخصصات، صفحة الأطباء، نموذج حجز موعد بالتاريخ والوقت، الأسئلة الشائعة، العنوان وساعات العمل. تصميم نظيف بألوان زرقاء هادئة.' },
+  { id: 'salon', cat: 'services', ar: 'صالون تجميل', en: 'Beauty salon', dAr: 'قائمة خدمات بأسعار، حجز، ومعرض أعمال.', dEn: 'Service list with prices, booking, gallery.', kind: 'website', bg: '#FBF1EF', fg: '#3A1F26', ac: '#C2647A',
+    prompt: 'موقع لصالون تجميل: قائمة الخدمات بالأسعار، حجز موعد، معرض قبل وبعد، باقات العرائس، آراء العميلات، العنوان. ألوان وردية هادئة.' },
+  { id: 'gym', cat: 'services', ar: 'نادٍ رياضي', en: 'Gym', dAr: 'الاشتراكات، جدول الحصص، والمدربون.', dEn: 'Memberships, class schedule, trainers.', kind: 'website', bg: '#0E0F12', fg: '#F2F2F2', ac: '#C8F03C',
+    prompt: 'موقع لنادٍ رياضي: باقات الاشتراك بأسعار، جدول الحصص الأسبوعي، المدربون، نموذج تجربة مجانية، صور المكان. تصميم داكن بلون أخضر ليموني.' },
+  { id: 'company', cat: 'company', ar: 'موقع شركة', en: 'Company site', dAr: 'من نحن، الخدمات، الأعمال، وطلب عرض سعر.', dEn: 'About, services, work, quote request.', kind: 'website', bg: '#FFFFFF', fg: '#0F1B2D', ac: '#2456E6',
+    prompt: 'موقع تعريفي لشركة: من نحن، الخدمات، أعمالنا، أرقام وإنجازات، فريق العمل، نموذج طلب عرض سعر، بيانات التواصل. تصميم رسمي حديث بالأبيض والأزرق.' },
+  { id: 'realestate', cat: 'company', ar: 'مكتب عقارات', en: 'Real estate', dAr: 'عقارات ببحث وفلترة، صفحة لكل عقار، وطلب معاينة.', dEn: 'Listings with search and filters, viewing requests.', kind: 'website', bg: '#F6F4EF', fg: '#1F2A24', ac: '#2F6B4F',
+    prompt: 'موقع لمكتب عقارات: قائمة عقارات ببحث وفلترة حسب النوع والسعر والمنطقة، تفاصيل لكل عقار بصور، نموذج طلب معاينة، من نحن. ألوان خضراء هادئة.' },
+  { id: 'launch', cat: 'landing', ar: 'صفحة إطلاق منتج', en: 'Product launch', dAr: 'المزايا، لقطات، الأسعار، وقائمة انتظار.', dEn: 'Features, shots, pricing, waitlist.', kind: 'landing', bg: '#0B0A1A', fg: '#F1EEFF', ac: '#8B6CFF',
+    prompt: 'صفحة هبوط لإطلاق منتج رقمي: عنوان قوي، المزايا الرئيسية، لقطات من المنتج، الأسعار، أسئلة شائعة، ونموذج قائمة انتظار بالبريد. تصميم داكن بنفسجي.' },
+  { id: 'course', cat: 'landing', ar: 'صفحة دورة تدريبية', en: 'Course page', dAr: 'المحاور، المدرب، آراء المتدربين، والتسجيل.', dEn: 'Syllabus, instructor, reviews, sign-up.', kind: 'landing', bg: '#FFF8EC', fg: '#2B2118', ac: '#E08A1E',
+    prompt: 'صفحة هبوط لدورة تدريبية: ما ستتعلمه، محاور الدورة، نبذة عن المدرب، آراء المتدربين، السعر، ونموذج تسجيل. ألوان دافئة.' },
+  { id: 'orders', cat: 'system', ar: 'نظام إدارة طلبات', en: 'Order management', dAr: 'طلبات بحالات، عملاء، منتجات، وتقرير مبيعات.', dEn: 'Orders with statuses, customers, products, sales report.', kind: 'system', bg: '#F5F6FA', fg: '#161A2B', ac: '#3B5BDB',
+    prompt: 'نظام لإدارة الطلبات: لوحة مؤشرات، طلبات بحالات (جديد، قيد التجهيز، تم التسليم)، قائمة العملاء، المنتجات والمخزون، وتقرير مبيعات يومي وشهري.' },
+  { id: 'booking-system', cat: 'system', ar: 'نظام حجوزات', en: 'Booking system', dAr: 'تقويم مواعيد، عملاء، خدمات، وتقارير.', dEn: 'Appointments calendar, clients, services, reports.', kind: 'system', bg: '#F2F7F5', fg: '#12241D', ac: '#1F9D76',
+    prompt: 'نظام لإدارة الحجوزات والمواعيد: تقويم يومي وأسبوعي، إضافة وتعديل حجز، قائمة العملاء وسجل زياراتهم، الخدمات وأسعارها، وتقرير إيرادات.' },
+];

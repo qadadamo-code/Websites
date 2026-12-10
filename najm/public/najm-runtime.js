@@ -43,7 +43,7 @@
   window.open = function (u) { if (u) capture(String(u)); return _open.apply(window, arguments); };
 
   // One visit per session (for reports)
-  try { if (!sessionStorage.getItem('najm-v-' + slug)) { sessionStorage.setItem('najm-v-' + slug, '1'); post('/api/track', { slug: slug, type: 'visit', data: { ref: document.referrer.slice(0, 200), path: location.pathname } }).catch(function () {}); } } catch (e) {}
+  try { if (!sessionStorage.getItem('najm-v-' + slug)) { sessionStorage.setItem('najm-v-' + slug, '1'); post('/api/track', { slug: slug, type: 'visit', data: { ref: document.referrer.slice(0, 200), path: location.pathname, w: window.innerWidth } }).catch(function () {}); } } catch (e) {}
 
   // PWA: installable on phones
   if ('serviceWorker' in navigator) {

@@ -18,8 +18,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const kind = b?.kind || 'website';
   const chat = b?.memory?.chat_enabled === false ? '0' : '1';
   const head = `<link rel="manifest" href="/s/${slug}/manifest.webmanifest"><link rel="apple-touch-icon" href="/s/${slug}/icon"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="${esc(b?.name || 'najm')}">`;
-  const script = `<script src="/najm-runtime.js?v=1" defer data-slug="${slug}" data-kind="${kind}" data-chat="${kind === 'system' ? '0' : chat}" data-name="${esc(b?.name || '')}"></script>`;
-  html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, head + '</head>') : head + html;
+  const script = `<script src="/najm-runtime.js?v=2" defer data-slug="${slug}" data-kind="${kind}" data-chat="${kind === 'system' ? '0' : chat}" data-name="${esc(b?.name || '')}"></script>`;
+  // SEO settings the owner saved in the project hub (title, description, share image)
+  const seo = (k: string) => { const v = b?.memory?.[k]; return typeof v === 'string' ? v.trim().slice(0, k === 'seo_title' ? 90 : 300) : ''; };
+  const sTitle = seo('seo_title'); const sDesc = seo('seo_desc'); const sImg = /^https:\/\//.test(seo('seo_image')) ? seo('seo_image') : '';
+  let seoHead = '';
+  if (sTitle) { html = html.replace(/<title>[\s\S]*?<\/title>/i, ''); seoHead += `<title>${esc(sTitle)}</title><meta property="og:title" content="${esc(sTitle)}">`; }
+  if (sDesc) { html = html.replace(/<meta[^>]+name=["']description["'][^>]*>/i, ''); seoHead += `<meta name="description" content="${esc(sDesc)}"><meta property="og:description" content="${esc(sDesc)}">`; }
+  if (sImg) seoHead += `<meta property="og:image" content="${esc(sImg)}"><meta name="twitter:card" content="summary_large_image">`;
+  html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, head + seoHead + '</head>') : head + seoHead + html;
   html = html.replace(/<\/body>/i, script + (row.plan === 'free' ? BADGE : '') + '</body>');
   if (!/<\/body>/i.test(row.html)) html += script;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, s-maxage=30, stale-while-revalidate=300' } });

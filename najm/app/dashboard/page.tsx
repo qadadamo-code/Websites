@@ -32,7 +32,7 @@ export default function Dashboard() {
       <main className="wrap">
         <div className="dash-head">
           <div><span className="eyebrow">{t('لوحة التحكم', 'Dashboard')}</span><h1>{t('مرحباً', 'Hi')}{profile?.full_name ? '، ' + profile.full_name : ''}</h1></div>
-          <Link href="/" className="btn btn-mint"><Star size={14} color="#1A0B3D" /> {t('مشروع جديد', 'New project')}</Link>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><Link href="/templates" className="btn btn-ghost">{t('القوالب', 'Templates')}</Link><Link href="/" className="btn btn-mint"><Star size={14} color="#1A0B3D" /> {t('مشروع جديد', 'New project')}</Link></div>
         </div>
         <div className="stat">
           <div className="card"><span className="muted">{t('النجوم', 'Stars')}</span><b>{profile?.credits ?? '…'}</b></div>

@@ -12,7 +12,8 @@ type Ev = { id: number; type: string; data: Record<string, unknown>; total: numb
 type Proj = { id: string; name: string; slug: string | null; published: boolean; kind: string; memory: Record<string, unknown>; report_enabled: boolean; system_pin_hash?: string | null };
 type Rep = { id: number; period: string; body: string; created_at: string };
 type Item = { title: string; caption: string; hashtags: string[]; image: string; format: string };
-type Tab = 'orders' | 'ask' | 'content' | 'memory' | 'reports' | 'team' | 'wa';
+type Tab = 'orders' | 'stats' | 'seo' | 'ask' | 'content' | 'memory' | 'reports' | 'team' | 'wa';
+type Sv = { type: string; data: Record<string, unknown>; total: number | null; created_at: string };
 type Wa = { phone: string | null; verified: boolean; addon_until: string | null; msgs_left: number; designs_left: number; alerts: boolean };
 type Msg = { role: 'user' | 'assistant'; content: string };
 
@@ -45,6 +46,7 @@ export default function BusinessHub() {
   const [p, setP] = useState<Proj | null>(null);
   const [phone, setPhone] = useState('');
   const [tab, setTab] = useState<Tab>('orders');
+  const [sv, setSv] = useState<Sv[] | null>(null);
   const [wa, setWa] = useState<Wa | null>(null);
   const [waPhone, setWaPhone] = useState('');
   const [waCode, setWaCode] = useState('');
@@ -95,6 +97,10 @@ export default function BusinessHub() {
   useEffect(() => { load(); }, [load]);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [chat]);
 
+  useEffect(() => {
+    if (tab !== 'stats' || sv) return;
+    sb().from('najm_events').select('type,data,total,created_at').eq('project_id', id).gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString()).order('id', { ascending: false }).limit(8000).then(({ data }) => setSv((data as Sv[]) || []));
+  }, [tab, sv, id]);
   const real = events.filter((e) => e.type !== 'visit');
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const todays = events.filter((e) => new Date(e.created_at) >= today);
@@ -146,7 +152,7 @@ export default function BusinessHub() {
   async function toggleReports() { if (!p) return; await sb().from('najm_projects').update({ report_enabled: !p.report_enabled }).eq('id', p.id); load(); }
   const toMe = (text: string) => `https://wa.me/${phone ? '2' + phone.replace(/^\+?2?/, '') : ''}?text=${encodeURIComponent(text)}`;
 
-  const TABS: [Tab, string, string][] = [['orders', 'الطلبات', 'Orders'], ['ask', 'اسأل بياناتك', 'Ask'], ['content', 'المحتوى', 'Content'], ['memory', 'الذاكرة', 'Memory'], ['reports', 'التقارير', 'Reports'], ['team', 'المساعدون', 'AI team'], ['wa', 'واتساب', 'WhatsApp']];
+  const TABS: [Tab, string, string][] = [['orders', 'الطلبات', 'Orders'], ['stats', 'الزوار', 'Visitors'], ['seo', 'الظهور في البحث', 'SEO'], ['ask', 'اسأل بياناتك', 'Ask'], ['content', 'المحتوى', 'Content'], ['memory', 'الذاكرة', 'Memory'], ['reports', 'التقارير', 'Reports'], ['team', 'المساعدون', 'AI team'], ['wa', 'واتساب', 'WhatsApp']];
 
   return (
     <>
@@ -221,6 +227,53 @@ export default function BusinessHub() {
                 <p className="muted" style={{ fontSize: 13 }}>{it.hashtags.map((h) => (h.startsWith('#') ? h : '#' + h)).join(' ')}</p>
                 <button className="btn btn-ghost sm" onClick={() => navigator.clipboard.writeText(`${it.caption}\n\n${it.hashtags.map((h) => (h.startsWith('#') ? h : '#' + h)).join(' ')}`)}>{t('انسخ النص', 'Copy text')}</button>
               </div>))}</div>
+          </div>
+        )}
+
+        {tab === 'stats' && (() => {
+          if (!sv) return <div className="card empty"><p className="muted">{t('جارٍ تحميل الإحصاءات…', 'Loading stats…')}</p></div>;
+          const days = Array.from({ length: 30 }).map((_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); return new Date(d.getTime() - (29 - i) * 86400000); });
+          const inDay = (iso: string, d: Date) => new Date(iso) >= d && new Date(iso) < new Date(d.getTime() + 86400000);
+          const visits = sv.filter((e) => e.type === 'visit'); const acts = sv.filter((e) => e.type !== 'visit');
+          const perDay = days.map((d) => visits.filter((e) => inDay(e.created_at, d)).length); const max = Math.max(1, ...perDay);
+          const host = (r: unknown) => { try { return r ? new URL(String(r)).hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
+          const refs: Record<string, number> = {}; visits.forEach((e) => { const h = host(e.data?.ref) || t('مباشر', 'Direct'); refs[h] = (refs[h] || 0) + 1; });
+          const withW = visits.filter((e) => typeof e.data?.w === 'number'); const mob = withW.filter((e) => (e.data.w as number) < 768).length;
+          const cnt = (k: string) => acts.filter((e) => e.type === k).length;
+          const sales = acts.filter((e) => e.type === 'order').reduce((a, e) => a + (Number(e.total) || 0), 0);
+          const conv = visits.length ? Math.round(((cnt('order') + cnt('booking') + cnt('contact') + cnt('whatsapp')) / visits.length) * 100) : 0;
+          return (
+            <div className="sv">
+              <div className="stat s4">
+                <div className="card"><span className="muted">{t('الزيارات، 30 يوماً', 'Visits, 30 days')}</span><b>{visits.length.toLocaleString('en-US')}</b></div>
+                <div className="card"><span className="muted">{t('طلبات وحجوزات', 'Orders & bookings')}</span><b>{cnt('order') + cnt('booking')}</b></div>
+                <div className="card"><span className="muted">{t('مبيعات', 'Sales')}</span><b>{sales.toLocaleString('en-US')} <small className="muted" style={{ fontSize: 14 }}>{t('جنيه', 'EGP')}</small></b></div>
+                <div className="card"><span className="muted">{t('نسبة التفاعل', 'Engagement rate')}</span><b>{conv}%</b></div>
+              </div>
+              <div className="card">
+                <div className="sv-h"><b>{t('الزيارات اليومية', 'Daily visits')}</b><span className="muted">{days[0].toLocaleDateString('en-GB')} – {days[29].toLocaleDateString('en-GB')}</span></div>
+                <div className="sv-bars" dir="ltr">{perDay.map((v, i) => <i key={i} title={`${days[i].toLocaleDateString('en-GB')}: ${v}`} style={{ height: Math.max(3, (v / max) * 100) + '%' }} className={v ? '' : 'z'} />)}</div>
+                {!p?.published && <p className="muted" style={{ marginTop: 10 }}>{t('الموقع غير منشور بعد، فلا زيارات تُسجَّل.', 'The site is not published yet, so no visits are recorded.')}</p>}
+              </div>
+              <div className="sv-2">
+                <div className="card"><div className="sv-h"><b>{t('من أين يأتي الزوار', 'Where visitors come from')}</b></div>
+                  {Object.keys(refs).length === 0 ? <p className="muted">{t('لا توجد زيارات بعد.', 'No visits yet.')}</p> : Object.entries(refs).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => <div key={k} className="sv-row"><span dir="auto">{k}</span><i><em style={{ width: (v / visits.length) * 100 + '%' }} /></i><b>{v}</b></div>)}</div>
+                <div className="card"><div className="sv-h"><b>{t('ماذا فعل الزوار', 'What visitors did')}</b></div>
+                  {[['order', t('طلبات', 'Orders')], ['booking', t('حجوزات', 'Bookings')], ['contact', t('رسائل', 'Messages')], ['whatsapp', t('ضغطات واتساب', 'WhatsApp clicks')], ['review', t('تقييمات', 'Reviews')]].map(([k, l]) => <div key={k} className="sv-row"><span>{l}</span><i><em style={{ width: (visits.length ? Math.min(100, (cnt(k) / visits.length) * 100) : 0) + '%' }} /></i><b>{cnt(k)}</b></div>)}
+                  {withW.length > 0 && <p className="muted" style={{ marginTop: 12 }}>{t(`${Math.round((mob / withW.length) * 100)}% من الزيارات من الجوال`, `${Math.round((mob / withW.length) * 100)}% of visits are on mobile`)}</p>}</div>
+              </div>
+            </div>);
+        })()}
+
+        {tab === 'seo' && (
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <p className="muted">{t('هذه البيانات تظهر في نتائج البحث وعند مشاركة رابط موقعك. تُطبَّق على الموقع المنشور خلال دقيقة من الحفظ.', 'Shown in search results and when your link is shared. Applied to the live site within a minute of saving.')}</p>
+            <label className="field">{t('عنوان الصفحة', 'Page title')} <small className="muted" dir="ltr">{(mem.seo_title || '').length}/60</small><input className="input" dir="auto" maxLength={90} value={mem.seo_title || ''} onChange={(e) => setMem({ ...mem, seo_title: e.target.value })} placeholder={p?.name || ''} /></label>
+            <label className="field">{t('وصف الصفحة', 'Description')} <small className="muted" dir="ltr">{(mem.seo_desc || '').length}/160</small><textarea className="input" dir="auto" maxLength={300} style={{ height: 'auto', minHeight: 80, padding: 12 }} value={mem.seo_desc || ''} onChange={(e) => setMem({ ...mem, seo_desc: e.target.value })} /></label>
+            <label className="field">{t('رابط صورة المشاركة (https، بمقاس 1200×630)', 'Share image URL (https, 1200×630)')}<input className="input" dir="ltr" value={mem.seo_image || ''} onChange={(e) => setMem({ ...mem, seo_image: e.target.value })} placeholder="https://" /></label>
+            <div className="seo-prev"><small className="muted">{t('المعاينة في نتائج البحث', 'Search preview')}</small><span dir="ltr">najm.theplanetco.com/s/{p?.slug || '…'}</span><b dir="auto">{mem.seo_title || p?.name}</b><p dir="auto">{mem.seo_desc || t('أضف وصفاً من جملة أو جملتين يشرح ما يقدمه نشاطك.', 'Add one or two sentences about what your business offers.')}</p></div>
+            <button className="btn btn-mint" onClick={saveMemory}>{t('حفظ', 'Save')}</button>
+            {saved && <div className="ok">{saved}</div>}
           </div>
         )}
 
