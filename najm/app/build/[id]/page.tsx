@@ -17,6 +17,7 @@ import { VoiceButton } from '@/components/VoiceButton';
 import { extractPalette, looksLikeLogo } from '@/lib/palette';
 import { readBuild, useBuildClock, buildNow } from '@/components/buildPhase';
 import { PREVIEW_EDIT } from '@/lib/textEdit';
+import { scanHtml, type Finding } from '@/lib/scan';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
 type Att = { key: string; name: string; type: string; size: number; url?: string; err?: string; colors?: string[]; brand?: boolean };
@@ -50,7 +51,11 @@ export default function Builder() {
   const [livePreview, setLivePreview] = useState('');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [tab, setTab] = useState<'chat' | 'preview'>('chat');
-  const [modal, setModal] = useState<'' | 'publish' | 'help' | 'credits' | 'issue' | 'versions'>('');
+  const [modal, setModal] = useState<'' | 'publish' | 'help' | 'credits' | 'issue' | 'versions' | 'code' | 'scan'>('');
+  const [code, setCode] = useState('');
+  const [codeNote, setCodeNote] = useState('');
+  const [codeBusy, setCodeBusy] = useState(false);
+  const [found, setFound] = useState<Finding[]>([]);
   const [vers, setVers] = useState<Ver[] | null>(null);
   const [vSel, setVSel] = useState<number | null>(null);
   const [vHtml, setVHtml] = useState('');
@@ -272,6 +277,25 @@ export default function Builder() {
   }
 
 
+  function openCode() {
+    if (!['pro', 'business', 'admin'].includes(plan)) { setPlanBlock('PLAN_DOWNLOAD'); setModal('credits'); return; }
+    setCode(project?.html || ''); setCodeNote(''); setModal('code');
+  }
+  async function saveCode() {
+    if (!project || codeBusy) return;
+    setCodeBusy(true); setCodeNote('');
+    const r = await fetch('/api/code', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: project.id, html: code }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setCodeBusy(false);
+    if (!r || !r.ok) {
+      const e = j?.error;
+      setCodeNote(e === 'NOT_HTML' ? t('الكود يجب أن يكون صفحة كاملة تبدأ بوسم html وتنتهي به.', 'The code must be a full page that opens and closes the html tag.') : e === 'TOO_LARGE' ? t('حجم الكود أكبر من الحد المسموح.', 'The code is larger than the limit.') : e === 'BUSY' ? t('المشروع قيد البناء الآن. انتظر حتى ينتهي.', 'The project is building now. Wait until it finishes.') : e === 'PLAN_REQUIRED' ? t('تعديل الكود متاح في باقتي «احترافي» و«أعمال».', 'Code editing is part of Pro and Business.') : t('تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Try again.'));
+      return;
+    }
+    await load(); setModal('');
+  }
+  function openScan() { setFound(scanHtml(project?.html || '')); setModal('scan'); }
+  function fixFinding(f: Finding) { setModal(''); setInput(t(`أصلح هذه الملاحظة الأمنية في الصفحة دون تغيير أي شيء آخر: ${f.ar}${f.sample ? ' (' + f.sample + ')' : ''}`, `Fix this safety note in the page without changing anything else: ${f.en}${f.sample ? ' (' + f.sample + ')' : ''}`)); }
   function download() {
     if (!project?.html) return;
     if (!['pro', 'business', 'admin'].includes(plan)) { setPlanBlock('PLAN_DOWNLOAD'); setModal('credits'); return; }
@@ -408,6 +432,8 @@ export default function Builder() {
             <button className={'chip te-chip' + (editMode ? ' on' : '')} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setEditMode((v) => !v); }} disabled={!project?.html || busy} aria-pressed={editMode} aria-label="edit text" title={t('تعديل النصوص مباشرة', 'Edit text directly')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg><span className="hide-sm">{t('تعديل النص', 'Edit text')}</span></button>
             <button className="chip" onClick={openVersions} disabled={!project?.html || busy} aria-label="versions" title={t('سجل النسخ', 'Version history')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></svg></button>
             {plan !== 'free' && !member && <button className="chip" onClick={() => { setIssueNote(''); setModal('issue'); }} disabled={!project?.html || running} aria-label="report" title={t('الإبلاغ عن خطأ', 'Report a problem')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 22V4a1 1 0 0 1 1-1h11l-2 4 2 4H5" /></svg></button>}
+            <button className="chip" onClick={openScan} disabled={!project?.html || busy} aria-label="safety scan" title={t('فحص الأمان', 'Safety scan')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z" /><path d="M9 12l2 2 4-4" /></svg></button>
+            {!member && <button className="chip hide-sm" onClick={openCode} disabled={!project?.html || busy} aria-label="code" title={t('تعديل الكود', 'Edit code')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5" /></svg></button>}
             <button className="chip" onClick={() => plan === 'free' ? (setPlanBlock('PLAN_REQUIRED'), setModal('credits')) : download()} disabled={!project?.html} aria-label="download" title={t('تنزيل الكود', 'Download code')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg></button>
           </div>
           {busy ? (
@@ -439,7 +465,7 @@ export default function Builder() {
 
       {modal && (
         <div className="modal-bg" onClick={() => setModal('')}>
-          <div className={'card modal' + (modal === 'versions' ? ' wide' : '')} onClick={(e) => e.stopPropagation()}>
+          <div className={'card modal' + (modal === 'versions' || modal === 'code' ? ' wide' : '')} onClick={(e) => e.stopPropagation()}>
             {modal === 'publish' && (<>
               <h3>{t('انشر موقعك', 'Publish your site')}</h3>
               <label className="field">{t('رابط الموقع (أحرف إنجليزية)', 'Site link (latin letters)')}
@@ -460,7 +486,7 @@ export default function Builder() {
                 <ul className="vh-list">{vers === null ? <li className="muted">{t('جارٍ التحميل…', 'Loading…')}</li> : vers.length === 0 ? <li className="muted">{t('لا توجد نسخ محفوظة بعد. تُحفظ النسخ بدءاً من تعديلك القادم.', 'No versions yet. They are saved from your next edit.')}</li>
                   : vers.map((v, i) => <li key={v.id}><button className={vSel === v.id ? 'on' : ''} onClick={() => pickVersion(v.id)}>
                     <b>{i === 0 ? t('الحالية', 'Current') : new Date(v.created_at).toLocaleString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b>
-                    <span>{v.label || '—'}</span><em>{({ build: t('بناء', 'Build'), edit: t('تعديل', 'Edit'), fix: t('إصلاح', 'Fix'), restore: t('استعادة', 'Restore'), base: t('أصلية', 'Original'), manual: t('نص', 'Text') } as Record<string, string>)[v.kind] || v.kind}</em></button></li>)}</ul>
+                    <span>{v.label || '—'}</span><em>{({ build: t('بناء', 'Build'), edit: t('تعديل', 'Edit'), fix: t('إصلاح', 'Fix'), restore: t('استعادة', 'Restore'), base: t('أصلية', 'Original'), code: t('كود', 'Code'), manual: t('نص', 'Text') } as Record<string, string>)[v.kind] || v.kind}</em></button></li>)}</ul>
                 <div className="vh-pv">{vHtml ? <iframe srcDoc={vHtml} sandbox="allow-scripts" title="version" /> : <div className="muted vh-empty">{vSel ? t('جارٍ تحميل المعاينة…', 'Loading preview…') : ''}</div>}</div>
               </div>
               {vNote && <p className="err">{vNote}</p>}
@@ -468,6 +494,30 @@ export default function Builder() {
                 <button className="btn btn-mint" onClick={restoreVersion} disabled={!vSel || vBusy || vers?.[0]?.id === vSel}>{vBusy ? t('جارٍ الاستعادة…', 'Restoring…') : t('استعد هذه النسخة', 'Restore this version')}</button>
                 <button className="btn btn-ghost" onClick={() => setModal('')}>{t('إغلاق', 'Close')}</button>
               </div>
+            </>)}
+            {modal === 'code' && (<>
+              <h3>{t('تعديل الكود', 'Edit code')}</h3>
+              <p className="muted">{t('هذا كود الصفحة كاملاً. الحفظ لا يستهلك نجوماً ويُسجَّل في سجل النسخ، فتستطيع الرجوع عنه.', 'This is the full page code. Saving costs no stars and is recorded in version history, so you can undo it.')}</p>
+              <textarea className="input code-ta" dir="ltr" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} />
+              {codeNote && <p className="muted" role="status">{codeNote}</p>}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button className="btn btn-dark" onClick={saveCode} disabled={codeBusy || code === (project?.html || '')}>{codeBusy ? t('جارٍ الحفظ…', 'Saving…') : t('حفظ الكود', 'Save code')}</button>
+                <button className="btn btn-ghost" onClick={() => setModal('')}>{t('إلغاء', 'Cancel')}</button>
+                <span className="muted" style={{ fontSize: 13 }} dir="ltr">{Math.round(code.length / 1024)} KB</span>
+              </div>
+            </>)}
+            {modal === 'scan' && (<>
+              <h3>{t('فحص الأمان', 'Safety scan')}</h3>
+              <p className="muted">{t('فحص آلي لكود الصفحة الحالية بحثاً عن أخطاء أمنية شائعة. لا يستهلك نجوماً، وليس بديلاً عن اختبار اختراق متخصص.', 'An automatic check of the current page code for common safety mistakes. It costs no stars and does not replace a specialist penetration test.')}</p>
+              {found.length === 0 ? <div className="sc-ok">{t('لم يجد الفحص ملاحظات في هذه الصفحة.', 'The scan found nothing to note on this page.')}</div> : (
+                <div className="sc-list">{found.map((f) => (
+                  <div key={f.id} className={'sc-it ' + f.level}>
+                    <div className="sc-h"><em>{f.level === 'high' ? t('مهم', 'High') : f.level === 'mid' ? t('متوسط', 'Medium') : t('تنبيه', 'Note')}</em><b>{t(f.ar, f.en)}</b><span className="muted">× {f.count}</span></div>
+                    <p className="muted">{t(f.fixAr, f.fixEn)}</p>
+                    {f.sample && <code dir="ltr">{f.sample}</code>}
+                    {plan !== 'free' && f.level !== 'low' && <button className="btn btn-ghost sm" onClick={() => fixFinding(f)}>{t('اطلب من نجم إصلاحها', 'Ask Najm to fix it')}</button>}
+                  </div>))}</div>)}
+              <div><button className="btn btn-ghost" onClick={() => setModal('')}>{t('إغلاق', 'Close')}</button></div>
             </>)}
             {modal === 'issue' && (<>
               <h3>{t('الإبلاغ عن خطأ', 'Report a problem')}</h3>

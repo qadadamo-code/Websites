@@ -17,3 +17,5 @@
 -- najm_owns, najm_invite_member (paid owner, max 5), najm_payer, najm_consume_for (stars charged
 -- to the owner), member policies on najm_projects / najm_messages / najm_versions, and trigger
 -- najm_member_guard_t (a member may change only html, updated_at, building_since, model).
+
+-- v15 (applied 2026-12-10 as migration najm_v15_project_folder): alter table najm_projects add column folder text;

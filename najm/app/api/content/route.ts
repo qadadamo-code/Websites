@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   const blocked = await creditGuard(s, auth.user.id, ACTION_CREDITS.content);
   if (blocked) return blocked;
   const n = Math.min(Math.max(count || 3, 1), 6);
-  const kinds: Record<string, string> = { post: 'Instagram/Facebook feed posts', story: 'Instagram stories (very short text overlays + caption)', ad: 'Meta ads (primary text, headline in title, clear CTA)', reel: 'Reel/TikTok ideas (hook in title, scene-by-scene script in caption)' };
+  const kinds: Record<string, string> = { post: 'Instagram/Facebook feed posts', story: 'Instagram stories (very short text overlays + caption)', ad: 'Meta ads (primary text, headline in title, clear CTA)', reel: 'Reel/TikTok ideas (hook in title, scene-by-scene script in caption)', blog: 'blog articles for the business website (search-friendly title in title; caption = the full article, 350 to 500 words, with 3 or 4 short subheadings each on its own line, practical and specific to this business; format "post")', google: 'Google Search ads (title = exactly 3 headlines of at most 30 characters each separated by " | "; caption = 2 descriptions of at most 90 characters each on separate lines; format "ad")', email: 'marketing emails to existing customers (title = subject line under 50 characters; caption = the email body, 80 to 140 words, greeting, one clear offer or news item, one call to action; format "post")' };
   try {
     const { object } = await generateObject({
       model: FAST_MODEL,

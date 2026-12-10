@@ -241,7 +241,7 @@ export default function BusinessHub() {
 
         {tab === 'content' && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div className="kinds">{[['post', 'منشورات', 'Posts'], ['story', 'قصص', 'Stories'], ['ad', 'إعلانات', 'Ads'], ['reel', 'أفكار ريلز', 'Reels']].map(([k, ar, en]) => <button key={k} className={'kind' + (cKind === k ? ' on' : '')} onClick={() => setCKind(k)}>{t(ar, en)}</button>)}</div>
+            <div className="kinds">{[['post', 'منشورات', 'Posts'], ['story', 'قصص', 'Stories'], ['ad', 'إعلانات', 'Ads'], ['reel', 'أفكار ريلز', 'Reels'], ['blog', 'مقالات المدونة', 'Blog articles'], ['google', 'إعلانات Google', 'Google ads'], ['email', 'رسائل بريدية', 'Emails']].map(([k, ar, en]) => <button key={k} className={'kind' + (cKind === k ? ' on' : '')} onClick={() => setCKind(k)}>{t(ar, en)}</button>)}</div>
             <div className="kinds">{[['ar', 'العربية', 'Arabic'], ['en', 'الإنجليزية', 'English'], ['franco', 'فرانكو', 'Franco']].map(([k, ar, en]) => <button key={k} className={'kind' + (cLang === k ? ' on' : '')} onClick={() => setCLang(k)}>{t(ar, en)}</button>)}</div>
             <div style={{ display: 'flex', gap: 8 }}>
               <input dir="auto" className="input" style={{ flex: 1 }} value={cTopic} onChange={(e) => setCTopic(e.target.value)} placeholder={t('الموضوع؟ مثال: عرض رمضان، صنف جديد، افتتاح فرع', 'About what? e.g. Ramadan offer, new item')} />

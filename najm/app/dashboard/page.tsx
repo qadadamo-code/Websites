@@ -6,7 +6,7 @@ import { Header } from '@/components/Header';
 import { Star } from '@/components/Logo';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
-type P = { id: string; name: string; slug: string | null; published: boolean; html: string | null; updated_at: string };
+type P = { id: string; name: string; slug: string | null; published: boolean; html: string | null; updated_at: string; folder?: string | null };
 export default function Dashboard() {
   const { t } = useUI(); const router = useRouter();
   const [projects, setProjects] = useState<P[] | null>(null);
@@ -22,7 +22,7 @@ export default function Dashboard() {
       try { if (Date.now() - new Date(u.user.created_at).getTime() < 15 * 60_000 && !localStorage.getItem('najm-welcomed')) { localStorage.setItem('najm-welcomed', '1'); fetch('/api/welcome', { method: 'POST' }).catch(() => {}); } } catch { /* storage blocked */ }
       const src = document.cookie.match(/(?:^|; )najm-src=([a-z0-9-]+)/)?.[1]; if (src) { s.rpc('najm_set_source', { p_code: src }).then(({ error }) => { if (!error) document.cookie = 'najm-src=; Max-Age=0; path=/'; }); }
       const rf = localStorage.getItem('najm-ref'); if (rf) { s.rpc('najm_set_referrer', { p_code: rf }).then(({ error }) => { if (!error) localStorage.removeItem('najm-ref'); }); }
-      const { data } = await s.from('najm_projects').select('id,name,slug,published,html,updated_at').eq('owner', u.user.id).order('updated_at', { ascending: false });
+      const { data } = await s.from('najm_projects').select('id,name,slug,published,html,updated_at,folder').eq('owner', u.user.id).order('updated_at', { ascending: false });
       setProjects(data || []);
       // projects other people invited this account to
       const mail = (u.user.email || '').toLowerCase();
@@ -33,6 +33,33 @@ export default function Dashboard() {
       }
     })();
   }, [router]);
+  const [folder, setFolder] = useState('');
+  const [mv, setMv] = useState<P | null>(null);
+  const [fname, setFname] = useState('');
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState('');
+  const folders = Array.from(new Set((projects || []).map((p) => p.folder).filter(Boolean) as string[])).sort();
+  const shown = (projects || []).filter((p) => !folder || p.folder === folder);
+  async function duplicate(p: P) {
+    if (busy) return; setBusy(p.id); setMsg('');
+    const s = sb();
+    const { data: u } = await s.auth.getUser();
+    const { data: src } = await s.from('najm_projects').select('name,prompt,kind,html,memory,model,folder').eq('id', p.id).single();
+    if (!u.user || !src) { setBusy(''); setMsg(t('تعذّر نسخ المشروع.', 'Could not copy the project.')); return; }
+    const { data, error } = await s.from('najm_projects').insert({ owner: u.user.id, name: (src.name + ' ' + t('(نسخة)', '(copy)')).slice(0, 80), prompt: src.prompt, kind: src.kind, html: src.html, memory: src.memory, model: src.model, folder: src.folder }).select('id,name,slug,published,html,updated_at,folder').single();
+    setBusy('');
+    if (error || !data) { setMsg(t('تعذّر نسخ المشروع: ', 'Could not copy: ') + (error?.message || '')); return; }
+    setProjects((ps) => [data as P, ...(ps || [])]); setMsg(t('أُنشئت نسخة من المشروع. النسخة غير منشورة.', 'Copy created. It is not published.'));
+  }
+  async function moveTo(name: string | null) {
+    if (!mv) return;
+    const v = name ? name.trim().slice(0, 40) : null;
+    const { error } = await sb().from('najm_projects').update({ folder: v || null }).eq('id', mv.id);
+    if (error) { setMsg(error.message); return; }
+    setProjects((ps) => (ps || []).map((x) => (x.id === mv.id ? { ...x, folder: v || null } : x)));
+    if (folder && v !== folder && !(projects || []).some((x) => x.id !== mv.id && x.folder === folder)) setFolder('');
+    setMv(null); setFname('');
+  }
   async function logout() { await sb().auth.signOut(); router.replace('/'); }
   return (
     <>
@@ -64,18 +91,40 @@ export default function Dashboard() {
               </Link>))}
           </div>
         </>)}
+        {folders.length > 0 && (
+          <div className="fd-bar">
+            <button className={'chip te-chip' + (!folder ? ' on' : '')} onClick={() => setFolder('')}>{t('الكل', 'All')} · {(projects || []).length}</button>
+            {folders.map((f) => <button key={f} dir="auto" className={'chip te-chip' + (folder === f ? ' on' : '')} onClick={() => setFolder(f)}>{f} · {(projects || []).filter((p) => p.folder === f).length}</button>)}
+          </div>)}
+        {msg && <p className="muted" style={{ margin: '0 0 14px', fontSize: 14 }}>{msg}</p>}
         <div className="grid g3">
-          {projects?.map((p) => (
+          {shown.map((p) => (
             <Link key={p.id} href={'/build/' + p.id} className="card proj">
               <div className="thumb">{p.html ? <iframe srcDoc={p.html} sandbox="" loading="lazy" title={p.name} /> : <div className="gen"><Star size={30} /></div>}</div>
               <div className="proj-b"><b>{p.name}</b>
                 <span className={'badge' + (p.published ? ' live' : '')}>{p.published ? t('منشور', 'Live') : t('مسودة', 'Draft')}</span>
                 <span className="muted" style={{ fontSize: 13 }}>{new Date(p.updated_at).toLocaleDateString('en-GB')}</span>
-                <span style={{ display: 'flex', gap: 6, marginTop: 4 }}><span className="btn btn-ghost sm" onClick={(e) => { e.preventDefault(); router.push('/p/' + p.id); }}>{t('إدارة النشاط', 'Business')}</span></span></div>
+                <span className="fd-acts"><span className="btn btn-ghost sm" onClick={(e) => { e.preventDefault(); router.push('/p/' + p.id); }}>{t('إدارة النشاط', 'Business')}</span>
+                  <span className="btn btn-ghost sm" onClick={(e) => { e.preventDefault(); duplicate(p); }}>{busy === p.id ? '…' : t('نسخ', 'Copy')}</span>
+                  <span className="btn btn-ghost sm" onClick={(e) => { e.preventDefault(); setMv(p); setFname(p.folder || ''); }}>{p.folder ? p.folder : t('مجلد', 'Folder')}</span></span></div>
             </Link>
           ))}
         </div>
       </main>
+      {mv && (
+        <div className="modal-bg" onClick={() => setMv(null)}>
+          <div className="card modal" onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: 0 }}>{t('مجلد المشروع', 'Project folder')}</h3>
+            <p className="muted" style={{ margin: 0, fontSize: 14 }}>{t('المجلدات ترتّب مشاريعك في هذه الصفحة فقط، ولا تغيّر شيئاً في الموقع نفسه.', 'Folders only organise this page. They change nothing in the site itself.')}</p>
+            {folders.length > 0 && <div className="fd-bar" style={{ margin: 0 }}>{folders.map((f) => <button key={f} dir="auto" className={'chip te-chip' + (fname === f ? ' on' : '')} onClick={() => setFname(f)}>{f}</button>)}</div>}
+            <input className="input" dir="auto" maxLength={40} value={fname} onChange={(e) => setFname(e.target.value)} placeholder={t('اسم المجلد', 'Folder name')} />
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn btn-dark sm" disabled={!fname.trim()} onClick={() => moveTo(fname)}>{t('حفظ', 'Save')}</button>
+              {mv.folder && <button className="btn btn-ghost sm" onClick={() => moveTo(null)}>{t('إخراج من المجلد', 'Remove from folder')}</button>}
+              <button className="btn btn-ghost sm" onClick={() => setMv(null)}>{t('إلغاء', 'Cancel')}</button>
+            </div>
+          </div>
+        </div>)}
     </>
   );
 }
