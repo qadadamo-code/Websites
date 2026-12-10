@@ -97,54 +97,17 @@ begin
   end if;
 end $$;
 
--- Review payment: owner or finance (same body as before).
-create or replace function najm_review_payment(p_id uuid, p_approve boolean, p_credits integer) returns void
-language plpgsql security definer set search_path = public as $$
-declare pay najm_payments; m int; added int;
+-- Review payment: owner or finance. Rebuilt from the live definition, only the role check changes.
+do $do$
+declare d text;
 begin
-  if not najm_admin_can(array['finance']) then raise exception 'forbidden'; end if;
-  select * into pay from najm_payments where id = p_id for update;
-  if pay.status <> 'pending' then raise exception 'already reviewed'; end if;
-  update najm_payments set status = case when p_approve then 'approved' else 'rejected' end, reviewed_at = now() where id = p_id;
-  if not p_approve then
-    perform najm_notify(pay.user_id, 'payment', 'تعذّر تأكيد التحويل', 'راجعنا الإيصال ولم نجد التحويل. تواصل معنا عبر الدعم الفني لحل المشكلة.', '/account?tab=payments');
-    return;
+  d := pg_get_functiondef('public.najm_review_payment(uuid, boolean, integer)'::regprocedure);
+  if position('najm_admin_can(array[''finance''])' in d) = 0 then
+    d := replace(d, 'if not najm_is_admin() then raise exception ''forbidden''; end if;', 'if not najm_admin_can(array[''finance'']) then raise exception ''forbidden''; end if;');
+    if position('najm_admin_can(array[''finance''])' in d) = 0 then raise exception 'review_payment check not found'; end if;
+    execute d;
   end if;
-  m := greatest(coalesce(pay.months, 1), 1);
-  if pay.coupon is not null and not exists(select 1 from najm_coupon_uses where code = pay.coupon and user_id = pay.user_id)
-     and exists(select 1 from najm_coupons where code = pay.coupon) then
-    insert into najm_coupon_uses(code, user_id) values (pay.coupon, pay.user_id);
-    update najm_coupons set used = used + 1 where code = pay.coupon;
-  end if;
-  if pay.plan = 'domain' then
-    if coalesce(pay.domain, '') = '' then raise exception 'no domain on payment'; end if;
-    insert into najm_domains(domain, user_id, project_id, payment_id, price_egp, status)
-    values (lower(pay.domain), pay.user_id, pay.project_id, pay.id, pay.amount_egp, 'paid')
-    on conflict (domain) do update set payment_id = excluded.payment_id, price_egp = excluded.price_egp,
-      expires_at = case when najm_domains.status = 'active' then coalesce(najm_domains.expires_at, now()) + interval '1 year' else najm_domains.expires_at end;
-    perform najm_notify(pay.user_id, 'payment', 'استلمنا دفعة النطاق', 'تأكد الدفع. يُسجَّل النطاق ' || lower(pay.domain) || ' ويُربط بموقعك خلال 24 ساعة.', '/account?tab=payments');
-    return;
-  elsif pay.plan = 'pack' then
-    added := greatest(coalesce(pay.stars, 0), 0);
-    update najm_profiles set credits = credits + added where id = pay.user_id;
-    insert into najm_credit_log(user_id, delta, reason) values (pay.user_id, added, 'payment pack');
-    perform najm_notify(pay.user_id, 'payment', 'أُضيفت النجوم إلى رصيدك', 'أُضيفت ' || added || ' نجمة إلى رصيدك.', '/account?tab=usage');
-    return;
-  elsif pay.plan = 'wa' then
-    insert into najm_wa(user_id, addon_until, msgs_left, designs_left) values (pay.user_id, now() + interval '30 days', 600, 25)
-    on conflict (user_id) do update set addon_until = greatest(coalesce(najm_wa.addon_until, now()), now()) + interval '30 days',
-      msgs_left = najm_wa.msgs_left + 600, designs_left = najm_wa.designs_left + 25;
-    insert into najm_credit_log(user_id, delta, reason) values (pay.user_id, 0, 'payment wa addon');
-  else
-    added := p_credits * m;
-    update najm_profiles set credits = credits + added, plan = pay.plan,
-      plan_expires_at = greatest(coalesce(plan_expires_at, now()), now()) + make_interval(days => 30 * m)
-    where id = pay.user_id;
-    update najm_projects set archived_at = null where owner = pay.user_id;
-    insert into najm_credit_log(user_id, delta, reason) values (pay.user_id, added, 'payment '||pay.plan);
-  end if;
-  perform najm_notify(pay.user_id, 'payment', 'تم تفعيل باقتك', 'فُعّلت باقتك وأُضيفت النجوم إلى رصيدك.', '/account?tab=plan');
-end $$;
+end $do$;
 
 -- Coupons: every admin can read them, only owners create, pause or delete them.
 drop policy if exists najm_coupons_admin on najm_coupons;
