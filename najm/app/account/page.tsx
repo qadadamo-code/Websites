@@ -8,6 +8,7 @@ import { Header } from '@/components/Header';
 import { Ico } from '@/components/AccountBar';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
+import { LOW_CHOICES, lowAt, setLowAt } from '@/lib/lowStars';
 import { PLANS } from '@/lib/plans';
 import { MODELS } from '@/lib/models';
 import { PasskeyBox } from '@/components/PasskeyBox';
@@ -29,6 +30,8 @@ function reasonLabel(r: string, t: (a: string, b: string) => string) {
 function AccountInner() {
   const { t } = useUI(); const router = useRouter(); const sp = useSearchParams();
   const [tab, setTab] = useState<Tab>((TABS as readonly string[]).includes(sp.get('tab') || '') ? (sp.get('tab') as Tab) : 'profile');
+  const [low, setLow] = useState(-1);
+  useEffect(() => { setLow(lowAt()); }, []);
   const [p, setP] = useState<Prof | null>(null); const [email, setEmail] = useState('');
   const [logs, setLogs] = useState<Log[]>([]); const [pays, setPays] = useState<Pay[]>([]);
   const [projects, setProjects] = useState(0); const [published, setPublished] = useState(0);
@@ -160,6 +163,10 @@ function AccountInner() {
         {tab === 'usage' && (
           <div className="card acc-card">
             <h2>{t('استهلاك النجوم', 'Credit usage')}</h2>
+            <div className="acc-low">
+              <div><b>{t('تنبيه انخفاض الرصيد', 'Low-balance alert')}</b><small>{t('ينبّهك نجم داخل صفحة البناء عندما يقل رصيدك عن هذا الحد. يُحفظ على هذا الجهاز.', 'Najm warns you in the builder when your balance drops below this. Saved on this device.')}</small></div>
+              <div className="md-sw" role="radiogroup" aria-label={t('حد التنبيه', 'Alert level')}>{LOW_CHOICES.map((n) => <button key={n} type="button" role="radio" aria-checked={low === n} className={low === n ? 'on' : ''} onClick={() => { setLow(n); setLowAt(n); }}>{n === 0 ? t('بلا تنبيه', 'Off') : n.toLocaleString('en-US')}</button>)}</div>
+            </div>
             <div className="acc-chart">{perDay.map((v, i) => <div key={i} title={`${days[i].toLocaleDateString('en-GB')}: ${v}`}><i style={{ height: Math.max(3, (v / maxDay) * 100) + '%' }} /><small>{days[i].getDate()}</small></div>)}</div>
             <table className="table"><thead><tr><th>{t('التاريخ', 'Date')}</th><th>{t('العملية', 'Activity')}</th><th>{t('النجوم', 'Stars')}</th></tr></thead>
               <tbody>{logs.map((l) => <tr key={l.id}><td>{new Date(l.created_at).toLocaleString('en-GB')}</td><td>{reasonLabel(l.reason, t)}</td><td dir="ltr" className={l.delta < 0 ? 'neg' : 'pos'}>{l.delta > 0 ? '+' : ''}{l.delta.toLocaleString('en-US')}</td></tr>)}</tbody></table>

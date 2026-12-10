@@ -1186,3 +1186,19 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .pm-menu small{font-size:12px;color:var(--muted)}
 @keyframes pmIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.pm-menu{animation:none}.pm-btn svg{transition:none}}
+
+/* low-balance alert */
+.bb-low{display:flex;align-items:center;gap:10px;margin:0 14px 8px;padding:9px 12px;border-radius:12px;background:rgba(252,187,0,.1);border:1px solid rgba(252,187,0,.35);font-size:13px}
+.bb-low span{flex:1;min-width:0}
+.bb-low a{font-weight:600;color:var(--text);text-decoration:underline;white-space:nowrap}
+.bb-low button{border:0;background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px}
+.acc-low{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px;margin:0 0 16px;border:1px solid var(--line-2);border-radius:14px}
+.acc-low>div:first-child{display:grid;gap:3px;min-width:220px;flex:1}
+.acc-low small{color:var(--muted);font-size:12.5px;line-height:1.6}
+.acc-low .md-sw{flex-wrap:wrap;border-radius:16px}
+
+/* request summary under the last answer */
+.rsum{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 6px;animation:pmIn .25s ease-out}
+.rsum span{flex:0 0 auto;width:auto;display:inline-flex;align-items:baseline;gap:5px;padding:6px 11px;border-radius:999px;background:var(--card);border:1px solid var(--line-2);font-size:12.5px;color:var(--muted)}
+.rsum b{font-family:var(--font-en);font-size:14px;color:var(--text)}
+@media (prefers-reduced-motion:reduce){.rsum{animation:none}}

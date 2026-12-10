@@ -97,10 +97,7 @@ export function AccountBar({ compact = false }: { compact?: boolean } = {}) {
 
   return (
     <div className="abar" ref={box}>
-      {!active && !compact && <Link href="/billing" className="ab-up"><Ico d="bolt" s={15} /> <span>{t('ترقية الباقة', 'Upgrade')}</span><b>{t('من 499 جنيهاً', 'from 499')}</b></Link>}
-      {!compact && <button className={'ab-ic' + (open === 'offers' ? ' on' : '')} onClick={() => setOpen(open === 'offers' ? '' : 'offers')} aria-label="offers" title={t('العروض', 'Offers')}><Ico d="gift" /><i className="ab-pulse" /></button>}
       <button className={'ab-ic' + (open === 'notif' ? ' on' : '')} onClick={() => { setOpen(open === 'notif' ? '' : 'notif'); }} aria-label="notifications" title={t('الإشعارات', 'Notifications')}><Ico d="bell" />{unread > 0 && <b className="ab-badge">{unread > 9 ? '9+' : unread}</b>}</button>
-      {!compact && <Link href="/dashboard" className="ab-ic hide-sm" aria-label="projects" title={t('مشاريعي', 'My projects')}><Ico d="folder" /></Link>}
       <button className={'ab-av' + (open === 'menu' ? ' on' : '')} onClick={() => setOpen(open === 'menu' ? '' : 'menu')} aria-label="account">
         {p.avatar_url ? <img src={p.avatar_url} alt="" /> : <span>{initials}</span>}
       </button>
@@ -157,12 +154,12 @@ export function AccountBar({ compact = false }: { compact?: boolean } = {}) {
             <Link href="/billing" className="ab-tile" onClick={() => setOpen('')}><Ico d="bolt" s={16} /><span>{t('جميع النماذج المتقدمة', 'Premium models')}</span><em>{active ? t('مفعّل', 'On') : t('ترقية', 'Get')}</em></Link>
           </div>
           <nav className="ab-items">
+            <Link href="/dashboard" onClick={() => setOpen('')}><Ico d="folder" /> {t('مشاريعي', 'My projects')}</Link>
             <Link href="/account" onClick={() => setOpen('')}><Ico d="user" /> {t('الملف الشخصي', 'View profile')}</Link>
             <Link href="/account?tab=plan" onClick={() => setOpen('')}><Ico d="card" /> {t('الاشتراك والمدفوعات', 'Subscription & payments')}</Link>
             <Link href="/account?tab=usage" onClick={() => setOpen('')}><Ico d="bolt" /> {t('سجل الاستهلاك', 'Usage history')}</Link>
-            <Link href="/account?tab=referral" onClick={() => setOpen('')}><Ico d="share" /> {t('الدعوات', 'Affiliate program')}</Link>
+            <button onClick={() => setOpen('offers')}><Ico d="gift" /> {t('اكسب نجوماً مجانية', 'Earn free stars')}</button>
             <button onClick={() => { setOpen(''); window.dispatchEvent(new Event('najm-support')); }}><Ico d="chat" /> {t('الدعم الفني', 'Support chat')}</button>
-            <Link href="/#faq" onClick={() => setOpen('')}><Ico d="help" /> {t('مركز المساعدة', 'Help center')}</Link>
             {p.is_admin && <Link href="/admin" onClick={() => setOpen('')}><Ico d="shield" /> {t('لوحة الإدارة', 'Admin console')}</Link>}
             <div className="ab-sep" />
             <button onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}><Ico d="globe" /> {t('اللغة', 'Language')}<em>{lang === 'ar' ? 'العربية' : 'English'}</em></button>

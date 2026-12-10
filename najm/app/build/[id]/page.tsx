@@ -19,6 +19,7 @@ import { readBuild, useBuildClock, buildNow } from '@/components/buildPhase';
 import { BuildBar } from '@/components/BuildBar';
 import { PREVIEW_EDIT } from '@/lib/textEdit';
 import { scanHtml, type Finding } from '@/lib/scan';
+import { lowAt } from '@/lib/lowStars';
 import { SITES_ORIGIN } from '@/lib/env';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
@@ -129,6 +130,7 @@ export default function Builder() {
 
   const run = useCallback(async (message?: string, files: { url: string; name: string; type: string; size: number }[] = [], issueId?: number) => {
     if (running) return;
+    const t0 = Date.now(); setSummary(null);
     setBusy(true); setStream(''); setLivePreview(''); setTab('preview'); setSince(Date.now()); runOk.current = false; stopAsked.current = false;
     document.body.dataset.busy = '1';
     if (message || files.length) setMsgs((x) => [...x, { role: 'user', content: (message || '') + (files.length ? '[[att]]' + JSON.stringify(files) : '') }]);
@@ -168,7 +170,10 @@ export default function Builder() {
       }
       await new Promise((r) => setTimeout(r, 1200));
       await load();
-      if (/<najm-cost>\d+/.test(acc)) runOk.current = true;
+      if (/<najm-cost>\d+/.test(acc)) {
+        runOk.current = true;
+        setSummary({ secs: Math.max(1, Math.round((Date.now() - t0) / 1000)), stars: Number(acc.match(/<najm-cost>(\d+)/)?.[1] || 0), imgs: (acc.match(/<najm-i\s*\/>/g) || []).length, edits: (acc.match(/<najm-patch>/g) || []).length, steps: parsePlan(acc)?.steps.length || 0 });
+      }
       else {
         setMsgs((x) => [...x, { role: 'assistant', content: t('انقطع البناء قبل اكتماله. لم تُخصم منك نجوم، حاول مجدداً.', 'The build was interrupted. No stars were used, please try again.') }]);
       }
@@ -238,6 +243,10 @@ export default function Builder() {
   }
   const [talk, setTalk] = useState(false);
   const [plus, setPlus] = useState(false);
+  const [summary, setSummary] = useState<{ secs: number; stars: number; imgs: number; edits: number; steps: number } | null>(null);
+  const [lowHide, setLowHide] = useState(false);
+  const [lowLine, setLowLine] = useState(0);
+  useEffect(() => { setLowLine(lowAt()); try { setLowHide(sessionStorage.getItem('najm-low-hide') === '1'); } catch { /* private mode */ } }, []);
   useEffect(() => {
     if (!plus) return;
     const off = (e: Event) => { if (!(e.target as Element)?.closest?.('.pm')) setPlus(false); };
@@ -483,12 +492,26 @@ export default function Builder() {
                 </div>
               );
             })}
+            {summary && !busy && (
+              <div className="rsum" role="status" aria-label={t('ملخص الطلب', 'Request summary')}>
+                <span>{t('المدة', 'Time')}<b>{summary.secs >= 60 ? Math.floor(summary.secs / 60) + ':' + String(summary.secs % 60).padStart(2, '0') : summary.secs + (lang === 'ar' ? ' ث' : 's')}</b></span>
+                <span>{t('النجوم', 'Stars')}<b>{summary.stars.toLocaleString('en-US')}</b></span>
+                {summary.steps > 0 && <span>{t('الخطوات', 'Steps')}<b>{summary.steps}</b></span>}
+                {summary.edits > 0 && <span>{t('التعديلات', 'Edits')}<b>{summary.edits}</b></span>}
+                {summary.imgs > 0 && <span>{t('الصور', 'Images')}<b>{summary.imgs}</b></span>}
+              </div>)}
             {busy && <LivePlan stream={stream} resuming={resuming && !running} t={t} cost={running ? liveCost(model, 30000 + (project?.html?.length || 0), stream.length) : 0} />}
             <div ref={msgsEnd} />
           </div>
           {planText && !busy && !talking && (
             <div className="pl-act"><span className="muted">{t('لم يتغيّر شيء في الموقع بعد.', 'Nothing has changed in the site yet.')}</span><button className="btn btn-dark sm" onClick={runPlan}>{t('نفّذ هذه الخطة', 'Carry out this plan')}</button></div>)}
           {busy && <BuildBar stream={stream} since={since || Date.now()} server={resuming && !running} stopping={stopping} onStop={stopBuild} t={t} />}
+          {plan !== 'free' && !member && !held && !busy && !lowHide && lowLine > 0 && credits !== null && credits < lowLine && (
+            <div className="bb-low" role="status">
+              <span>{t(`رصيدك منخفض: ${credits.toLocaleString('en-US')} نجمة.`, `Low balance: ${credits.toLocaleString('en-US')} stars.`)}</span>
+              <Link href="/billing#checkout">{t('اشحن الآن', 'Top up')}</Link>
+              <button type="button" aria-label={t('إخفاء', 'Hide')} onClick={() => { setLowHide(true); try { sessionStorage.setItem('najm-low-hide', '1'); } catch { /* private mode */ } }}>×</button>
+            </div>)}
           {heldBack && <div className="bb-back" role="status">{t('وصلت نجومك. يكمل نجم طلبك الآن من حيث توقف.', 'Your stars arrived. Najm is continuing your request from where it stopped.')}</div>}
           {held && !busy && (
             <div className="bb-hold" role="alert">
