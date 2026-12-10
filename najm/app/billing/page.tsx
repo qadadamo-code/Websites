@@ -11,7 +11,7 @@ const PLANS = [...BASE, { id: WA_ADDON.id, ar: WA_ADDON.ar, en: WA_ADDON.en, pri
   featuresEn: ['Add-on to any plan', `${WA_ADDON.msgs} WhatsApp messages / month`, `${WA_ADDON.designs} ad designs`, 'Instant alerts for orders, bookings, reviews', 'Nightly report on WhatsApp', 'Edit your site by text or voice'] }];
 import { WHATSAPP } from '@/lib/env';
 import { Star } from '@/components/Logo';
-import { PADDLE_ENV, PADDLE_TOKEN, PADDLE_PRICES, paddleReady } from '@/lib/paddle';
+import { PADDLE_ENV, PADDLE_TOKEN, PADDLE_PRICES, paddleReady, usdLabel } from '@/lib/paddle';
 
 declare global { interface Window { Paddle?: any } }
 let paddleLoad: Promise<any> | null = null;
@@ -196,14 +196,14 @@ function Billing() {
               <div className="pc-detail">
                 {isCard ? (
                   <div className="pf-card">
-                    <div className="pf-amount"><span>{t('اشتراك شهري يتجدد تلقائياً', 'Monthly, renews automatically')}</span><b dir="ltr">{p.price.toLocaleString('en-US')} <small>EGP</small></b></div>
+                    <div className="pf-amount"><span>{t('اشتراك شهري يتجدد تلقائياً', 'Monthly, renews automatically')}</span><b dir="ltr">{usdLabel(p.id) || <>{p.price.toLocaleString('en-US')} <small>EGP</small></>}{usdLabel(p.id) && <small> USD</small>}</b></div>
                     <ul className="pf-card-list">
                       <li>{t('فيزا وماستركارد وPayPal وApple Pay وGoogle Pay', 'Visa, Mastercard, PayPal, Apple Pay, Google Pay')}</li>
                       <li>{t('تُضاف النجوم إلى حسابك فور نجاح الدفع، دون انتظار مراجعة', 'Stars are added the moment payment succeeds, no review')}</li>
                       <li>{t('يتجدد كل 30 يوماً، ويمكنك إلغاؤه من حسابك في أي وقت', 'Renews every 30 days; cancel anytime from your account')}</li>
                       <li>{t('الدفع عبر Paddle، ولا تمر بيانات بطاقتك على خوادم نجم', 'Processed by Paddle; your card never touches Najm servers')}</li>
                     </ul>
-                    <small className="muted">{t('قد يظهر المبلغ في صفحة الدفع بعملة بلدك.', 'Checkout may show the amount in your local currency.')}</small>
+                    <small className="muted">{t('الدفع بالبطاقة يُحتسب بالدولار، وقد تُضاف ضريبة حسب بلدك في صفحة الدفع.', 'Card payments are charged in USD; tax may be added at checkout depending on your country.')}</small>
                   </div>
                 ) : <>
                 <div className="pf-amount"><span>{t('المبلغ المطلوب', 'Amount to send')}</span><b dir="ltr">{p.price.toLocaleString('en-US')} <small>EGP</small></b></div>
@@ -238,7 +238,7 @@ function Billing() {
             <div className="ps-row"><span className="muted">{isWa ? t('رسائل شهرياً', 'Messages / month') : t('النجوم شهرياً', 'Stars / month')}</span><b>{isWa ? WA_ADDON.msgs : credits.toLocaleString('en-US')}</b></div>
             <div className="ps-row"><span className="muted">{t('المدة', 'Period')}</span><b>{t('30 يوماً', '30 days')}</b></div>
             <div className="ps-row"><span className="muted">{t('طريقة الدفع', 'Method')}</span><b>{t(m.ar, m.en)}</b></div>
-            <div className="ps-total"><span>{t('الإجمالي', 'Total')}</span><b>{p.price.toLocaleString('en-US')} <small>{t('جنيه', 'EGP')}</small></b></div>
+            <div className="ps-total"><span>{t('الإجمالي', 'Total')}</span><b>{isCard && usdLabel(p.id) ? <span dir="ltr">{usdLabel(p.id)} <small>USD</small></span> : <>{p.price.toLocaleString('en-US')} <small>{t('جنيه', 'EGP')}</small></>}</b></div>
             {err && <div className="err">{err}</div>}{msg && <div className="ok">{msg}</div>}
             {isCard ? <>
               <button className="btn btn-mint" style={{ width: '100%' }} onClick={payCard} disabled={busy || !me}>{busy ? t('جارٍ فتح صفحة الدفع…', 'Opening checkout…') : t('ادفع الآن', 'Pay now')}</button>
