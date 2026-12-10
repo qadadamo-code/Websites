@@ -1,0 +1,96 @@
+import { sbAnon } from '@/lib/supabase/server';
+import { ACCT_COOKIE, SLUG_RE, readSession, cookieFrom } from '@/lib/siteAccount';
+
+// "My orders" page of a published site: the signed-in customer's orders, bookings and online payments.
+export const dynamic = 'force-dynamic';
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+const fmt = (n: unknown) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const when = (d: string) => new Date(d).toLocaleString('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+type Ev = { id: number; type: string; status: string; total: number | null; created_at: string; data: Record<string, unknown> };
+type Pay = { ref: string; status: string; total: number; currency: string; items: { name: string; qty: number }[]; created_at: string; paid_at: string | null };
+type Customer = { id: number; phone: string | null; email: string | null; name: string | null };
+
+/** A short, readable line from whatever the site sent with the order or booking. */
+function summary(e: Ev) {
+  const d = e.data || {};
+  const items = Array.isArray(d.items) ? (d.items as unknown[]).map((i) => {
+    if (typeof i === 'string') return i;
+    const o = (i || {}) as Record<string, unknown>;
+    const n = String(o.name ?? o.title ?? o.item ?? '').trim();
+    const q = Number(o.qty ?? o.quantity ?? 1);
+    return n ? (q > 1 ? `${n} × ${q}` : n) : '';
+  }).filter(Boolean) : [];
+  const parts: string[] = [];
+  if (items.length) parts.push(items.slice(0, 4).join('، ') + (items.length > 4 ? ` و${items.length - 4} أخرى` : ''));
+  for (const k of ['service', 'package', 'doctor', 'date', 'time', 'branch']) if (typeof d[k] === 'string' && (d[k] as string).trim()) parts.push(String(d[k]).trim().slice(0, 60));
+  if (!parts.length && typeof d.message === 'string') parts.push(d.message.replace(/\s+/g, ' ').trim().slice(0, 140) + (d.message.length > 140 ? '…' : ''));
+  return parts.join(' · ');
+}
+
+const page = (title: string, body: string, slug: string, acct: boolean) => `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>${esc(title)}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#F6F4FB;font-family:"IBM Plex Sans Arabic","Inter Tight",system-ui,sans-serif;color:#1A0B3D}
+.top{background:linear-gradient(140deg,#3A0F8C,#1A0B3D);color:#fff;padding:22px 20px 64px}
+.in{max-width:720px;margin:0 auto}.top a{color:#FCBB00;text-decoration:none;font-size:14px;font-weight:600}
+.top h1{margin:14px 0 4px;font-size:26px}.top p{margin:0;opacity:.75;font-size:14px}
+.wrap{max-width:720px;margin:-44px auto 40px;padding:0 16px;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border-radius:20px;padding:18px;box-shadow:0 18px 50px -24px rgba(26,11,61,.35)}
+.me{display:flex;align-items:center;gap:12px}.av{width:46px;height:46px;border-radius:50%;background:#FCBB00;color:#1A0B3D;display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
+.me b{display:block;font-size:16px}.me small{color:#6B6283;font-size:13px}.me button{margin-inline-start:auto}
+.btn{border:0;border-radius:13px;padding:11px 16px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block}
+.pri{background:#FCBB00;color:#1A0B3D}.gh{background:#F1EDF9;color:#1A0B3D}
+h2{margin:8px 4px 0;font-size:17px}
+.it{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:start}
+.it .k{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}.it .s{grid-column:1/-1;color:#4A4163;font-size:14px;line-height:1.7}
+.it time{grid-column:1/-1;color:#8A82A0;font-size:12px}.it .t{font-weight:800;font-size:16px}
+.chip{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.c-new{background:#FFF6DA;color:#8A6400}.c-done{background:#E7FBF3;color:#0B7A57}.c-fail{background:#FDECEC;color:#B42318}
+.tag{font-size:11.5px;font-weight:700;color:#6B6283;background:#F1EDF9;border-radius:8px;padding:2px 8px}
+.empty{text-align:center;color:#6B6283;padding:26px 10px;line-height:1.8}
+.it a{color:#3A0F8C;font-size:13px;font-weight:700;text-decoration:none}
+.by{text-align:center;color:#B3ABC7;font-size:11px;margin-top:6px}
+</style></head><body>${body}
+${acct ? `<script src="/najm-runtime.js?v=4" defer data-slug="${esc(slug)}" data-kind="website" data-pay="0" data-chat="0" data-acct="1" data-lite="1"></script>` : ''}
+</body></html>`;
+
+export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const slug = (await params).slug.toLowerCase();
+  const html = (b: string, status = 200) => new Response(b, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  if (!SLUG_RE.test(slug)) return html('Not found', 404);
+  const rpc = sbAnon();
+  const { data: site } = await rpc.rpc('najm_site_account_site', { p_slug: slug });
+  const s = (site || {}) as { enabled?: boolean; name?: string };
+  const name = s.name || '';
+  const back = `/s/${slug}`;
+  if (!s.enabled) {
+    return html(page(name || 'حسابي', `<div class="top"><div class="in"><a href="${back}">العودة إلى الموقع</a><h1>حسابي</h1></div></div><div class="wrap"><div class="card empty">حسابات العملاء غير مفعّلة في هذا الموقع.</div></div>`, slug, false), 404);
+  }
+  const SECRET = process.env.NAJM_CRON_SECRET || '';
+  const id = readSession(slug, cookieFrom(req, ACCT_COOKIE));
+  const me = id ? ((await rpc.rpc('najm_site_customer_get', { p_secret: SECRET, p_slug: slug, p_id: id })).data as Customer | null) : null;
+  const head = `<div class="top"><div class="in"><a href="${back}">العودة إلى ${esc(name || 'الموقع')}</a><h1>طلباتي</h1><p>طلباتك وحجوزاتك في ${esc(name)} وحالة كل منها.</p></div></div>`;
+  if (!me) {
+    return html(page(`طلباتي · ${name}`, `${head}<div class="wrap"><div class="card empty"><p style="margin:0 0 14px">سجّل الدخول برقم هاتفك أو بريدك الإلكتروني لتتابع طلباتك وحجوزاتك.</p><button class="btn pri" type="button" onclick="window.najm&&najm.account&&najm.account.signIn().then(function(){location.reload()}).catch(function(){})">تسجيل الدخول</button></div><div class="by">مدعوم من نجم</div></div>`, slug, true));
+  }
+  const { data: o } = await rpc.rpc('najm_site_customer_orders', { p_secret: SECRET, p_slug: slug, p_id: me.id });
+  const list = (o || { events: [], payments: [] }) as { events: Ev[]; payments: Pay[] };
+  const rows: { at: string; html: string }[] = [];
+  for (const e of list.events || []) {
+    const done = e.status === 'done';
+    rows.push({ at: e.created_at, html: `<div class="card it"><span class="k">${e.type === 'booking' ? 'حجز' : 'طلب'} <span class="tag">#${e.id}</span></span><span class="chip ${done ? 'c-done' : 'c-new'}">${done ? 'مكتمل' : e.type === 'booking' ? 'بانتظار التأكيد' : 'قيد التنفيذ'}</span>${summary(e) ? `<span class="s" dir="auto">${esc(summary(e))}</span>` : ''}<time>${esc(when(e.created_at))}</time>${e.total ? `<span class="t" dir="ltr">${fmt(e.total)} EGP</span>` : ''}</div>` });
+  }
+  for (const p of list.payments || []) {
+    const items = (Array.isArray(p.items) ? p.items : []).map((i) => `${i.name}${Number(i.qty) > 1 ? ' × ' + i.qty : ''}`).slice(0, 4).join('، ');
+    const st = p.status === 'paid' ? ['c-done', 'مدفوع'] : p.status === 'failed' ? ['c-fail', 'لم يكتمل الدفع'] : ['c-new', 'بانتظار الدفع'];
+    rows.push({ at: p.created_at, html: `<div class="card it"><span class="k">دفع إلكتروني <span class="tag" dir="ltr">#${esc(p.ref.slice(2, 10).toUpperCase())}</span></span><span class="chip ${st[0]}">${st[1]}</span>${items ? `<span class="s" dir="auto">${esc(items)}</span>` : ''}<time>${esc(when(p.paid_at || p.created_at))}</time><span class="t" dir="ltr">${fmt(p.total)} ${esc(p.currency || 'EGP')}</span><a href="/s/${esc(slug)}/order/${esc(p.ref)}">عرض الإيصال</a></div>` });
+  }
+  rows.sort((a, b) => (a.at < b.at ? 1 : -1));
+  const who = me.name || me.phone && '+' + me.phone || me.email || '';
+  const body = `${head}<div class="wrap">
+<div class="card me"><span class="av">${esc((me.name || '•').trim().charAt(0) || '•')}</span><div><b dir="auto">${esc(who)}</b><small dir="ltr">${esc(me.phone ? '+' + me.phone : me.email || '')}</small></div><button class="btn gh" type="button" onclick="window.najm&&najm.account&&najm.account.signOut().then(function(){location.reload()})">تسجيل الخروج</button></div>
+<h2>السجل</h2>
+${rows.length ? rows.map((r) => r.html).join('') : `<div class="card empty">لا توجد طلبات أو حجوزات مرتبطة بحسابك بعد. اطلب أو احجز من الموقع باستخدام ${me.phone ? 'رقم الهاتف نفسه' : 'البريد نفسه'} وستظهر هنا.<br><a class="btn pri" style="margin-top:12px" href="${back}">تصفّح الموقع</a></div>`}
+<div class="by">مدعوم من نجم</div></div>`;
+  return html(page(`طلباتي · ${name}`, body, slug, true));
+}

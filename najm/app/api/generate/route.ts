@@ -49,7 +49,7 @@ function salvage(text: string): string {
 
 
 export async function POST(req: Request) {
-  const { projectId, message, attachments, issueId, brand, chatId, private: privRaw } = (await req.json()) as { projectId: string; message?: string; attachments?: unknown; issueId?: number; brand?: unknown; chatId?: string; private?: boolean };
+  const { projectId, message, attachments, issueId, brand, chatId, private: privRaw, draft: wantDraft } = (await req.json()) as { projectId: string; message?: string; attachments?: unknown; issueId?: number; brand?: unknown; chatId?: string; private?: boolean; draft?: boolean };
   // a private chat changes the site but its text is never stored
   const priv = privRaw === true;
   const brandKit = (Array.isArray(brand) ? brand : []).slice(0, 2).map((b) => ({ name: String(b?.name || 'logo').slice(0, 80), url: String(b?.url || ''), colors: (Array.isArray(b?.colors) ? b.colors : []).filter((c: unknown) => typeof c === 'string' && /^#[0-9A-F]{6}$/i.test(c)).slice(0, 4) as string[] })).filter((b) => b.colors.length);
@@ -77,6 +77,17 @@ export async function POST(req: Request) {
     : await s.from('najm_profiles').select('credits,phone,plan,plan_expires_at,is_admin').eq('id', uid).single();
 
   const isEdit = !!project.html;
+  // Draft mode: the edit is saved beside the live site and replaces it only when the owner applies it.
+  // While a draft waits, every new edit refines that draft. A reported defect is always fixed on the live site.
+  let draftRow: { html: string; prompt: string | null } | null = null;
+  let draftsReady = false;
+  if (isEdit && !issueId) {
+    const { data: dr, error: dre } = await s.from('najm_drafts').select('html,prompt').eq('project_id', project.id).maybeSingle();
+    draftsReady = !dre; // the drafts table exists (schema v25 applied); otherwise edits go live as before
+    draftRow = dr && typeof dr.html === 'string' && dr.html ? dr : null;
+  }
+  const toDraft = draftsReady && isEdit && !issueId && (wantDraft === true || !!draftRow);
+  const baseHtml: string = (toDraft && draftRow ? draftRow.html : project.html) || '';
   // A plan covers a set number of built sites. A new build beyond it is refused before anything is charged.
   if (!isEdit && profile) {
     const lim = siteLimit(profile.plan, profile.is_admin);
@@ -137,7 +148,7 @@ export async function POST(req: Request) {
 
   const mem = memoryBlock(project.memory);
   const brief0 = isEdit
-    ? `${playbookFor(project.kind)}\n\nCurrent website HTML:\n${project.html}\n${mem}${project.kind === 'system' ? SYSTEM_DB_DOC : ''}\n${freeFix ? 'The owner REPORTED A DEFECT in the current page. Find its root cause and fix it completely without changing anything else. Defect report:' : 'Requested change from the owner:'}\n"""${userText}"""`
+    ? `${playbookFor(project.kind)}\n\nCurrent website HTML:\n${baseHtml}\n${mem}${project.kind === 'system' ? SYSTEM_DB_DOC : ''}\n${freeFix ? 'The owner REPORTED A DEFECT in the current page. Find its root cause and fix it completely without changing anything else. Defect report:' : 'Requested change from the owner:'}\n"""${userText}"""`
     : briefMessage(userText, project.kind, profile.phone, project.memory) + (starter ? STARTER_RULE : '');
   const brief = brief0 + BRAND + ledgerBlock(und, brain) + lessonsBlock(lessons, userText);
   const messages = [{ role: 'user' as const, content: [{ type: 'text' as const, text: brief }, ...extra] }];
@@ -213,9 +224,9 @@ export async function POST(req: Request) {
       let { note, suggest, html, plan } = extract(text);
       // Targeted edits come back as find/replace patches instead of the whole page.
       let patched = 0;
-      if (!html && isEdit && project.html) {
+      if (!html && isEdit && baseHtml) {
         const patches = parsePatches(text);
-        if (patches.length) { const r = applyPatches(project.html, patches); if (r.applied) { html = r.html; patched = r.applied; } }
+        if (patches.length) { const r = applyPatches(baseHtml, patches); if (r.applied) { html = r.html; patched = r.applied; } }
       }
       if (html && isEdit && !patched) console.log('najm full rewrite on edit', project.id, m, text.length);
       if (!html && (timedOut || failed)) {
@@ -268,6 +279,29 @@ export async function POST(req: Request) {
       } catch (e) { console.error('najm qa crashed', String((e as Error)?.message || e).slice(0, 200)); }
       if (cancelled) { await stopNow(m, text, usage, imgCount); return; }
       clearInterval(watch); // from here the result is saved: too late to stop
+      let draftLine = '';
+      if (toDraft) {
+        // The live site stays as it is. The version is recorded when the owner applies the draft.
+        const label = priv ? '' : (userText || '').replace(/\s+/g, ' ').trim(); // a private chat stores no text
+        const now = new Date().toISOString();
+        let de: { message: string } | null = null;
+        let kept = false;
+        if (draftRow) {
+          const up = await s.from('najm_drafts').update({ html, prompt: [draftRow.prompt, label].filter(Boolean).join(' · ').slice(-400), created_by: uid, updated_at: now }).eq('project_id', project.id).select('project_id');
+          de = up.error; kept = !!up.data?.length;
+        }
+        if (!de && !kept) de = (await s.from('najm_drafts').insert({ project_id: project.id, html, prompt: label.slice(0, 400), created_by: uid, base_at: project.updated_at || now, created_at: now, updated_at: now })).error;
+        if (de) {
+          // never lose a paid result: if the draft cannot be stored, save it as the live site like a normal edit
+          console.error('najm draft save', de.message);
+          await s.from('najm_projects').update({ html, updated_at: now, building_since: null }).eq('id', project.id);
+          await s.from('najm_versions').insert({ project_id: project.id, owner: uid, html, label: label.slice(0, 140) || 'تعديل', kind: 'edit' });
+        } else {
+          await s.from('najm_projects').update({ building_since: null }).eq('id', project.id);
+          push('\n<najm-draft/>');
+          draftLine = '\n\nحفظتُ هذا التعديل مسودةً، وموقعك الحالي لم يتغيّر. قارن قبل وبعد في المعاينة، ثم اعتمده أو تجاهله.';
+        }
+      } else {
       await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id);
       // Version history: keep every saved state so the owner can go back in one click.
       try {
@@ -277,6 +311,7 @@ export async function POST(req: Request) {
         const { data: old } = await s.from('najm_versions').select('id').eq('project_id', project.id).order('created_at', { ascending: false }).range(60, 200);
         if (old?.length) await s.from('najm_versions').delete().in('id', old.map((o) => o.id));
       } catch (e) { console.error('najm version save', String((e as Error)?.message || e).slice(0, 200)); }
+      }
       const usedKey = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m);
       const modelKey = usedKey || chosen;
       // Pay for what the model really read and wrote (tokens), never more than the listed price.
@@ -289,7 +324,7 @@ export async function POST(req: Request) {
       if (patched) console.log('najm patch edit', project.id, patched, charge);
       if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: true });
       const costLine = freeFix ? '\n\nإصلاح البلاغ مجاني، ولم تُخصم أي نجوم.' : `\n\n${isEdit ? "كلفة هذا التعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} نجمة${imgCount ? ` (منها ${imgCount} صورة مولّدة خصيصاً)` : ''}`;
-      const replyText = withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + costLine, plan), suggest);
+      const replyText = withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + draftLine + costLine, plan), suggest);
       if (!priv) await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', ...inChat, content: replyText });
       else push(`\n<najm-reply>${encodeURIComponent(replyText)}</najm-reply>`); // shown once on this screen, never stored
       // najm_consume caps one call at 3,000 credits: split bigger charges (premium models) into parts
