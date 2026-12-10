@@ -6,7 +6,8 @@ import { FAST_MODEL, VOICE_MODEL, MODELS } from '@/lib/models';
 import { SYSTEM, memoryBlock, FRANCO, SYSTEM_DB_DOC } from '@/lib/prompt';
 import { extract } from '@/lib/extract';
 import { stats } from '@/lib/report';
-import { waText, waImage, waMarkRead, waMedia, verifySignature } from '@/lib/wa';
+import { waText, waImage, waMarkRead, waMedia, waButtons, verifySignature } from '@/lib/wa';
+import { TOKEN_RE, deviceLabel } from '@/lib/otp';
 
 export const maxDuration = 300;
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://najm.theplanetco.com';
@@ -20,7 +21,7 @@ export async function GET(req: Request) {
   return new Response('forbidden', { status: 403 });
 }
 
-type WaMsg = { from: string; id: string; type: string; text?: { body: string }; audio?: { id: string }; voice?: { id: string }; image?: { id: string; caption?: string }; interactive?: { button_reply?: { title: string }; list_reply?: { title: string } }; button?: { text: string } };
+type WaMsg = { from: string; id: string; type: string; text?: { body: string }; audio?: { id: string }; voice?: { id: string }; image?: { id: string; caption?: string }; interactive?: { button_reply?: { id?: string; title: string }; list_reply?: { title: string } }; button?: { text: string } };
 
 export async function POST(req: Request) {
   const raw = await req.text();
@@ -36,6 +37,27 @@ async function handle(m: WaMsg) {
   const sb = sbAnon();
   const phone = m.from;
   await waMarkRead(m.id);
+
+  // 0. activation and sign-in confirmations (the sender's number is the proof)
+  const bid = m.interactive?.button_reply?.id;
+  if (bid === 'otp_yes' || bid === 'otp_no') {
+    const { data: done } = await sb.rpc('najm_otp_confirm', { p_secret: SECRET(), p_phone: phone, p_yes: bid === 'otp_yes' });
+    await waText(phone, !done ? 'انتهت صلاحية هذا الطلب. ابدأ من صفحة الدخول في نجم مجدداً.'
+      : bid === 'otp_yes' ? 'تم تأكيد الدخول. عُد إلى نجم وستجد حسابك مفتوحاً.' : 'رُفض الطلب ولم يدخل أحد إلى حسابك.');
+    return;
+  }
+  const tok = (m.text?.body || '').match(TOKEN_RE);
+  if (tok) {
+    const { data: r } = await sb.rpc('najm_otp_inbound', { p_secret: SECRET(), p_phone: phone, p_token: tok[1].toUpperCase() });
+    const st = (r as { status?: string; ua?: string } | null)?.status;
+    if (st === 'confirm') await waButtons(phone, `طلب دخول إلى حسابك في نجم من ${deviceLabel((r as { ua?: string }).ua)}.\n\nهل أنت من طلبه؟ إن لم تكن أنت فاضغط «لست أنا».`, [{ id: 'otp_yes', title: 'نعم، أنا' }, { id: 'otp_no', title: 'لست أنا' }]);
+    else await waText(phone, st === 'verified' ? 'تم تأكيد رقمك. عُد إلى نجم وستجد حسابك مفعّلاً.'
+      : st === 'no_account' ? `لا يوجد حساب مفعّل بهذا الرقم. أنشئ حسابك من ${SITE}/signup ثم فعّل رقمك.`
+      : st === 'phone_used' ? 'هذا الرقم مفعّل على حساب آخر في نجم.'
+      : st === 'mismatch' ? 'هذا الرمز طُلب لرقم آخر. أرسله من الرقم الذي كتبته في نجم.'
+      : 'انتهت صلاحية هذا الرمز. اطلب رمزاً جديداً من صفحة نجم.');
+    return;
+  }
 
   // 1. message text (voice notes are transcribed: Arabic dialects, English, Franco)
   let text = m.text?.body || m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || m.button?.text || m.image?.caption || '';

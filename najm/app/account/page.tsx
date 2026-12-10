@@ -11,6 +11,7 @@ import { sb } from '@/lib/supabase/client';
 import { PLANS } from '@/lib/plans';
 import { MODELS } from '@/lib/models';
 import { PasskeyBox } from '@/components/PasskeyBox';
+import { WaBox } from '@/components/WaBox';
 
 type Prof = { id: string; full_name: string | null; phone: string | null; company?: string | null; avatar_url?: string | null; credits: number; plan: string; plan_expires_at: string | null; created_at: string; ref_code?: string | null; paddle_customer_id?: string | null; paddle_status?: string | null };
 type Log = { id: number; delta: number; reason: string; created_at: string };
@@ -131,6 +132,7 @@ function AccountInner() {
             <h3 style={{ marginTop: 28 }}>{t('الأمان', 'Security')}</h3>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><input className="input" style={{ maxWidth: 320 }} type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={t('كلمة مرور جديدة', 'New password')} /><button className="btn btn-ghost" onClick={changePassword}>{t('تغيير كلمة المرور', 'Change password')}</button></div>
             <PasskeyBox />
+            <WaBox phone={form.phone} />
             {note && <p className="ab-msg">{note}</p>}
           </div>
         )}

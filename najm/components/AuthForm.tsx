@@ -7,8 +7,10 @@ import { Logo, Star } from './Logo';
 import { Toggles } from './Header';
 import { useUI } from './providers';
 import { sb } from '@/lib/supabase/client';
+import { WaOtp, type OtpCfg } from './WaOtp';
+import { MessageCircle } from 'lucide-react';
 
-type Mode = 'login' | 'signup' | 'forgot' | 'magic';
+type Mode = 'login' | 'signup' | 'forgot' | 'magic' | 'wa' | 'activate';
 type Last = { email: string; name?: string; avatar?: string | null };
 
 const G = () => (<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" /><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" /><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" /><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" /></svg>);
@@ -31,11 +33,13 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
   const [remember, setRemember] = useState(true); const [terms, setTerms] = useState(true);
   const [err, setErr] = useState(sp.get('error') === 'link' ? 'LINK' : ''); const [ok, setOk] = useState(''); const [busy, setBusy] = useState<'' | 'pw' | 'g' | 'pk' | 'mail'>('');
   const [last, setLast] = useState<Last | null>(null); const [passkeyOk, setPasskeyOk] = useState(false);
+  const [otp, setOtp] = useState<OtpCfg>({ send: false, tap: false, login: false });
 
   useEffect(() => {
     try { const l = JSON.parse(localStorage.getItem('najm-last') || 'null'); if (l?.email) { setLast(l); if (initial === 'login') setEmail(l.email); } } catch { /* none */ }
     setPasskeyOk(typeof window !== 'undefined' && !!window.PublicKeyCredential);
     sb().auth.getUser().then(({ data }) => { if (data.user) router.replace(next); });
+    fetch('/api/otp').then((r) => r.json()).then((c) => setOtp({ send: !!c.send, tap: !!c.tap, login: !!c.login }), () => {});
   }, []); // eslint-disable-line
   useEffect(() => { setErr(''); setOk(''); }, [mode]);
 
@@ -84,6 +88,7 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
         const r = await s.auth.signInWithPassword({ email, password: pw });
         if (r.error) { setOk(t('أُنشئ حسابك. أكّد بريدك من الرسالة التي أرسلناها، ثم سجّل الدخول.', 'Account created! Confirm your email from the message we sent, then log in.')); setBusy(''); return; }
       }
+      if (otp.send || otp.tap) { setBusy(''); setMode('activate'); return; }
       await done(true);
     } else {
       const { error } = await s.auth.signInWithPassword({ email, password: pw });
@@ -101,7 +106,7 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
   const [gsiOn, setGsiOn] = useState(false);
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   useEffect(() => {
-    if (!clientId || mode === 'forgot' || mode === 'magic') return;
+    if (!clientId || mode !== 'login' && mode !== 'signup') return;
     let dead = false;
     (async () => {
       try {
@@ -142,8 +147,8 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
   }
 
   const st = strength(pw);
-  const title = mode === 'signup' ? t('أنشئ حساباً مجانياً', 'Create your free account') : mode === 'forgot' ? t('نسيت كلمة المرور؟', 'Forgot your password?') : mode === 'magic' ? t('الدخول برابط عبر البريد', 'Sign in with an email link') : last?.name ? t(`مرحباً بعودتك، ${last.name.split(' ')[0]}`, `Welcome back, ${last.name.split(' ')[0]}`) : t('مرحباً بعودتك', 'Welcome back');
-  const sub = mode === 'signup' ? t('شاهد شكل موقعك مجاناً، ثم اختر باقتك لإكماله. بلا بطاقة دفع.', 'See your site’s look for free, then pick a plan to finish it. No card needed.') : mode === 'forgot' ? t('أدخل بريدك وسنرسل لك رابطاً لتغيير كلمة المرور.', 'Enter your email and we will send a reset link.') : mode === 'magic' ? t('دون كلمة مرور: نرسل لك رابطاً للدخول مباشرة.', 'No password: we send a link that signs you in.') : t('تابع مشاريعك من حيث توقفت.', 'Pick up your projects where you left off.');
+  const title = mode === 'wa' ? t('الدخول عبر واتساب', 'Sign in with WhatsApp') : mode === 'activate' ? t('فعّل رقمك على واتساب', 'Activate your WhatsApp number') : mode === 'signup' ? t('أنشئ حساباً مجانياً', 'Create your free account') : mode === 'forgot' ? t('نسيت كلمة المرور؟', 'Forgot your password?') : mode === 'magic' ? t('الدخول برابط عبر البريد', 'Sign in with an email link') : last?.name ? t(`مرحباً بعودتك، ${last.name.split(' ')[0]}`, `Welcome back, ${last.name.split(' ')[0]}`) : t('مرحباً بعودتك', 'Welcome back');
+  const sub = mode === 'wa' ? t('ادخل برقمك المفعّل في نجم، دون كلمة مرور.', 'Sign in with the number active on your Najm account. No password.') : mode === 'activate' ? t('خطوة واحدة تحمي حسابك وتتيح لك الدخول لاحقاً برقمك دون كلمة مرور.', 'One step that protects your account and lets you sign in with your number later.') : mode === 'signup' ? t('شاهد شكل موقعك مجاناً، ثم اختر باقتك لإكماله. بلا بطاقة دفع.', 'See your site’s look for free, then pick a plan to finish it. No card needed.') : mode === 'forgot' ? t('أدخل بريدك وسنرسل لك رابطاً لتغيير كلمة المرور.', 'Enter your email and we will send a reset link.') : mode === 'magic' ? t('دون كلمة مرور: نرسل لك رابطاً للدخول مباشرة.', 'No password: we send a link that signs you in.') : t('تابع مشاريعك من حيث توقفت.', 'Pick up your projects where you left off.');
 
   return (
     <div className="au">
@@ -156,9 +161,8 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
             <li><i>✓</i>{t('يكتب نجم الكود أمامك ويبني الأقسام واحداً تلو الآخر', 'Najm writes the code live, section by section')}</li>
             <li><i>✓</i>{t('أنظمة كاملة: نقاط بيع، مخزون، فواتير، عملاء', 'Full systems: POS, stock, invoices, CRM')}</li>
             <li><i>✓</i>{t('الدفع عبر إنستاباي أو فودافون كاش', 'Pay with InstaPay or Vodafone Cash')}</li>
-            <li><i>✓</i>{t('فريق حقيقي للدعم عبر واتساب', 'A real team on WhatsApp')}</li>
+            <li><i>✓</i>{t('مراجعة جودة تلقائية بعد كل بناء وتعديل', 'An automatic quality review after every build and edit')}</li>
           </ul>
-          <div className="au-quote"><p>{t('«أنشأت قائمة مطعمي مع الطلب عبر واتساب في نصف ساعة.»', '“I built my restaurant menu with WhatsApp orders in half an hour.”')}</p><small>{t('صاحب مطعم، القاهرة', 'Restaurant owner, Cairo')}</small></div>
         </div>
         <div className="au-orb" />
       </aside>
@@ -177,12 +181,16 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
               <div className="au-social">
                 <div ref={gsiBox} className="au-gsi" style={{ display: gsiOn ? 'flex' : 'none', justifyContent: 'center', minHeight: 44 }} />
                 {!gsiOn && <button type="button" className="au-sbtn" onClick={google} disabled={!!busy}>{busy === 'g' ? <span className="spin" /> : <G />} {t('المتابعة بحساب Google', 'Continue with Google')}</button>}
+                {mode === 'login' && otp.login && <button type="button" className="au-sbtn" onClick={() => setMode('wa')} disabled={!!busy}><MessageCircle size={19} strokeWidth={2} /> {t('الدخول عبر واتساب', 'Sign in with WhatsApp')}</button>}
                 {mode === 'login' && passkeyOk && <button type="button" className="au-sbtn" onClick={passkey} disabled={!!busy}>{busy === 'pk' ? <span className="spin" /> : <FP />} {t('الدخول بمفتاح المرور', 'Fingerprint / Face ID')}</button>}
               </div>
               <div className="au-or"><span>{t('أو بالبريد الإلكتروني', 'or with email')}</span></div>
             </>
           )}
 
+          {mode === 'wa' && <WaOtp purpose="login" cfg={otp} onDone={() => done(true)} />}
+          {mode === 'activate' && <WaOtp purpose="verify" cfg={otp} phone={phone} onDone={() => done(true)} onLater={() => done(true)} />}
+          {mode !== 'wa' && mode !== 'activate' && (<>
           {mode === 'signup' && (
             <div className="au-two">
               <label className="field">{t('الاسم', 'Name')}<input className="input" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required /></label>
@@ -205,13 +213,15 @@ export function AuthForm({ mode: initial }: { mode: 'login' | 'signup' }) {
 
           <button className="btn btn-mint au-go" disabled={!!busy}>{busy === 'pw' || busy === 'mail' ? <span className="spin" /> : mode === 'signup' ? t('إنشاء الحساب', 'Create account') : mode === 'forgot' ? t('أرسل الرابط', 'Send reset link') : mode === 'magic' ? t('أرسل رابط الدخول', 'Email me a link') : t('تسجيل الدخول', 'Log in')}</button>
 
-          {mode === 'login' && <button type="button" className="au-alt" onClick={() => setMode('magic')}>{t('الدخول دون كلمة مرور (رابط عبر البريد)', 'Sign in without a password (email link)')}</button>}
-          {(mode === 'forgot' || mode === 'magic') && <button type="button" className="au-alt" onClick={() => setMode('login')}>← {t('العودة لتسجيل الدخول', 'Back to log in')}</button>}
+          </>)}
 
-          <p className="au-switch">
+          {mode === 'login' && <button type="button" className="au-alt" onClick={() => setMode('magic')}>{t('الدخول دون كلمة مرور (رابط عبر البريد)', 'Sign in without a password (email link)')}</button>}
+          {(mode === 'forgot' || mode === 'magic' || mode === 'wa') && <button type="button" className="au-alt" onClick={() => setMode('login')}>← {t('العودة لتسجيل الدخول', 'Back to log in')}</button>}
+
+          {mode !== 'activate' && <p className="au-switch">
             {mode === 'signup' ? <>{t('لديك حساب؟', 'Have an account?')} <Link href={'/login?next=' + encodeURIComponent(next)}>{t('سجّل الدخول', 'Log in')}</Link></>
               : <>{t('جديد في نجم؟', 'New to Najm?')} <Link href={'/signup?next=' + encodeURIComponent(next)}>{t('أنشئ حساباً مجانياً', 'Create a free account')}</Link></>}
-          </p>
+          </p>}
           <p className="au-secure">{t('اتصال مشفّر. لا نشارك بياناتك مع أي جهة.', 'Encrypted connection. We never share your data.')}</p>
         </form>
       </main>

@@ -1,5 +1,5 @@
 // WhatsApp Cloud API (Meta) helpers. Env: WA_TOKEN, WA_PHONE_ID, WA_ALERT_TEMPLATE (optional, 1 body param, lang ar)
-const G = 'https://graph.facebook.com/v21.0';
+const G = process.env.WA_GRAPH_URL || 'https://graph.facebook.com/v21.0';
 export const waReady = () => !!(process.env.WA_TOKEN && process.env.WA_PHONE_ID);
 
 async function post(body: unknown) {
@@ -29,6 +29,23 @@ export async function waNotify(to: string, text: string) {
   if (!tpl) return r;
   return post({ to, type: 'template', template: { name: tpl, language: { code: process.env.WA_ALERT_LANG || 'ar' },
     components: [{ type: 'body', parameters: [{ type: 'text', text: text.replace(/\s+/g, ' ').slice(0, 900) }] }] } });
+}
+
+// Reply buttons (inside the 24h window). Titles are limited to 20 characters by WhatsApp.
+export async function waButtons(to: string, text: string, buttons: { id: string; title: string }[]) {
+  if (!waReady()) return { ok: false, j: {} };
+  return post({ to, type: 'interactive', interactive: { type: 'button', body: { text: text.slice(0, 1000) },
+    action: { buttons: buttons.slice(0, 3).map((b) => ({ type: 'reply', reply: { id: b.id, title: b.title.slice(0, 20) } })) } } });
+}
+
+// One-time code through an approved AUTHENTICATION template with a copy-code button (env WA_OTP_TEMPLATE).
+export async function waOtp(to: string, code: string) {
+  const name = process.env.WA_OTP_TEMPLATE;
+  if (!waReady() || !name) return { ok: false, j: { error: { message: 'OTP template not configured' } } };
+  return post({ to, type: 'template', template: { name, language: { code: process.env.WA_OTP_LANG || 'ar' }, components: [
+    { type: 'body', parameters: [{ type: 'text', text: code }] },
+    { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] },
+  ] } });
 }
 
 export async function waMarkRead(id: string) {
