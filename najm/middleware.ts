@@ -59,7 +59,27 @@ export async function middleware(req: NextRequest) {
       },
     },
   });
-  await s.auth.getUser();
+  const { data: { user } } = await s.auth.getUser();
+  // Two-step verification: an account with a verified authenticator whose session has not passed the code step
+  // (aal1) is not signed in yet for app pages. API routes keep their own checks and are left alone here.
+  if (user && !path.startsWith('/api/') && (user.factors || []).some((f) => f.status === 'verified')) {
+    const { data: { session } } = await s.auth.getSession();
+    if (jwtAal(session?.access_token) !== 'aal2') {
+      const to = new URL('/login', req.url);
+      to.searchParams.set('mfa', '1'); to.searchParams.set('next', path + req.nextUrl.search);
+      const out = NextResponse.redirect(to);
+      res.cookies.getAll().forEach((c) => out.cookies.set(c));
+      return out;
+    }
+  }
   return res;
+}
+/** The assurance level claim of a session token (already checked by getUser above). */
+function jwtAal(token?: string | null): string | null {
+  try {
+    const part = (token || '').split('.')[1]; if (!part) return null;
+    const json = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=')));
+    return typeof json.aal === 'string' ? json.aal : null;
+  } catch { return null; }
 }
 export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
