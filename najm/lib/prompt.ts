@@ -85,7 +85,7 @@ export function briefMessage(prompt: string, kind: string, ownerPhone?: string |
     system: 'MANAGEMENT SYSTEM / ADMIN DASHBOARD for running the business (not a marketing site). Sidebar navigation, KPI cards, tables with search and filters, add/edit/delete forms in modals, simple charts drawn with SVG or canvas. Follow the PLANET FEATURE LIBRARY FOR SYSTEMS above and pick every module that fits the business. Store ALL data with the global najm.db API described below, never only in memory.',
   };
   return `Build a ${kinds[kind] || kinds.website}.
-${kind === 'system' ? SYSTEM_PLAYBOOK : SITE_PLAYBOOK}
+${playbookFor(kind)}
 Business description from the owner:
 """${prompt}"""
 Owner WhatsApp number: ${ownerPhone || 'not provided'}
@@ -113,5 +113,14 @@ Seed nothing into the database automatically; show helpful empty states with an 
 
 
 export function playbookFor(kind: string) {
-  return kind === 'system' ? SYSTEM_PLAYBOOK : SITE_PLAYBOOK;
+  return kind === 'system' ? SYSTEM_PLAYBOOK : SITE_PLAYBOOK + PAY_DOC;
 }
+
+// Online payment inside published sites (the owner's own Paymob account, switched on in the project hub).
+export const PAY_DOC = `
+ONLINE PAYMENT (injected at runtime, do not define it): wherever the site sells something with a price (cart, menu order, product, paid booking or package), add a "Pay online" button NEXT TO the WhatsApp order button, never instead of it.
+  Simple product: <button data-najm-pay data-name="Exact item name as shown" data-price="120" hidden>Pay online</button> (one item; najm opens the checkout itself).
+  Cart: <button data-najm-pay data-items='[{"name":"Kunafa","price":120,"qty":2}]' hidden>…</button>, or call najm.pay.checkout(itemsArray) from your own cart button and keep the cart open if it rejects.
+  Always add the hidden attribute: najm shows these buttons only when the owner has switched online payment on, and keeps them hidden otherwise, so the site never shows a broken button.
+  Item names and prices must be exactly the ones written on the page (plain digits), because najm checks each paid line against the page.
+  Never collect card numbers, never build a payment form and never link to any other payment page: najm opens a secure checkout sheet and sends the customer to Paymob.`;

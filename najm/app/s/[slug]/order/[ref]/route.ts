@@ -1,0 +1,63 @@
+import { sbAnon } from '@/lib/supabase/server';
+import { verifyRedirect } from '@/lib/paymob';
+import { hmacFor, settle } from '@/lib/payServer';
+
+export const dynamic = 'force-dynamic';
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+
+/** The customer's order page after Paymob: checks the redirect, then shows a live receipt. */
+export async function GET(req: Request, { params }: { params: Promise<{ slug: string; ref: string }> }) {
+  const { slug, ref } = await params;
+  if (!/^nj[a-z0-9]{10,20}$/.test(ref)) return new Response('Not found', { status: 404 });
+  const q = new URL(req.url).searchParams;
+  const hmac = q.get('hmac');
+  if (hmac) {
+    const k = await hmacFor(ref);
+    if (k?.hmac && k.status === 'pending' && verifyRedirect(q, hmac, k.hmac)) {
+      const ok = q.get('success') === 'true' && q.get('pending') !== 'true';
+      await settle(ref, ok, Number(q.get('amount_cents') || 0), q.get('id') || '', q.get('source_data.type') || '');
+    }
+  }
+  const { data: o } = await sbAnon().rpc('najm_pay_status', { p_ref: ref });
+  if (!o || o.slug !== slug.toLowerCase()) return new Response('Not found', { status: 404 });
+  const items = (o.items || []) as { name: string; price: number; qty: number }[];
+  const fmt = (n: number) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const rows = items.map((i) => `<div class="r"><span>${esc(i.name)} <small>× ${i.qty}</small></span><b>${fmt(i.price * i.qty)}</b></div>`).join('');
+  const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>${esc(o.site)} · ${o.status === 'paid' ? 'تم الدفع' : 'حالة الطلب'}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(1200px 600px at 50% -10%,#3A0F8C 0,#1A0B3D 45%,#0E0526 100%);font-family:"IBM Plex Sans Arabic","Inter Tight",system-ui,sans-serif;color:#1A0B3D}
+.card{position:relative;width:min(440px,100%);background:#fff;border-radius:28px;padding:30px 26px 22px;box-shadow:0 40px 100px rgba(0,0,0,.45);overflow:hidden;animation:up .6s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{opacity:0;transform:translateY(24px) scale(.98)}to{opacity:1;transform:none}}
+.ic{width:92px;height:92px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;position:relative}
+.paid .ic{background:#E7FBF3}.pend .ic{background:#FFF6DA}.fail .ic{background:#FDECEC}
+.ic svg{width:46px;height:46px}.paid .ic path{stroke:#12B886;stroke-dasharray:60;stroke-dashoffset:60;animation:draw .7s .25s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.pend .ic::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:3px solid #FCBB00;border-top-color:transparent;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+h1{margin:0;text-align:center;font-size:24px}.sub{text-align:center;color:#6B6283;margin:6px 0 20px;font-size:14px;line-height:1.7}
+.sum{background:#F6F4FB;border-radius:18px;padding:14px 16px}.r{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:14px}.r small{color:#8A82A0}
+.tot{display:flex;justify-content:space-between;align-items:baseline;border-top:1px dashed #D8D0EA;margin-top:8px;padding-top:12px}.tot b{font-size:26px}
+.meta{display:flex;justify-content:space-between;color:#8A82A0;font-size:12px;margin-top:12px;direction:ltr}
+.act{display:flex;gap:10px;margin-top:20px}.btn{flex:1;text-align:center;padding:13px;border-radius:14px;font-weight:700;text-decoration:none;border:0;cursor:pointer;font:inherit;font-size:15px}
+.pri{background:#FCBB00;color:#1A0B3D}.gh{background:#F1EDF9;color:#1A0B3D}
+.star{position:absolute;width:10px;height:10px;background:#FCBB00;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);opacity:0;animation:fall 1.8s ease-out forwards}
+@keyframes fall{0%{opacity:1;transform:translateY(-20px) rotate(0)}100%{opacity:0;transform:translateY(240px) rotate(260deg)}}
+.by{text-align:center;margin-top:14px;font-size:11px;color:#B3ABC7}
+@media print{body{background:#fff}.act,.by,.star{display:none}.card{box-shadow:none}}
+</style></head><body>
+<div class="card ${o.status === 'paid' ? 'paid' : o.status === 'failed' ? 'fail' : 'pend'}" id="c">
+<div class="ic">${o.status === 'paid' ? '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : o.status === 'failed' ? '<svg viewBox="0 0 24 24" fill="none" stroke="#E5484D" stroke-width="3" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="#C99500" stroke-width="2.5" stroke-linecap="round"><path d="M12 7v5l3 2"/></svg>'}</div>
+<h1>${o.status === 'paid' ? 'تم الدفع بنجاح' : o.status === 'failed' ? 'لم تكتمل عملية الدفع' : 'نتحقق من الدفع…'}</h1>
+<p class="sub">${o.status === 'paid' ? `شكراً ${esc(o.name || '')}، وصل طلبك إلى ${esc(o.site)} وسيتواصلون معك قريباً.` : o.status === 'failed' ? 'لم يُخصم أي مبلغ. يمكنك المحاولة مرة أخرى من المتجر.' : 'تبقى هذه الصفحة مفتوحة وتتحدّث وحدها خلال ثوانٍ.'}</p>
+<div class="sum">${rows}<div class="tot"><span>الإجمالي</span><b dir="ltr">${fmt(o.total)} <small style="font-size:14px">EGP</small></b></div></div>
+<div class="meta"><span>#${esc(ref.slice(2, 10).toUpperCase())}</span><span>${new Date(o.paid_at || o.created_at).toLocaleString('en-GB', { timeZone: 'Africa/Cairo' })}</span></div>
+<div class="act">${o.status === 'paid' ? '<button class="btn gh" onclick="print()">احفظ الإيصال</button>' : ''}<a class="btn pri" href="/s/${esc(o.slug)}">${o.status === 'failed' ? 'حاول مرة أخرى' : 'العودة إلى المتجر'}</a></div>
+<div class="by">الدفع الآمن عبر Paymob · مدعوم من نجم</div>
+</div>
+<script>
+${o.status === 'paid' ? `(function(){var c=document.getElementById('c');for(var i=0;i<26;i++){var s=document.createElement('i');s.className='star';s.style.left=(Math.random()*100)+'%';s.style.top=(Math.random()*20)+'px';s.style.animationDelay=(Math.random()*.6)+'s';s.style.transform='scale('+(.6+Math.random())+')';c.appendChild(s)}})();` : ''}
+${o.status === 'pending' ? `(function(){var n=0;var t=setInterval(function(){if(++n>60)return clearInterval(t);fetch('/api/pay/${esc(slug)}?ref=${esc(ref)}',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j.status&&j.status!=='pending'){clearInterval(t);location.replace(location.pathname)}}).catch(function(){})},3000)})();` : ''}
+</script></body></html>`;
+  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+}
