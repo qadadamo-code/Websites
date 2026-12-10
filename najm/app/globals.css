@@ -990,3 +990,25 @@ html[dir=rtl] .pf-txt b.mono{text-align:right}
 .pl-act{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line);font-size:13px}
 .msg{white-space:pre-wrap}
 .composer .te-chip{white-space:nowrap;flex:none}
+
+/* Build strip above the composer: step, elapsed time, stop, and the queued next request */
+.bb{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line-2);font-size:13px}
+.bb-spin{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--mint);animation:spin .9s linear infinite}
+.bb-txt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.5}
+.bb-txt b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bb-txt small,.bb-time{font-size:12px;color:var(--muted)}
+.bb-time{font-family:var(--font-en);font-variant-numeric:tabular-nums}
+.bb-stop{display:inline-flex;align-items:center;gap:6px;flex:none;white-space:nowrap}
+.bb-stop i{width:9px;height:9px;border-radius:2px;background:currentColor}
+.bb-wait{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.bb-ask{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex-basis:100%}
+.bb-ask small{flex:1;min-width:180px;font-size:12.5px;line-height:1.6;color:var(--muted)}
+.bb-q{display:flex;align-items:center;gap:8px;margin:0 14px;padding:8px 12px;border:1px dashed var(--line);border-radius:12px;font-size:13px}
+.bb-q b{flex:none;font-size:12px;color:var(--muted);font-weight:600}
+.bb-q span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bb-q button{flex:none;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:12.5px;padding:2px 4px}
+.bb-q button:hover{color:var(--text)}
+.bs-stop{margin-top:14px;display:flex;justify-content:center}
+.bs-now .bb-ask{flex-basis:100%}
+.bs-now{flex-wrap:wrap}
+.bb-q{margin-bottom:8px}.bb-ask small{flex-basis:100%}

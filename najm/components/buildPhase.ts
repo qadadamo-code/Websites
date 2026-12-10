@@ -69,3 +69,10 @@ export function buildNow(b: BuildState, t: T, idle: number, section?: string): {
   if (b.phase === 'save') return { title: t('حفظ النسخة وتجهيز المعاينة', 'Saving the version and preparing the preview'), sub: t('ثوانٍ قليلة ويظهر موقعك كاملاً.', 'A few seconds and your site appears.') };
   return { title: t('نجم يحلل طلبك ويضع الخطة', 'Najm is reading your request and planning'), sub: t('تبدأ الكتابة خلال ثوانٍ.', 'Writing starts in a few seconds.') };
 }
+
+/** "Step 3 of 5" for the build in progress, with the name of that step. */
+export function buildStep(b: BuildState, t: T): { n: number; total: number; label: string } {
+  const n = ({ plan: 1, write: 2, wrap: 2, images: 3, review: 4, save: 5, done: 5 } as const)[b.phase];
+  const label = [t('فهم الطلب', 'Reading the request'), b.patch ? t('كتابة التعديل', 'Writing the change') : t('كتابة الكود', 'Writing the code'), t('الصور', 'Images'), t('مراجعة الجودة', 'Quality review'), t('الحفظ', 'Saving')][n - 1];
+  return { n, total: 5, label };
+}

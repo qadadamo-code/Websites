@@ -137,16 +137,47 @@ export async function POST(req: Request) {
   // Stop the model a little before the platform limit so we can always save and clean up.
   const deadline = Date.now() + (maxDuration - 40) * 1000;
 
+  // The owner can stop a running request: /api/generate/cancel clears building_since and this watcher sees it.
+  let cancelled = false;
+  let curAc: AbortController | null = null;
+  const watch = setInterval(async () => {
+    try {
+      const { data } = await s.from('najm_projects').select('building_since').eq('id', project.id).single();
+      if (data && !data.building_since) { cancelled = true; clearInterval(watch); curAc?.abort(); }
+    } catch { /* keep building */ }
+  }, 3000);
+  const done = () => { clearInterval(watch); close(); };
+  /** Stopped by the owner: the site stays as it was, and only the work done so far is charged. */
+  async function stopNow(m: string, text: string, usage: { inputTokens?: number; outputTokens?: number } | null, imgCount: number) {
+    const modelKey = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m) || chosen;
+    const inTok = usage?.inputTokens || Math.round((SYSTEM.length + brief.length) / 3.6);
+    const outTok = usage?.outputTokens || Math.round(text.length / 3.6);
+    const { data: bal } = guest ? { data: (await s.rpc('najm_payer', { p_project: project.id })).data as { credits: number } | null } : await s.from('najm_profiles').select('credits').eq('id', uid).single();
+    const charge = freeFix || !text ? 0 : Math.min(usageCost(modelKey, inTok, outTok) + imgCount * IMG_CREDITS, Math.max(0, bal?.credits ?? 0));
+    if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: false });
+    await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', content: 'أُوقف الطلب بناءً على رغبتك، ولم يتغيّر موقعك.' + (charge ? `\n\nكلفة ما أُنجز قبل الإيقاف: ${charge.toLocaleString('en-US')} نجمة` : '\n\nلم تُخصم أي نجوم.') });
+    for (let left = charge; left > 0; left -= 3000) {
+      if (guest) await s.rpc('najm_consume_for', { p_project: project.id, p_cost: Math.min(left, 3000), p_reason: 'stopped ' + project.id + ' ' + m + ' member' });
+      else await s.rpc('najm_consume', { p_cost: Math.min(left, 3000), p_reason: 'stopped ' + project.id + ' ' + m });
+    }
+    console.log('najm stopped by owner', project.id, m, text.length, charge);
+    push('\n<najm-stop/>');
+    push(`\n<najm-cost>${charge}</najm-cost>`);
+    done();
+  }
+
   const job = (async () => {
     let lastErr: unknown = null;
     try {
     for (const m of modelChain(chosen)) {
+      if (cancelled) { await stopNow(m, '', null, 0); return; }
       if (deadline - Date.now() < 60_000) break;
       let text = '';
       let failed = false;
       let usage: { inputTokens?: number; outputTokens?: number } | null = null;
       let timedOut = false;
       const ac = new AbortController();
+      curAc = ac;
       const timer = setTimeout(() => { timedOut = true; ac.abort(); }, Math.max(1000, deadline - Date.now()));
       try {
         const result = streamText({ model: m, system: SYSTEM, messages, maxOutputTokens: starter ? 9000 : 48000, abortSignal: ac.signal });
@@ -158,6 +189,7 @@ export async function POST(req: Request) {
         }
       } catch (e) { lastErr = e; failed = true; }
       clearTimeout(timer);
+      if (cancelled) { await stopNow(m, text, usage, 0); return; }
       if (timedOut) console.error('najm build hit time limit', m, text.length);
       if (failed && !timedOut && text.length < 200) { console.error('najm model failed', m, String((lastErr as Error)?.message || lastErr).slice(0, 300)); continue; }
       let { note, suggest, html, plan } = extract(text);
@@ -188,7 +220,7 @@ export async function POST(req: Request) {
         });
         async function one(r: (typeof refs)[number]): Promise<[string, string]> {
           const left = deadline - Date.now() - 15_000;
-          if (left < 20_000) return [r.url, signedUrl(r)];
+          if (cancelled || left < 20_000) return [r.url, signedUrl(r)];
           try {
             const img = await genImage(r.desc, r.w, r.h, r.seed, Math.min(55_000, left));
             const ext = /png/.test(img.type) ? 'png' : /webp/.test(img.type) ? 'webp' : 'jpg';
@@ -204,6 +236,7 @@ export async function POST(req: Request) {
         }
         for (const [a, b] of pairs) html = html.split(a).join(b);
       }
+      if (cancelled) { await stopNow(m, text, usage, imgCount); return; }
       // Quality review before the owner sees anything (free for the owner).
       push('\n<najm-qa>start</najm-qa>');
       let qaLine = '';
@@ -215,6 +248,8 @@ export async function POST(req: Request) {
         if (qa.unmet?.length) qaLine += `\nنقاط تحتاج متابعة: ${qa.unmet.join('؛ ')}.`;
         if (qa.left.length) console.log('najm qa left', project.id, qa.left.join(' | ').slice(0, 300));
       } catch (e) { console.error('najm qa crashed', String((e as Error)?.message || e).slice(0, 200)); }
+      if (cancelled) { await stopNow(m, text, usage, imgCount); return; }
+      clearInterval(watch); // from here the result is saved: too late to stop
       await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id);
       // Version history: keep every saved state so the owner can go back in one click.
       try {
@@ -243,7 +278,7 @@ export async function POST(req: Request) {
         else await s.rpc('najm_consume', { p_cost: Math.min(left, 3000), p_reason: (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m });
       }
       push(`\n<najm-cost>${charge}</najm-cost>`);
-      close();
+      done();
       return;
     }
     } catch (e) { lastErr = e; console.error('najm job crashed', String((e as Error)?.message || e).slice(0, 300)); }
@@ -252,7 +287,7 @@ export async function POST(req: Request) {
     const code = gatewayErrorCode(lastErr);
     if (userMsg?.id) await s.from('najm_messages').delete().eq('id', userMsg.id);
     push(`\n<najm-error>${code}</najm-error>`);
-    close();
+    done();
   })();
   after(job);
   return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'x-najm-cost': String(cost), 'x-najm-model': chosen } });

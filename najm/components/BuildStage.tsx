@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Star } from './Logo';
 import { useUI } from './providers';
 import { readBuild, useBuildClock, buildPct, buildNow } from './buildPhase';
+import { StopBtn } from './BuildBar';
 
 // Live build view: the code being written on one side, the site assembling itself on the other.
 const SEC_NAMES: Record<string, [string, string]> = {
@@ -28,7 +29,7 @@ function paint(line: string) {
   });
 }
 
-export function BuildStage({ stream, kind, resuming }: { stream: string; kind?: string; resuming?: boolean }) {
+export function BuildStage({ stream, kind, resuming, stopping, onStop }: { stream: string; kind?: string; resuming?: boolean; stopping?: boolean; onStop?: () => void }) {
   const { t, lang } = useUI();
   const [frame, setFrame] = useState('');
   const [view, setView] = useState<'split' | 'site' | 'code'>('split');
@@ -100,6 +101,7 @@ export function BuildStage({ stream, kind, resuming }: { stream: string; kind?: 
         <p className="muted">{resuming ? t('لا داعي للانتظار في الصفحة، سيظهر المشروع هنا فور اكتماله.', 'No need to wait here, it will appear as soon as it is done.') : t('يحلل الطلب ويختار الأقسام والألوان والصور، ثم يبدأ كتابة الكود أمامك خلال ثوانٍ.', 'Reading the brief and choosing sections, colors and images… code starts in a few seconds.')}</p>
         <div className="bs-steps">{steps.map((s, i) => <span key={i} className={i === 0 ? 'cur' : ''}><i />{t(s.ar, s.en)}</span>)}</div>
         <small className="muted" dir="ltr">{sec}s</small>
+        {onStop && <div className="bs-stop"><StopBtn onStop={onStop} stopping={!!stopping} t={t} /></div>}
       </div>
     );
   }
@@ -116,6 +118,7 @@ export function BuildStage({ stream, kind, resuming }: { stream: string; kind?: 
         <span className="bs-now-spin" />
         <div><b>{now.title}</b><p>{now.sub}</p></div>
         <small dir="ltr">{mmss}</small>
+        {onStop && <StopBtn onStop={onStop} stopping={!!stopping} t={t} />}
       </div>
       <div className="bs-steps row">{steps.map((s, i) => <span key={i} className={s.on ? 'ok' : i === doneSteps ? 'cur' : ''}><i />{t(s.ar, s.en)}</span>)}</div>
       <p className="bs-leave">{t('يمكنك مغادرة الصفحة أو إغلاقها. البناء مستمر على الخادم، ويظهر مشروعك هنا عند عودتك.', 'You can leave or close this page. The build continues on the server and appears here when you return.')}</p>

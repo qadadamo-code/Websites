@@ -15,6 +15,7 @@ import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
 import { extractPalette, looksLikeLogo } from '@/lib/palette';
 import { readBuild, useBuildClock, buildNow } from '@/components/buildPhase';
+import { BuildBar } from '@/components/BuildBar';
 import { PREVIEW_EDIT } from '@/lib/textEdit';
 import { scanHtml, type Finding } from '@/lib/scan';
 import { SITES_ORIGIN } from '@/lib/env';
@@ -87,6 +88,12 @@ export default function Builder() {
   const taRef = useRef<HTMLTextAreaElement>(null);
   const uploading = atts.some((a) => !a.url && !a.err);
   const autoRan = useRef(false);
+  // The next request, written while Najm is still working. It is sent on its own when the current one lands.
+  const [queued, setQueued] = useState<{ v: string; atts: Att[] } | null>(null);
+  const [since, setSince] = useState(0);
+  const [stopping, setStopping] = useState(false);
+  const runOk = useRef(true);
+  const stopAsked = useRef(false);
   const msgsEnd = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
@@ -107,13 +114,14 @@ export default function Builder() {
     else setPlan(prof?.is_admin ? 'admin' : (prof?.plan || 'free'));
     setSlug(p.slug || ''); setModel(p.model || 'fast');
     const since = (p as { building_since?: string | null }).building_since;
-    setResuming(!!since && Date.now() - new Date(since).getTime() < 6 * 60 * 1000);
+    const live = !!since && Date.now() - new Date(since).getTime() < 6 * 60 * 1000;
+    setResuming(live); if (live) setSince((x) => x || new Date(since!).getTime());
     return p as Project;
   }, [id, router]);
 
   const run = useCallback(async (message?: string, files: { url: string; name: string; type: string; size: number }[] = [], issueId?: number) => {
     if (running) return;
-    setBusy(true); setStream(''); setLivePreview(''); setTab('preview');
+    setBusy(true); setStream(''); setLivePreview(''); setTab('preview'); setSince(Date.now()); runOk.current = false; stopAsked.current = false;
     document.body.dataset.busy = '1';
     if (message || files.length) setMsgs((x) => [...x, { role: 'user', content: (message || '') + (files.length ? '[[att]]' + JSON.stringify(files) : '') }]);
     try {
@@ -134,6 +142,7 @@ export default function Builder() {
       window.dispatchEvent(new CustomEvent('najm-live', { detail: 0 }));
       window.dispatchEvent(new Event('najm-credits'));
       if (finalCost) { setSpent(finalCost); setTimeout(() => setSpent(0), 4000); }
+      if (/<najm-stop\/>/.test(acc)) { await load(); return; }
       const errCode = acc.match(/<najm-error>(\w+)<\/najm-error>/)?.[1];
       if (errCode) {
         await load();
@@ -146,7 +155,8 @@ export default function Builder() {
       }
       await new Promise((r) => setTimeout(r, 1200));
       await load();
-      if (!/<\/html>/i.test(acc) && !/<!DOCTYPE html>/i.test(acc)) {
+      if (/<najm-cost>\d+/.test(acc)) runOk.current = true;
+      else {
         setMsgs((x) => [...x, { role: 'assistant', content: t('انقطع البناء قبل اكتماله. لم تُخصم منك نجوم، حاول مجدداً.', 'The build was interrupted. No stars were used, please try again.') }]);
       }
     } catch (e) {
@@ -162,6 +172,23 @@ export default function Builder() {
     return () => clearInterval(iv);
   }, [resuming, running, load]);
   useEffect(() => { msgsEnd.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs, busy]);
+  // When the work lands, send the waiting request. After a stop or a failure it goes back to the box instead.
+  useEffect(() => {
+    if (busy) return;
+    setStopping(false); setSince(0);
+    if (!queued) return;
+    const q = queued; setQueued(null);
+    if (stopAsked.current || !runOk.current) { setInput((x) => x || q.v); setAtts((x) => (x.length ? x : q.atts)); return; }
+    brandRef.current = q.atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! }));
+    run(q.v || t('استخدم المرفقات', 'Use the attachments'), q.atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size })));
+  }, [busy]); // eslint-disable-line
+  async function stopBuild() {
+    if (stopping) return;
+    setStopping(true); stopAsked.current = true;
+    await fetch('/api/generate/cancel', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id }) }).catch(() => null);
+    if (!running) load();
+  }
+  const canQueue = busy && plan !== 'free';
 
   async function addFiles(list: FileList | File[] | null) {
     if (!list) return;
@@ -200,7 +227,12 @@ export default function Builder() {
   function runPlan() { const v = planText; setPlanText(''); setTalk(false); run(t('نفّذ هذه الخطة كما هي:\n', 'Carry out this plan as written:\n') + v); }
   function send() {
     const v = input.trim(); const files = atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size }));
-    if ((!v && !files.length) || busy || uploading) return;
+    if ((!v && !files.length) || uploading) return;
+    if (busy) {
+      if (!canQueue) return;
+      setQueued((q) => ({ v: q?.v ? q.v + '\n' + v : v, atts: [...(q?.atts || []), ...atts.filter((a) => a.url)] }));
+      setInput(''); setAtts([]); return;
+    }
     if (talk && v && project?.html) { discuss(v); return; }
     setPlanText('');
     brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! }));
@@ -402,6 +434,14 @@ export default function Builder() {
           </div>
           {planText && !busy && !talking && (
             <div className="pl-act"><span className="muted">{t('لم يتغيّر شيء في الموقع بعد.', 'Nothing has changed in the site yet.')}</span><button className="btn btn-dark sm" onClick={runPlan}>{t('نفّذ هذه الخطة', 'Carry out this plan')}</button></div>)}
+          {busy && <BuildBar stream={stream} since={since || Date.now()} server={resuming && !running} stopping={stopping} onStop={stopBuild} t={t} />}
+          {queued && (
+            <div className="bb-q">
+              <b>{t('الطلب التالي', 'Next request')}</b>
+              <span dir="auto">{queued.v || t('مرفقات', 'Attachments')}{queued.atts.length ? ' · ' + queued.atts.length + ' ' + t('مرفق', 'files') : ''}</span>
+              <button type="button" onClick={() => { setInput(queued.v); setAtts(queued.atts); setQueued(null); setTimeout(() => taRef.current?.focus(), 30); }}>{t('تعديل', 'Edit')}</button>
+              <button type="button" aria-label="remove" onClick={() => setQueued(null)}>×</button>
+            </div>)}
           <div className={'composer' + (drag ? ' drag' : '')}
             onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
             onDrop={(e) => { e.preventDefault(); setDrag(false); addFiles(e.dataTransfer.files); }}>
@@ -425,16 +465,16 @@ export default function Builder() {
               </div>
             ) : (
               <div className="box">
-                <textarea ref={taRef} dir="auto" value={input} onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); addFiles(e.clipboardData.files); } }} onChange={(e) => setInput(e.target.value)} disabled={busy}
-                  placeholder={project?.html ? t('ما التعديل المطلوب؟ اكتب، أو سجّل صوتك، أو الصق رابطاً، أو اسحب الصور والملفات هنا', 'What should change? e.g. make the main color green and add a reviews section') : t('صِف مشروعك…', 'Tell us about your business…')}
+                <textarea ref={taRef} dir="auto" value={input} onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); addFiles(e.clipboardData.files); } }} onChange={(e) => setInput(e.target.value)} disabled={busy && !canQueue}
+                  placeholder={canQueue ? t('اكتب طلبك التالي الآن. يُرسل تلقائياً فور انتهاء نجم من الطلب الحالي.', 'Write your next request now. It is sent as soon as Najm finishes the current one.') : project?.html ? t('ما التعديل المطلوب؟ اكتب، أو سجّل صوتك، أو الصق رابطاً، أو اسحب الصور والملفات هنا', 'What should change? e.g. make the main color green and add a reviews section') : t('صِف مشروعك…', 'Tell us about your business…')}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
                 <div className="row">
-                  <span className="muted" style={{ fontSize: 12 }}>{spent > 0 ? t(`خُصمت ${spent.toLocaleString('en-US')} نجمة على هذا الطلب`, `${spent.toLocaleString('en-US')} stars used`) : t('تُحسب النجوم حسب الاستهلاك الفعلي، وتظهر الكلفة أثناء العمل', 'You pay for actual usage, shown live while it works')}</span>
+                  <span className="muted" style={{ fontSize: 12 }}>{canQueue ? '' : spent > 0 ? t(`خُصمت ${spent.toLocaleString('en-US')} نجمة على هذا الطلب`, `${spent.toLocaleString('en-US')} stars used`) : t('تُحسب النجوم حسب الاستهلاك الفعلي، وتظهر الكلفة أثناء العمل', 'You pay for actual usage, shown live while it works')}</span>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <button className="chip" onClick={() => fileRef.current?.click()} disabled={busy} title={t('أرفق صوراً أو ملفات أو قائمة أو شعاراً', 'Attach images, files, menu, logo')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
+                    <button className="chip" onClick={() => fileRef.current?.click()} disabled={busy && !canQueue} title={t('أرفق صوراً أو ملفات أو قائمة أو شعاراً', 'Attach images, files, menu, logo')} aria-label="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5" /></svg></button>
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />
                     {project?.html && plan !== 'free' && <button type="button" className={'chip te-chip' + (talk ? ' on' : '')} aria-pressed={talk} onClick={() => setTalk((x) => !x)} disabled={busy || talking} title={t('ناقش الفكرة مع نجم واحصل على خطة قبل أي تعديل في الموقع', 'Discuss the idea with Najm and get a plan before anything changes')}>{t('نقاش أولاً', 'Discuss first')}</button>}
-                    <button className="btn btn-mint sm" onClick={send} disabled={busy || talking || uploading || (!input.trim() && !atts.some((a) => a.url))}>{talking ? <span className="spin" /> : talk && project?.html ? t('اسأل', 'Ask') : t('إرسال', 'Send')}</button>
+                    <button className={'btn sm ' + (canQueue ? 'btn-dark' : 'btn-mint')} onClick={send} disabled={(busy && !canQueue) || talking || uploading || (!input.trim() && !atts.some((a) => a.url))}>{talking ? <span className="spin" /> : canQueue ? t('أرسله بعد الانتهاء', 'Send when done') : talk && project?.html ? t('اسأل', 'Ask') : t('إرسال', 'Send')}</button>
                   </div>
                 </div>
               </div>
@@ -457,7 +497,7 @@ export default function Builder() {
             <button className="chip" onClick={() => plan === 'free' ? (setPlanBlock('PLAN_REQUIRED'), setModal('credits')) : download()} disabled={!project?.html} aria-label="download" title={t('تنزيل الكود', 'Download code')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg></button>
           </div>
           {busy ? (
-            <BuildStage stream={stream} kind={project?.kind} resuming={resuming && !running} />
+            <BuildStage stream={stream} kind={project?.kind} resuming={resuming && !running} stopping={stopping} onStop={stopBuild} />
           ) : frameHtml ? (
             <div className="pv-stage">
               <iframe ref={frameRef} onLoad={() => syncFrame(editMode)} className={'pv-frame ' + device} srcDoc={frameHtml} sandbox="allow-scripts allow-popups allow-forms" title="preview" />
