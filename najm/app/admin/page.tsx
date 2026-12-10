@@ -1,4 +1,5 @@
 'use client';
+import { payAmount } from '@/lib/paddle';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Header } from '@/components/Header';
@@ -106,14 +107,14 @@ export default function Admin() {
       active7: users.filter((u) => u.last_seen_at && now - +new Date(u.last_seen_at) < 7 * DAY).length || new Set(logs.filter((l) => now - +new Date(l.created_at) < 7 * DAY).map((l) => l.user_id)).size,
       paying: users.filter((u) => eff(u) !== 'free').length,
       expiring7: users.filter((u) => eff(u) !== 'free' && +new Date(u.plan_expires_at!) - now < 7 * DAY).length,
-      revenueMonth: approved.filter((p) => new Date(p.reviewed_at || p.created_at) >= monthStart).reduce((a, p) => a + p.amount_egp, 0),
-      revenueAll: approved.reduce((a, p) => a + p.amount_egp, 0),
+      revenueMonth: approved.filter((p) => p.method !== 'paddle').filter((p) => new Date(p.reviewed_at || p.created_at) >= monthStart).reduce((a, p) => a + p.amount_egp, 0),
+      revenueAll: approved.filter((p) => p.method !== 'paddle').reduce((a, p) => a + p.amount_egp, 0),
       projects: projs.length, published: projs.filter((p) => p.published).length,
       builds7: builds.filter((l) => now - +new Date(l.created_at) < 7 * DAY).length,
       credits30: -logs.filter((l) => l.delta < 0).reduce((a, l) => a + l.delta, 0),
       conv: users.length ? Math.round((users.filter((u) => eff(u) !== 'free').length / users.length) * 100) : 0,
       signups: D.map((d) => users.filter((u) => inDay(u.created_at, d)).length),
-      revenue: D.map((d) => approved.filter((p) => inDay(p.reviewed_at || p.created_at, d)).reduce((a, p) => a + p.amount_egp, 0)),
+      revenue: D.map((d) => approved.filter((p) => p.method !== 'paddle' && inDay(p.reviewed_at || p.created_at, d)).reduce((a, p) => a + p.amount_egp, 0)),
       buildsD: D.map((d) => builds.filter((l) => inDay(l.created_at, d)).length),
       byPlan, models,
       kinds: projs.reduce((a, p) => { a[p.kind || 'website'] = (a[p.kind || 'website'] || 0) + 1; return a; }, {} as Record<string, number>),
@@ -221,7 +222,7 @@ export default function Admin() {
             <div className="card" style={{ overflowX: 'auto' }}>
               <table className="table"><thead><tr><th>{t('التاريخ', 'Date')}</th><th>{t('العميل', 'Client')}</th><th>{t('الباقة', 'Plan')}</th><th>{t('المبلغ', 'Amount')}</th><th>{t('الطريقة', 'Method')}</th><th>{t('المرجع', 'Ref')}</th><th>{t('الحالة', 'Status')}</th><th></th></tr></thead>
                 <tbody>{pays.map((p) => { const u = userOf(p.user_id); return (
-                  <tr key={p.id}><td>{new Date(p.created_at).toLocaleString('en-GB')}</td><td>{u?.full_name}<br /><span className="muted">{emails[p.user_id]}<br />{u?.phone}</span></td><td>{p.plan}</td><td>{p.amount_egp.toLocaleString('en-US')}</td><td>{p.method}</td><td dir="ltr">{p.reference}</td><td><span className={'pill ' + p.status}>{p.status}</span></td>
+                  <tr key={p.id}><td>{new Date(p.created_at).toLocaleString('en-GB')}</td><td>{u?.full_name}<br /><span className="muted">{emails[p.user_id]}<br />{u?.phone}</span></td><td>{p.plan}</td><td dir="ltr">{payAmount(p)}</td><td>{p.method}</td><td dir="ltr">{p.reference}</td><td><span className={'pill ' + p.status}>{p.status}</span></td>
                     <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{p.receipt_path && <button className="btn btn-ghost sm" onClick={() => receipt(p.receipt_path!)}>{t('الإيصال', 'Receipt')}</button>}
                       {p.status === 'pending' && <><button className="btn btn-mint sm" onClick={() => review(p, true)}>{t('تفعيل', 'Approve')}</button><button className="btn btn-ghost sm" onClick={() => review(p, false)}>{t('ارفض', 'Reject')}</button></>}</td></tr>); })}</tbody></table>
             </div>

@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import type React from 'react';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -11,7 +12,7 @@ const PLANS = [...BASE, { id: WA_ADDON.id, ar: WA_ADDON.ar, en: WA_ADDON.en, pri
   featuresEn: ['Add-on to any plan', `${WA_ADDON.msgs} WhatsApp messages / month`, `${WA_ADDON.designs} ad designs`, 'Instant alerts for orders, bookings, reviews', 'Nightly report on WhatsApp', 'Edit your site by text or voice'] }];
 import { WHATSAPP } from '@/lib/env';
 import { Star } from '@/components/Logo';
-import { PADDLE_ENV, PADDLE_TOKEN, PADDLE_PRICES, PADDLE_USD, paddleReady } from '@/lib/paddle';
+import { PADDLE_ENV, PADDLE_TOKEN, PADDLE_PRICES, PADDLE_USD, paddleReady, payAmount } from '@/lib/paddle';
 
 declare global { interface Window { Paddle?: any } }
 let paddleLoad: Promise<any> | null = null;
@@ -103,13 +104,13 @@ function Billing() {
   const [admin, setAdmin] = useState(false); // sandbox checkout is visible to admins only, so real customers never hit test mode
   const [ref, setRef] = useState(''); const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
-  const [history, setHistory] = useState<{ id: string; plan: string; amount_egp: number; status: string; created_at: string }[]>([]);
+  const [history, setHistory] = useState<{ id: string; plan: string; amount_egp: number; method: string; status: string; created_at: string }[]>([]);
   async function loadHistory() {
     const { data: u } = await sb().auth.getUser();
     if (!u.user) { router.replace('/login?next=' + encodeURIComponent('/billing' + window.location.search)); return; }
     setMe({ id: u.user.id, email: u.user.email || undefined });
     sb().from('najm_profiles').select('is_admin').eq('id', u.user.id).maybeSingle().then(({ data }) => setAdmin(!!data?.is_admin));
-    const { data } = await sb().from('najm_payments').select('id,plan,amount_egp,status,created_at').eq('user_id', u.user.id).order('created_at', { ascending: false });
+    const { data } = await sb().from('najm_payments').select('id,plan,amount_egp,method,status,created_at').eq('user_id', u.user.id).order('created_at', { ascending: false });
     setHistory(data || []);
   }
   useEffect(() => { loadHistory(); }, []); // eslint-disable-line
@@ -293,6 +294,7 @@ function Billing() {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="10" width="16" height="11" rx="2.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
                 {isCard ? t('دفع آمن عبر Paddle. تُفعَّل الباقة فور نجاح الدفع.', 'Secure payment by Paddle. Activated as soon as payment succeeds.') : t('نراجع التحويل ونفعّل باقتك خلال ساعة في أوقات العمل، ويصلك تأكيد عبر واتساب.', 'We verify the transfer and activate within an hour in working hours, confirmed on WhatsApp.')}
               </p>
+              <p className="ck-legal">{t('بإتمام الدفع توافق على', 'By paying you agree to the')} <Link href="/terms">{t('شروط الاستخدام', 'Terms of use')}</Link> {t('و', 'and')} <Link href="/refund">{t('سياسة الاسترداد', 'Refund policy')}</Link>. {t('يمكنك استرداد المبلغ خلال 14 يوماً.', 'Refunds are available within 14 days.')}</p>
             </aside>
           </div>
 
@@ -312,7 +314,7 @@ function Billing() {
                 {history.map((h) => (
                   <div key={h.id} className="ck-hist-row">
                     <b>{nameOf(h.plan)}</b>
-                    <span dir="ltr">{h.amount_egp.toLocaleString('en-US')} EGP</span>
+                    <span dir="ltr">{payAmount(h)}</span>
                     <span className={'st st-' + h.status}>{statusLabel(h.status)}</span>
                     <span className="muted">{new Date(h.created_at).toLocaleDateString('en-GB')}</span>
                   </div>

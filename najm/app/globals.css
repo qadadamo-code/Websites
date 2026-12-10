@@ -837,3 +837,5 @@ html[dir=rtl] .pf-txt b.mono{text-align:right}
 .sg-go{flex:1;min-width:180px;padding:12px 16px;border-radius:12px;border:0;background:var(--text);color:var(--bg);font:inherit;font-size:14.5px;font-weight:700;cursor:pointer;transition:opacity .18s}
 .sg-go:hover{opacity:.88}
 .sg-edit{padding:12px 14px;border-radius:12px;border:1px solid var(--line-2);background:transparent;color:var(--text);font:inherit;font-size:13.5px;cursor:pointer}
+
+.ck-legal{margin:10px 0 0;font-size:12px;line-height:1.7;color:var(--muted);text-align:center}.ck-legal a{color:var(--text);text-decoration:underline;text-underline-offset:3px}

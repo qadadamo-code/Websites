@@ -1,4 +1,5 @@
 'use client';
+import { payAmount } from '@/lib/paddle';
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -146,7 +147,7 @@ function AccountInner() {
               <h3>{t('سجل المدفوعات', 'Payment history')}</h3>
               {pays.length === 0 ? <p className="muted">{t('لا توجد مدفوعات بعد.', 'No payments yet.')}</p> : (
                 <table className="table"><thead><tr><th>{t('التاريخ', 'Date')}</th><th>{t('الباقة', 'Plan')}</th><th>{t('المبلغ', 'Amount')}</th><th>{t('الطريقة', 'Method')}</th><th>{t('الحالة', 'Status')}</th></tr></thead>
-                  <tbody>{pays.map((x) => <tr key={x.id}><td>{new Date(x.created_at).toLocaleDateString('en-GB')}</td><td>{x.plan}</td><td>{x.amount_egp.toLocaleString('en-US')} EGP</td><td>{x.method}</td><td><span className={'pill ' + x.status}>{x.status === 'approved' ? t('مفعّلة', 'Approved') : x.status === 'pending' ? t('قيد المراجعة', 'In review') : t('مرفوضة', 'Rejected')}</span></td></tr>)}</tbody></table>
+                  <tbody>{pays.map((x) => <tr key={x.id}><td>{new Date(x.created_at).toLocaleDateString('en-GB')}</td><td>{x.plan}</td><td dir="ltr">{payAmount(x)}</td><td>{x.method}</td><td><span className={'pill ' + x.status}>{x.status === 'approved' ? t('مفعّلة', 'Approved') : x.status === 'pending' ? t('قيد المراجعة', 'In review') : t('مرفوضة', 'Rejected')}</span></td></tr>)}</tbody></table>
               )}
             </div>
           </>

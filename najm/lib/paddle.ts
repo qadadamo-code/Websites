@@ -16,3 +16,6 @@ export const PADDLE_USD: Record<string, number> = Object.fromEntries(
   (process.env.NEXT_PUBLIC_PADDLE_USD || '').split(',').map((x) => x.split(':')).filter((x) => x.length === 2 && Number(x[1]) > 0).map(([k, v]) => [k.trim(), Number(v)]),
 );
 export const usdLabel = (plan: string) => (PADDLE_USD[plan] ? '$' + PADDLE_USD[plan].toFixed(2).replace(/\.00$/, '') : '');
+
+/** Amount of a payment row as the customer paid it: card payments are in USD, manual ones in EGP. */
+export const payAmount = (r: { plan: string; amount_egp: number; method?: string | null }) => (r.method === 'paddle' ? usdLabel(r.plan) || '$' + r.amount_egp : r.amount_egp.toLocaleString('en-US') + ' EGP');
