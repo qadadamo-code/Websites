@@ -1,5 +1,5 @@
 import { sbServer } from '@/lib/supabase/server';
-import { cleanBrain } from '@/lib/brain';
+import { cleanBrain, keepHistory } from '@/lib/brain';
 import { directionById } from '@/lib/directions';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
   const r = await load(new URL(req.url).searchParams.get('project'));
   if ('err' in r) return r.err;
   const b = cleanBrain(r.p.brain);
-  return Response.json({ reqs: b.reqs || [], dir: b.dir || null, links: b.links || [], logos: b.logos || [], canEdit: r.canEdit });
+  return Response.json({ reqs: b.reqs || [], dir: b.dir || null, links: b.links || [], logos: b.logos || [], hist: b.hist || [], canEdit: r.canEdit });
 }
 
 export async function PUT(req: Request) {
@@ -35,10 +35,12 @@ export async function PUT(req: Request) {
   if (r.p.building_since && Date.now() - new Date(r.p.building_since).getTime() < 10 * 60_000) return Response.json({ error: 'BUSY' }, { status: 409 });
   if (!Array.isArray(body.reqs) || body.reqs.length > 24) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
   const brain = cleanBrain(r.p.brain);
+  const prev = brain.reqs;
   brain.reqs = cleanBrain({ reqs: body.reqs.map((x) => String(x ?? '').replace(/\s+/g, ' ')) }).reqs || [];
+  keepHistory(brain, prev, 'owner');
   if (body.dir === null || body.dir === '') delete brain.dir;
   else if (body.dir !== undefined) { if (!directionById(body.dir)) return Response.json({ error: 'BAD_INPUT' }, { status: 400 }); brain.dir = String(body.dir); }
   const { error } = await r.s.from('najm_projects').update({ brain }).eq('id', r.p.id);
   if (error) return Response.json({ error: 'FAILED' }, { status: 500 });
-  return Response.json({ ok: true, reqs: brain.reqs, dir: brain.dir || null });
+  return Response.json({ ok: true, reqs: brain.reqs, dir: brain.dir || null, hist: brain.hist || [] });
 }

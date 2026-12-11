@@ -5,6 +5,10 @@ import { useUI } from '@/components/providers';
 // Only things that are live on the site. Add newest first.
 const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
   { d: '2026-12-11', ar: [
+    ['أوضاع جديدة في المحادثة', '«راجع» يفحص موقعك ويعدّد المشاكل بالأولوية دون تغيير شيء، و«حسّن» يرفع السرعة والظهور في البحث وسهولة الوصول دون تغيير الشكل، و«وكيل» ينفّذ الطلب الكبير من أوله لآخره ويتحقق من كل خطوة.'],
+    ['نجم يقرأ ملفات Word وExcel وPowerPoint', 'أرفق قائمة أسعار أو منيو أو عرضاً تقديمياً، فيقرأ نجم نصوصه وجداوله ويبني منها مباشرة.'],
+    ['تنزيل المشروع كاملاً', 'التنزيل صار ملفاً مضغوطاً فيه كل الصفحات والملفات وجداول البيانات بصيغة JSON ودليل قصير لاستضافته في أي مكان.'],
+    ['أدوات أكثر في المحرر البصري', 'نوع الخط وتباعد الأحرف والظلال والإطارات والهوامش والخلفيات المتدرجة.'],
     ['صفحة متطلبات لكل مشروع', 'كل القواعد الثابتة التي يلتزم بها نجم في مشروعك في صفحة واحدة تعدّلها وتحذف منها وتضيف إليها، ويراجعها نجم في كل بناء وتعديل.'],
     ['اختر اتجاه التصميم قبل البناء', 'قبل أول بناء يعرض نجم ثلاثة اتجاهات تناسب نشاطك بألوانها وخطوطها، فتختار واحداً أو تترك له الاختيار، ويحافظ عليه في كل تعديل.'],
     ['مكتبتي', 'كل صورة وشعار وملف ترفعه يُحفظ في مكتبة واحدة تستخدمها في أي مشروع، من المحادثة أو من المحرر البصري.'],
@@ -17,6 +21,10 @@ const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
     ['البحث في مشاريعك', 'ابحث في لوحة التحكم باسم المشروع أو رابطه أو مجلده.'],
     ['فيديو إعلاني قصير', 'إعلان متحرك مدته 8 ثوانٍ بمقاس الستوري من صورك ونصك، يُسجَّل داخل متصفحك وتنزّله ملف فيديو مجاناً.'],
   ], en: [
+    ['New chat modes', 'Review checks your site and lists problems by priority without changing anything; Optimize improves speed, search and accessibility without changing the look; Agent carries out a large request end to end and checks each step.'],
+    ['Najm reads Word, Excel and PowerPoint', 'Attach a price list, a menu or a deck and Najm reads its text and tables and builds from them.'],
+    ['Download the whole project', 'The download is now a zip with every page and file, the data tables as JSON, and a short guide to host it anywhere.'],
+    ['More visual editor tools', 'Font, letter spacing, shadows, borders, margins and gradient backgrounds.'],
     ['A requirements page per project', 'Every lasting rule Najm keeps for your project on one page you can edit, remove from and add to; Najm checks it on every build and edit.'],
     ['Pick a design direction first', 'Before the first build Najm shows three directions that suit your business, with their colours and fonts. Pick one or let Najm choose; it keeps to it on every edit.'],
     ['My library', 'Every image, logo and file you upload is kept in one library to reuse in any project, from the chat or the visual editor.'],

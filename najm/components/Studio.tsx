@@ -12,6 +12,9 @@ import { LibraryPicker } from '@/components/LibraryPicker';
 
 export type Picked = { nid: number; tag: string; text: string; html: string; chain: { nid: number; tag: string }[]; style: StyleMap; y?: number; anim?: string; src?: string };
 
+const FONTS: [string, string][] = [["'IBM Plex Sans Arabic', sans-serif", 'IBM Plex Arabic'], ["'Cairo', sans-serif", 'Cairo'], ["'Tajawal', sans-serif", 'Tajawal'], ["'Almarai', sans-serif", 'Almarai'], ["'Amiri', serif", 'Amiri'], ["'Reem Kufi', sans-serif", 'Reem Kufi'], ["'Inter', sans-serif", 'Inter'], ["'Playfair Display', serif", 'Playfair'], ['inherit', '—']];
+const SHADOWS: [string, string, string][] = [['none', 'بلا ظل', 'None'], ['0 2px 8px rgba(0,0,0,.08)', 'خفيف', 'Soft'], ['0 8px 24px rgba(0,0,0,.12)', 'متوسط', 'Medium'], ['0 20px 50px rgba(0,0,0,.18)', 'عميق', 'Deep']];
+const BORDERS: [string, string, string][] = [['none', 'بلا إطار', 'None'], ['1px solid rgba(127,127,127,.25)', 'رفيع', 'Thin'], ['2px solid currentColor', 'بلون النص', 'Text colour'], ['2px dashed rgba(127,127,127,.5)', 'متقطع', 'Dashed']];
 const ANIM_NAMES: [Anim, string, string][] = [['', 'بلا حركة', 'None'], ['fade-up', 'ظهور من الأسفل', 'Rise in'], ['fade', 'ظهور تدريجي', 'Fade in'], ['zoom', 'تكبير', 'Zoom in'], ['slide-start', 'انزلاق من البداية', 'Slide from start'], ['slide-end', 'انزلاق من النهاية', 'Slide from end']];
 
 const TAGS: Record<string, [string, string]> = {
@@ -63,6 +66,7 @@ export function StudioPanel({ studio, t, saving, note, onSave, onAsk }: {
   const [dragI, setDragI] = useState<number | null>(null); const [overI, setOverI] = useState<number | null>(null);
   const [adding, setAdding] = useState(false); const [saved, setSaved] = useState<Asset[] | null>(null);
   const [secMsg, setSecMsg] = useState(''); const [libImg, setLibImg] = useState(false);
+  const [grad, setGrad] = useState<[string, string]>(['#6D28D9', '#F59E0B']);
   useEffect(() => { if (adding && saved === null) listAssets(['block']).then((x) => setSaved(x || [])); }, [adding, saved]);
   function drop(i: number) {
     const from = dragI; setDragI(null); setOverI(null);
@@ -100,6 +104,12 @@ export function StudioPanel({ studio, t, saving, note, onSave, onAsk }: {
             <label>{t('الزوايا', 'Corners')}<select value="" onChange={(e) => e.target.value && style({ 'border-radius': e.target.value })}><option value="">—</option>{['0', '6px', '12px', '20px', '999px'].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
             {isText && <label>{t('المحاذاة', 'Align')}<select value="" onChange={(e) => e.target.value && style({ 'text-align': e.target.value })}><option value="">—</option><option value="start">{t('بداية', 'Start')}</option><option value="center">{t('وسط', 'Centre')}</option><option value="end">{t('نهاية', 'End')}</option></select></label>}
             {isText && <label>{t('السماكة', 'Weight')}<select value="" onChange={(e) => e.target.value && style({ 'font-weight': e.target.value })}><option value="">—</option><option value="400">{t('عادي', 'Regular')}</option><option value="600">{t('متوسط', 'Semibold')}</option><option value="800">{t('عريض', 'Bold')}</option></select></label>}
+            <label>{t('الهامش الخارجي', 'Margin')}<select value="" onChange={(e) => e.target.value && style({ margin: e.target.value })}><option value="">—</option>{['0', '8px 0', '16px 0', '32px 0', '0 auto', '48px auto'].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
+            {isText && <label>{t('نوع الخط', 'Font')}<select value="" onChange={(e) => e.target.value && style({ 'font-family': e.target.value })}><option value="">—</option>{FONTS.map(([v, n]) => <option key={n} value={v}>{n}</option>)}</select></label>}
+            {isText && <label>{t('تباعد الأحرف', 'Letter spacing')}<select value="" onChange={(e) => e.target.value && style({ 'letter-spacing': e.target.value })}><option value="">—</option>{['0', '0.5px', '1px', '2px', '-0.5px'].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>}
+            <label>{t('الظل', 'Shadow')}<select value="" onChange={(e) => e.target.value && style({ 'box-shadow': e.target.value === 'none' ? 'none' : e.target.value })}><option value="">—</option>{SHADOWS.map(([v, ar, en]) => <option key={ar} value={v}>{t(ar, en)}</option>)}</select></label>
+            <label>{t('الإطار', 'Border')}<select value="" onChange={(e) => e.target.value && style({ border: e.target.value })}><option value="">—</option>{BORDERS.map(([v, ar, en]) => <option key={ar} value={v}>{t(ar, en)}</option>)}</select></label>
+            <label>{t('خلفية متدرجة', 'Gradient')}<span className="stu-grad"><input type="color" value={grad[0]} onChange={(e) => setGrad([e.target.value, grad[1]])} aria-label="from" /><input type="color" value={grad[1]} onChange={(e) => setGrad([grad[0], e.target.value])} aria-label="to" /><button className="chip" onClick={() => style({ background: `linear-gradient(135deg, ${grad[0]}, ${grad[1]})` })}>{t('طبّق', 'Apply')}</button></span></label>
             <label>{t('حركة الظهور', 'Entrance animation')}<select value={sel.anim || ''} onChange={(e) => { const a = e.target.value as Anim; studio.setSel({ ...sel, anim: a }); push({ t: 'anim', nid: sel.nid, anim: a }); }}>{ANIM_NAMES.map(([k, ar, en]) => <option key={k} value={k}>{t(ar, en)}</option>)}</select></label>
             <label>{t('الشفافية', 'Opacity')}<input type="range" min={10} max={100} value={Math.round((parseFloat(sel.style.opacity) || 1) * 100)} onChange={(e) => { const v = String(Number(e.target.value) / 100); studio.setSel({ ...sel, style: { ...sel.style, opacity: v } }); style({ opacity: v }); }} /></label>
           </div>

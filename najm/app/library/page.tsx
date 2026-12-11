@@ -7,6 +7,7 @@ import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { fmtBytes, kindFor, listAssets, type Asset, type AssetKind } from '@/lib/library';
 import '@/components/library.css';
+import { toWebp } from '@/lib/webp';
 
 /** The owner's library: every image, logo and file uploaded in any project, plus saved page sections, ready to reuse anywhere. */
 export default function LibraryPage() {
@@ -28,8 +29,9 @@ export default function LibraryPage() {
   async function upload(files: FileList | null) {
     if (!files?.length) return;
     say('');
-    for (const file of Array.from(files).slice(0, 20)) {
+    for (const file0 of Array.from(files).slice(0, 20)) {
       setBusy((n) => n + 1);
+      const file = await toWebp(file0);
       try {
         const r = await fetch('/api/upload-url', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: 'library', name: file.name }) });
         const j = await r.json().catch(() => ({}));

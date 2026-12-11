@@ -3,7 +3,7 @@ import { FAST_MODEL, MODELS } from './models';
 import { directionById, directionBlock } from './directions';
 
 /** What Najm keeps about one project between runs: the owner's source links, real logo files and standing requirements. */
-export type Brain = { links?: string[]; logos?: string[]; reqs?: string[]; tried?: boolean; dir?: string };
+export type Brain = { links?: string[]; logos?: string[]; reqs?: string[]; tried?: boolean; dir?: string; hist?: { at: string; by: 'owner' | 'najm'; reqs: string[] }[] };
 export type Lesson = { kind: string; phrase: string; meaning: string; lang?: string | null };
 export type Understanding = {
   ok: boolean; restated: string; reqs: string[]; lessons: Lesson[];
@@ -17,7 +17,16 @@ const LOGIC_RE = /حساب|خصم|صلاحي|دخول|كلمة سر|باسورد
 export function cleanBrain(b: unknown): Brain {
   const o = (b && typeof b === 'object' ? b : {}) as Record<string, unknown>;
   const arr = (v: unknown, n: number, max: number) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map((x) => x.trim().slice(0, max)).filter((x, i, a) => a.indexOf(x) === i).slice(0, n);
-  return { links: arr(o.links, 4, 400).filter((u) => /^https?:\/\//i.test(u)), logos: arr(o.logos, 6, 600).filter((u) => /^https:\/\//i.test(u)), reqs: arr(o.reqs, 24, 220), tried: o.tried === true, ...(directionById(o.dir) ? { dir: String(o.dir) } : {}) };
+  return { links: arr(o.links, 4, 400).filter((u) => /^https?:\/\//i.test(u)), logos: arr(o.logos, 6, 600).filter((u) => /^https:\/\//i.test(u)), reqs: arr(o.reqs, 24, 220), tried: o.tried === true, ...(directionById(o.dir) ? { dir: String(o.dir) } : {}),
+    hist: (Array.isArray(o.hist) ? o.hist : []).filter((h) => h && typeof h === 'object' && typeof h.at === 'string' && Array.isArray(h.reqs)).slice(0, 10)
+      .map((h) => ({ at: String(h.at).slice(0, 40), by: h.by === 'owner' ? 'owner' as const : 'najm' as const, reqs: arr(h.reqs, 24, 220) })) };
+}
+
+/** Keeps the earlier requirements list (newest first, at most 10) whenever it changes, so any version can be restored. */
+export function keepHistory(brain: Brain, prev: string[] | undefined, by: 'owner' | 'najm') {
+  const before = prev || [];
+  if (JSON.stringify(before) === JSON.stringify(brain.reqs || []) || !before.length) return;
+  brain.hist = [{ at: new Date().toISOString(), by, reqs: before }, ...(brain.hist || [])].slice(0, 10);
 }
 
 export const mentionsLogo = (t: string) => LOGO_RE.test(t);

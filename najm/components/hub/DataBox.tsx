@@ -34,7 +34,22 @@ async function readBook(f: File): Promise<Sheet[]> {
   if (f.size > 5 * 1024 * 1024) throw new Error('SIZE');
   if (/\.xlsx$/i.test(f.name)) return parseXlsxBook(await f.arrayBuffer(), { maxRows: IMPORT_ROWS + 1, maxCols: IMPORT_COLS });
   if (/\.(csv|tsv|txt)$/i.test(f.name)) return [{ name: f.name.replace(/\.\w+$/, ''), rows: parseCsv(await f.text(), IMPORT_ROWS + 1) }];
+  if (/\.json$/i.test(f.name)) return [{ name: f.name.replace(/\.\w+$/, ''), rows: jsonRows(await f.text()) }];
   throw new Error('TYPE');
+}
+/** A JSON file as rows: an array of objects (or {"rows": [...]}, or one object of arrays) becomes a header row and one row per object. */
+function jsonRows(text: string): string[][] {
+  let j: unknown;
+  try { j = JSON.parse(text); } catch { throw new Error('TYPE'); }
+  if (j && !Array.isArray(j) && typeof j === 'object') {
+    const arr = Object.values(j as Record<string, unknown>).find((v) => Array.isArray(v) && v.length && typeof v[0] === 'object');
+    j = arr || [j];
+  }
+  const list = (Array.isArray(j) ? j : []).filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)).slice(0, IMPORT_ROWS);
+  if (!list.length) throw new Error('TYPE');
+  const keys: string[] = [];
+  for (const o of list) for (const k of Object.keys(o)) if (!keys.includes(k) && keys.length < IMPORT_COLS) keys.push(k);
+  return [keys, ...list.map((o) => keys.map((k) => cell(o[k])))];
 }
 const cell = (v: unknown) => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 const csvEsc = (s: string) => (/[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s);
@@ -326,7 +341,7 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
             {colls === null ? <p className="muted">…</p> : colls.length === 0 ? <p className="muted">{t('لا توجد جداول بعد. الأنظمة تنشئها تلقائياً عند أول حفظ، أو أنشئ جدولاً هنا.', 'No tables yet. Systems create them on first save, or create one here.')}</p>
               : colls.map((c) => <button key={c.name} className={cur === c.name ? 'on' : ''} onClick={() => { setCur(c.name); setQ(''); setSort(null); }}><span dir="ltr">{c.name}</span><em dir="ltr">{c.count}</em></button>)}
             <div className="db-new"><input className="input" dir="ltr" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="products" /><button className="chip" onClick={() => createTable()} aria-label={t('جدول جديد', 'New table')}><Plus size={14} /></button></div>
-            <label className="btn btn-ghost sm db-fromfile"><FileSpreadsheet size={14} />{t('جدول من ملف Excel', 'Table from Excel')}<input type="file" hidden accept=".xlsx,.csv,text/csv" onChange={(e) => { openFromFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
+            <label className="btn btn-ghost sm db-fromfile"><FileSpreadsheet size={14} />{t('جدول من ملف Excel', 'Table from Excel')}<input type="file" hidden accept=".xlsx,.csv,.json,text/csv,application/json" onChange={(e) => { openFromFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
           </aside>
           {!cur ? <div className="muted db-empty">{t('اختر جدولاً أو أنشئ واحداً.', 'Pick or create a table.')}</div> : view === 'rows' ? (
             <section className="db-main">
@@ -334,7 +349,7 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
                 <label className="db-q"><Search size={14} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ابحث في السجلات…', 'Search rows…')} /></label>
                 <select className="db-sel" value={qField} onChange={(e) => setQField(e.target.value)} aria-label={t('ابحث في حقل', 'Search in field')}><option value="">{t('كل الحقول', 'All fields')}</option>{cols.map((k) => <option key={k} value={k}>{fields.find((f) => f.key === k)?.label || k}</option>)}</select>
                 <button className="btn btn-ghost sm" onClick={() => setAdding(Object.fromEntries(cols.map((k) => [k, ''])))}><Plus size={14} />{t('سجل جديد', 'New row')}</button>
-                <label className="btn btn-ghost sm"><Upload size={14} />{t('استيراد', 'Import')}<input type="file" hidden accept=".csv,.xlsx,text/csv" onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
+                <label className="btn btn-ghost sm"><Upload size={14} />{t('استيراد', 'Import')}<input type="file" hidden accept=".csv,.xlsx,.json,text/csv,application/json" onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
                 <button className="btn btn-ghost sm" onClick={() => exportAs('xlsx')} disabled={!rows.length}><Download size={14} />Excel</button>
                 <button className="btn btn-ghost sm" onClick={() => exportAs('csv')} disabled={!rows.length}><Download size={14} />CSV</button>
                 <button className="btn btn-ghost sm" onClick={() => exportAs('json')} disabled={!rows.length}><Download size={14} />JSON</button>

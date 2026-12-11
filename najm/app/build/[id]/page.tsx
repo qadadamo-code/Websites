@@ -39,6 +39,8 @@ import { pickDirections } from '@/lib/directions';
 import { DirectionCards } from '@/components/DirectionCards';
 import { LibraryPicker } from '@/components/LibraryPicker';
 import { remember, type Asset } from '@/lib/library';
+import { toWebp } from '@/lib/webp';
+import { zipFiles } from '@/lib/xlsx';
 import '@/components/directions.css';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
@@ -147,7 +149,7 @@ export default function Builder() {
   const [stuBusy, setStuBusy] = useState(false); const [stuNote, setStuNote] = useState('');
   const [aim, setAim] = useState<Picked | null>(null);
   // extra request modes beside Build and Plan: ask (no change), fix (root cause only), design (look only)
-  const [xmode, setXmode] = useState<'' | 'ask' | 'fix' | 'design'>('');
+  const [xmode, setXmode] = useState<'' | 'ask' | 'fix' | 'design' | 'review' | 'optimize' | 'agent'>('');
   const scrollRef = useRef(0);
   // Draft before applying: an AI edit waits beside the live site until the owner applies or discards it.
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -385,7 +387,8 @@ export default function Builder() {
   async function addFiles(list: FileList | File[] | null) {
     if (!list) return;
     const s = sb();
-    for (const f of Array.from(list)) {
+    for (const f0 of Array.from(list)) {
+      const f = await toWebp(f0);
       const key = Math.random().toString(36).slice(2);
       setAtts((x) => [...x, { key, name: f.name, type: f.type, size: f.size }]);
       if (f.type.startsWith('image/') && !/svg/.test(f.type)) extractPalette(f).then((p) => { if (p) setAtts((x) => x.map((a) => a.key === key ? { ...a, colors: p.colors, brand: looksLikeLogo(f.name, p) } : a)); });
@@ -431,7 +434,7 @@ export default function Builder() {
   }, [plus]);
   const [talking, setTalking] = useState(false);
   const [planText, setPlanText] = useState('');
-  async function discuss(v: string, proj: Project | null = project, how: '' | 'ask' = '') {
+  async function discuss(v: string, proj: Project | null = project, how: '' | 'ask' | 'review' = '') {
     const project = proj;
     if (!project || talking) return;
     setTalking(true); setPlanText(''); setInput('');
@@ -441,7 +444,7 @@ export default function Builder() {
     setTalking(false);
     if (r?.status === 402) { setMsgs((m) => m.slice(0, -1)); setInput(v); setPlanBlock(j?.error === 'PLAN_REQUIRED' ? 'PLAN_REQUIRED' : ''); setModal('credits'); return; }
     if (!r || !r.ok || !j.reply) { setMsgs((m) => [...m, { role: 'assistant', content: t('تعذّر الرد الآن. لم تُخصم أي نجوم. حاول مرة أخرى.', 'Could not answer now. No stars were charged. Try again.') }]); return; }
-    setMsgs((m) => [...m, { role: 'assistant', content: j.reply }]); if (how !== 'ask') setPlanText(j.reply); else window.dispatchEvent(new Event('najm-credits'));
+    setMsgs((m) => [...m, { role: 'assistant', content: j.reply }]); if (!how) setPlanText(j.reply); else window.dispatchEvent(new Event('najm-credits'));
   }
   function runPlan() { const v = planText; setPlanText(''); setTalk(false); run((project?.html ? '' : (project?.prompt || '') + '\n\n') + t('نفّذ هذه الخطة كما هي:\n', 'Carry out this plan as written:\n') + v); }
   // Planning is open before the first build, and afterwards on paid plans.
@@ -456,6 +459,7 @@ export default function Builder() {
     }
     if (talk && v && canTalk) { discuss(v); return; }
     if (xmode === 'ask' && v) { discuss(v, project, 'ask'); return; }
+    if (xmode === 'review') { discuss(v || t('راجع الموقع كاملاً', 'Review the whole site'), project, 'review'); return; }
     try { if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); } catch { /* not supported */ }
     setPlanText('');
     brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! }));
@@ -464,8 +468,10 @@ export default function Builder() {
     run(withMode(base, xmode, a), files);
   }
   /** Mode and picked element turn into clear instructions for the builder. */
-  function withMode(text: string, m: '' | 'ask' | 'fix' | 'design', a: Picked | null) {
+  function withMode(text: string, m: typeof xmode, a: Picked | null) {
     let out = text;
+    if (m === 'optimize') out = t('وضع التحسين: حسّن سرعة الصفحة وظهورها في البحث وسهولة استخدامها لذوي الاحتياجات (ضغط الصور وتأجيل تحميلها، وإزالة الكود غير المستخدم، والعناوين والوصف، والنصوص البديلة، والتباين)، دون تغيير الشكل أو النصوص أو الوظائف:\n', 'Optimize mode: improve page speed, search visibility and accessibility (lighter and lazy images, unused code removed, titles and descriptions, alt text, contrast) without changing the look, copy or features:\n') + out;
+    if (m === 'agent') out = t('وضع الوكيل: نفّذ هذا الطلب من أوله لآخره دون أن تتوقف لتسألني. قسّمه إلى خطوات، ونفّذ كل خطوة، وتحقق من أن كل جزء يعمل فعلاً (الروابط والأزرار والنماذج والحسابات)، ثم اكتب في الملاحظة ما فعلته في كل خطوة وما يحتاج قراراً مني:\n', 'Agent mode: carry this request out end to end without stopping to ask me. Split it into steps, do each one, check that every part really works (links, buttons, forms, calculations), then list in the note what you did in each step and anything that needs my decision:\n') + out;
     if (m === 'fix') out = t('وضع الإصلاح: ابحث عن السبب الجذري لهذه المشكلة وأصلحه فقط، دون تغيير التصميم أو النصوص أو أي جزء آخر:\n', 'Fix mode: find the root cause of this problem and fix only that, without changing the design, the copy or anything else:\n') + out;
     if (m === 'design') out = t('وضع التصميم: غيّر الشكل فقط (الألوان والخطوط والمسافات والتخطيط والحركة)، ولا تغيّر النصوص أو الروابط أو الوظائف أو البيانات:\n', 'Design mode: change the look only (colours, fonts, spacing, layout, motion); do not change copy, links, features or data:\n') + out;
     if (a) out += t(`\n\nطبّق الطلب على هذا العنصر فقط (${a.tag}) ولا تغيّر أي جزء آخر من الصفحة:\n`, `\n\nApply the request to this element only (${a.tag}) and change nothing else on the page:\n`) + '```html\n' + a.html.slice(0, 1500) + '\n```';
@@ -541,6 +547,9 @@ export default function Builder() {
         <button type="button" role="radio" aria-checked={xmode === 'ask'} className={xmode === 'ask' ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode('ask'); }} title={t('اسأل عن موقعك أو كوده، ولا يتغيّر شيء', 'Ask about your site or its code; nothing changes')}>{t('اسأل', 'Ask')}</button>
         <button type="button" role="radio" aria-checked={xmode === 'fix'} className={xmode === 'fix' ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode('fix'); }} title={t('يصلح نجم السبب الجذري فقط دون تغيير التصميم أو النصوص', 'Najm fixes the root cause only, without changing design or copy')}>{t('أصلح', 'Fix')}</button>
         <button type="button" role="radio" aria-checked={xmode === 'design'} className={xmode === 'design' ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode('design'); }} title={t('يغيّر نجم الشكل فقط: الألوان والخطوط والمسافات، دون النصوص أو الوظائف', 'Najm changes the look only: colours, fonts, spacing, not copy or features')}>{t('صمّم', 'Design')}</button>
+      <button type="button" role="radio" aria-checked={xmode === 'review'} className={xmode === 'review' ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode('review'); }} title={t('يراجع نجم الموقع ويعدّد المشاكل بالأولوية، ولا يغيّر شيئاً', 'Najm reviews the site and lists problems by priority; nothing changes')}>{t('راجع', 'Review')}</button>
+        <button type="button" role="radio" aria-checked={xmode === 'optimize'} className={xmode === 'optimize' ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode('optimize'); }} title={t('يحسّن نجم السرعة والظهور في البحث وسهولة الوصول دون تغيير الشكل', 'Najm improves speed, SEO and accessibility without changing the look')}>{t('حسّن', 'Optimize')}</button>
+        <button type="button" role="radio" aria-checked={xmode === 'agent'} className={xmode === 'agent' ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode('agent'); }} title={t('ينفّذ نجم الطلب الكبير من أوله لآخره ويتحقق من كل خطوة', 'Najm carries out a large request end to end and checks each step')}>{t('وكيل', 'Agent')}</button>
       </>)}
     </div>) : null;
   function buildFirst() { const files = atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size })); brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! })); setAtts([]); run(undefined, files); }
@@ -821,7 +830,30 @@ export default function Builder() {
   function download() {
     if (!project?.html) return;
     if (!['pro', 'business', 'admin'].includes(plan)) { setPlanBlock('PLAN_DOWNLOAD'); setModal('credits'); return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rewriteImages(project.html)], { type: 'text/html' })); a.download = (project.slug || 'najm-site') + '.html'; a.click();
+    // the full project: every page and file, the data tables as JSON, and a short guide to host it anywhere
+    const proj = project;
+    (async () => {
+      const name = proj.slug || 'najm-site';
+      const files: { name: string; data: string }[] = [{ name: 'index.html', data: rewriteImages(proj.html!) }];
+      try {
+        const r = await fetch('/api/files?project=' + proj.id, { cache: 'no-store' });
+        const j = r.ok ? await r.json() : null;
+        for (const f of ((j?.files || []) as { path: string; home?: boolean }[]).filter((x) => !x.home).slice(0, 60)) {
+          const c = await fetch('/api/files?project=' + proj.id + '&path=' + encodeURIComponent(f.path), { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+          if (c && typeof c.content === 'string') files.push({ name: f.path, data: f.path.endsWith('.html') ? rewriteImages(c.content) : c.content });
+        }
+      } catch { /* pages are optional */ }
+      try {
+        const [{ data: cols }, { data: recs }] = await Promise.all([
+          sb().from('najm_collections').select('name,fields').eq('project_id', proj.id),
+          sb().from('najm_records').select('collection,data,created_at').eq('project_id', proj.id).limit(20000),
+        ]);
+        for (const c of (cols || []) as { name: string; fields: unknown }[]) files.push({ name: `data/${c.name}.json`, data: JSON.stringify({ table: c.name, fields: c.fields, records: ((recs || []) as { collection: string; data: unknown; created_at: string }[]).filter((x) => x.collection === c.name).map((x) => ({ ...(x.data as object), _created_at: x.created_at })) }, null, 2) });
+      } catch { /* data is optional */ }
+      files.push({ name: 'README.md', data: `# ${proj.name}\n\nExported from Najm on ${new Date().toISOString().slice(0, 10)}.\n\n- index.html and the other pages work on any static host (Netlify, Vercel, GitHub Pages, cPanel): upload the folder as it is.\n- data/ holds every data table of the project as JSON, with its fields.\n- Forms, orders, bookings and the data tables on the live site are served by Najm. On another host, those calls keep working while the project exists on Najm; to run fully on your own server, point them to your own backend.\n` });
+      if (files.length === 2) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([files[0].data], { type: 'text/html' })); a.download = name + '.html'; a.click(); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(zipFiles(files)); a.download = name + '.zip'; a.click();
+    })();
   }
 
   const publicUrl = project?.slug ? siteUrl(project.slug) : '';
