@@ -1,5 +1,6 @@
 import { streamText } from 'ai';
 import { qualityReview } from '@/lib/qa';
+import { serverChecks } from '@/lib/sitecheck';
 import { after } from 'next/server';
 import { sbServer } from '@/lib/supabase/server';
 import { siteLimit } from '@/lib/plans';
@@ -97,7 +98,7 @@ export async function POST(req: Request) {
     draftsReady = !dre; // the drafts table exists (schema v25 applied); otherwise edits go live as before
     draftRow = dr && typeof dr.html === 'string' && dr.html ? dr : null;
   }
-  const toDraft = draftsReady && isEdit && !issueId && (wantDraft === true || !!draftRow);
+  let toDraft = draftsReady && isEdit && !issueId && (wantDraft === true || !!draftRow);
   const baseHtml: string = (toDraft && draftRow ? draftRow.html : project.html) || '';
   // A plan covers a set number of built sites. A new build beyond it is refused before anything is charged.
   if (!isEdit && profile) {
@@ -299,6 +300,16 @@ export async function POST(req: Request) {
         if (qa.left.length) console.log('najm qa left', project.id, qa.left.join(' | ').slice(0, 300));
       } catch (e) { console.error('najm qa crashed', String((e as Error)?.message || e).slice(0, 200)); }
       if (cancelled) { await stopNow(m, text, usage, imgCount); return; }
+      // Quality gate for a live site: an edit with a critical problem (a script that cannot run, a cut page,
+      // a secret or an injection hole) is kept as a draft so visitors never get the broken version.
+      let gateLine = '';
+      if (isEdit && project.published && !toDraft && draftsReady && !issueId) {
+        const crit = serverChecks(html).filter((i) => i.level === 'critical');
+        if (crit.length) {
+          toDraft = true;
+          gateLine = `\n\nموقعك منشور، ووجدتُ في هذا التعديل مشكلة تمنع نشره (${crit.map((i) => i.ar).join('، ')})، فحفظته مسودةً ولم يتغيّر موقعك المنشور. اطلب مني إصلاحها ثم اعتمد المسودة.`;
+        }
+      }
       clearInterval(watch); // from here the result is saved: too late to stop
       let draftLine = '';
       if (toDraft) {
@@ -345,7 +356,7 @@ export async function POST(req: Request) {
       if (patched) console.log('najm patch edit', project.id, patched, charge);
       if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: true });
       const costLine = freeFix ? '\n\nإصلاح البلاغ مجاني، ولم تُخصم أي نجوم.' : `\n\n${isEdit ? "كلفة هذا التعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} نجمة${imgCount ? ` (منها ${imgCount} صورة مولّدة خصيصاً)` : ''}`;
-      const replyText = withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + draftLine + costLine, plan), suggest);
+      const replyText = withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + (gateLine || draftLine) + costLine, plan), suggest);
       if (!priv) await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', ...inChat, content: replyText });
       else push(`\n<najm-reply>${encodeURIComponent(replyText)}</najm-reply>`); // shown once on this screen, never stored
       // najm_consume caps one call at 3,000 credits: split bigger charges (premium models) into parts

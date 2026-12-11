@@ -1,0 +1,62 @@
+// The browser half of the site test. This script is placed at the top of the page inside a hidden,
+// sandboxed frame of a given width. It records real runtime errors, failed files and console errors,
+// then measures the rendered page (overflow, broken images, dead links, contrast, tap targets, RTL),
+// clicks every button and in-page link to catch errors they throw, and posts one report to the parent.
+// Nothing leaves the owner's browser except that report, which goes to /api/check.
+
+export const PROBE_JS = String.raw`(function(){
+var errs=[],res=[],cons=[],t0=Date.now(),phase='load',clickErr=[];
+function txt(e){try{return ((e.getAttribute&&(e.getAttribute('aria-label')||e.getAttribute('title')))||e.innerText||e.textContent||e.value||'').replace(/\s+/g,' ').trim().slice(0,60)}catch(_){return ''}}
+function sel(e){try{var s=e.tagName.toLowerCase();if(e.id)return s+'#'+e.id;var c=(e.className&&typeof e.className==='string')?e.className.trim().split(/\s+/)[0]:'';return s+(c?'.'+c:'')}catch(_){return '?'}}
+function rec(m){m=String(m||'').slice(0,160);if(/ResizeObserver loop|Script error\.?$/.test(m))return;if(phase==='click')clickErr.push(m);else errs.push(m)}
+window.addEventListener('error',function(e){var t=e.target;if(t&&t!==window&&t.tagName){var u=t.src||t.href||t.currentSrc||'';res.push(t.tagName.toLowerCase()+' '+String(u).slice(0,120));return}rec((e.message||'error')+(e.lineno?' @'+e.lineno:''))},true);
+window.addEventListener('unhandledrejection',function(e){var r=e.reason;rec('Promise: '+(r&&r.message?r.message:String(r)))});
+var ce=console.error;console.error=function(){try{var a=[].slice.call(arguments).map(function(x){return x&&x.message?x.message:String(x)}).join(' ');if(!/Failed to load resource/.test(a))cons.push(a.slice(0,160))}catch(_){}return ce.apply(console,arguments)};
+window.alert=function(){};window.confirm=function(){return true};window.prompt=function(){return ''};window.print=function(){};
+window.open=function(){return null};
+document.addEventListener('submit',function(e){e.preventDefault()},true);
+function lum(c){var m=String(c).match(/rgba?\(([^)]+)\)/);if(!m)return null;var p=m[1].split(',').map(function(x){return parseFloat(x)});if(p.length>3&&p[3]<0.6)return null;var f=function(v){v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)};return 0.2126*f(p[0])+0.7152*f(p[1])+0.0722*f(p[2])}
+function bgOf(el){var e=el;while(e&&e.nodeType===1){var cs=getComputedStyle(e);if(cs.backgroundImage&&cs.backgroundImage!=='none')return null;var m=String(cs.backgroundColor).match(/rgba?\(([^)]+)\)/);if(m){var p=m[1].split(',');if(p.length<4||parseFloat(p[3])>0.6)return cs.backgroundColor}e=e.parentElement}return 'rgb(255,255,255)'}
+function measure(){
+var W=window.innerWidth,items=[],add=function(o){if(o.count===undefined||o.count>0)items.push(o)};
+var de=document.documentElement,over=[];
+if(de.scrollWidth>W+4){var all=document.body?document.body.getElementsByTagName('*'):[];for(var i=0;i<all.length&&over.length<4;i++){var r=all[i].getBoundingClientRect();if(r.width>0&&r.right>W+4&&getComputedStyle(all[i]).position!=='fixed')over.push(sel(all[i]))}}
+var hiddenOver=false;try{var bs=getComputedStyle(document.body),hs=getComputedStyle(de);hiddenOver=/hidden|clip/.test(bs.overflowX+hs.overflowX)}catch(_){}
+if(de.scrollWidth>W+4&&!hiddenOver)add({id:'overflow',level:W<500?'warn':'info',count:1,sample:over.join(', '),ar:'الصفحة أعرض من الشاشة وتتحرك أفقياً',en:'The page is wider than the screen and scrolls sideways'});
+var imgs=[].slice.call(document.images),broken=imgs.filter(function(m){return m.complete&&m.naturalWidth===0&&(m.currentSrc||m.src)&&!/^data:/.test(m.src)});
+add({id:'img',level:'warn',count:broken.length,sample:broken.slice(0,2).map(function(m){return String(m.currentSrc||m.src).slice(0,90)}).join(' | '),ar:'صور لا تظهر (رابطها لا يعمل)',en:'Images that do not show (their link fails)'});
+var dead=[].slice.call(document.querySelectorAll('a[href^="#"]')).map(function(a){return a.getAttribute('href').slice(1)}).filter(function(h){return h&&!document.getElementById(decodeURIComponent(h))&&!document.getElementsByName(h).length});
+dead=dead.filter(function(v,i,a){return a.indexOf(v)===i});
+add({id:'deadlink',level:'warn',count:dead.length,sample:dead.slice(0,5).map(function(d){return '#'+d}).join(' '),ar:'روابط داخلية تشير إلى أقسام غير موجودة',en:'In-page links that point to missing sections'});
+var clickables=[].slice.call(document.querySelectorAll('a[href],button,[role=button],input[type=submit],input[type=button]')).filter(function(e){var r=e.getBoundingClientRect();return r.width>0&&r.height>0});
+var empty=clickables.filter(function(e){return !txt(e)&&!e.querySelector('img[alt]:not([alt=""]),svg title')});
+add({id:'emptybtn',level:'info',count:empty.length,sample:empty.slice(0,3).map(sel).join(', '),ar:'أزرار أو روابط بلا نص أو وصف (قارئ الشاشة لا يفهمها)',en:'Buttons or links with no text or label (screen readers cannot read them)'});
+if(W<500){var small=clickables.filter(function(e){var r=e.getBoundingClientRect();return (r.width<28||r.height<28)&&txt(e)&&getComputedStyle(e).display!=='inline'});add({id:'tap',level:'info',count:small.length,sample:small.slice(0,3).map(function(e){return txt(e)}).join(' | '),ar:'أزرار صغيرة يصعب لمسها على الجوال',en:'Buttons too small to tap on a phone'})}
+var low=[],tiny=0,seen=0,nodes=document.body?document.body.querySelectorAll('h1,h2,h3,h4,p,a,button,li,span,label,td,small'):[];
+for(var k=0;k<nodes.length&&seen<350;k++){var n=nodes[k];var own=false;for(var c=n.firstChild;c;c=c.nextSibling)if(c.nodeType===3&&c.nodeValue.trim().length>1){own=true;break}if(!own)continue;var rr=n.getBoundingClientRect();if(!rr.width||!rr.height)continue;var cs=getComputedStyle(n);if(cs.visibility==='hidden'||parseFloat(cs.opacity)<0.2)continue;seen++;var fs=parseFloat(cs.fontSize);if(fs<11)tiny++;var bg=bgOf(n);if(!bg)continue;var a=lum(cs.color),b=lum(bg);if(a===null||b===null)continue;var ratio=(Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);var big=fs>=24||(fs>=18.5&&parseInt(cs.fontWeight)>=700);if(ratio<(big?3:4.5)-0.05&&low.length<60)low.push(txt(n).slice(0,30))}
+add({id:'contrast',level:low.length>8?'warn':'info',count:low.length,sample:low.slice(0,3).join(' | '),ar:'نصوص لونها قريب من لون خلفيتها فيصعب قراءتها',en:'Text whose colour is too close to its background'});
+add({id:'tiny',level:'info',count:tiny,ar:'نصوص بحجم صغير جداً (أقل من 11px)',en:'Very small text (under 11px)'});
+var ar=((document.body&&document.body.innerText)||'').match(/[؀-ۿ]/g);
+if(ar&&ar.length>60&&getComputedStyle(document.body).direction!=='rtl')add({id:'rtl',level:'warn',count:1,ar:'الصفحة عربية لكن اتجاهها من اليسار إلى اليمين',en:'The page is Arabic but runs left to right'});
+var h1=document.querySelectorAll('h1').length;if(h1===0)add({id:'h1',level:'info',count:1,ar:'لا يوجد عنوان رئيسي (H1)',en:'No main heading (H1)'});
+var unl=[].slice.call(document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea')).filter(function(i){return !i.getAttribute('aria-label')&&!i.getAttribute('placeholder')&&!(i.id&&document.querySelector('label[for="'+i.id+'"]'))&&!i.closest('label')});
+add({id:'label',level:'info',count:unl.length,ar:'حقول بلا عنوان أو وصف',en:'Form fields with no label'});
+return {items:items,clickables:clickables};
+}
+function clicks(list,done){phase='click';var targets=list.filter(function(e){if(e.tagName==='A'){var h=e.getAttribute('href')||'';return /^#|^javascript:/i.test(h)||h===''}return !(e.disabled)}).slice(0,45);var n=0,bad=[];
+function next(){if(n>=targets.length){phase='done';done(n,bad);return}var e=targets[n++];var before=clickErr.length;try{e.click()}catch(x){clickErr.push(String(x&&x.message||x))}setTimeout(function(){if(clickErr.length>before)bad.push((txt(e)||sel(e))+': '+clickErr[clickErr.length-1]);next()},70)}next()}
+function run(){var m;try{m=measure()}catch(x){m={items:[{id:'probe',level:'info',ar:'تعذّر قياس جزء من الصفحة',en:'Part of the page could not be measured',sample:String(x&&x.message||x).slice(0,100)}],clickables:[]}}
+var loadErrs=errs.slice();
+clicks(m.clickables,function(nClicks,bad){var it=m.items;
+if(loadErrs.length)it.unshift({id:'jserror',level:'critical',count:loadErrs.length,sample:loadErrs.slice(0,2).join(' | '),ar:'أخطاء برمجية تظهر عند فتح الصفحة',en:'Script errors when the page opens'});
+if(bad.length)it.unshift({id:'clickerror',level:'critical',count:bad.length,sample:bad.slice(0,2).join(' | '),ar:'أزرار أو روابط تسبب خطأً برمجياً عند الضغط عليها',en:'Buttons or links that throw a script error when pressed'});
+var scr=res.filter(function(r){return /^(script|link) /.test(r)}),oth=res.filter(function(r){return !/^(script|link) /.test(r)});
+if(scr.length)it.push({id:'assets',level:'warn',count:scr.length,sample:scr.slice(0,2).join(' | '),ar:'ملفات سكربت أو تنسيق لم تُحمَّل',en:'Script or style files that failed to load'});
+if(oth.length)it.push({id:'media',level:'info',count:oth.length,sample:oth.slice(0,2).join(' | '),ar:'ملفات وسائط لم تُحمَّل',en:'Media files that failed to load'});
+if(cons.length)it.push({id:'console',level:'warn',count:cons.length,sample:cons.slice(0,2).join(' | '),ar:'رسائل خطأ في سجل المتصفح',en:'Error messages in the browser console'});
+parent.postMessage({najmProbe:1,width:window.innerWidth,ms:Date.now()-t0,clicks:nClicks,items:it},'*')})}
+function start(){setTimeout(run,1400)}
+if(document.readyState==='complete')start();else window.addEventListener('load',start);
+})();`;
+
+export const PROBE_TAG = '<script>' + PROBE_JS + '</script>';
