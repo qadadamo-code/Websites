@@ -3,13 +3,14 @@ import { useEffect, useState } from 'react';
 import { useUI } from '@/components/providers';
 import './hub.css';
 
-type Conn = { kind: 'telegram' | 'slack' | 'stripe' | 'github'; info: Record<string, unknown>; verified_at: string };
+type Conn = { kind: 'telegram' | 'slack' | 'stripe' | 'github' | 'resend' | 'twilio' | 'hubspot'; info: Record<string, unknown>; verified_at: string };
 
 /** Telegram, Slack and Stripe with the owner's own accounts. Credentials are checked with the service before saving and are never shown again. */
 export function ConnectionsBox({ projectId }: { projectId: string }) {
   const { t } = useUI();
   const [list, setList] = useState<Conn[] | null>(null); const [off, setOff] = useState(false);
   const [tg, setTg] = useState({ token: '', chat: '' }); const [sl, setSl] = useState(''); const [st, setSt] = useState(''); const [gh, setGh] = useState({ token: '', repo: '', branch: 'main' });
+  const [rs, setRs] = useState({ key: '', from: '' }); const [tw, setTw] = useState({ sid: '', token: '', from: '' }); const [hs, setHs] = useState('');
   const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
   async function load() {
     const r = await fetch('/api/connections?project=' + projectId, { cache: 'no-store' });
@@ -28,6 +29,13 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
     GH_REPO: ['لم نجد المستودع. اكتبه بالشكل owner/name وتأكد أن الرمز يصل إليه.', 'Repository not found. Write it as owner/name and make sure the token can reach it.'],
     GH_PUSH: ['الرمز لا يملك صلاحية الكتابة في هذا المستودع. فعّل Contents: Read and write.', 'The token cannot write to this repository. Turn on Contents: Read and write.'],
     RATE: ['محاولات كثيرة. انتظر عشر دقائق.', 'Too many tries. Wait ten minutes.'],
+    RESEND_KEY: ['مفتاح Resend غير صحيح.', 'The Resend key is not valid.'],
+    FROM_EMAIL: ['اكتب عنوان المُرسِل كاملاً، مثل orders@yourdomain.com.', 'Enter the full sender address, like orders@yourdomain.com.'],
+    RESEND_DOMAIN: ['نطاق عنوان المُرسِل غير موثّق في حسابك على Resend. وثّقه من Resend ثم أعد المحاولة.', 'The sender domain is not verified in your Resend account. Verify it there and try again.'],
+    TW_KEY: ['رقم الحساب (Account SID) أو رمز Twilio غير صحيح.', 'The Twilio Account SID or token is not valid.'],
+    TW_FROM: ['اكتب رقم الإرسال بالصيغة الدولية مثل +201…، أو معرّف Messaging Service.', 'Enter the sending number in international format like +1…, or a Messaging Service id.'],
+    HS_TOKEN: ['رمز HubSpot غير صحيح أو لا يملك صلاحية جهات الاتصال.', 'The HubSpot token is not valid or cannot reach contacts.'],
+    NO_PHONE: ['أضف رقم جوالك بالصيغة الدولية في حسابك لتصلك رسالة الاختبار.', 'Add your mobile number in international format to your account to get the test.'],
   };
   async function post(body: Record<string, unknown>) {
     const r = await fetch('/api/connections', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: projectId, ...body }) });
@@ -38,7 +46,7 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
     const r = await post({ action: 'save', kind, ...body });
     setBusy('');
     if (!r.ok) { const e = E[r.j.error || ''] || ['تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Try again.']; setErr(t(e[0], e[1])); return; }
-    setMsg(t('تم الربط بعد التحقق.', 'Connected after checking.')); setTg({ token: '', chat: '' }); setSl(''); setSt(''); setGh({ token: '', repo: '', branch: 'main' }); load();
+    setMsg(t('تم الربط بعد التحقق.', 'Connected after checking.')); setTg({ token: '', chat: '' }); setSl(''); setSt(''); setGh({ token: '', repo: '', branch: 'main' }); setRs({ key: '', from: '' }); setTw({ sid: '', token: '', from: '' }); setHs(''); load();
   }
   async function test(kind: Conn['kind']) { setBusy('t' + kind); setErr(''); setMsg(''); const r = await post({ action: 'test', kind }); setBusy(''); r.j.ok ? setMsg(t('أُرسلت رسالة الاختبار.', 'Test message sent.')) : setErr(t('لم تصل رسالة الاختبار.', 'The test message did not go through.')); }
   async function remove(kind: Conn['kind']) { if (!window.confirm(t('إلغاء الربط؟ تتوقف خطوات الأتمتة التي تستخدمه.', 'Disconnect? Automation steps using it will stop.'))) return; await post({ action: 'remove', kind }); load(); }
@@ -55,8 +63,11 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
             {k === 'telegram' && <span dir="auto">@{String(i.bot)} → {String(i.chat)}</span>}
             {k === 'slack' && <span dir="ltr">{String(i.hint)}</span>}
             {k === 'github' && <span dir="ltr">{String(i.repo)} · {String(i.branch)}{i.private ? ' · private' : ''}</span>}
+            {k === 'resend' && <span dir="ltr">{String(i.from)}</span>}
+            {k === 'twilio' && <span dir="auto">{String(i.name || '')} · {String(i.from)}</span>}
+            {k === 'hubspot' && <span dir="ltr">HubSpot {String(i.hint || '')}</span>}
             {k === 'stripe' && <span dir="auto">{[String(i.name || i.account || '') || t('مفتاح مقيّد', 'Restricted key'), String(i.country || '').toUpperCase(), String(i.currency || '').toUpperCase(), i.live ? t('حساب حقيقي', 'Live') : t('وضع التجربة', 'Test mode')].filter(Boolean).join(' · ')}</span>}
-            <div className="cn-act">{k !== 'stripe' && k !== 'github' && <button className="btn btn-ghost sm" disabled={!!busy} onClick={() => test(k)}>{t('أرسل رسالة اختبار', 'Send a test')}</button>}<button className="btn btn-ghost sm" onClick={() => remove(k)}>{t('إلغاء الربط', 'Disconnect')}</button></div>
+            <div className="cn-act">{k !== 'stripe' && k !== 'github' && k !== 'hubspot' && <button className="btn btn-ghost sm" disabled={!!busy} onClick={() => test(k)}>{t('أرسل رسالة اختبار', 'Send a test')}</button>}<button className="btn btn-ghost sm" onClick={() => remove(k)}>{t('إلغاء الربط', 'Disconnect')}</button></div>
           </div>
         ) : children}
       </div>
@@ -78,6 +89,15 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
       </Row>
       <Row k="github" title="GitHub" desc={t('ارفع ملفات المشروع إلى مستودعك على GitHub أو اسحبها منه، من تبويب «الملفات والكود». أنشئ رمزاً دقيقاً (Fine-grained token) لمستودع واحد بصلاحية Contents: Read and write.', 'Push the project files to your GitHub repository or pull them back, from the Files and code tab. Create a fine-grained token for one repository with Contents: Read and write.')}>
         <div className="cn-f"><input className="input" dir="ltr" placeholder="github_pat_…" value={gh.token} onChange={(e) => setGh({ ...gh, token: e.target.value })} autoComplete="off" /><input className="input" dir="ltr" placeholder="owner/repository" value={gh.repo} onChange={(e) => setGh({ ...gh, repo: e.target.value })} /><input className="input" dir="ltr" style={{ maxWidth: 140 }} placeholder="main" value={gh.branch} onChange={(e) => setGh({ ...gh, branch: e.target.value })} /><button className="btn btn-primary sm" disabled={busy === 'github' || !gh.token || !gh.repo} onClick={() => save('github', gh)}>{t('تحقق واربط', 'Check and connect')}</button></div>
+      </Row>
+      <Row k="resend" title={t('بريد من نطاقك (Resend)', 'Email from your domain (Resend)')} desc={t('رسائل البريد للعملاء وأكواد الدخول لمستخدمي موقعك تخرج من عنوانك أنت، مثل orders@نطاقك. أنشئ مفتاحاً من Resend ووثّق نطاقك هناك.', 'Customer emails and sign-in codes for your site users go out from your own address. Create a key in Resend and verify your domain there.')}>
+        <div className="cn-f"><input className="input" dir="ltr" placeholder="re_…" value={rs.key} onChange={(e) => setRs({ ...rs, key: e.target.value })} autoComplete="off" /><input className="input" dir="ltr" placeholder="orders@yourdomain.com" value={rs.from} onChange={(e) => setRs({ ...rs, from: e.target.value })} autoComplete="off" /><button className="btn btn-primary sm" disabled={!!busy || !rs.key || !rs.from} onClick={() => save('resend', rs)}>{busy === 'resend' ? '…' : t('اربط', 'Connect')}</button></div>
+      </Row>
+      <Row k="twilio" title={t('رسائل SMS (Twilio)', 'Text messages (Twilio)')} desc={t('رسائل نصية لك أو لعملائك من الأتمتة، وأكواد الدخول لمستخدمي موقعك برسالة نصية عندما لا يكون واتساب مفعّلاً.', 'Text messages to you or your customers from automations, and sign-in codes for your site users by SMS when WhatsApp is not set up.')}>
+        <div className="cn-f"><input className="input" dir="ltr" placeholder="AC…" value={tw.sid} onChange={(e) => setTw({ ...tw, sid: e.target.value })} autoComplete="off" /><input className="input" dir="ltr" placeholder="Auth token" value={tw.token} onChange={(e) => setTw({ ...tw, token: e.target.value })} autoComplete="off" /><input className="input" dir="ltr" placeholder="+1… / MG…" value={tw.from} onChange={(e) => setTw({ ...tw, from: e.target.value })} autoComplete="off" /><button className="btn btn-primary sm" disabled={!!busy || !tw.sid || !tw.token || !tw.from} onClick={() => save('twilio', tw)}>{busy === 'twilio' ? '…' : t('اربط', 'Connect')}</button></div>
+      </Row>
+      <Row k="hubspot" title="HubSpot" desc={t('يضيف عملاء موقعك إلى جهات الاتصال في HubSpot من خطوة في الأتمتة. أنشئ Private App بصلاحية crm.objects.contacts والصق رمزه.', 'Adds your site customers to HubSpot contacts from an automation step. Create a Private App with crm.objects.contacts and paste its token.')}>
+        <div className="cn-f"><input className="input" dir="ltr" placeholder="pat-…" value={hs} onChange={(e) => setHs(e.target.value)} autoComplete="off" /><button className="btn btn-primary sm" disabled={!!busy || !hs} onClick={() => save('hubspot', { token: hs })}>{busy === 'hubspot' ? '…' : t('اربط', 'Connect')}</button></div>
       </Row>
     </div>
   );

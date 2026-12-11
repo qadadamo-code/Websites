@@ -1,5 +1,5 @@
 import { sbServer, sbAnon } from '@/lib/supabase/server';
-import { connection, sendSlack, sendTelegram, SLACK_URL, verifyGithub, verifyStripe, verifyTelegram, type Kind } from '@/lib/connections';
+import { connection, sendSlack, sendTelegram, sendResend, sendSms, SLACK_URL, verifyGithub, verifyStripe, verifyTelegram, verifyResend, verifyTwilio, verifyHubspot, type Kind } from '@/lib/connections';
 import { allow } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   const c = await access(b.project);
   if (c instanceof Response) return c;
   const kind = b.kind as Kind;
-  if (!['telegram', 'slack', 'stripe', 'github'].includes(kind)) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
+  if (!['telegram', 'slack', 'stripe', 'github', 'resend', 'twilio', 'hubspot'].includes(kind)) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
   const secret = process.env.NAJM_CRON_SECRET;
   if (!secret) return Response.json({ error: 'NOT_CONFIGURED' }, { status: 503 });
   if (!(await allow('conn:' + c.uid, 600, 20))) return Response.json({ error: 'RATE' }, { status: 429 });
@@ -43,6 +43,13 @@ export async function POST(req: Request) {
     const msg = `اختبار من نجم: هذا المشروع «${c.p.name}» متصل الآن، وستصلك هنا التنبيهات التي تختارها في الأتمتة.`;
     if (kind === 'telegram') { const k = await connection<{ token: string; chat: string }>(c.p.id, 'telegram'); return Response.json({ ok: !!k && (await sendTelegram(k.token, k.chat, msg)) }); }
     if (kind === 'slack') { const k = await connection<{ url: string }>(c.p.id, 'slack'); return Response.json({ ok: !!k && (await sendSlack(k.url, msg)) }); }
+    if (kind === 'resend' || kind === 'twilio') {
+      const { data: me } = await c.s.from('najm_profiles').select('phone').eq('id', c.uid).maybeSingle();
+      const { data: au } = await c.s.auth.getUser();
+      if (kind === 'resend') { const k = await connection<{ key: string; from: string }>(c.p.id, 'resend'); const to = au.user?.email || ''; return Response.json({ ok: !!k && !!to && (await sendResend(k.key, k.from, to, 'اختبار من نجم', `<p dir="rtl">${msg}</p>`, msg, c.p.name)) }); }
+      const k = await connection<{ sid: string; token: string; from: string }>(c.p.id, 'twilio'); const to = String(me?.phone || '').replace(/[^+\d]/g, '');
+      return Response.json({ ok: !!k && /^\+\d{8,15}$/.test(to) && (await sendSms(k.sid, k.token, k.from, to, msg)), error: /^\+\d{8,15}$/.test(to) ? undefined : 'NO_PHONE' });
+    }
     return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
   }
   if (b.action !== 'save') return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
@@ -62,6 +69,21 @@ export async function POST(req: Request) {
     const v = await verifyGithub(token, repo, branch);
     if (!v.ok) return Response.json({ error: v.error }, { status: 400 });
     value = { token, repo: String(v.info.repo), branch }; info = v.info;
+  } else if (kind === 'resend') {
+    const key = String(b.key || '').trim(), from = String(b.from || '').trim().toLowerCase();
+    const v = await verifyResend(key, from);
+    if (!v.ok) return Response.json({ error: v.error }, { status: 400 });
+    value = { key, from }; info = v.info;
+  } else if (kind === 'twilio') {
+    const sid = String(b.sid || '').trim(), token = String(b.token || '').trim(), from = String(b.from || '').trim();
+    const v = await verifyTwilio(sid, token, from);
+    if (!v.ok) return Response.json({ error: v.error }, { status: 400 });
+    value = { sid, token, from }; info = v.info;
+  } else if (kind === 'hubspot') {
+    const token = String(b.token || '').trim();
+    const v = await verifyHubspot(token);
+    if (!v.ok) return Response.json({ error: v.error }, { status: 400 });
+    value = { token }; info = v.info;
   } else {
     const key = String(b.key || '').trim();
     const v = await verifyStripe(key);

@@ -3,6 +3,7 @@ import { sbAnon } from '@/lib/supabase/server';
 import { waOtp } from '@/lib/wa';
 import { sendMail } from '@/lib/mail';
 import { normPhone, latinDigits, newCode } from '@/lib/otp';
+import { connectionBySlug, sendResend, sendSms } from '@/lib/connections';
 import { ACCT_COOKIE, ACCT_DAYS, SLUG_RE, acctChannels, signSession, readSession, siteCodeHash, cleanEmail, cookieOpts, cookieFrom, maskTarget } from '@/lib/siteAccount';
 
 // Customer accounts of one published site (sites origin). The session cookie is scoped to /s/{slug}.
@@ -48,7 +49,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     rpc.rpc('najm_site_accounts_enabled', { p_slug: slug }),
     id ? rpc.rpc('najm_site_customer_get', { p_secret: SECRET(), p_slug: slug, p_id: id }) : Promise.resolve({ data: null }),
   ]);
-  const ch = acctChannels();
+  const ch = await channelsFor(slug);
   const sec = id && me.data ? ((await rpc.rpc('najm_site_customer_security', { p_secret: SECRET(), p_slug: slug, p_id: id })).data as { password?: boolean; two_step?: boolean; google?: boolean } | null) : null;
   const hasPw = sec ? sec.password === true : id && me.data ? (await rpc.rpc('najm_site_customer_has_password', { p_secret: SECRET(), p_slug: slug, p_id: id })).data === true : false;
   return json({ enabled: on === true, channels: on === true ? ch : { wa: false, email: false, google: false }, password: on === true, customer: me.data ? { ...(me.data as Customer), has_password: hasPw, two_step: sec?.two_step === true, google: sec?.google === true } : null });
@@ -65,7 +66,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const rpc = sbAnon();
 
   if (b.action === 'start') {
-    const ch = acctChannels();
+    const ch = await channelsFor(slug);
     const channel = b.channel === 'email' ? 'email' : 'wa';
     if (!ch[channel]) return json({ error: 'channel' }, 503);
     const target = channel === 'wa' ? normPhone(String(b.target || '')) : cleanEmail(b.target);
@@ -93,7 +94,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const r = (data || {}) as { ok?: boolean; error?: string; customer?: Customer; two_step?: boolean; phone?: string | null; email?: string | null };
     // the customer asked for a second step: the password was right, now a code goes to their phone or email
     if (r.two_step) {
-      const ch = acctChannels();
+      const ch = await channelsFor(slug);
       if (r.phone && ch.wa) return sendCode(req, slug, 'wa', r.phone, { two_step: true });
       if (r.email && ch.email) return sendCode(req, slug, 'email', r.email, { two_step: true });
       return json({ error: 'channel' }, 503);
@@ -116,7 +117,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const id = readSession(slug, cookieFrom(req, ACCT_COOKIE));
     if (!id) return json({ error: 'auth' }, 401);
     const on = (b as { on?: boolean }).on === true;
-    if (on) { const ch = acctChannels(); if (!ch.wa && !ch.email) return json({ error: 'channel' }, 503); }
+    if (on) { const ch = await channelsFor(slug); if (!ch.wa && !ch.email) return json({ error: 'channel' }, 503); }
     const { data } = await rpc.rpc('najm_site_customer_two_step', { p_secret: SECRET(), p_slug: slug, p_id: id, p_on: on });
     return data === true ? json({ ok: true, on }) : json({ error: on ? 'password_first' : 'fail' }, 400);
   }
@@ -138,6 +139,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   return json({ error: 'bad' }, 400);
 }
 
+/** Ways to receive a code for this site: Najm's own WhatsApp and mailbox, or the owner's own Twilio (SMS) and Resend (email). */
+async function channelsFor(slug: string) {
+  const ch = acctChannels();
+  if (ch.wa && ch.email) return ch;
+  const [tw, rs] = await Promise.all([ch.wa ? null : connectionBySlug(slug, 'twilio'), ch.email ? null : connectionBySlug(slug, 'resend')]);
+  return { ...ch, wa: ch.wa || !!tw, email: ch.email || !!rs };
+}
+
 /** Sends a one-time code to a phone (WhatsApp) or email and returns its ticket. */
 async function sendCode(req: Request, slug: string, channel: 'wa' | 'email', target: string, extra: Record<string, unknown> = {}) {
   const rpc = sbAnon();
@@ -151,9 +160,17 @@ async function sendCode(req: Request, slug: string, channel: 'wa' | 'email', tar
     const w = await waOtp(target, code);
     sent = w.ok;
     if (!sent) console.error('site otp wa', JSON.stringify(w.j).slice(0, 300));
+    // the owner's own Twilio account sends the code by SMS when WhatsApp is not available
+    if (!sent) {
+      const tw = await connectionBySlug<{ sid: string; token: string; from: string }>(slug, 'twilio');
+      const intl = '+' + target.replace(/\D/g, '').replace(/^00/, '');
+      if (tw) sent = await sendSms(tw.sid, tw.token, tw.from, intl, `${(r.name || '').slice(0, 40)} code: ${code}`.trim());
+    }
   } else {
     const site = (r.name || '').slice(0, 80);
-    const m = await sendMail(target, `رمز الدخول ${code}${site ? ' · ' + site : ''}`,
+    const rs = await connectionBySlug<{ key: string; from: string }>(slug, 'resend');
+    const sendVia = rs ? async (to: string, subject: string, html: string, text: string) => ({ ok: await sendResend(rs.key, rs.from, to, subject, html, text, site) }) : sendMail;
+    const m = await sendVia(target, `رمز الدخول ${code}${site ? ' · ' + site : ''}`,
       `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;color:#1A0B3D;font-size:15px;line-height:1.8"><p>رمز الدخول إلى حسابك${site ? ' في ' + esc(site) : ''}:</p><p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:8px 0" dir="ltr">${code}</p><p style="color:#6b6385">صالح لمدة عشر دقائق. إن لم تطلب هذا الرمز فتجاهل الرسالة.</p></div>`,
       `رمز الدخول إلى حسابك${site ? ' في ' + site : ''}: ${code}\nصالح لمدة عشر دقائق. إن لم تطلب هذا الرمز فتجاهل الرسالة.`);
     sent = m.ok;

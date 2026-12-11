@@ -22,6 +22,10 @@ export type Leaf =
   | { type: 'webhook'; url: string }
   | { type: 'telegram'; body: string }
   | { type: 'slack'; body: string }
+  /** A text message through the owner's own Twilio account, to the owner or to the customer's phone in the event. */
+  | { type: 'sms'; to: 'owner' | 'customer'; body: string }
+  /** Adds or updates the customer as a contact in the owner's HubSpot. */
+  | { type: 'hubspot' }
   | { type: 'record'; collection: string; fields: Record<string, string> }
   /** Wait, then carry on with the next steps (top level only). */
   | { type: 'wait'; minutes: number }
@@ -84,6 +88,8 @@ export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
       case 'whatsapp': return { type: 'whatsapp', body: s(x.body, 1500) };
       case 'telegram': return { type: 'telegram', body: s(x.body, 3000) };
       case 'slack': return { type: 'slack', body: s(x.body, 3000) };
+      case 'sms': return { type: 'sms', to: x.to === 'customer' && CUSTOMER_MAIL_TRIGGERS.has(trigger.type) ? 'customer' : 'owner', body: s(x.body, 600) };
+      case 'hubspot': return { type: 'hubspot' };
       case 'webhook': { const u = s(x.url, 500).trim(); return /^https:\/\/[^\s]+$/i.test(u) ? { type: 'webhook', url: u } : null; }
       case 'record': {
         const c = s(x.collection, 40).toLowerCase();
@@ -220,10 +226,16 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
         const to = a.to === 'customer' ? asText(getField(d, 'email')).trim() : ctx.ownerEmail || '';
         if (!EMAIL_RE.test(to)) { steps.push({ i, type: a.type, ok: false, note: a.to === 'customer' ? 'no customer email in the event' : 'owner has no email' }); return; }
         if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: `test: would email the ${a.to}` }); return; }
-        if (!mailReady()) { steps.push({ i, type: a.type, ok: false, note: 'email is not set up yet' }); return; }
+        // the owner's own Resend account (mail from their domain) when connected, otherwise Najm's mailbox
+        const { connection, sendResend } = await import('@/lib/connections');
+        const rs = await connection<{ key: string; from: string }>(ctx.project.id, 'resend');
+        if (!rs && !mailReady()) { steps.push({ i, type: a.type, ok: false, note: 'email is not set up yet' }); return; }
         if (a.to === 'customer' && !(await allow('flowmail:' + ctx.project.id, 86400, 200))) { steps.push({ i, type: a.type, ok: false, note: 'daily customer email limit reached' }); return; }
         const body = fill(a.body, d);
-        const r = await retry(() => sendMail(to, fill(a.subject, d, 150), mailHtml(body, ctx.project.name), body + `\n\n${ctx.project.name} · Najm`), 2);
+        const subj = fill(a.subject, d, 150);
+        const r = rs
+          ? await retry(async () => ({ ok: await sendResend(rs.key, rs.from, to, subj, mailHtml(body, ctx.project.name), body + `\n\n${ctx.project.name}`, ctx.project.name) }), 2)
+          : await retry(() => sendMail(to, subj, mailHtml(body, ctx.project.name), body + `\n\n${ctx.project.name} · Najm`), 2);
         steps.push({ i, type: a.type, ok: r.ok, tries: r.tries, note: r.ok ? `sent to the ${a.to}` : 'error' in r ? String(r.error) : 'failed' });
       } else if (a.type === 'whatsapp') {
         if (!ctx.ownerPhone) { steps.push({ i, type: a.type, ok: false, note: 'owner has no phone' }); return; }
@@ -239,6 +251,24 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
         if (a.type === 'telegram') { const k = await connection<{ token: string; chat: string }>(ctx.project.id, 'telegram'); if (!k) { steps.push({ i, type: a.type, ok: false, note: 'Telegram is not connected' }); return; } ok = (await retry(async () => ({ ok: await sendTelegram(k.token, k.chat, text) }), 2)).ok; }
         else { const k = await connection<{ url: string }>(ctx.project.id, 'slack'); if (!k) { steps.push({ i, type: a.type, ok: false, note: 'Slack is not connected' }); return; } ok = (await retry(async () => ({ ok: await sendSlack(k.url, text) }), 2)).ok; }
         steps.push({ i, type: a.type, ok, note: ok ? 'sent' : 'sending failed' });
+      } else if (a.type === 'sms') {
+        const to = (a.to === 'customer' ? asText(getField(d, 'phone')) : ctx.ownerPhone || '').replace(/[^+\d]/g, '');
+        const intl = to.startsWith('+') ? to : to.startsWith('00') ? '+' + to.slice(2) : '';
+        if (!/^\+\d{8,15}$/.test(intl)) { steps.push({ i, type: a.type, ok: false, note: a.to === 'customer' ? 'no international customer phone in the event' : 'owner has no phone' }); return; }
+        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would text the ' + a.to }); return; }
+        const { connection, sendSms } = await import('@/lib/connections');
+        const k = await connection<{ sid: string; token: string; from: string }>(ctx.project.id, 'twilio');
+        if (!k) { steps.push({ i, type: a.type, ok: false, note: 'Twilio is not connected' }); return; }
+        if (a.to === 'customer' && !(await allow('flowsms:' + ctx.project.id, 86400, 200))) { steps.push({ i, type: a.type, ok: false, note: 'daily customer text limit reached' }); return; }
+        const r = await retry(async () => ({ ok: await sendSms(k.sid, k.token, k.from, intl, fill(a.body, d, 600)) }), 2);
+        steps.push({ i, type: a.type, ok: r.ok, tries: r.tries, note: r.ok ? 'sent to the ' + a.to : 'sending failed' });
+      } else if (a.type === 'hubspot') {
+        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would add the contact to HubSpot' }); return; }
+        const { connection, hubspotContact } = await import('@/lib/connections');
+        const k = await connection<{ token: string }>(ctx.project.id, 'hubspot');
+        if (!k) { steps.push({ i, type: a.type, ok: false, note: 'HubSpot is not connected' }); return; }
+        const r = await hubspotContact(k.token, { email: asText(getField(d, 'email')), phone: asText(getField(d, 'phone')), name: asText(getField(d, 'name')), note: asText(getField(d, 'message') || getField(d, 'notes')) });
+        steps.push({ i, type: a.type, ok: r.ok, note: r.note });
       } else if (a.type === 'webhook') {
         if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would send to ' + new URL(a.url).host }); return; }
         const { data: tg } = await sb.rpc('najm_hook_targets', { p_secret: secret, p_slug: null, p_project: ctx.project.id });

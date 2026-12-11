@@ -100,6 +100,8 @@ actions (1 to 8, in order; use a branch only when the owner asks for different s
 - {"type":"email","to":"owner"|"customer","subject":"...","body":"..."} customer = the email the customer typed on the form (not for schedule or webhook)
 - {"type":"whatsapp","body":"..."} WhatsApp message to the owner only
 - {"type":"telegram","body":"..."} or {"type":"slack","body":"..."} a message to the Telegram chat or Slack channel the owner connected
+- {"type":"sms","to":"owner"|"customer","body":"..."} a text message through the owner's connected Twilio account (customer only for order, booking, contact, payment, review)
+- {"type":"hubspot"} add or update the customer (name, email, phone) as a contact in the owner's connected HubSpot
 - {"type":"webhook","url":"https://..."} only if the owner gave the address
 - {"type":"record","collection":"table","fields":{"field":"{{name}}"}} add a row to a table
 - {"type":"wait","minutes":60} wait, then carry on with the next steps (top level only, at most 2, up to 10080 minutes = 7 days). Use it for follow-ups like "a day after the order, email the customer".
