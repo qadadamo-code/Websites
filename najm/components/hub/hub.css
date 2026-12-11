@@ -153,3 +153,4 @@
 .fx-l{display:flex;flex-direction:column;gap:4px}.fx-f{display:flex;align-items:center;gap:6px;border-radius:10px;padding:4px 6px}.fx-f.on{background:var(--soft,rgba(124,77,255,.1))}
 .fx-n{flex:1;min-width:0;text-align:start;background:none;border:0;font:13px ui-monospace,Menlo,monospace;color:inherit;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 0}
 .fx-new{display:flex;gap:6px;margin-top:8px}.fx-new .input{flex:1;min-width:0;font-size:13px}.fx-e{min-width:0;display:flex;flex-direction:column;gap:8px}.fx-h{display:flex;gap:6px;flex-wrap:wrap}
+.fx-gh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:13px}

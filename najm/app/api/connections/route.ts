@@ -1,5 +1,5 @@
 import { sbServer, sbAnon } from '@/lib/supabase/server';
-import { connection, sendSlack, sendTelegram, SLACK_URL, verifyStripe, verifyTelegram, type Kind } from '@/lib/connections';
+import { connection, sendSlack, sendTelegram, SLACK_URL, verifyGithub, verifyStripe, verifyTelegram, type Kind } from '@/lib/connections';
 import { allow } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   const c = await access(b.project);
   if (c instanceof Response) return c;
   const kind = b.kind as Kind;
-  if (!['telegram', 'slack', 'stripe'].includes(kind)) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
+  if (!['telegram', 'slack', 'stripe', 'github'].includes(kind)) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
   const secret = process.env.NAJM_CRON_SECRET;
   if (!secret) return Response.json({ error: 'NOT_CONFIGURED' }, { status: 503 });
   if (!(await allow('conn:' + c.uid, 600, 20))) return Response.json({ error: 'RATE' }, { status: 429 });
@@ -57,6 +57,11 @@ export async function POST(req: Request) {
     const url = String(b.url || '').trim();
     if (!SLACK_URL.test(url)) return Response.json({ error: 'SLACK_URL' }, { status: 400 });
     value = { url }; info = { hint: '…' + url.slice(-6) };
+  } else if (kind === 'github') {
+    const token = String(b.token || '').trim(), repo = String(b.repo || '').trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, ''), branch = String(b.branch || 'main').trim() || 'main';
+    const v = await verifyGithub(token, repo, branch);
+    if (!v.ok) return Response.json({ error: v.error }, { status: 400 });
+    value = { token, repo: String(v.info.repo), branch }; info = v.info;
   } else {
     const key = String(b.key || '').trim();
     const v = await verifyStripe(key);
