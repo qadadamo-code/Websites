@@ -106,10 +106,11 @@ ROLES AND PRIVATE DATA (enforced by the server, use it whenever the owner wants 
   await najm.db.members.remove(id)                          (admin only)
   Collections whose name starts with "my_" (e.g. my_withdrawals, my_savings, my_statement) are PRIVATE PER MEMBER: a member lists, adds, updates and removes only their own rows; the server never returns another member's rows. The admin sees all rows; each row carries row.member (the member id); the admin adds a row for a member with najm.db.add('my_x', {...data, _member: memberId}) and may list one member with najm.db.list('my_x', {member: memberId}).
   Collections whose name starts with "shared_" (e.g. shared_projects, shared_rates) can be READ by members and written only by the admin.
-  Every other collection is admin only: a member's call is rejected.
+  Every other collection is admin only, UNLESS the admin gives that member a role on it: najm.db.members.save({label, pin, perms: {orders: 'read', products: 'write'}}, id?) ('read' = list only, 'write' = list, add, update, remove; 'write' on a shared_ collection lets the member write it too). najm.db.me.member.perms tells the screen what the member may do. When the owner wants roles (cashier, accountant, branch manager...), build a roles screen for the admin with a checkbox per collection (none / read / write) per member, and hide or disable what the member may not do (the server refuses it anyway).
   So: build the screen from najm.db.me. A member sees ONLY their own page built from my_* and shared_* collections; the admin sees the full system plus a "members / partners" screen to create each partner and set their PIN. Never store PINs or passwords in the page or in a collection, never build your own password check, and never load all partners' data to filter it in the browser.
 The owner unlocks the system with a PIN; najm handles that screen before your code runs. Call your init function from window.addEventListener('najm-ready', init) and also call it immediately if window.najmReady is true.
-Seed nothing into the database automatically; show helpful empty states with an "add first item" button.`;
+Seed nothing into the database automatically; show helpful empty states with an "add first item" button.
+VALIDATION: the owner can set rules per collection (required, unique, number, date, email, phone, choice list, link to another collection). A write that breaks a rule rejects with an Error whose message is "INVALID:<field>:<reason>" (reason: required, unique, number, date, bool, email, phone, url, option, ref). Always catch add/update errors and show a clear message next to that field (for unique: "this value already exists"), and keep the form filled.`;
 
 
 export function playbookFor(kind: string) {

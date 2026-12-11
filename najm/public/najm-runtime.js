@@ -295,7 +295,7 @@
     var pin = sessionStorage.getItem(key) || '';
     function call(op, collection, id, data) {
       return post('/api/db/' + slug, { pin: pin, op: op, collection: collection, id: id, data: data }).then(function (r) {
-        return r.json().then(function (j) { if (r.status === 401) { sessionStorage.removeItem(key); lock(); throw new Error('PIN'); } if (j.error) throw new Error(j.error); if (j.result && j.result.error === 'forbidden') throw new Error('FORBIDDEN'); return j.result; });
+        return r.json().then(function (j) { if (r.status === 401) { sessionStorage.removeItem(key); lock(); throw new Error('PIN'); } if (j.error === 'INVALID') { var ie = new Error('INVALID:' + j.field + ':' + j.reason); ie.field = j.field; ie.reason = j.reason; throw ie; } if (j.error) throw new Error(j.error); if (j.result && j.result.error === 'forbidden') throw new Error('FORBIDDEN'); return j.result; });
       });
     }
     najm.db = {

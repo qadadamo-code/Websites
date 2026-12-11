@@ -51,8 +51,20 @@ h2{margin:8px 4px 0;font-size:17px}
 .it a{color:#3A0F8C;font-size:13px;font-weight:700;text-decoration:none}
 .by{text-align:center;color:#B3ABC7;font-size:11px;margin-top:6px}
 </style></head><body>${body}
-${acct ? `<script src="/najm-runtime.js?v=4" defer data-slug="${esc(slug)}" data-kind="website" data-pay="0" data-chat="0" data-acct="1" data-lite="1"></script>` : ''}
+${acct ? `<script src="/najm-runtime.js?v=5" defer data-slug="${esc(slug)}" data-kind="website" data-pay="0" data-chat="0" data-acct="1" data-lite="1"></script>` : ''}
 </body></html>`;
+
+/** Sign in with a password (for customers who set one after their first code sign-in). */
+const pwLogin = (slug: string) => `<form class="card" style="display:flex;flex-direction:column;gap:10px" onsubmit="event.preventDefault();var f=this,m=f.querySelector('.m');m.textContent='';fetch('/s/${esc(slug)}/account/api',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({action:'password_login',login:f.login.value,password:f.pw.value})}).then(function(r){return r.json()}).then(function(j){if(j.ok)location.reload();else m.textContent=j.error==='locked'?'محاولات كثيرة. حاول بعد 15 دقيقة.':'البيانات غير صحيحة.'})">
+<b>أو ادخل بكلمة المرور</b><small style="color:#6B6283">إن سبق أن أنشأت كلمة مرور لحسابك.</small>
+<input name="login" required autocomplete="username" placeholder="البريد أو رقم الهاتف" style="padding:11px;border:1px solid #E3DEF0;border-radius:12px;font:inherit" dir="auto">
+<input name="pw" type="password" required autocomplete="current-password" placeholder="كلمة المرور" style="padding:11px;border:1px solid #E3DEF0;border-radius:12px;font:inherit">
+<button class="btn gh" type="submit">دخول</button><small class="m" style="color:#B42318"></small></form>`;
+/** Set or change the password of the signed-in customer. */
+const pwSet = (slug: string) => `<details class="card"><summary style="cursor:pointer;font-weight:700">كلمة المرور</summary><form style="display:flex;flex-direction:column;gap:10px;margin-top:10px" onsubmit="event.preventDefault();var f=this,m=f.querySelector('.m');fetch('/s/${esc(slug)}/account/api',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({action:'set_password',password:f.pw.value})}).then(function(r){return r.json()}).then(function(j){m.style.color=j.ok?'#0B7A57':'#B42318';m.textContent=j.ok?'حُفظت كلمة المرور. تستطيع الدخول بها في المرة القادمة.':(j.error==='weak'?'استخدم 8 أحرف أو أكثر فيها حروف وأرقام.':'تعذّر الحفظ.');if(j.ok)f.reset()})">
+<small style="color:#6B6283">أنشئ كلمة مرور لتدخل بها دون انتظار رمز في المرة القادمة.</small>
+<input name="pw" type="password" required minlength="8" autocomplete="new-password" placeholder="كلمة مرور جديدة" style="padding:11px;border:1px solid #E3DEF0;border-radius:12px;font:inherit">
+<button class="btn gh" type="submit">احفظ</button><small class="m"></small></form></details>`;
 
 export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const slug = (await params).slug.toLowerCase();
@@ -71,7 +83,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const me = id ? ((await rpc.rpc('najm_site_customer_get', { p_secret: SECRET, p_slug: slug, p_id: id })).data as Customer | null) : null;
   const head = `<div class="top"><div class="in"><a href="${back}">العودة إلى ${esc(name || 'الموقع')}</a><h1>طلباتي</h1><p>طلباتك وحجوزاتك في ${esc(name)} وحالة كل منها.</p></div></div>`;
   if (!me) {
-    return html(page(`طلباتي · ${name}`, `${head}<div class="wrap"><div class="card empty"><p style="margin:0 0 14px">سجّل الدخول برقم هاتفك أو بريدك الإلكتروني لتتابع طلباتك وحجوزاتك.</p><button class="btn pri" type="button" onclick="window.najm&&najm.account&&najm.account.signIn().then(function(){location.reload()}).catch(function(){})">تسجيل الدخول</button></div><div class="by">مدعوم من نجم</div></div>`, slug, true));
+    return html(page(`طلباتي · ${name}`, `${head}<div class="wrap"><div class="card empty"><p style="margin:0 0 14px">سجّل الدخول برقم هاتفك أو بريدك الإلكتروني لتتابع طلباتك وحجوزاتك.</p><button class="btn pri" type="button" onclick="window.najm&&najm.account&&najm.account.signIn().then(function(){location.reload()}).catch(function(){})">تسجيل الدخول</button></div><div class="by">مدعوم من نجم</div>${pwLogin(slug)}</div>`, slug, true));
   }
   const { data: o } = await rpc.rpc('najm_site_customer_orders', { p_secret: SECRET, p_slug: slug, p_id: me.id });
   const list = (o || { events: [], payments: [] }) as { events: Ev[]; payments: Pay[] };
@@ -89,6 +101,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const who = me.name || me.phone && '+' + me.phone || me.email || '';
   const body = `${head}<div class="wrap">
 <div class="card me"><span class="av">${esc((me.name || '•').trim().charAt(0) || '•')}</span><div><b dir="auto">${esc(who)}</b><small dir="ltr">${esc(me.phone ? '+' + me.phone : me.email || '')}</small></div><button class="btn gh" type="button" onclick="window.najm&&najm.account&&najm.account.signOut().then(function(){location.reload()})">تسجيل الخروج</button></div>
+${pwSet(slug)}
 <h2>السجل</h2>
 ${rows.length ? rows.map((r) => r.html).join('') : `<div class="card empty">لا توجد طلبات أو حجوزات مرتبطة بحسابك بعد. اطلب أو احجز من الموقع باستخدام ${me.phone ? 'رقم الهاتف نفسه' : 'البريد نفسه'} وستظهر هنا.<br><a class="btn pri" style="margin-top:12px" href="${back}">تصفّح الموقع</a></div>`}
 <div class="by">مدعوم من نجم</div></div>`;

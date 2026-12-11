@@ -36,10 +36,11 @@ export async function GET(req: Request) {
       done++;
     }
   }
+  const { data: backedUp } = await sb.rpc('najm_cron_backup', { p_secret: secret }); // null before schema v32
   const { data: archived } = await sb.rpc('najm_cron_archive', { p_secret: secret });
   const { data: expiry } = await sb.rpc('najm_cron_expiry', { p_secret: secret }); // in-site reminder 3 days before a plan ends
   const alerts = mail ? await accountMails(secret) : 0;
-  return Response.json({ ok: true, reports: done, whatsapp: waSent, emails: mailed, archived, expiry, alerts });
+  return Response.json({ ok: true, reports: done, whatsapp: waSent, emails: mailed, archived, expiry, alerts, backups: backedUp });
 }
 
 /** Low-balance and plan-expiry emails, each once per occasion (claimed before sending, released if sending fails). */
