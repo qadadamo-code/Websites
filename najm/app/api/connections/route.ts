@@ -1,5 +1,6 @@
 import { sbServer, sbAnon } from '@/lib/supabase/server';
 import { verifyGitlab } from '@/lib/gitlab';
+import { verifyBitbucket } from '@/lib/bitbucket';
 import { connection, sendSlack, sendTelegram, sendResend, sendSms, SLACK_URL, verifyGithub, verifyStripe, verifyTelegram, verifyResend, verifyTwilio, verifyHubspot, verifyOdoo, odooUrl, type Kind } from '@/lib/connections';
 import { allow } from '@/lib/rateLimit';
 
@@ -31,7 +32,7 @@ export async function POST(req: Request) {
   const c = await access(b.project);
   if (c instanceof Response) return c;
   const kind = b.kind as Kind;
-  if (!['telegram', 'slack', 'stripe', 'github', 'resend', 'twilio', 'hubspot', 'odoo', 'gitlab'].includes(kind)) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
+  if (!['telegram', 'slack', 'stripe', 'github', 'resend', 'twilio', 'hubspot', 'odoo', 'gitlab', 'bitbucket'].includes(kind)) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
   const secret = process.env.NAJM_CRON_SECRET;
   if (!secret) return Response.json({ error: 'NOT_CONFIGURED' }, { status: 503 });
   if (!(await allow('conn:' + c.uid, 600, 20))) return Response.json({ error: 'RATE' }, { status: 429 });
@@ -85,6 +86,11 @@ export async function POST(req: Request) {
     const v = await verifyHubspot(token);
     if (!v.ok) return Response.json({ error: v.error }, { status: 400 });
     value = { token }; info = v.info;
+  } else if (kind === 'bitbucket') {
+    const token = String(b.token || '').trim(), repo = String(b.repo || '').trim().replace(/^https:\/\/bitbucket\.org\//, '').replace(/\.git$/, '').replace(/\/+$/, ''), branch = String(b.branch || 'main').trim() || 'main';
+    const v = await verifyBitbucket(token, repo, branch);
+    if (!v.ok) return Response.json({ error: v.error }, { status: 400 });
+    value = { token, repo: String(v.info.repo), branch }; info = v.info;
   } else if (kind === 'gitlab') {
     const token = String(b.token || '').trim(), repo = String(b.repo || '').trim().replace(/^https:\/\/gitlab\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, ''), branch = String(b.branch || 'main').trim() || 'main';
     const v = await verifyGitlab(token, repo, branch);
