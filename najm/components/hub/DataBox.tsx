@@ -1,6 +1,7 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Database, Plus, Trash2, Download, Upload, Search, ArrowUpDown, Save, History, ShieldCheck, Table2, Link2, RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Database, Plus, Trash2, Download, Upload, Search, ArrowUpDown, Save, History, ShieldCheck, Table2, Link2, RotateCcw, Network, PenLine, AlertTriangle } from 'lucide-react';
+import { DataMap } from './DataMap';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { parseCsv, parseXlsx } from '@/lib/sheet';
@@ -9,6 +10,8 @@ import './hub.css';
 // The project's data as tables: browse, search, sort, edit cells, add and delete rows (one or many),
 // import from Excel/CSV, export CSV/JSON, define each table's fields (type, required, unique, options,
 // links to other tables) which the database then enforces, see who changed what, and take or restore backups.
+// The map shows every table and the links between them; a field change is checked against the existing rows before
+// it is saved; several rows can be changed at once.
 
 type Field = { key: string; label?: string; type: 'text' | 'number' | 'date' | 'bool' | 'email' | 'phone' | 'url' | 'select' | 'ref'; required?: boolean; unique?: boolean; options?: string[]; ref?: string };
 type Coll = { name: string; count: number; updated?: string };
@@ -37,7 +40,13 @@ export function DataBox({ projectId }: { projectId: string }) {
   const [cur, setCur] = useState('');
   const [rows, setRows] = useState<Row[]>([]);
   const [fields, setFields] = useState<Field[]>([]);
-  const [view, setView] = useState<'rows' | 'schema' | 'log' | 'backups'>('rows');
+  const [view, setView] = useState<'rows' | 'schema' | 'map' | 'log' | 'backups'>('rows');
+  const [orig, setOrig] = useState<Field[]>([]);
+  const [impact, setImpact] = useState<{ total: number; problems: { key: string; reason: string; count: number }[] } | null>(null);
+  const [bulk, setBulk] = useState<{ k: string; v: string } | null>(null);
+  const [qField, setQField] = useState('');
+  // a change asked for from the map, applied once that table's fields have loaded
+  const pending = useRef<{ table: string; apply: (f: Field[]) => Field[] } | null>(null);
   const [q, setQ] = useState(''); const [sort, setSort] = useState<{ k: string; dir: 1 | -1 } | null>(null);
   const [sel, setSel] = useState<number[]>([]);
   const [edit, setEdit] = useState<{ id: number; k: string; v: string } | null>(null);
@@ -61,7 +70,9 @@ export function DataBox({ projectId }: { projectId: string }) {
       sb().from('najm_records').select('id,data,created_at,scope').eq('project_id', projectId).eq('collection', cur).order('id', { ascending: false }).limit(2000),
       sb().from('najm_collections').select('fields').eq('project_id', projectId).eq('name', cur).maybeSingle(),
     ]);
-    setRows((r as Row[]) || []); setFields(((c?.fields as Field[]) || []).filter((f) => f && f.key)); setSel([]);
+    const fl = ((c?.fields as Field[]) || []).filter((f) => f && f.key);
+    const p = pending.current; if (p && p.table === cur) pending.current = null;
+    setRows((r as Row[]) || []); setFields(p && p.table === cur ? p.apply(fl) : fl); setOrig(fl); setImpact(null); setSel([]); setBulk(null);
   }, [projectId, cur]);
   useEffect(() => { loadColls(); }, [loadColls]);
   useEffect(() => { loadRows(); }, [loadRows]);
@@ -77,10 +88,10 @@ export function DataBox({ projectId }: { projectId: string }) {
   }, [rows, fields]);
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    let out = s ? rows.filter((r) => JSON.stringify(r.data).toLowerCase().includes(s)) : rows;
+    let out = s ? rows.filter((r) => (qField ? cell(r.data[qField]) : JSON.stringify(r.data)).toLowerCase().includes(s)) : rows;
     if (sort) out = [...out].sort((a, b) => { const x = cell(a.data[sort.k]), y = cell(b.data[sort.k]); const nx = Number(x), ny = Number(y); return (x !== '' && y !== '' && !isNaN(nx) && !isNaN(ny) ? nx - ny : x.localeCompare(y, 'ar')) * sort.dir; });
     return out;
-  }, [rows, q, sort]);
+  }, [rows, q, sort, qField]);
 
   async function saveCell() {
     if (!edit) return;
@@ -106,18 +117,49 @@ export function DataBox({ projectId }: { projectId: string }) {
     if (error) { say('', t('تعذّر الحذف.', 'Could not delete.')); return; }
     say(t(`حُذف ${sel.length} سجل. تستطيع استرجاعها من النسخ الاحتياطية.`, `${sel.length} row(s) deleted. You can get them back from a backup.`)); loadRows(); loadColls();
   }
-  async function createTable() {
-    const name = newName.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+  async function createTable(given?: string) {
+    const name = (given ?? newName).trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
     if (!name) { say('', t('اكتب اسماً بأحرف إنجليزية، مثل products.', 'Use latin letters, e.g. products.')); return; }
     const { error } = await sb().from('najm_collections').upsert({ project_id: projectId, name, fields: [] });
     if (error) { say('', t('تعذّر إنشاء الجدول.', 'Could not create the table.')); return; }
     setNewName(''); setCur(name); setView('schema'); loadColls();
   }
-  async function saveSchema() {
-    const clean = fields.map((f) => ({ ...f, key: f.key.trim().slice(0, 40), options: f.type === 'select' ? (f.options || []).map((o) => o.trim()).filter(Boolean).slice(0, 40) : undefined, ref: f.type === 'ref' ? f.ref : undefined })).filter((f) => f.key);
+  const cleanFields = () => fields.map((f) => ({ ...f, key: f.key.trim().slice(0, 40), options: f.type === 'select' ? (f.options || []).map((o) => o.trim()).filter(Boolean).slice(0, 40) : undefined, ref: f.type === 'ref' ? f.ref : undefined })).filter((f) => f.key);
+  async function saveSchema(force = false) {
+    const clean = cleanFields();
+    if (!force) {
+      // check what the new rules would say about the rows already in the table, before saving anything
+      const { data, error } = await sb().rpc('najm_collection_check', { p_project: projectId, p_name: cur, p_fields: clean });
+      const r = data as { total: number; problems: { key: string; reason: string; count: number }[] } | null;
+      if (!error && r && r.problems.length) { setImpact(r); say(''); return; }
+    }
     const { error } = await sb().from('najm_collections').upsert({ project_id: projectId, name: cur, fields: clean, updated_at: new Date().toISOString() });
     if (error) { say('', t('تعذّر حفظ الحقول.', 'Could not save the fields.')); return; }
+    setImpact(null); setOrig(clean as Field[]);
     say(t('حُفظت الحقول. من الآن يتحقق نجم من كل سجل جديد أو معدّل في هذا الجدول.', 'Fields saved. Every new or changed row in this table is now checked.')); loadRows();
+  }
+  async function bulkSave() {
+    if (!bulk || !bulk.k || !sel.length) return;
+    setBusy(true); say('');
+    let ok = 0; const bad: string[] = [];
+    for (const id of sel.slice(0, 500)) {
+      const r = rows.find((x) => x.id === id); if (!r) continue;
+      const data = { ...r.data, [bulk.k]: bulk.v };
+      const { error } = await sb().from('najm_records').update({ data, updated_at: new Date().toISOString() }).eq('id', id).eq('project_id', projectId);
+      if (error) { if (bad.length < 3) bad.push('#' + id + ': ' + (invalidText(error.message, t) || t('تعذّر', 'failed'))); } else ok++;
+    }
+    setBusy(false); setBulk(null);
+    say(t(`عُدّل ${ok} سجل من ${sel.length}.`, `Changed ${ok} of ${sel.length} rows.`), bad.join(' · ')); loadRows();
+  }
+  function editFrom(table: string, apply: (f: Field[]) => Field[]) {
+    setView('schema');
+    if (table === cur) { setFields(apply); return; }
+    pending.current = { table, apply }; setCur(table);
+  }
+  const openSchema = (table: string, addField = false) => editFrom(table, (x) => (addField ? [...x, { key: '', type: 'text' }] : x));
+  function linkField(table: string, key: string, target: string) {
+    editFrom(table, (x) => x.map((f) => (f.key === key ? ({ ...f, type: 'ref', ref: target } as Field) : f)));
+    say(t(`«${key}» في ${table} سيرتبط بالجدول ${target}. اضغط «احفظ الحقول» لأتحقق من السجلات ثم أحفظ.`, `"${key}" in ${table} will link to ${target}. Press Save fields to check the rows and save.`));
   }
   async function importFile(f?: File) {
     if (!f || !cur) return;
@@ -172,7 +214,7 @@ export function DataBox({ projectId }: { projectId: string }) {
       <div className="db-top">
         <h3><Database size={18} /> {t('البيانات', 'Data')}</h3>
         <div className="db-views" role="tablist">
-          {([['rows', Table2, t('السجلات', 'Rows')], ['schema', ShieldCheck, t('الحقول والقواعد', 'Fields and rules')], ['log', History, t('سجل النشاط', 'Activity')], ['backups', RotateCcw, t('النسخ الاحتياطية', 'Backups')]] as const).map(([k, I, l]) => (
+          {([['rows', Table2, t('السجلات', 'Rows')], ['schema', ShieldCheck, t('الحقول والقواعد', 'Fields and rules')], ['map', Network, t('مخطط الجداول', 'Data map')], ['log', History, t('سجل النشاط', 'Activity')], ['backups', RotateCcw, t('النسخ الاحتياطية', 'Backups')]] as const).map(([k, I, l]) => (
             <button key={k} role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => setView(k)}><I size={14} />{l}</button>))}
         </div>
       </div>
@@ -182,18 +224,29 @@ export function DataBox({ projectId }: { projectId: string }) {
           <aside className="db-colls">
             {colls === null ? <p className="muted">…</p> : colls.length === 0 ? <p className="muted">{t('لا توجد جداول بعد. الأنظمة تنشئها تلقائياً عند أول حفظ، أو أنشئ جدولاً هنا.', 'No tables yet. Systems create them on first save, or create one here.')}</p>
               : colls.map((c) => <button key={c.name} className={cur === c.name ? 'on' : ''} onClick={() => { setCur(c.name); setQ(''); setSort(null); }}><span dir="ltr">{c.name}</span><em dir="ltr">{c.count}</em></button>)}
-            <div className="db-new"><input className="input" dir="ltr" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="products" /><button className="chip" onClick={createTable} aria-label={t('جدول جديد', 'New table')}><Plus size={14} /></button></div>
+            <div className="db-new"><input className="input" dir="ltr" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="products" /><button className="chip" onClick={() => createTable()} aria-label={t('جدول جديد', 'New table')}><Plus size={14} /></button></div>
           </aside>
           {!cur ? <div className="muted db-empty">{t('اختر جدولاً أو أنشئ واحداً.', 'Pick or create a table.')}</div> : view === 'rows' ? (
             <section className="db-main">
               <div className="db-tools">
                 <label className="db-q"><Search size={14} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ابحث في السجلات…', 'Search rows…')} /></label>
+                <select className="db-sel" value={qField} onChange={(e) => setQField(e.target.value)} aria-label={t('ابحث في حقل', 'Search in field')}><option value="">{t('كل الحقول', 'All fields')}</option>{cols.map((k) => <option key={k} value={k}>{fields.find((f) => f.key === k)?.label || k}</option>)}</select>
                 <button className="btn btn-ghost sm" onClick={() => setAdding(Object.fromEntries(cols.map((k) => [k, ''])))}><Plus size={14} />{t('سجل جديد', 'New row')}</button>
                 <label className="btn btn-ghost sm"><Upload size={14} />{t('استيراد', 'Import')}<input type="file" hidden accept=".csv,.xlsx,text/csv" onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
                 <button className="btn btn-ghost sm" onClick={() => exportAs('csv')} disabled={!rows.length}><Download size={14} />CSV</button>
                 <button className="btn btn-ghost sm" onClick={() => exportAs('json')} disabled={!rows.length}><Download size={14} />JSON</button>
+                {sel.length > 0 && <button className="btn btn-ghost sm" onClick={() => setBulk(bulk ? null : { k: cols[0] || '', v: '' })}><PenLine size={14} />{t(`تعديل ${sel.length} معاً`, `Edit ${sel.length} at once`)}</button>}
                 {sel.length > 0 && <button className="btn btn-ghost sm db-del" onClick={removeSel} disabled={busy}><Trash2 size={14} />{delAsk ? t(`اضغط مجدداً لحذف ${sel.length}`, `Press again to delete ${sel.length}`) : t(`حذف ${sel.length}`, `Delete ${sel.length}`)}</button>}
               </div>
+              {bulk && sel.length > 0 && (<div className="db-bulk">
+                <span>{t(`ضع في ${sel.length} سجل:`, `Set in ${sel.length} rows:`)}</span>
+                <select className="db-sel" value={bulk.k} onChange={(e) => setBulk({ ...bulk, k: e.target.value })}>{cols.map((k) => <option key={k} value={k}>{fields.find((f) => f.key === k)?.label || k}</option>)}</select>
+                {(() => { const f = fields.find((x) => x.key === bulk.k); return f?.type === 'select'
+                  ? <select className="db-sel" value={bulk.v} onChange={(e) => setBulk({ ...bulk, v: e.target.value })}><option value="">—</option>{(f.options || []).map((o) => <option key={o}>{o}</option>)}</select>
+                  : <input className="input" dir="auto" value={bulk.v} onChange={(e) => setBulk({ ...bulk, v: e.target.value })} placeholder={t('القيمة الجديدة', 'New value')} />; })()}
+                <button className="btn btn-dark sm" onClick={bulkSave} disabled={busy || !bulk.k}><Save size={14} />{t('طبّق', 'Apply')}</button>
+                <button className="btn btn-ghost sm" onClick={() => setBulk(null)}>{t('إلغاء', 'Cancel')}</button>
+              </div>)}
               {adding && (<div className="db-add">{cols.length === 0 && <small className="muted">{t('عرّف الحقول أولاً من «الحقول والقواعد».', 'Define the fields first in Fields and rules.')}</small>}
                 {cols.map((k) => { const f = fields.find((x) => x.key === k); return (
                   <label key={k}><span dir="auto">{f?.label || k}{f?.required ? ' *' : ''}</span>
@@ -235,13 +288,21 @@ export function DataBox({ projectId }: { projectId: string }) {
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <button className="btn btn-ghost sm" onClick={() => setFields((x) => [...x, { key: '', type: 'text' }])}><Plus size={14} />{t('حقل', 'Field')}</button>
                 {fields.length === 0 && cols.length > 0 && <button className="btn btn-ghost sm" onClick={() => setFields(cols.map((k) => ({ key: k, type: rows.every((r) => r.data[k] == null || !isNaN(Number(r.data[k]))) ? 'number' : 'text' })))}>{t('استنتج الحقول من السجلات', 'Infer fields from rows')}</button>}
-                <button className="btn btn-dark sm" onClick={saveSchema}><Save size={14} />{t('احفظ الحقول', 'Save fields')}</button>
+                <button className="btn btn-dark sm" onClick={() => saveSchema()}><Save size={14} />{t('احفظ الحقول', 'Save fields')}</button>
               </div>
+              {orig.some((o) => !fields.some((f) => f.key.trim() === o.key)) && <small className="muted">{t('حذف حقل من هنا لا يمسح بياناته من السجلات، فقط يوقف التحقق منه.', 'Removing a field here keeps its data in the rows; it only stops checking it.')}</small>}
+              {impact && (<div className="db-impact" role="alert">
+                <b><AlertTriangle size={15} /> {t(`قبل الحفظ: ${impact.problems.reduce((n, p) => n + p.count, 0)} حالة في السجلات الحالية (${impact.total} سجل) لا توافق القواعد الجديدة`, `Before saving: ${impact.problems.reduce((n, p) => n + p.count, 0)} cases in the current ${impact.total} rows break the new rules`)}</b>
+                <ul>{impact.problems.map((p) => <li key={p.key + p.reason}>{invalidText(`NAJM_INVALID:${p.key}:${p.reason}`, t)} · {t(`${p.count} سجل`, `${p.count} rows`)}</li>)}</ul>
+                <small className="muted">{t('السجلات الحالية تبقى كما هي، لكن أي تعديل عليها سيُرفض حتى تُصحَّح. الأفضل أن تصحّحها أولاً أو تخفّف القاعدة.', 'The current rows stay as they are, but any change to them is refused until they are fixed. Better fix them first or relax the rule.')}</small>
+                <div style={{ display: 'flex', gap: 6 }}><button className="btn btn-ghost sm" onClick={() => setImpact(null)}>{t('رجوع للتعديل', 'Back to editing')}</button><button className="btn btn-dark sm" onClick={() => saveSchema(true)}>{t('احفظ رغم ذلك', 'Save anyway')}</button></div>
+              </div>)}
               {refs.length > 0 && <div className="db-rel"><b><Link2 size={14} /> {t('العلاقات', 'Relations')}</b>{refs.map((f) => <span key={f.key} dir="ltr">{cur}.{f.key} → {f.ref}.id</span>)}</div>}
             </section>
           )}
         </div>
       )}
+      {view === 'map' && <DataMap projectId={projectId} counts={colls || []} t={t} onEdit={openSchema} onLink={linkField} onCreate={(n) => createTable(n)} />}
       {view === 'log' && (<div className="db-log">{logs.length === 0 ? <p className="muted">{t('لا نشاط بعد. يُسجَّل هنا كل إضافة وتعديل وحذف في البيانات.', 'No activity yet. Every add, change and delete is recorded here.')}</p> : (
         <table><tbody>{logs.map((l) => <tr key={l.id}><td className="muted" dir="ltr">{when(l.at)}</td><td>{who(l.actor)}</td><td>{({ insert: t('أضاف', 'added'), update: t('عدّل', 'changed'), delete: t('حذف', 'deleted') } as Record<string, string>)[l.op] || l.op}</td><td dir="ltr">{l.collection}#{l.record_id}</td><td className="muted" dir="auto">{l.summary}</td></tr>)}</tbody></table>)}</div>)}
       {view === 'backups' && (<div className="db-bk">

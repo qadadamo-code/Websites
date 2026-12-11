@@ -1,0 +1,223 @@
+'use client';
+import { useState, type DragEvent, type ReactNode } from 'react';
+import { Bell, Mail, MessageCircle, Send, Hash, Globe, Table2, GitBranch, Filter, Zap, Plus, X, ChevronUp, ChevronDown, GripVertical } from 'lucide-react';
+
+// The visual automation editor: the trigger, the filter and the steps as nodes on a canvas. Drag a step from the
+// palette onto any slot (or click it to add it at the end), drag nodes to reorder them, drop steps into the yes / no
+// paths of a fork, and edit the selected node on the side. Works without a mouse: every node can be moved with buttons.
+
+export type TT = 'order' | 'booking' | 'review' | 'contact' | 'payment' | 'record' | 'schedule' | 'webhook';
+export type Cond = { field: string; op: string; value?: string };
+export type LeafType = 'notify' | 'email' | 'whatsapp' | 'telegram' | 'slack' | 'webhook' | 'record';
+export type Leaf = { type: LeafType; title?: string; body?: string; to?: 'owner' | 'customer'; subject?: string; url?: string; collection?: string; fields?: Record<string, string> };
+export type Branch = { type: 'branch'; conditions: Cond[]; then: Leaf[]; else: Leaf[] };
+export type Act = Leaf | Branch;
+export type Flow = { id?: number; name: string; enabled?: boolean; trigger: { type: TT; collection?: string; ops?: ('add' | 'update')[]; weekday?: number | null }; conditions: Cond[]; actions: Act[]; hook_token?: string };
+type T = (a: string, b: string) => string;
+
+export const TRIG: [TT, string, string][] = [['order', 'طلب جديد', 'New order'], ['booking', 'حجز جديد', 'New booking'], ['payment', 'دفعة مؤكدة', 'Confirmed payment'], ['contact', 'رسالة تواصل', 'Contact message'], ['review', 'تقييم جديد', 'New review'], ['record', 'سجل في جدول', 'Row in a table'], ['schedule', 'كل ليلة / أسبوع', 'Nightly / weekly'], ['webhook', 'استدعاء من نظام آخر', 'Call from another system']];
+export const OPS: [string, string, string][] = [['eq', 'يساوي', 'equals'], ['neq', 'لا يساوي', 'is not'], ['gt', 'أكبر من', 'greater than'], ['lt', 'أصغر من', 'less than'], ['contains', 'يحتوي', 'contains'], ['exists', 'موجود', 'is filled'], ['empty', 'فارغ', 'is empty']];
+export const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const ACTS: [LeafType | 'branch', string, string, typeof Bell][] = [
+  ['notify', 'تنبيه داخل نجم', 'Najm notification', Bell], ['email', 'بريد', 'Email', Mail], ['whatsapp', 'واتساب لك', 'WhatsApp to you', MessageCircle],
+  ['telegram', 'رسالة Telegram', 'Telegram message', Send], ['slack', 'رسالة Slack', 'Slack message', Hash], ['webhook', 'إرسال لنظام آخر', 'Send to another system', Globe],
+  ['record', 'إضافة سجل لجدول', 'Add a table row', Table2], ['branch', 'تفرّع: إذا / وإلا', 'Fork: if / else', GitBranch],
+];
+const MAX_TOP = 8, MAX_LEAVES = 12, MAX_BRANCHES = 3;
+
+// A place in the steps: the top list, or the yes / no path of the fork at top index b.
+type Loc = { b?: number; arm?: 'then' | 'else' };
+type Sel = 'trigger' | 'filter' | { loc: Loc; i: number };
+const same = (a: Loc, b: Loc) => a.b === b.b && a.arm === b.arm;
+const listOf = (acts: Act[], loc: Loc): Act[] => (loc.b == null ? acts : ((acts[loc.b] as Branch)?.[loc.arm!] || []));
+function withList(acts: Act[], loc: Loc, fn: (l: Act[]) => Act[]): Act[] {
+  if (loc.b == null) return fn(acts);
+  return acts.map((a, k) => (k === loc.b && a.type === 'branch' ? { ...a, [loc.arm!]: fn(a[loc.arm!]) as Leaf[] } : a));
+}
+const count = (acts: Act[]) => acts.reduce((n, a) => n + (a.type === 'branch' ? a.then.length + a.else.length : 1), 0);
+const fresh = (type: LeafType | 'branch'): Act => (type === 'branch' ? { type: 'branch', conditions: [{ field: 'total', op: 'gt', value: '500' }], then: [], else: [] }
+  : type === 'notify' ? { type, title: '', body: '' } : type === 'email' ? { type, to: 'owner', subject: '', body: '' } : type === 'webhook' ? { type, url: '' } : type === 'record' ? { type, collection: '', fields: {} } : { type, body: '' });
+
+export function FlowCanvas({ ed, setEd, colls, t }: { ed: Flow; setEd: (f: Flow) => void; colls: { name: string }[]; t: T }) {
+  const [sel, setSel] = useState<Sel>('trigger');
+  const [drag, setDrag] = useState<string | null>(null); // "new:<type>" or "move:<b>:<arm>:<i>"
+  const [over, setOver] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const acts = ed.actions;
+  const branches = acts.filter((a) => a.type === 'branch').length;
+
+  function canPut(type: string, loc: Loc, moving = false) {
+    if (type === 'branch' && loc.b != null) return t('لا يمكن وضع تفرّع داخل تفرّع.', 'A fork cannot go inside a fork.');
+    if (type === 'branch' && !moving && branches >= MAX_BRANCHES) return t('الحد 3 تفرّعات.', 'At most 3 forks.');
+    if (!moving && type !== 'branch' && count(acts) >= MAX_LEAVES) return t('الحد 12 خطوة إرسال.', 'At most 12 sending steps.');
+    if (listOf(acts, loc).length >= MAX_TOP && !moving) return t('الحد 8 خطوات في كل مسار.', 'At most 8 steps in a path.');
+    if (moving && loc.b == null && acts.length >= MAX_TOP) return t('الحد 8 خطوات في كل مسار.', 'At most 8 steps in a path.');
+    return '';
+  }
+  function insert(type: LeafType | 'branch', loc: Loc, at: number) {
+    const why = canPut(type, loc); if (why) { setNote(why); return; }
+    setNote('');
+    setEd({ ...ed, actions: withList(acts, loc, (l) => [...l.slice(0, at), fresh(type), ...l.slice(at)]) });
+    setSel({ loc, i: at });
+  }
+  function move(from: Loc, fi: number, to: Loc, ti: number) {
+    const item = listOf(acts, from)[fi]; if (!item) return;
+    if (!same(from, to)) { const why = canPut(item.type, to, true); if (why) { setNote(why); return; } }
+    // moving a fork shifts the index of the forks after it, so forks only move within the top list
+    if (item.type === 'branch' && to.b != null) return;
+    let next = withList(acts, from, (l) => l.filter((_, k) => k !== fi));
+    let at = ti;
+    if (same(from, to) && fi < ti) at--;
+    // removing a top-level step before a fork shifts that fork's index
+    const tl: Loc = { ...to }; if (from.b == null && to.b != null && fi < to.b) tl.b = to.b - 1;
+    next = withList(next, tl, (l) => [...l.slice(0, at), item, ...l.slice(at)]);
+    setNote(''); setEd({ ...ed, actions: next }); setSel({ loc: tl, i: at });
+  }
+  function remove(loc: Loc, i: number) {
+    setEd({ ...ed, actions: withList(acts, loc, (l) => l.filter((_, k) => k !== i)) });
+    setSel('trigger');
+  }
+  const put = (loc: Loc, i: number, patch: Partial<Leaf> | Partial<Branch>) => setEd({ ...ed, actions: withList(acts, loc, (l) => l.map((a, k) => (k === i ? ({ ...a, ...patch } as Act) : a))) });
+
+  function onDrop(e: DragEvent, loc: Loc, at: number) {
+    e.preventDefault(); setOver(null);
+    const d = drag || e.dataTransfer.getData('text/plain'); setDrag(null);
+    if (!d) return;
+    if (d.startsWith('new:')) insert(d.slice(4) as LeafType | 'branch', loc, at);
+    else if (d.startsWith('move:')) { const [, b, arm, i] = d.split(':'); move({ b: b === '' ? undefined : Number(b), arm: (arm || undefined) as Loc['arm'] }, Number(i), loc, at); }
+  }
+  const slotKey = (loc: Loc, at: number) => `${loc.b ?? ''}:${loc.arm ?? ''}:${at}`;
+  const slot = (loc: Loc, at: number, end = false) => (
+    <div key={'s' + slotKey(loc, at)} className={'fc-slot' + (over === slotKey(loc, at) ? ' over' : '') + (end ? ' end' : '') + (drag ? ' live' : '')}
+      onDragOver={(e) => { e.preventDefault(); setOver(slotKey(loc, at)); }} onDragLeave={() => setOver(null)} onDrop={(e) => onDrop(e, loc, at)}
+      aria-hidden={!end}>
+      {end && <span>{drag ? t('أفلت هنا', 'Drop here') : t('اسحب خطوة إلى هنا', 'Drag a step here')}</span>}
+    </div>
+  );
+  const isSel = (loc: Loc, i: number) => typeof sel === 'object' && same(sel.loc, loc) && sel.i === i;
+  const label = (type: string) => { const x = ACTS.find((z) => z[0] === type); return x ? t(x[1], x[2]) : type; };
+  const icon = (type: string) => { const x = ACTS.find((z) => z[0] === type); const I = x ? x[3] : Zap; return <I size={15} />; };
+  const summary = (a: Leaf) => a.type === 'email' ? `${a.to === 'customer' ? t('إلى العميل', 'to the customer') : t('إليك', 'to you')} · ${a.subject || ''}` : a.type === 'notify' ? a.title || '' : a.type === 'webhook' ? (a.url || '').replace(/^https:\/\//, '') : a.type === 'record' ? a.collection || '' : (a.body || '').slice(0, 50);
+  const condText = (cs: Cond[]) => cs.length ? cs.map((c) => `${c.field} ${t(...((OPS.find((o) => o[0] === c.op) || [c.op, c.op, c.op]).slice(1) as [string, string]))}${c.op === 'exists' || c.op === 'empty' ? '' : ' ' + (c.value || '')}`).join(t(' و ', ' and ')) : t('بلا شروط', 'No conditions');
+
+  function node(a: Act, loc: Loc, i: number): ReactNode {
+    const dragProps = { draggable: true, onDragStart: (e: DragEvent) => { const d = `move:${loc.b ?? ''}:${loc.arm ?? ''}:${i}`; setDrag(d); e.dataTransfer.setData('text/plain', d); e.dataTransfer.effectAllowed = 'move'; }, onDragEnd: () => { setDrag(null); setOver(null); } };
+    if (a.type === 'branch') return (
+      <div className={'fc-node fc-br' + (isSel(loc, i) ? ' on' : '')}>
+        <button className="fc-hd" onClick={() => setSel({ loc, i })} {...dragProps}><GripVertical size={13} className="fc-grip" />{icon('branch')}<b>{t('إذا', 'If')}</b><span dir="auto">{condText(a.conditions)}</span></button>
+        <div className="fc-arms">
+          {(['then', 'else'] as const).map((arm) => { const l: Loc = { b: i, arm }; return (
+            <div key={arm} className={'fc-arm ' + arm}>
+              <em>{arm === 'then' ? t('نعم', 'Yes') : t('وإلا', 'Otherwise')}</em>
+              {a[arm].map((x, k) => <div key={k}>{slot(l, k)}{node(x, l, k)}</div>)}
+              {slot(l, a[arm].length, true)}
+            </div>); })}
+        </div>
+      </div>
+    );
+    return (
+      <button className={'fc-node' + (isSel(loc, i) ? ' on' : '')} onClick={() => setSel({ loc, i })} {...dragProps}>
+        <GripVertical size={13} className="fc-grip" />{icon(a.type)}<b>{label(a.type)}</b><span dir="auto">{summary(a)}</span>
+      </button>
+    );
+  }
+
+  const trig = TRIG.find((x) => x[0] === ed.trigger.type);
+  const cur = typeof sel === 'object' ? listOf(acts, sel.loc)[sel.i] : null;
+
+  return (
+    <div className="fc">
+      <aside className="fc-pal" aria-label={t('الخطوات المتاحة', 'Available steps')}>
+        <b>{t('الخطوات', 'Steps')}</b>
+        {ACTS.map(([k, ar, en, I]) => (
+          <button key={k} draggable onDragStart={(e) => { setDrag('new:' + k); e.dataTransfer.setData('text/plain', 'new:' + k); e.dataTransfer.effectAllowed = 'copy'; }} onDragEnd={() => { setDrag(null); setOver(null); }}
+            onClick={() => { const loc: Loc = typeof sel === 'object' && sel.loc.b != null && k !== 'branch' ? sel.loc : typeof sel === 'object' && acts[sel.i]?.type === 'branch' && sel.loc.b == null && k !== 'branch' ? { b: sel.i, arm: 'then' } : {}; insert(k, loc, listOf(acts, loc).length); }}
+            title={t('اسحبه إلى اللوحة أو اضغط لإضافته', 'Drag it onto the canvas or click to add')}><I size={15} />{t(ar, en)}</button>
+        ))}
+        <small className="muted">{t('اسحب أي خطوة إلى مكانها، أو اضغطها لتُضاف في النهاية.', 'Drag a step into place, or click it to add it at the end.')}</small>
+      </aside>
+
+      <div className="fc-board">
+        <button className={'fc-node fc-trig' + (sel === 'trigger' ? ' on' : '')} onClick={() => setSel('trigger')}><Zap size={15} /><b>{t('متى', 'When')}</b><span>{trig ? t(trig[1], trig[2]) : ed.trigger.type}{ed.trigger.type === 'record' && ed.trigger.collection ? ': ' + ed.trigger.collection : ed.trigger.type === 'schedule' && ed.trigger.weekday != null ? ' · ' + DAYS[ed.trigger.weekday] : ''}</span></button>
+        <div className="fc-line" />
+        <button className={'fc-node fc-filter' + (sel === 'filter' ? ' on' : '') + (ed.conditions.length ? '' : ' ghost')} onClick={() => setSel('filter')}><Filter size={15} /><b>{t('إذا', 'Only if')}</b><span dir="auto">{ed.conditions.length ? condText(ed.conditions) : t('اضغط لإضافة شرط (اختياري)', 'Click to add a condition (optional)')}</span></button>
+        {acts.map((a, i) => <div key={i} className="fc-step">{slot({}, i)}{node(a, {}, i)}</div>)}
+        {slot({}, acts.length, true)}
+        {note && <div className="err">{note}</div>}
+      </div>
+
+      <aside className="fc-insp" aria-live="polite">
+        {sel === 'trigger' && <>
+          <b>{t('متى تعمل', 'When it runs')}</b>
+          <select value={ed.trigger.type} onChange={(e) => setEd({ ...ed, trigger: { type: e.target.value as TT }, actions: acts.map((a) => fixMail(a, e.target.value as TT)) })}>{TRIG.map(([k, a, b]) => <option key={k} value={k}>{t(a, b)}</option>)}</select>
+          {ed.trigger.type === 'record' && <>
+            <select value={ed.trigger.collection || ''} onChange={(e) => setEd({ ...ed, trigger: { ...ed.trigger, collection: e.target.value, ops: ed.trigger.ops || ['add'] } })}><option value="">{t('اختر الجدول', 'Pick a table')}</option>{colls.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</select>
+            <select value={(ed.trigger.ops || ['add']).join(',')} onChange={(e) => setEd({ ...ed, trigger: { ...ed.trigger, ops: e.target.value.split(',') as ('add' | 'update')[] } })}><option value="add">{t('سجل جديد', 'New row')}</option><option value="update">{t('تعديل سجل', 'Changed row')}</option><option value="add,update">{t('جديد أو معدّل', 'New or changed')}</option></select>
+          </>}
+          {ed.trigger.type === 'schedule' && <select value={ed.trigger.weekday == null ? '' : String(ed.trigger.weekday)} onChange={(e) => setEd({ ...ed, trigger: { ...ed.trigger, weekday: e.target.value === '' ? null : Number(e.target.value) } })}><option value="">{t('كل ليلة (10 مساءً)', 'Every night (10 PM)')}</option>{DAYS.map((d, i) => <option key={i} value={i}>{t('كل ' + d, 'Every ' + d)}</option>)}</select>}
+          {ed.trigger.type === 'webhook' && <small className="muted">{t('بعد الحفظ يظهر رابط خاص ترسل إليه أي نظام بيانات JSON.', 'After saving you get a private address any system can POST JSON to.')}</small>}
+        </>}
+        {sel === 'filter' && <>
+          <b>{t('تعمل فقط إذا', 'Runs only if')}</b>
+          <Conds list={ed.conditions} set={(c) => setEd({ ...ed, conditions: c })} t={t} />
+        </>}
+        {cur && typeof sel === 'object' && <>
+          <div className="fc-insp-hd"><b>{label(cur.type)}</b>
+            <span>
+              <button className="btn btn-ghost sm" aria-label={t('لأعلى', 'Move up')} disabled={sel.i === 0} onClick={() => move(sel.loc, sel.i, sel.loc, sel.i - 1)}><ChevronUp size={13} /></button>
+              <button className="btn btn-ghost sm" aria-label={t('لأسفل', 'Move down')} disabled={sel.i >= listOf(acts, sel.loc).length - 1} onClick={() => move(sel.loc, sel.i, sel.loc, sel.i + 2)}><ChevronDown size={13} /></button>
+              <button className="btn btn-ghost sm db-del" aria-label={t('حذف الخطوة', 'Remove step')} onClick={() => remove(sel.loc, sel.i)}><X size={13} /></button>
+            </span></div>
+          {cur.type === 'branch'
+            ? <><small className="muted">{t('إذا تحققت هذه الشروط يُنفَّذ مسار «نعم»، وإلا مسار «وإلا».', 'If these hold, the Yes path runs; otherwise the Otherwise path.')}</small>
+              <Conds list={cur.conditions} set={(c) => put(sel.loc, sel.i, { conditions: c })} t={t} min={1} /></>
+            : <LeafEd a={cur} set={(p) => put(sel.loc, sel.i, p)} trig={ed.trigger.type} colls={colls} t={t} />}
+        </>}
+        <p className="muted sm">{t('في النصوص تقدر تكتب {{name}} و{{phone}} و{{email}} و{{items}} و{{total}} و{{date}} و{{site}} أو أي حقل من الحدث.', 'In texts use {{name}}, {{phone}}, {{email}}, {{items}}, {{total}}, {{date}}, {{site}} or any event field.')}</p>
+      </aside>
+    </div>
+  );
+}
+
+function fixMail(a: Act, tt: TT): Act {
+  const noCustomer = tt === 'schedule' || tt === 'webhook';
+  const f = (l: Leaf): Leaf => (l.type === 'email' && noCustomer ? { ...l, to: 'owner' } : l);
+  return a.type === 'branch' ? { ...a, then: a.then.map(f), else: a.else.map(f) } : f(a);
+}
+
+function Conds({ list, set, t, min = 0 }: { list: Cond[]; set: (c: Cond[]) => void; t: T; min?: number }) {
+  const upd = (i: number, p: Partial<Cond>) => set(list.map((c, k) => (k === i ? { ...c, ...p } : c)));
+  return (
+    <div className="fc-conds">
+      {list.map((c, i) => (
+        <div key={i} className="fl-row">
+          <input className="input" dir="ltr" value={c.field} placeholder={t('الحقل مثل total', 'Field, e.g. total')} onChange={(e) => upd(i, { field: e.target.value })} aria-label={t('الحقل', 'Field')} />
+          <select value={c.op} onChange={(e) => upd(i, { op: e.target.value })}>{OPS.map(([k, a, b]) => <option key={k} value={k}>{t(a, b)}</option>)}</select>
+          {c.op !== 'exists' && c.op !== 'empty' && <input className="input" dir="auto" value={c.value || ''} onChange={(e) => upd(i, { value: e.target.value })} aria-label={t('القيمة', 'Value')} />}
+          <button className="btn btn-ghost sm" onClick={() => set(list.filter((_, k) => k !== i))} disabled={list.length <= min} aria-label={t('حذف الشرط', 'Remove condition')}><X size={13} /></button>
+        </div>
+      ))}
+      {list.length < 6 && <button className="btn btn-ghost sm" onClick={() => set([...list, { field: '', op: 'eq', value: '' }])}><Plus size={13} />{t('شرط', 'Condition')}</button>}
+      {list.length > 1 && <small className="muted">{t('يجب أن تتحقق كل الشروط.', 'All conditions must hold.')}</small>}
+    </div>
+  );
+}
+
+function LeafEd({ a, set, trig, colls, t }: { a: Leaf; set: (p: Partial<Leaf>) => void; trig: TT; colls: { name: string }[]; t: T }) {
+  return (
+    <div className="fc-leaf">
+      <select value={a.type} onChange={(e) => set({ type: e.target.value as LeafType })} aria-label={t('نوع الخطوة', 'Step type')}>{ACTS.filter((x) => x[0] !== 'branch').map(([k, x, y]) => <option key={k} value={k}>{t(x, y)}</option>)}</select>
+      {a.type === 'email' && <select value={a.to || 'owner'} onChange={(e) => set({ to: e.target.value as 'owner' | 'customer' })}><option value="owner">{t('إلى بريدك', 'To you')}</option>{trig !== 'schedule' && trig !== 'webhook' && <option value="customer">{t('إلى بريد العميل', 'To the customer')}</option>}</select>}
+      {a.type === 'notify' && <><input className="input" value={a.title || ''} placeholder={t('العنوان', 'Title')} onChange={(e) => set({ title: e.target.value })} /><textarea className="input" rows={3} value={a.body || ''} onChange={(e) => set({ body: e.target.value })} /></>}
+      {a.type === 'email' && <><input className="input" value={a.subject || ''} placeholder={t('الموضوع', 'Subject')} onChange={(e) => set({ subject: e.target.value })} /><textarea className="input" rows={5} value={a.body || ''} onChange={(e) => set({ body: e.target.value })} /></>}
+      {a.type === 'whatsapp' && <textarea className="input" rows={4} value={a.body || ''} onChange={(e) => set({ body: e.target.value })} />}
+      {(a.type === 'telegram' || a.type === 'slack') && <><textarea className="input" rows={4} value={a.body || ''} onChange={(e) => set({ body: e.target.value })} /><small className="muted">{t('يُرسل إلى الحساب الذي تربطه في تبويب «الربط».', 'Sent to the account you connect in the Integrations tab.')}</small></>}
+      {a.type === 'webhook' && <input className="input" dir="ltr" value={a.url || ''} placeholder="https://" onChange={(e) => set({ url: e.target.value })} />}
+      {a.type === 'record' && <>
+        <select value={a.collection || ''} onChange={(e) => set({ collection: e.target.value })}><option value="">{t('اختر الجدول', 'Pick a table')}</option>{colls.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}{a.collection && !colls.some((c) => c.name === a.collection) && <option value={a.collection}>{a.collection}</option>}</select>
+        <textarea className="input" dir="ltr" rows={4} value={Object.entries(a.fields || {}).map(([k, v]) => `${k}: ${v}`).join('\n')} placeholder={'name: {{name}}\nphone: {{phone}}'}
+          onChange={(e) => set({ fields: Object.fromEntries(e.target.value.split('\n').map((l) => { const m = l.indexOf(':'); return m > 0 ? [l.slice(0, m).trim(), l.slice(m + 1).trim()] : null; }).filter((x): x is [string, string] => !!x && !!x[0])) })} />
+      </>}
+    </div>
+  );
+}

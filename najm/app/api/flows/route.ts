@@ -94,13 +94,14 @@ trigger.type: "order" | "booking" | "review" | "contact" | "payment" | "record" 
 - record: also "collection" (one of the project's tables) and "ops": ["add"] or ["update"] or both.
 - schedule: runs every night at 10 PM Cairo; "weekday": 0-6 (0 = Sunday) for once a week, or null for every night.
 conditions: up to 6 of {"field": event field like "total" or "service", "op": "eq"|"neq"|"gt"|"lt"|"contains"|"exists"|"empty", "value": text}.
-actions (1 to 8, in order):
+actions (1 to 8, in order; use a branch only when the owner asks for different steps in different cases):
 - {"type":"notify","title":"...","body":"..."} a notification inside Najm for the owner
 - {"type":"email","to":"owner"|"customer","subject":"...","body":"..."} customer = the email the customer typed on the form (not for schedule or webhook)
 - {"type":"whatsapp","body":"..."} WhatsApp message to the owner only
 - {"type":"telegram","body":"..."} or {"type":"slack","body":"..."} a message to the Telegram chat or Slack channel the owner connected
 - {"type":"webhook","url":"https://..."} only if the owner gave the address
 - {"type":"record","collection":"table","fields":{"field":"{{name}}"}} add a row to a table
+- {"type":"branch","conditions":[...same shape as above...],"then":[steps],"else":[steps]} a fork: "then" runs when the conditions hold, "else" otherwise. Its steps are any of the above except another branch. At most 3 forks and 12 sending steps in all.
 Text may use {{field}} placeholders from the event: name, phone, email, items, total, service, date, time, rating, message, site, and any table field.
 Write texts in the owner's language. Never invent addresses, prices or promises. If the description cannot be done with these parts, return {"error":"one short sentence why, in the owner's language"}.`,
         prompt: `Project: ${p.name}\nTables: ${(colls || []).map((x) => x.name).join(', ') || '(none)'}\nOwner wants: """${description}"""`,
