@@ -14,7 +14,7 @@ import { AccountBar } from '@/components/AccountBar';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
-import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2, Lock, MessagesSquare, ChevronDown, Trash2, UserRound, FlaskConical, Smartphone, Tablet, Monitor, PenTool, Crosshair } from 'lucide-react';
+import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2, Lock, MessagesSquare, ChevronDown, Trash2, UserRound, FlaskConical, Smartphone, Tablet, Monitor, PenTool, Crosshair, Search } from 'lucide-react';
 import { readTable, toCsv, type Table } from '@/lib/sheet';
 import QRCode from 'qrcode';
 import { seoCheck, type SeoItem } from '@/lib/seoCheck';
@@ -34,6 +34,14 @@ import type { CheckItem } from '@/lib/sitecheck';
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
 type Att = { key: string; name: string; type: string; size: number; url?: string; err?: string; colors?: string[]; brand?: boolean };
 type Ver = { id: number; label: string; kind: string; created_at: string };
+/** What changed between two versions: code lines added and removed, and the visible sentences that differ. */
+function lineDiff(cur: string, old: string) {
+  const lines = (h: string) => h.split('\n').map((l) => l.trim()).filter(Boolean);
+  const a = new Set(lines(cur)), b = new Set(lines(old));
+  const vis = (h: string) => new Set(h.replace(/<(script|style|svg)\b[\s\S]*?<\/\1>/gi, ' ').split(/<[^>]+>/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x.length > 2));
+  const va = vis(cur), vb = vis(old);
+  return { add: [...a].filter((l) => !b.has(l)).length, del: [...b].filter((l) => !a.has(l)).length, texts: [...va].filter((x) => !vb.has(x)).slice(0, 6) };
+}
 function parseMsg(content: string) {
   let text = content; let atts: { url: string; name: string; type: string }[] = []; let sug: string[] = [];
   const a = text.indexOf('[[att]]'); if (a >= 0) { try { atts = JSON.parse(text.slice(a + 7)); } catch { /* ignore */ } text = text.slice(0, a); }
@@ -84,6 +92,7 @@ export default function Builder() {
   const [vHtml, setVHtml] = useState('');
   const [vBusy, setVBusy] = useState(false);
   const [vNote, setVNote] = useState('');
+  const [vDiff, setVDiff] = useState<{ add: number; del: number; texts: string[] } | null>(null);
   const brandRef = useRef<{ url: string; name: string; colors: string[] }[]>([]);
   const [issueText, setIssueText] = useState('');
   const [planBlock, setPlanBlock] = useState('');
@@ -446,12 +455,16 @@ export default function Builder() {
     setChats((c) => (c || []).filter((x) => x.id !== at)); openChat('');
   }
   const chatName = priv ? t('محادثة خاصة', 'Private chat') : chatId ? (chats?.find((c) => c.id === chatId)?.title || t('محادثة', 'Chat')) : t('المحادثة الرئيسية', 'Main chat');
+  const [chatQ, setChatQ] = useState(''); const [chatSearch, setChatSearch] = useState(false);
+  const shown = useMemo(() => { const q = chatQ.trim().toLowerCase(); return q ? msgs.filter((m) => m.content.toLowerCase().includes(q)) : msgs; }, [msgs, chatQ]);
   const chatBar = project?.html ? (
     <div className={'chs' + (priv ? ' priv' : '')}>
       <button type="button" className="chs-btn" onClick={() => { setChatMenu((x) => !x); setDelAsk(false); }} disabled={busy || talking} aria-haspopup="menu" aria-expanded={chatMenu}>
         {priv ? <Lock size={14} /> : <MessagesSquare size={14} />}<b>{chatName}</b><ChevronDown size={14} />
       </button>
       {priv && <small>{t('ينفّذ نجم طلبك ولا يحفظ نص هذه المحادثة.', 'Najm does the work and keeps no text of this chat.')}</small>}
+      {!priv && <button type="button" className="chs-btn chs-s" aria-label={t('بحث في المحادثة', 'Search the chat')} aria-pressed={chatSearch} onClick={() => { setChatSearch((x) => !x); setChatQ(''); }}><Search size={14} /></button>}
+      {chatSearch && <input className="input chs-q" dir="auto" autoFocus value={chatQ} onChange={(e) => setChatQ(e.target.value)} placeholder={t('ابحث في الرسائل…', 'Search messages…')} />}
       {chatMenu && (
         <div className="chs-menu" role="menu">
           <button type="button" role="menuitem" className={!priv && !chatId ? 'on' : ''} onClick={() => openChat('')}><MessagesSquare size={15} /><span>{t('المحادثة الرئيسية', 'Main chat')}</span></button>
@@ -656,6 +669,7 @@ export default function Builder() {
   async function pickVersion(v: number) {
     setVSel(v); setVHtml('');
     const h = await fetch('/api/versions?id=' + v).then((x) => x.ok ? x.text() : '').catch(() => '');
+    setVDiff(h && project?.html ? lineDiff(project.html, h) : null);
     setVHtml(h ? withSafeHead(rewriteImages(h)).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV) : '');
   }
   async function restoreVersion() {
@@ -798,8 +812,9 @@ export default function Builder() {
             {!priv && !chatId && project?.prompt && msgs.length === 0 && !busy && (
               <div className="msg assistant">{t('اضغط «ابنِ» ليبدأ نجم بناء مشروعك حسب وصفك.', 'Ready. Press “Build” to start from your description.')}</div>
             )}
-            {msgs.map((m, i) => {
-              const p = parseMsg(m.content); const last = i === msgs.length - 1 && m.role === 'assistant' && !busy;
+            {chatQ.trim() && <div className="msg-q-n muted">{t(`${shown.length} رسالة تطابق البحث`, `${shown.length} message(s) match`)}</div>}
+            {shown.map((m, i) => {
+              const p = parseMsg(m.content); const last = !chatQ.trim() && i === msgs.length - 1 && m.role === 'assistant' && !busy;
               return (
                 <div key={m.id ?? 'l' + i} className={'msg-wrap ' + m.role}>
                   <div className={'msg ' + m.role} dir="auto">
@@ -815,6 +830,7 @@ export default function Builder() {
                       ? <a key={a.url} href={a.url} target="_blank"><img src={a.url} alt={a.name} /></a>
                       : <a key={a.url} className="att-file" href={a.url} target="_blank">{a.name}</a>)}</div>}
                   </div>
+                  {m.role === 'user' && !busy && !member && p.text && <button type="button" className="msg-redo" onClick={() => { setInput(String(p.text)); setTimeout(() => taRef.current?.focus(), 30); }} title={t('ينسخ الطلب إلى خانة الكتابة لتعدّله وترسله من جديد', 'Copies the request into the box to edit and send again')}>{t('عدّل وأعد الإرسال', 'Edit and resend')}</button>}
                   {last && plan === 'free' && !!project?.html && !busy && m.role === 'assistant' ? (
                     <div className="nx">
                       <span className="nx-k"><Star size={12} /> {t('الخطوة التالية', 'Next step')}</span>
@@ -1118,6 +1134,7 @@ export default function Builder() {
                     <span>{v.label || '—'}</span><em>{({ build: t('بناء', 'Build'), edit: t('تعديل', 'Edit'), fix: t('إصلاح', 'Fix'), restore: t('استعادة', 'Restore'), base: t('أصلية', 'Original'), code: t('كود', 'Code'), manual: t('نص', 'Text'), draft: t('مسودة معتمدة', 'Applied draft') } as Record<string, string>)[v.kind] || v.kind}</em></button></li>)}</ul>
                 <div className="vh-pv">{vHtml ? <iframe srcDoc={vHtml} sandbox="allow-scripts" title="version" /> : <div className="muted vh-empty">{vSel ? t('جارٍ تحميل المعاينة…', 'Loading preview…') : ''}</div>}</div>
               </div>
+              {vDiff && vSel !== vers?.[0]?.id && <p className="muted vh-diff">{t(`الحالية مقارنة بهذه النسخة: ${vDiff.add} سطر جديد و${vDiff.del} سطر محذوف في الكود.`, `Current vs this version: ${vDiff.add} new and ${vDiff.del} removed code lines.`)}{vDiff.texts.length > 0 && <> {t('نصوص أُضيفت بعدها: ', 'Text added since: ')}<span dir="auto">{vDiff.texts.map((x) => '«' + x.slice(0, 40) + '»').join(' ')}</span></>}</p>}
               {vNote && <p className="err">{vNote}</p>}
               <div style={{ display: 'flex', gap: 8 }}>
                 <button className="btn btn-mint" onClick={restoreVersion} disabled={!vSel || vBusy || vers?.[0]?.id === vSel}>{vBusy ? t('جارٍ الاستعادة…', 'Restoring…') : t('استعد هذه النسخة', 'Restore this version')}</button>

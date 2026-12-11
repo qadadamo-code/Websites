@@ -1416,3 +1416,9 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .stu-secs li.off{opacity:.5}
 .stu-vars{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
 .stu-foot{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px}
+.msg-redo{align-self:flex-end;border:0;background:transparent;color:inherit;opacity:.55;font:inherit;font-size:11px;cursor:pointer;padding:2px 6px}
+.msg-redo:hover{opacity:1;text-decoration:underline}
+.chs-s{margin-inline-start:auto}
+.chs-q{height:34px;font-size:13px;flex:1 1 100%}
+.msg-q-n{font-size:12px;padding:4px 8px}
+.chs{flex-wrap:wrap}
