@@ -85,3 +85,14 @@ These need only `NAJM_CRON_SECRET` and the v28 SQL file:
 - Private bookings calendar link (`/api/ics/<token>.ics`) for Google, Apple and Outlook, replaceable at any time.
 - Booking hours for the site assistant; the assistant then offers only free times and records bookings in the hub.
 - Printable invoice per order (button "فاتورة" in the Orders tab).
+
+## الدخول بحساب Google لعملاء المواقع (اختياري)
+
+يظهر زر «المتابعة بحساب Google» في صفحة حساب العميل بعد إضافة متغيرين في Vercel:
+
+1. في Google Cloud Console: APIs & Services > Credentials > Create credentials > OAuth client ID، والنوع Web application.
+2. في Authorized redirect URIs أضف: `https://najm-six.vercel.app/s/google.cb` (أو عنوان المواقع إن تغيّر `NEXT_PUBLIC_SITES_HOST`).
+3. في OAuth consent screen: اسم التطبيق «نجم»، والنطاقات email وprofile وopenid فقط.
+4. في Vercel أضف `GOOGLE_CLIENT_ID` و`GOOGLE_CLIENT_SECRET` ثم أعد النشر.
+
+التحقق بخطوتين لعملاء المواقع يعمل بعد تفعيل واتساب أو البريد أعلاه، لأنه يرسل الرمز بأحدهما.

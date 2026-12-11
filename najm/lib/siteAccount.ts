@@ -12,8 +12,11 @@ export const SLUG_RE = /^[a-z0-9-]{1,64}$/;
 /** Which ways of receiving a code work right now (WhatsApp needs WA_TOKEN, WA_PHONE_ID and WA_OTP_TEMPLATE; email needs SMTP). */
 export function acctChannels() {
   const base = !!secret();
-  return { wa: base && waReady() && !!process.env.WA_OTP_TEMPLATE, email: base && mailReady() };
+  return { wa: base && waReady() && !!process.env.WA_OTP_TEMPLATE, email: base && mailReady(), google: base && googleReady() };
 }
+
+/** Google sign-in for site customers switches on once GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set. */
+export const googleReady = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 
 const mac = (s: string) => createHmac('sha256', secret()).update('site-acct:' + s).digest('base64url');
 
@@ -60,3 +63,19 @@ export function cookieFrom(req: Request, name: string) {
 export const maskTarget = (t: string) => t.includes('@')
   ? t.replace(/^(.{1,2})[^@]*(@.*)$/, '$1•••$2')
   : '+' + t.slice(0, 3) + ' ••• ' + t.slice(-3);
+
+/** Short signed tokens: the Google sign-in state (site, where to return) and the hand-off back to the site's own host. */
+export function signToken(kind: string, body: Record<string, string | number>, ttlSec: number) {
+  const payload = Buffer.from(JSON.stringify({ ...body, k: kind, x: Math.floor(Date.now() / 1000) + ttlSec })).toString('base64url');
+  return payload + '.' + mac('tok:' + payload);
+}
+export function readToken<T extends Record<string, unknown>>(kind: string, token: string | null | undefined): T | null {
+  const [payload, sig] = String(token || '').split('.');
+  if (!payload || !sig || !secret()) return null;
+  const want = Buffer.from(mac('tok:' + payload)), got = Buffer.from(sig);
+  if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
+  try {
+    const o = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as T & { k?: string; x?: number };
+    return o.k === kind && typeof o.x === 'number' && o.x > Date.now() / 1000 ? o : null;
+  } catch { return null; }
+}
