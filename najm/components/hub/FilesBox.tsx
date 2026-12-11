@@ -29,6 +29,9 @@ export function FilesBox({ projectId }: { projectId: string }) {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [ask, setAsk] = useState('');
   const say = (m: string, e = '') => { setMsg(m); setErr(e); };
   const [gh, setGh] = useState<{ prov: 'github' | 'gitlab' | 'bitbucket'; repo: string; branch: string }[]>([]); const [ghMsg, setGhMsg] = useState(''); const [ghBusy, setGhBusy] = useState('');
+  // GitHub: review what a push changes, write or keep the automatic message, push or send as a pull request; and the branch history
+  const [ghRev, setGhRev] = useState<{ added: string[]; changed: string[]; removed: string[]; auto: string } | null>(null); const [ghText, setGhText] = useState('');
+  const [ghLog, setGhLog] = useState<{ sha: string; msg: string; by: string; at: string; url: string }[] | null>(null);
 
   const load = useCallback(async () => {
     const r = await fetch('/api/files?project=' + projectId, { cache: 'no-store' });
@@ -43,7 +46,9 @@ export function FilesBox({ projectId }: { projectId: string }) {
   const GE: Record<string, [string, string]> = {
     GH_TOKEN: ['رمز GitHub لم يعد يعمل. أعد ربطه من تبويب «الربط».', 'The GitHub token no longer works. Reconnect it in Integrations.'],
     GH_PUSH: ['الرمز لا يملك صلاحية الكتابة في المستودع.', 'The token cannot write to the repository.'],
-    GH_CONFLICT: ['تغيّر الفرع على GitHub أثناء الرفع. حاول مرة أخرى.', 'The branch changed on GitHub meanwhile. Try again.'],
+    GH_CONFLICT: ['تغيّر الفرع على GitHub أثناء الرفع. أرسل التعديلات كطلب دمج، فتراجعها وتحلّ أي تعارض على GitHub.', 'The branch changed on GitHub meanwhile. Send the changes as a pull request and resolve any clash on GitHub.'],
+    GH_BRANCH: ['تعذّر إنشاء فرع جديد لطلب الدمج. حاول بعد دقيقة.', 'Could not create a branch for the pull request. Try again in a minute.'],
+    GH_NOCHANGE: ['لا فرق بين ملفات المشروع والفرع، فلا حاجة لطلب دمج.', 'The project matches the branch, so there is nothing to send.'],
     GH_EMPTY: ['الفرع غير موجود أو المستودع فارغ.', 'The branch does not exist or the repository is empty.'],
     LIMIT: ['المستودع فيه أكثر من 60 ملفاً يناسب نجم.', 'The repository has more than 60 files Najm can hold.'],
     RATE: ['محاولات كثيرة. انتظر عشر دقائق.', 'Too many tries. Wait ten minutes.'],
@@ -65,6 +70,32 @@ export function FilesBox({ projectId }: { projectId: string }) {
     if (!r.ok) { const e = GE[j.error] || [`تعذّر الاتصال بـ ${name}.`, `Could not reach ${name}.`]; return say('', t(e[0], e[1])); }
     if (action === 'push') setGhMsg(t(`رُفعت ${j.files} ملفات في التزام واحد.`, `${j.files} files pushed in one commit.`) + (/^https:\/\/(github\.com|gitlab\.com|bitbucket\.org)\//.test(j.url || '') ? ' ' + j.url : ''));
     else { setGhMsg(t(`سُحب ${j.files} ملفاً${j.home ? ' والصفحة الرئيسية' : ''}.${j.skipped ? ` تُرك ${j.skipped} ملفاً لا يناسب نجم (صور أو أنواع أخرى).` : ''}${j.blocked?.length ? ' لم تُستبدل الصفحة الرئيسية لأن فيها مشكلة تمنع نشرها.' : ''}`, `${j.files} files pulled${j.home ? ' and the home page' : ''}.`)); setCur(''); setCode(''); setOrig(''); load(); }
+  }
+  async function ghCall(action: 'changes' | 'history' | 'pr' | 'push', message?: string) {
+    const r = await fetch('/api/github', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, action, provider: 'github', message }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = GE[j.error] || ['تعذّر الاتصال بـ GitHub.', 'Could not reach GitHub.']; say('', t(e[0], e[1])); return null; }
+    return j;
+  }
+  async function ghReview() {
+    if (code !== orig && !window.confirm(t('لديك تعديلات غير محفوظة لن تدخل. نتابع؟', 'Unsaved edits will not be included. Continue?'))) return;
+    setGhBusy('review'); setGhMsg(''); setGhLog(null); say('');
+    const j = await ghCall('changes'); setGhBusy('');
+    if (j) { setGhRev({ added: j.added || [], changed: j.changed || [], removed: j.removed || [], auto: String(j.message || '') }); setGhText(''); }
+  }
+  async function ghSend(kind: 'push' | 'pr') {
+    setGhBusy(kind); say('');
+    const j = await ghCall(kind, ghText.trim() || undefined); setGhBusy('');
+    if (!j) return;
+    setGhRev(null);
+    const link = /^https:\/\/github\.com\//.test(j.url || '') ? ' ' + j.url : '';
+    setGhMsg(kind === 'pr' ? t(`أُرسل طلب دمج فيه ${j.files} ملفات. راجعه وادمجه على GitHub.`, `Pull request sent with ${j.files} files. Review and merge it on GitHub.`) + link : t(`رُفعت ${j.files} ملفات في التزام واحد.`, `${j.files} files pushed in one commit.`) + link);
+  }
+  async function ghHistory() {
+    if (ghLog) { setGhLog(null); return; }
+    setGhBusy('log'); setGhRev(null); say('');
+    const j = await ghCall('history'); setGhBusy('');
+    if (j) setGhLog(j.commits || []);
   }
   useEffect(() => { load(); }, [load]);
 
@@ -142,10 +173,33 @@ export function FilesBox({ projectId }: { projectId: string }) {
       {msg && <div className="ok">{msg}</div>}{err && <div className="err">{err}</div>}
       <div className="fx-gh">
         <GitBranch size={15} />
-        {gh.length ? gh.map((g) => { const nm = g.prov === 'bitbucket' ? 'Bitbucket' : g.prov === 'gitlab' ? 'GitLab' : 'GitHub'; return <span key={g.prov} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><span dir="ltr">{nm}: {g.repo} · {g.branch}</span><button className="btn btn-ghost sm" disabled={!!ghBusy} onClick={() => ghRun('push', g.prov)}><Upload size={13} />{ghBusy === 'push' ? '…' : t('ارفع إلى ' + nm, 'Push to ' + nm)}</button><button className="btn btn-ghost sm" disabled={!!ghBusy} onClick={() => ghRun('pull', g.prov)}><Download size={13} />{ghBusy === 'pull' ? '…' : t('اسحب من ' + nm, 'Pull from ' + nm)}</button></span>; })
+        {gh.length ? gh.map((g) => { const nm = g.prov === 'bitbucket' ? 'Bitbucket' : g.prov === 'gitlab' ? 'GitLab' : 'GitHub'; return <span key={g.prov} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><span dir="ltr">{nm}: {g.repo} · {g.branch}</span>{g.prov === 'github' ? (<><button className="btn btn-ghost sm" disabled={!!ghBusy} onClick={ghReview}><Upload size={13} />{ghBusy === 'review' ? '…' : t('راجع وارفع', 'Review and push')}</button><button className="btn btn-ghost sm" disabled={!!ghBusy && ghBusy !== 'log'} onClick={ghHistory}><History size={13} />{ghBusy === 'log' ? '…' : ghLog ? t('أخفِ السجل', 'Hide history') : t('سجل التعديلات', 'Commit history')}</button></>) : <button className="btn btn-ghost sm" disabled={!!ghBusy} onClick={() => ghRun('push', g.prov)}><Upload size={13} />{ghBusy === 'push' ? '…' : t('ارفع إلى ' + nm, 'Push to ' + nm)}</button>}<button className="btn btn-ghost sm" disabled={!!ghBusy} onClick={() => ghRun('pull', g.prov)}><Download size={13} />{ghBusy === 'pull' ? '…' : t('اسحب من ' + nm, 'Pull from ' + nm)}</button></span>; })
           : <span className="muted sm">{t('اربط مستودعك على GitHub أو GitLab أو Bitbucket من تبويب «الربط» لترفع الملفات إليه أو تسحبها منه.', 'Connect your GitHub, GitLab or Bitbucket repository in Integrations to push and pull these files.')}</span>}
       </div>
       {ghMsg && <div className="ok" dir="auto">{ghMsg}</div>}
+      {ghRev && (
+        <div className="fx-rev">
+          <b>{t('ما سيتغير على GitHub', 'What changes on GitHub')}</b>
+          {!ghRev.added.length && !ghRev.changed.length ? <p className="muted sm">{t('ملفات المشروع مطابقة للفرع، لا شيء جديد للرفع.', 'The project matches the branch; nothing new to push.')}</p> : (
+            <ul dir="ltr">
+              {ghRev.added.map((f) => <li key={'a' + f}><em className="add">+</em>{f}</li>)}
+              {ghRev.changed.map((f) => <li key={'c' + f}><em className="chg">~</em>{f}</li>)}
+            </ul>)}
+          {ghRev.removed.length > 0 && <p className="muted sm" dir="auto">{t(`على الفرع ${ghRev.removed.length} ملفات ليست في المشروع، وتبقى كما هي: `, `${ghRev.removed.length} files on the branch are not in the project and stay as they are: `)}<span dir="ltr">{ghRev.removed.slice(0, 6).join(', ')}{ghRev.removed.length > 6 ? '…' : ''}</span></p>}
+          <input className="input" dir="auto" maxLength={200} value={ghText} onChange={(e) => setGhText(e.target.value)} placeholder={ghRev.auto} aria-label={t('رسالة الالتزام', 'Commit message')} />
+          <small className="muted">{t('اتركها فارغة لتُكتب الرسالة تلقائياً من آخر طلب لك.', 'Leave it empty to use the message written from your latest request.')}</small>
+          <div className="fx-rev-act">
+            <button className="btn btn-dark sm" disabled={!!ghBusy || (!ghRev.added.length && !ghRev.changed.length)} onClick={() => ghSend('push')}>{ghBusy === 'push' ? '…' : t('ارفع إلى الفرع', 'Push to the branch')}</button>
+            <button className="btn btn-ghost sm" disabled={!!ghBusy || (!ghRev.added.length && !ghRev.changed.length)} onClick={() => ghSend('pr')}>{ghBusy === 'pr' ? '…' : t('أرسل كطلب دمج', 'Send as pull request')}</button>
+            <button className="btn btn-ghost sm" disabled={!!ghBusy} onClick={() => setGhRev(null)}>{t('إلغاء', 'Cancel')}</button>
+          </div>
+        </div>)}
+      {ghLog && (
+        <div className="fx-rev">
+          <b>{t('آخر التعديلات على الفرع', 'Latest commits on the branch')}</b>
+          {ghLog.length === 0 ? <p className="muted sm">{t('لا توجد تعديلات بعد.', 'No commits yet.')}</p> : (
+            <ul className="fx-log">{ghLog.map((c) => <li key={c.sha}><a href={/^https:\/\/github\.com\//.test(c.url) ? c.url : undefined} target="_blank" rel="noopener" dir="ltr">{c.sha}</a><span dir="auto">{c.msg}</span><small className="muted" dir="auto">{c.by}{c.at ? ' · ' + new Date(c.at).toLocaleString(t('ar-EG', 'en-GB'), { dateStyle: 'medium', timeStyle: 'short' }) : ''}</small></li>)}</ul>)}
+        </div>)}
       <div className="fx-g">
         <div className="fx-l">
           {(files || []).map((f) => (

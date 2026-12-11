@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { House, LayoutGrid, Mic, MessageCircle, Plus, X } from 'lucide-react';
+import { House, LayoutGrid, LifeBuoy, Mic, MessageCircle, Plus, X } from 'lucide-react';
 import { NajmChar } from '@/components/NajmChar';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
@@ -58,7 +58,8 @@ export function NajmDock() {
           <p className="nd-hi">{t('أنا نجم. كيف أساعدك؟', 'I am Najm. How can I help?')}</p>
           {voice && <button role="menuitem" onClick={() => fire('najm-voice')}><span><Mic size={18} /></span><div><b>{t('تحدّث معي', 'Talk to me')}</b><small>{t('أشرح لك وأنفّذ معك على الشاشة', 'I explain and do it with you on screen')}</small></div></button>}
           <button role="menuitem" onClick={fresh}><span><Plus size={18} /></span><div><b>{t('مشروع جديد', 'New project')}</b><small>{t('صِف ما تريد وسأبنيه', 'Describe it and I will build it')}</small></div></button>
-          {uid && <button role="menuitem" onClick={() => fire('najm-support')}><span><MessageCircle size={18} /></span><div><b>{t('راسل الدعم', 'Message support')}</b><small>{unread > 0 ? t(`${unread} رسالة جديدة`, `${unread} new`) : t('سؤال أو مشكلة في حسابك', 'A question or a problem')}</small></div></button>}
+          <Link role="menuitem" href="/help" onClick={() => setOpen(false)}><span><LifeBuoy size={18} /></span><div><b>{t('مركز المساعدة', 'Help centre')}</b><small>{t('إجابات سريعة عن النجوم والنشر والمزيد', 'Quick answers on stars, publishing and more')}</small></div></Link>
+          {uid && <button role="menuitem" onClick={() => fire('najm-support')}><span><MessageCircle size={18} /></span><div><b>{t('اسأل نجم أو الدعم', 'Ask Najm or support')}</b><small>{unread > 0 ? t(`${unread} رسالة جديدة`, `${unread} new`) : t('سؤال أو مشكلة في حسابك', 'A question or a problem')}</small></div></button>}
         </div>)}
       {uid ? (
         <nav className="nd-dock" aria-label={t('التنقل', 'Navigation')}>
