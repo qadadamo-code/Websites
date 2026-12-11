@@ -2,6 +2,7 @@ import { streamText } from 'ai';
 import { qualityReview } from '@/lib/qa';
 import { serverChecks } from '@/lib/sitecheck';
 import { after } from 'next/server';
+import { createHash } from 'node:crypto';
 import { sbServer, sbAnon } from '@/lib/supabase/server';
 import { siteLimit } from '@/lib/plans';
 import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC, playbookFor } from '@/lib/prompt';
@@ -360,6 +361,13 @@ export async function POST(req: Request) {
         const { data: old } = await s.from('najm_versions').select('id').eq('project_id', project.id).order('created_at', { ascending: false }).range(60, 200);
         if (old?.length) await s.from('najm_versions').delete().in('id', old.map((o) => o.id));
       } catch (e) { console.error('najm version save', String((e as Error)?.message || e).slice(0, 200)); }
+      }
+      // Free trial: remember the exact page this first build produced, so only it can go live for the trial days.
+      if (starter && process.env.NAJM_CRON_SECRET) {
+        try {
+          const hash = createHash('sha256').update(html, 'utf8').digest('hex');
+          await sbAnon().rpc('najm_trial_mark', { p_secret: process.env.NAJM_CRON_SECRET, p_user: project.owner, p_project: project.id, p_hash: hash });
+        } catch (e) { console.error('najm trial mark', String((e as Error)?.message || e).slice(0, 200)); }
       }
       const usedKey = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m);
       const modelKey = usedKey || chosen;
