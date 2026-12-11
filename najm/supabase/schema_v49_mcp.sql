@@ -89,7 +89,7 @@ grant execute on function najm_mcp_code_issue(text, text, text, text, text, text
 create or replace function najm_mcp_exchange(p_secret text, p_code_hash text, p_client_hash text, p_redirect text,
   p_challenge text, p_resource text, p_at_hash text, p_rt_hash text)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare c najm_mcp_codes; g uuid; live int;
+declare c najm_mcp_codes; g uuid;
 begin
   if not najm_secret_ok(p_secret) then raise exception 'forbidden'; end if;
   -- one use only: the code is gone before any check
@@ -345,7 +345,7 @@ begin
 
   elsif p_op = 'build_finish' then
     -- the run is ours only while building_since is the value build_start set; a stop in the app clears it
-    if p.building_since is null or p.building_since::text <> coalesce(a->>'building_since', '') then
+    if p.building_since is null or p.building_since <> nullif(a->>'building_since', '')::timestamptz then
       return jsonb_build_object('ok', false, 'error', 'CANCELLED');
     end if;
     h := a->>'html';
