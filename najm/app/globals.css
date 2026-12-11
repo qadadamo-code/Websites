@@ -1589,3 +1589,12 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
   .pv-bar>*{flex:none}
   .pv-bar .dev-sw,.pv-bar .url{display:none}
 }
+
+/* Najm's replies: short paragraphs and bullet lists instead of one block of text */
+.note-tx{display:flex;flex-direction:column;gap:6px;white-space:normal}
+.note-tx p{margin:0}
+.note-tx ul{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:4px}
+.note-tx li{padding-inline-start:2px}
+.note-tx li::marker{color:var(--mint)}
+/* Phones: the composer's buttons drop to a second line rather than push the send button off screen */
+@media (max-width:720px){.composer .box .row>div{flex-wrap:wrap;row-gap:8px}}
