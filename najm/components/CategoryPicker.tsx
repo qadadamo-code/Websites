@@ -76,7 +76,7 @@ export function CategoryPicker({ look, onLook, onPick }: { look: Look; onLook: (
 
       <div className="lk-row lk-wrap">
         <span className="lk-tile" style={{ ['--tc' as string]: look.ac || '#5B2EFF' }}><Palette size={16} /></span>
-        <span className="lk-t"><b>{t('اللون المميز', 'Accent colour')}</b><small dir="auto">{look.ac ? look.ac.toUpperCase() : t('يختاره نجم', 'Najm chooses')}</small></span>
+        <span className="lk-t"><b>{t('اللون المميز', 'Accent colour')}</b><small>{look.ac ? <bdi>{look.ac.toUpperCase()}</bdi> : t('يختاره نجم', 'Najm chooses')}</small></span>
         <div className="lk-sw" role="radiogroup" aria-label={t('اللون المميز', 'Accent colour')}>
           <button type="button" className={'lk-dot auto' + (!look.ac ? ' on' : '')} role="radio" aria-checked={!look.ac} aria-label={t('يختاره نجم', 'Najm chooses')} onClick={() => onLook({ ...look, ac: '' })} />
           {ACCENTS.map((c) => <button type="button" key={c} className={'lk-dot' + (look.ac === c ? ' on' : '')} role="radio" aria-checked={look.ac === c} aria-label={c} style={{ background: c }} onClick={() => onLook({ ...look, ac: c })} />)}
