@@ -29,8 +29,8 @@ export function BuildBar({ stream, since, server, stopping, onStop, t }: { strea
     <div className="bb" role="status">
       <span className="bb-spin" />
       <div className="bb-txt">
-        <b>{server ? t('العمل مستمر على الخادم', 'Still working on the server') : st.label}</b>
-        {!server && <small>{t(`الخطوة ${st.n} من ${st.total}`, `Step ${st.n} of ${st.total}`)}</small>}
+        <b>{server && !stream ? t('العمل مستمر على الخادم', 'Still working on the server') : st.label}</b>
+        {(!server || !!stream) && <small>{t(`الخطوة ${st.n} من ${st.total}`, `Step ${st.n} of ${st.total}`)}</small>}
       </div>
       <small className="bb-time" dir="ltr">{Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')}</small>
       <StopBtn onStop={onStop} stopping={stopping} t={t} />

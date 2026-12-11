@@ -324,7 +324,10 @@ export default function Builder() {
   // The build keeps running on the server after a refresh or leaving the page: poll until it lands.
   useEffect(() => {
     if (!resuming || running) return;
-    const iv = setInterval(() => { load(); }, 4000);
+    // While it runs, show what Najm has written so far (plan, code, progress), kept on the server every few seconds.
+    const live = async () => { const { data } = await sb().rpc('najm_live_get', { p_project: id }); if (typeof data === 'string' && data) setStream(data); };
+    live();
+    const iv = setInterval(() => { load(); live(); }, 4000);
     return () => clearInterval(iv);
   }, [resuming, running, load]);
   useEffect(() => { msgsEnd.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs, busy]);

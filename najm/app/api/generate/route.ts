@@ -189,9 +189,18 @@ export async function POST(req: Request) {
   const enc = new TextEncoder();
   let push: (t: string) => void = () => {};
   let close: () => void = () => {};
+  // Everything sent to the page is also kept on the server every few seconds, so a page that lost its connection
+  // (reload, phone asleep) shows the plan, the code and the progress again. Never for a private chat.
+  const liveSecret = !priv ? process.env.NAJM_CRON_SECRET || '' : '';
+  let liveBuf = ''; let liveAt = 0; let liveQ: Promise<unknown> = Promise.resolve();
+  const liveSave = (txt: string) => { if (!liveSecret) return; liveQ = liveQ.then(async () => { try { await sbAnon().rpc('najm_live_put', { p_secret: liveSecret, p_project: project.id, p_text: txt }); } catch { /* progress view only */ } }); };
+  liveSave('');
   const body = new ReadableStream<Uint8Array>({
     start(c) {
-      push = (t) => { try { c.enqueue(enc.encode(t)); } catch { /* client left */ } };
+      push = (t) => {
+        liveBuf += t; if (Date.now() - liveAt > 3000) { liveAt = Date.now(); liveSave(liveBuf); }
+        try { c.enqueue(enc.encode(t)); } catch { /* client left */ }
+      };
       close = () => { try { c.close(); } catch { /* already closed */ } };
     },
   });
@@ -209,7 +218,7 @@ export async function POST(req: Request) {
       if (data && !data.building_since) { cancelled = true; clearInterval(watch); curAc?.abort(); }
     } catch { /* keep building */ }
   }, 3000);
-  const done = () => { clearInterval(watch); close(); };
+  const done = () => { clearInterval(watch); close(); liveSave(''); };
   /** Stopped by the owner: the site stays as it was, and only the work done so far is charged. */
   async function stopNow(m: string, text: string, usage: { inputTokens?: number; outputTokens?: number } | null, imgCount: number) {
     const modelKey = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m) || chosen;
@@ -403,6 +412,6 @@ export async function POST(req: Request) {
     push(`\n<najm-error>${code}</najm-error>`);
     done();
   })();
-  after(job);
+  after(job.then(() => liveQ)); // let the last progress write (the clean-up) finish too
   return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'x-najm-cost': String(cost), 'x-najm-model': chosen } });
 }
