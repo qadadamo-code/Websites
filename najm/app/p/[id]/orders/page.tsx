@@ -9,12 +9,11 @@ import '@/components/hub/hub.css';
 
 type Ev = { id: number; type: string; data: Record<string, unknown>; total: number | null; status: string; created_at: string };
 const TYPE_AR: Record<string, string> = { order: 'طلب', booking: 'حجز', review: 'تقييم', contact: 'رسالة', whatsapp: 'واتساب' };
-const fmt = (d: string) => { const x = new Date(d); return x.toLocaleDateString('en-GB') + ' ' + x.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
 const phoneOf = (d: Record<string, unknown>) => { const v = (d.phone || d.mobile || d.tel || '') as string; const m = String(v || d.message || '').match(/01[0-9]{9}/); return m ? '2' + m[0] : ''; };
 
 /** Orders and bookings for a member invited with the "orders" role (the owner sees the same in the full hub). */
 export default function MemberOrders() {
-  const { t } = useUI(); const router = useRouter();
+  const { t, day } = useUI(); const router = useRouter();
   const { id } = useParams<{ id: string }>();
   const [name, setName] = useState('');
   const [events, setEvents] = useState<Ev[] | null>(null);
@@ -57,7 +56,7 @@ export default function MemberOrders() {
                 const d = e.data || {}; const ph = phoneOf(d);
                 return (<tr key={e.id}><td><span className={'badge' + (e.type === 'order' ? ' live' : '')}>{t(TYPE_AR[e.type] || e.type, e.type)}</span>{d.paid === true && <span className="badge live" style={{ marginInlineStart: 4 }}>{t('مدفوع', 'Paid')}</span>}</td>
                   <td style={{ maxWidth: 420, whiteSpace: 'pre-wrap', fontSize: 13 }}>{d.message ? String(d.message) : Object.entries(d).filter(([k]) => k !== 'auto').map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join('\n')}</td>
-                  <td>{e.total ? Number(e.total).toLocaleString('en-US') : '–'}</td><td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{fmt(e.created_at)}</td>
+                  <td>{e.total ? Number(e.total).toLocaleString('en-US') : '–'}</td><td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{day(e.created_at, true)}</td>
                   <td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {e.status !== 'done' ? <button className="btn btn-ghost sm" onClick={() => setStatus(e, 'done')}>{t('تم', 'Done')}</button> : <button className="btn btn-ghost sm" onClick={() => setStatus(e, 'new')}>{t('أعده جديداً', 'Mark new')}</button>}
                     {ph && <a className="btn btn-ghost sm" target="_blank" rel="noopener" href={`https://wa.me/${ph}?text=${encodeURIComponent(e.type === 'booking' ? 'مرحباً، نؤكد حجزك لدينا. بانتظارك.' : 'مرحباً، استلمنا طلبك ونعمل على تجهيزه.')}`}>{t('رد', 'Reply')}</a>}

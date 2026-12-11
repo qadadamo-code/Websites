@@ -36,7 +36,7 @@ export function invalidText(msg: string, t: (a: string, b: string) => string) {
 }
 
 export function DataBox({ projectId }: { projectId: string }) {
-  const { t, lang } = useUI();
+  const { t, lang, day } = useUI();
   const [colls, setColls] = useState<Coll[] | null>(null);
   const [cur, setCur] = useState('');
   const [rows, setRows] = useState<Row[]>([]);
@@ -211,7 +211,7 @@ export function DataBox({ projectId }: { projectId: string }) {
     loadColls(); loadRows();
   }
   const who = (a: string) => a === 'site:admin' ? t('صاحب النظام (رمز الدخول)', 'System owner (PIN)') : a.startsWith('site:member:') ? t('عضو #', 'Member #') + a.split(':')[2] : a.startsWith('user:') ? t('من لوحة نجم', 'From the Najm dashboard') : a === 'restore' ? t('استعادة نسخة', 'Backup restore') : a;
-  const when = (s: string) => new Date(s).toLocaleString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const when = (s: string) => day(s, true);
   const refs = fields.filter((f) => f.type === 'ref' && f.ref);
 
   return (

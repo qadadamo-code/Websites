@@ -19,6 +19,7 @@ import { DevKeys } from './DevKeys';
 import { ClaudeConnect } from './ClaudeConnect';
 import { Partner } from './Partner';
 import { AccountData } from './AccountData';
+import { DatePref } from './DatePref';
 
 type Prof = { id: string; full_name: string | null; phone: string | null; company?: string | null; avatar_url?: string | null; credits: number; plan: string; plan_expires_at: string | null; created_at: string; ref_code?: string | null; paddle_customer_id?: string | null; paddle_status?: string | null };
 type Log = { id: number; delta: number; reason: string; created_at: string };
@@ -144,6 +145,7 @@ function AccountInner() {
             <PasskeyBox />
             <MfaBox />
             <WaBox phone={form.phone} />
+            <DatePref />
             {email && <AccountData email={email} />}
             {note && <p className="ab-msg">{note}</p>}
           </div>

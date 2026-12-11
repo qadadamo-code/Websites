@@ -69,6 +69,8 @@ async function accountMails(secret: string) {
 
 /** Project AI agents due tonight (daily, or weekly on today's weekday), five at a time, within the job's time. */
 async function scheduledAgents(secret: string) {
+  // one reminder per project for agent suggestions waiting more than a day (before schema v53 this call fails quietly)
+  try { await sbAnon().rpc('najm_agent_pending_remind', { p_secret: secret }); } catch { /* not worth failing the job */ }
   const { data, error } = await sbAnon().rpc('najm_cron_agents', { p_secret: secret });
   if (error || !Array.isArray(data) || !data.length) return 0; // before schema v40, or nothing due
   const { runAgent } = await import('@/lib/agents');

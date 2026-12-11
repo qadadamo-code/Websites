@@ -212,3 +212,12 @@
 .dm-h{position:absolute;inset-inline-end:-1px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:#7C4DFF;opacity:.25;cursor:crosshair;flex:none}
 .dm-row:hover .dm-h{opacity:1}
 .dm-add{display:flex;gap:4px;align-items:center;width:100%;border:0;border-top:1px solid var(--line);background:transparent;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer;color:inherit;opacity:.7}.dm-add:hover{opacity:1}
+
+/* Site customers (CustomersBox) */
+.cu-note{background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--muted)}
+.cu-search{display:flex;align-items:center;gap:8px}.cu-search .input{flex:1}
+
+/* Stats period comparison (StatsBox) */
+.st-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.st-bar .btn{margin-inline-start:auto}
+.st-up,.st-down{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:700}
+.st-up{color:#12B886}.st-down{color:#E5484D}
