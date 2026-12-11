@@ -221,3 +221,21 @@
 .st-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.st-bar .btn{margin-inline-start:auto}
 .st-up,.st-down{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:700}
 .st-up{color:#12B886}.st-down{color:#E5484D}
+
+/* automation approvals */
+.fl-appr{border:1px solid #F5D9A0;background:#FFF9EC;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;margin:10px 0}
+.fl-appr>b{display:flex;align-items:center;gap:6px}
+.fl-appr-row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;background:#fff;border-radius:12px;padding:10px}
+.fl-appr-row>div{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.fl-appr-row>span{display:flex;gap:6px}
+.fl-appr-ai{margin:4px 0 0;padding:8px 10px;background:#F6F4FB;border-radius:10px;font-size:13px;white-space:pre-wrap}
+
+/* new table from an Excel file */
+.db-fromfile{margin-top:6px;width:100%;justify-content:center}
+.db-imp{border:1px solid var(--line,#E3DDEF);border-radius:14px;padding:12px 14px;margin:10px 0;display:flex;flex-direction:column;gap:10px;background:var(--card-2,#F8F6FC)}
+.db-imp-hd{display:flex;justify-content:space-between;align-items:center;gap:8px}.db-imp-hd b{display:flex;align-items:center;gap:6px}
+.db-imp-top{display:flex;gap:12px;flex-wrap:wrap}.db-imp-top label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.db-imp-cols{overflow:auto;max-height:420px}.db-imp-cols table{width:100%;border-collapse:collapse;font-size:13px}
+.db-imp-cols th,.db-imp-cols td{padding:6px;border-bottom:1px solid var(--line,#E3DDEF);text-align:start;vertical-align:middle}
+.db-imp-cols td .input{height:32px;font-size:13px;min-width:120px}.db-imp-cols tr.off td{opacity:.45}
+.db-imp-ft{display:flex;justify-content:flex-end}

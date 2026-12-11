@@ -3,6 +3,8 @@ import { waNotify, waReady } from '@/lib/wa';
 import { mailReady, sendMail } from '@/lib/mail';
 import { deliver } from '@/lib/hooks';
 import { allow } from '@/lib/rateLimit';
+import { generateText } from 'ai';
+import { FAST_MODEL } from '@/lib/models';
 
 // NAJM Workflows: when something happens on a site (an order, a booking, a payment, a new row in a table, a nightly
 // time, or a call to the flow's own address), check the flow's conditions and run its actions in order.
@@ -24,9 +26,13 @@ export type Leaf =
   /** Wait, then carry on with the next steps (top level only). */
   | { type: 'wait'; minutes: number }
   /** Repeat one step for each item of a list in the event (such as the order's items), at most "max" times. */
-  | { type: 'repeat'; field: string; max: number; step: SendLeaf };
-/** A step that does something once (no wait, no repeat). */
-export type SendLeaf = Exclude<Leaf, { type: 'wait' } | { type: 'repeat' }>;
+  | { type: 'repeat'; field: string; max: number; step: SendLeaf }
+  /** Ask AI to write a short text from the event; later steps use it as {{ai}} (or the name in "save"). Paid in stars. */
+  | { type: 'ai'; prompt: string; save: string }
+  /** Stop here until the owner approves inside Najm (top level only); a rejection or 7 days with no answer ends the run. */
+  | { type: 'approve'; title: string };
+/** A step that does something once (no wait, no repeat, no AI, no approval). */
+export type SendLeaf = Exclude<Leaf, { type: 'wait' } | { type: 'repeat' } | { type: 'ai' } | { type: 'approve' }>;
 /** A fork: if the conditions hold, run "then", otherwise "else" (one level deep, no fork inside a fork). */
 export type Branch = { type: 'branch'; conditions: Cond[]; then: Leaf[]; else: Leaf[] };
 export type Action = Leaf | Branch;
@@ -39,7 +45,9 @@ type Targets = { project: Project; owner_email: string | null; owner_phone: stri
 const MAX_ACTIONS = 8; // top-level steps
 const MAX_LEAVES = 12; // all sending steps, inside forks included
 const MAX_BRANCHES = 3;
-const MAX_WAITS = 2, MAX_WAIT_MIN = 7 * 24 * 60, MAX_REPEAT = 20;
+const MAX_WAITS = 2, MAX_WAIT_MIN = 7 * 24 * 60, MAX_REPEAT = 20, MAX_AI = 2, MAX_APPROVALS = 2;
+/** Stars for one AI step in an automation run (paid by the owner). */
+export const FLOW_AI_CREDITS = 20;
 const CUSTOMER_MAIL_TRIGGERS = new Set<TriggerType>(['order', 'booking', 'contact', 'review', 'payment', 'record']);
 const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i;
 const COLL_RE = /^[a-z0-9_]{1,40}$/;
@@ -89,9 +97,20 @@ export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
       default: return null;
     }
   };
-  let waits = 0;
+  let waits = 0, ais = 0, approvals = 0;
   const leaf = (a: unknown, top = false): Leaf | null => {
     const x = (a || {}) as Record<string, unknown>;
+    if (x.type === 'approve') {
+      if (!top || approvals >= MAX_APPROVALS) return null;
+      approvals++;
+      return { type: 'approve', title: s(x.title, 160).trim() || 'موافقة' };
+    }
+    if (x.type === 'ai') {
+      const prompt = s(x.prompt, 1500).trim(), save = s(x.save, 20).trim() || 'ai';
+      if (!prompt || ais >= MAX_AI || !/^[a-z_]{1,20}$/.test(save)) return null;
+      ais++;
+      return { type: 'ai', prompt, save };
+    }
     if (x.type === 'wait') {
       const m = Math.round(Number(x.minutes));
       if (!top || waits >= MAX_WAITS || !isFinite(m) || m < 1) return null;
@@ -116,7 +135,7 @@ export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
   const take = (v: unknown, max: number) => (Array.isArray(v) ? v : []).slice(0, max).map((a) => leaf(a)).filter((a): a is Leaf => !!a && leaves++ < MAX_LEAVES);
   const actions = (Array.isArray(o.actions) ? o.actions : []).slice(0, MAX_ACTIONS).map((a): Action | null => {
     const x = (a || {}) as Record<string, unknown>;
-    if (x.type !== 'branch') { const l = leaf(a, true); return l && (l.type === 'wait' || leaves++ < MAX_LEAVES) ? l : null; }
+    if (x.type !== 'branch') { const l = leaf(a, true); return l && (l.type === 'wait' || l.type === 'approve' || leaves++ < MAX_LEAVES) ? l : null; }
     if (branches >= MAX_BRANCHES) return null;
     const cs = conds(x.conditions);
     if (!cs.length) return null;
@@ -126,7 +145,7 @@ export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
     return b;
   }).filter((a): a is Action => !!a);
   if (!actions.length || !leaves) return null;
-  while (actions.length && actions[actions.length - 1].type === 'wait') actions.pop(); // a wait at the end does nothing
+  while (actions.length && (actions[actions.length - 1].type === 'wait' || actions[actions.length - 1].type === 'approve')) actions.pop(); // a wait or an approval at the end does nothing
   return { name: s(o.name, 80).trim() || 'أتمتة', trigger, conditions, actions };
 }
 
@@ -178,7 +197,7 @@ async function retry<T extends { ok: boolean }>(fn: () => Promise<T>, tries: num
 }
 
 /** Runs one flow on one event. In a test run nothing leaves Najm: each outside step says what it would have done. */
-export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: string | null; ownerPhone: string | null; data: Record<string, unknown>; key: string | null; test?: boolean; from?: number; resumed?: boolean }): Promise<{ status: string; steps: Step[]; runId: number | null }> {
+export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: string | null; ownerPhone: string | null; data: Record<string, unknown>; key: string | null; test?: boolean; from?: number; resumed?: boolean | 'approval' }): Promise<{ status: string; steps: Step[]; runId: number | null }> {
   const secret = process.env.NAJM_CRON_SECRET;
   if (!secret) return { status: 'off', steps: [], runId: null };
   const sb = sbAnon();
@@ -237,9 +256,33 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
     } catch (e) { steps.push({ i, type: a.type, ok: false, note: String((e as Error).message || e).slice(0, 120) }); }
   };
   let n = 0;
+  // AI writes a short text from the event; it is kept in the run's data for the next steps. Paid once per run and step.
+  const doAi = async (a: Extract<Leaf, { type: 'ai' }>, i: number) => {
+    const prompt = fill(a.prompt, data, 2000);
+    if (ctx.test) { data[a.save] = '(نص تجريبي يكتبه الذكاء الاصطناعي هنا)'; steps.push({ i, type: 'ai', ok: true, skipped: true, note: 'test: would ask AI, ' + FLOW_AI_CREDITS + ' stars' }); return; }
+    const key = `flowai:${runId}:${i}`;
+    const { data: paid, error: pe } = await sb.rpc('najm_flow_charge', { p_secret: secret, p_project: ctx.project.id, p_cost: FLOW_AI_CREDITS, p_key: key, p_reason: 'flow ai step ' + flow.id });
+    if (pe || paid !== true) { data[a.save] = ''; steps.push({ i, type: 'ai', ok: false, note: pe ? 'could not charge' : 'not enough stars' }); return; }
+    try {
+      const { text } = await generateText({
+        model: FAST_MODEL, maxOutputTokens: 500,
+        system: 'You write one short text for a small business automation, in the language of the instruction. Reply with the text only: no markdown, no quotes, no explanations. Never invent prices, discounts, dates or promises that are not in the instruction.',
+        prompt,
+      });
+      const out = text.replace(/<[^>]+>/g, '').trim().slice(0, 2000);
+      if (!out) throw new Error('empty');
+      data[a.save] = out;
+      steps.push({ i, type: 'ai', ok: true, note: out.slice(0, 80) });
+    } catch (e) {
+      data[a.save] = '';
+      await sb.rpc('najm_charge_refund', { p_secret: secret, p_user: ctx.project.owner, p_key: key, p_why: 'flow ai failed' });
+      steps.push({ i, type: 'ai', ok: false, note: 'AI did not answer; stars returned (' + String((e as Error)?.message || e).slice(0, 60) + ')' });
+    }
+  };
   // one step, or one step per item of a list
   const runLeaf = async (l: Leaf) => {
-    if (l.type === 'wait') return; // only at the top level, handled below
+    if (l.type === 'wait' || l.type === 'approve') return; // only at the top level, handled below
+    if (l.type === 'ai') return doAi(l, n++);
     if (l.type !== 'repeat') return doLeaf(l, n++);
     const list = getField(data, l.field);
     const items = Array.isArray(list) ? list.slice(0, l.max) : [];
@@ -247,7 +290,7 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
     for (let k = 0; k < items.length; k++) await doLeaf(l.step, n++, { ...data, item: items[k], index: k + 1, count: items.length });
   };
   const acts = (flow.actions || []).slice(0, MAX_ACTIONS);
-  if (ctx.resumed) steps.push({ i: n++, type: 'wait', ok: true, note: 'resumed after the wait' });
+  if (ctx.resumed) steps.push({ i: n++, type: ctx.resumed === 'approval' ? 'approve' : 'wait', ok: true, note: ctx.resumed === 'approval' ? 'approved, carried on' : 'resumed after the wait' });
   for (let at = ctx.from || 0; at < acts.length; at++) {
     const a = acts[at];
     if (a.type === 'wait') {
@@ -255,6 +298,16 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
       const { data: waitId, error } = await sb.rpc('najm_flow_wait_add', { p_secret: secret, p_flow: flow.id, p_kind: flow.trigger.type, p_key: ctx.key, p_data: data, p_from: at + 1, p_minutes: a.minutes });
       if (error || !waitId) { steps.push({ i: n++, type: 'wait', ok: false, note: 'could not schedule the rest' }); break; }
       steps.push({ i: n++, type: 'wait', ok: true, note: `continues in ${a.minutes} min` });
+      const st = steps.every((x) => x.ok) ? 'waiting' : 'partial';
+      await sb.rpc('najm_flow_run_end', { p_secret: secret, p_run: runId, p_status: st, p_steps: steps, p_ms: Date.now() - t0 });
+      return { status: st, steps, runId };
+    }
+    if (a.type === 'approve') {
+      const title = fill(a.title, data, 160);
+      if (ctx.test) { steps.push({ i: n++, type: 'approve', ok: true, skipped: true, note: 'test: would ask you to approve: ' + title }); continue; }
+      const { data: waitId, error } = await sb.rpc('najm_flow_approval_add', { p_secret: secret, p_flow: flow.id, p_kind: flow.trigger.type, p_key: ctx.key, p_data: data, p_from: at + 1, p_title: title });
+      if (error || !waitId) { steps.push({ i: n++, type: 'approve', ok: false, note: 'could not ask for approval' }); break; }
+      steps.push({ i: n++, type: 'approve', ok: true, note: 'waiting for your approval: ' + title });
       const st = steps.every((x) => x.ok) ? 'waiting' : 'partial';
       await sb.rpc('najm_flow_run_end', { p_secret: secret, p_run: runId, p_status: st, p_steps: steps, p_ms: Date.now() - t0 });
       return { status: st, steps, runId };
@@ -300,14 +353,14 @@ export async function resumeWaits(): Promise<number> {
   const { data: due, error } = await sb.rpc('najm_flow_waits_take', { p_secret: secret });
   if (error || !Array.isArray(due)) return 0;
   let n = 0;
-  for (const w of due as { id: number; flow_id: number; project_id: string; kind: TriggerType; run_key: string | null; data: Record<string, unknown>; from_index: number }[]) {
+  for (const w of due as { id: number; flow_id: number; project_id: string; kind: TriggerType; run_key: string | null; data: Record<string, unknown>; from_index: number; approval?: string | null }[]) {
     try {
       const { data: t } = await sb.rpc('najm_flow_targets', { p_secret: secret, p_slug: null, p_project: w.project_id, p_kind: w.kind });
       const tg = t as Targets;
       const raw = tg?.flows?.find((f) => f.id === w.flow_id); // a flow switched off or deleted while waiting does not carry on
       const c = raw ? cleanFlow(raw) : null;
       if (tg && raw && c) {
-        await runFlow({ ...c, id: raw.id, version: raw.version }, { project: tg.project, ownerEmail: tg.owner_email, ownerPhone: tg.owner_phone, data: w.data || {}, key: (w.run_key || 'wait:' + w.id) + ':w' + w.from_index, from: w.from_index, resumed: true });
+        await runFlow({ ...c, id: raw.id, version: raw.version }, { project: tg.project, ownerEmail: tg.owner_email, ownerPhone: tg.owner_phone, data: w.data || {}, key: (w.run_key || 'wait:' + w.id) + ':w' + w.from_index, from: w.from_index, resumed: w.approval ? 'approval' : true });
         n++;
       }
     } catch (e) { console.error('najm flow resume', String((e as Error)?.message || e).slice(0, 200)); }

@@ -2,6 +2,7 @@ import { generateText } from 'ai';
 import { sbServer } from '@/lib/supabase/server';
 import { FAST_MODEL, gatewayErrorCode, ACTION_CREDITS } from '@/lib/models';
 import { memoryBlock } from '@/lib/prompt';
+import { charge, chargeKey } from '@/lib/charge';
 
 export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
@@ -52,8 +53,7 @@ Owner now says: """${message}"""`,
     });
     const reply = text.replace(/<[^>]+>/g, '').trim().slice(0, 3000);
     if (!reply) return Response.json({ error: 'EMPTY' }, { status: 502 });
-    if (p.owner === uid) await s.rpc('najm_consume', { p_cost: cost, p_reason: (ask ? 'ask ' : 'plan ') + p.id });
-    else await s.rpc('najm_consume_for', { p_project: p.id, p_cost: cost, p_reason: 'plan ' + p.id + ' member' });
+    await charge(s, p.id, cost, (ask ? 'ask ' : 'plan ') + p.id + (p.owner === uid ? '' : ' member'), chargeKey('plan'));
     if (!priv) {
       let inChat: { chat_id?: string } = {};
       if (typeof b.chatId === 'string' && /^[0-9a-f-]{36}$/i.test(b.chatId)) {

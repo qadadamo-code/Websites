@@ -6,6 +6,7 @@ import { Header } from '@/components/Header';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { siteUrl } from '@/lib/env';
+import { memberHome } from '@/lib/memberHome';
 
 type P = { id: string; name: string; slug: string | null; published: boolean; html: string | null; owner: string; updated_at: string };
 
@@ -24,8 +25,7 @@ export default function MemberView() {
       if (!data) { router.replace('/dashboard'); return; }
       if (data.owner !== u.user.id) {
         const { data: role } = await s.rpc('najm_member_role', { p_project: id });
-        if (role === 'editor') { router.replace('/build/' + id); return; }
-        if (role === 'orders') { router.replace('/p/' + id + '/orders'); return; }
+        if (role !== 'viewer') { router.replace(memberHome(id, role as string | null)); return; }
       }
       setP(data as P);
     })();

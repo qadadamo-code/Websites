@@ -3,6 +3,7 @@ import { streamText } from 'ai';
 import { sbServer } from '@/lib/supabase/server';
 import { FAST_MODEL, ACTION_CREDITS } from '@/lib/models';
 import { creditGuard } from '@/lib/credits';
+import { charge, chargeKey, refund } from '@/lib/charge';
 import { memoryBlock } from '@/lib/prompt';
 import { stats } from '@/lib/report';
 
@@ -17,7 +18,11 @@ export async function POST(req: Request) {
   if (!p) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
   const blocked = await creditGuard(s, auth.user.id, ACTION_CREDITS.ask);
   if (blocked) return blocked;
-  await s.rpc('najm_consume', { p_cost: ACTION_CREDITS.ask, p_reason: 'ask ' + p.id });
+  // charged before the answer streams; if the AI fails, the stars come back
+  const payKey = chargeKey('ask');
+  await charge(s, p.id, ACTION_CREDITS.ask, 'ask ' + p.id, payKey);
+  let refunded = false;
+  const giveBack = async () => { if (refunded) return; refunded = true; await refund(auth.user!.id, payKey, 'ask failed'); };
   const since = new Date(Date.now() - 90 * 864e5).toISOString();
   const { data: ev } = await s.from('najm_events').select('type,data,total,created_at').eq('project_id', p.id).gte('created_at', since).order('id', { ascending: false }).limit(1500);
   const events = ev || [];
@@ -37,6 +42,8 @@ Visits per day: ${JSON.stringify(visitsByDay)}
 Events newest first (JSON, t=type, d=data): ${JSON.stringify(compact).slice(0, 60000)}`,
     messages: (messages || []).slice(-12).map((m) => ({ role: m.role === 'assistant' ? 'assistant' as const : 'user' as const, content: String(m.content).slice(0, 2000) })),
     maxOutputTokens: 1200,
+    onError: async () => { await giveBack(); },
+    onFinish: async ({ text }) => { if (!text.trim()) await giveBack(); },
   });
   return result.toTextStreamResponse();
 }

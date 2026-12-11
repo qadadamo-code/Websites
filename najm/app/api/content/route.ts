@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { sbServer } from '@/lib/supabase/server';
 import { FAST_MODEL, gatewayErrorCode, ACTION_CREDITS } from '@/lib/models';
 import { creditGuard } from '@/lib/credits';
+import { charge, chargeKey } from '@/lib/charge';
 import { memoryBlock } from '@/lib/prompt';
 
 export const maxDuration = 90;
@@ -43,7 +44,7 @@ Write the copy in ${LANGS[lang || 'ar'] || LANGS.ar}, native-sounding marketing 
       ...it,
       image: `https://image.pollinations.ai/prompt/${encodeURIComponent(it.image_prompt)}?width=${it.format === 'story' || it.format === 'reel' ? 720 : 1080}&height=${it.format === 'story' || it.format === 'reel' ? 1280 : 1080}&nologo=true&seed=${Date.now() % 100000 + i}`,
     }));
-    await s.rpc('najm_consume', { p_cost: ACTION_CREDITS.content, p_reason: 'content ' + p.id });
+    await charge(s, p.id, ACTION_CREDITS.content, 'content ' + p.id, chargeKey('content'));
     const { data: saved } = await s.from('najm_content').insert({ project_id: p.id, owner: auth.user.id, kind: kind || 'post', content: { topic, items } }).select('id').single();
     return Response.json({ items, contentId: saved?.id ?? null });
   } catch (e) {

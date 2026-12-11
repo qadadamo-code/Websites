@@ -1,13 +1,15 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Zap, Plus, Trash2, Play, Save, Sparkles, Copy, X, History } from 'lucide-react';
+import { Zap, Plus, Trash2, Play, Save, Sparkles, Copy, X, History, UserCheck, Check } from 'lucide-react';
 import { FlowCanvas, TRIG, DAYS, type Flow, type Leaf } from './FlowCanvas';
 import { useUI } from '@/components/providers';
+import { sb } from '@/lib/supabase/client';
 import './hub.css';
 
 // Automation: "when this happens, if these conditions hold, do these steps". Ready-made templates, a builder,
 // "describe it and Najm writes it", a safe test run (nothing leaves Najm), on/off, and the log of every run.
 
+type Approval = { id: number; flow: string; title: string; created_at: string; expires_at: string; data: Record<string, unknown> };
 type Run = { id: number; flow_id: number; status: string; test: boolean; steps: { i: number; type: string; ok: boolean; skipped?: boolean; note?: string }[]; ms: number | null; at: string };
 
 const STATUS: Record<string, [string, string]> = { ok: ['تم', 'Done'], test: ['تجربة ناجحة', 'Test passed'], partial: ['تم جزئياً', 'Partly done'], failed: ['فشل', 'Failed'], skipped: ['لم تتحقق الشروط', 'Conditions not met'], running: ['يعمل', 'Running'], waiting: ['ينتظر ثم يكمل', 'Waiting, then continues'] };
@@ -24,8 +26,9 @@ const TEMPLATES: { ar: string; en: string; flow: Flow }[] = [
 const blank = (): Flow => ({ name: '', trigger: { type: 'order' }, conditions: [], actions: [{ type: 'notify', title: '', body: '' } as Leaf] });
 
 export function FlowsBox({ projectId }: { projectId: string }) {
-  const { t } = useUI();
+  const { t, day } = useUI();
   const [flows, setFlows] = useState<Flow[] | null>(null);
+  const [approvals, setApprovals] = useState<Approval[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
   const [colls, setColls] = useState<{ name: string }[]>([]);
   const [hookBase, setHookBase] = useState('');
@@ -42,7 +45,17 @@ export function FlowsBox({ projectId }: { projectId: string }) {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { setFlows([]); if (j.error === 'NOT_READY') say('', t('الأتمتة غير مفعّلة بعد على هذا الخادم.', 'Automation is not switched on yet.')); return; }
     setFlows(j.flows); setRuns(j.runs); setColls(j.collections); setHookBase(j.hookBase);
+    const { data: ap } = await sb().rpc('najm_flow_approvals', { p_project: projectId });
+    setApprovals(Array.isArray(ap) ? (ap as Approval[]) : []);
   }, [projectId, t]);
+  async function answer(a: Approval, ok: boolean) {
+    setBusy(true);
+    const { data, error } = await sb().rpc('najm_flow_approve', { p_id: a.id, p_ok: ok });
+    setBusy(false);
+    if (error || data !== true) { say('', t('تعذّر الرد. ربما انتهت مدتها.', 'Could not answer; it may have expired.')); load(); return; }
+    say(ok ? t('وافقت. تكمل الأتمتة خطواتها خلال 5 دقائق.', 'Approved. The automation carries on within 5 minutes.') : t('رفضت، فتوقفت هذه الأتمتة عند هذه الخطوة.', 'Rejected. This run stops here.'));
+    load();
+  }
   useEffect(() => { load(); }, [load]);
 
   async function call(body: Record<string, unknown>) {
@@ -86,6 +99,21 @@ export function FlowsBox({ projectId }: { projectId: string }) {
       </div>
       <p className="muted">{t('عند حدث في موقعك (طلب، حجز، دفعة، سجل جديد، موعد ليلي) يتحقق نجم من شروطك ثم ينفّذ خطواتك بالترتيب ويسجّل كل تشغيل.', 'When something happens on your site, Najm checks your conditions, runs your steps in order and logs every run.')}</p>
       {msg && <div className="ok">{msg}</div>}{err && <div className="err">{err}</div>}
+
+      {!ed && approvals.length > 0 && (
+        <div className="fl-appr">
+          <b><UserCheck size={15} /> {t('بانتظار موافقتك', 'Waiting for your approval')} ({approvals.length})</b>
+          {approvals.map((a) => (
+            <div key={a.id} className="fl-appr-row">
+              <div><strong dir="auto">{a.title}</strong><small className="muted" dir="auto">{a.flow} · {day(a.created_at, true)}{Object.entries(a.data || {}).filter(([k]) => k !== 'ai').map(([k, v]) => ` · ${k}: ${String(v)}`).join('')}</small>
+                {typeof a.data?.ai === 'string' && a.data.ai && <p className="fl-appr-ai" dir="auto">{String(a.data.ai)}</p>}</div>
+              <span><button className="btn btn-primary sm" disabled={busy} onClick={() => answer(a, true)}><Check size={14} />{t('وافق', 'Approve')}</button>
+                <button className="btn btn-ghost sm" disabled={busy} onClick={() => answer(a, false)}><X size={14} />{t('ارفض', 'Reject')}</button></span>
+            </div>
+          ))}
+          <small className="muted">{t('ما لا ترد عليه خلال 7 أيام يتوقف تلقائياً.', 'Anything left unanswered for 7 days stops by itself.')}</small>
+        </div>
+      )}
 
       {!ed && (
         <>

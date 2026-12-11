@@ -1,6 +1,6 @@
 'use client';
 import { useState, type DragEvent, type ReactNode } from 'react';
-import { Bell, Mail, MessageCircle, Send, Hash, Globe, Table2, GitBranch, Filter, Zap, Plus, X, ChevronUp, ChevronDown, GripVertical, Clock, Repeat } from 'lucide-react';
+import { Bell, Mail, MessageCircle, Send, Hash, Globe, Table2, GitBranch, Filter, Zap, Plus, X, ChevronUp, ChevronDown, GripVertical, Clock, Repeat, Sparkles, UserCheck } from 'lucide-react';
 
 // The visual automation editor: the trigger, the filter and the steps as nodes on a canvas. Drag a step from the
 // palette onto any slot (or click it to add it at the end), drag nodes to reorder them, drop steps into the yes / no
@@ -8,8 +8,8 @@ import { Bell, Mail, MessageCircle, Send, Hash, Globe, Table2, GitBranch, Filter
 
 export type TT = 'order' | 'booking' | 'review' | 'contact' | 'payment' | 'record' | 'schedule' | 'webhook';
 export type Cond = { field: string; op: string; value?: string };
-export type LeafType = 'notify' | 'email' | 'whatsapp' | 'telegram' | 'slack' | 'webhook' | 'record' | 'wait' | 'repeat';
-export type Leaf = { type: LeafType; title?: string; body?: string; to?: 'owner' | 'customer'; subject?: string; url?: string; collection?: string; fields?: Record<string, string>; minutes?: number; field?: string; max?: number; step?: Leaf };
+export type LeafType = 'notify' | 'email' | 'whatsapp' | 'telegram' | 'slack' | 'webhook' | 'record' | 'wait' | 'repeat' | 'ai' | 'approve';
+export type Leaf = { type: LeafType; title?: string; body?: string; to?: 'owner' | 'customer'; subject?: string; url?: string; collection?: string; fields?: Record<string, string>; minutes?: number; field?: string; max?: number; step?: Leaf; prompt?: string; save?: string };
 export type Branch = { type: 'branch'; conditions: Cond[]; then: Leaf[]; else: Leaf[] };
 export type Act = Leaf | Branch;
 export type Flow = { id?: number; name: string; enabled?: boolean; trigger: { type: TT; collection?: string; ops?: ('add' | 'update')[]; weekday?: number | null }; conditions: Cond[]; actions: Act[]; hook_token?: string };
@@ -22,9 +22,11 @@ const ACTS: [LeafType | 'branch', string, string, typeof Bell][] = [
   ['notify', 'تنبيه داخل نجم', 'Najm notification', Bell], ['email', 'بريد', 'Email', Mail], ['whatsapp', 'واتساب لك', 'WhatsApp to you', MessageCircle],
   ['telegram', 'رسالة Telegram', 'Telegram message', Send], ['slack', 'رسالة Slack', 'Slack message', Hash], ['webhook', 'إرسال لنظام آخر', 'Send to another system', Globe],
   ['record', 'إضافة سجل لجدول', 'Add a table row', Table2], ['wait', 'انتظر ثم أكمل', 'Wait, then continue', Clock], ['repeat', 'كرّر لكل عنصر', 'Repeat for each item', Repeat],
+  ['ai', 'اكتب بالذكاء الاصطناعي', 'Write with AI', Sparkles], ['approve', 'انتظر موافقتك', 'Wait for your approval', UserCheck],
   ['branch', 'تفرّع: إذا / وإلا', 'Fork: if / else', GitBranch],
 ];
-const MAX_TOP = 8, MAX_LEAVES = 12, MAX_BRANCHES = 3, MAX_WAITS = 2;
+const MAX_TOP = 8, MAX_LEAVES = 12, MAX_BRANCHES = 3, MAX_WAITS = 2, MAX_AI = 2, MAX_APPROVALS = 2;
+const TOP_ONLY = ['branch', 'wait', 'approve'];
 const ONCE: LeafType[] = ['notify', 'email', 'whatsapp', 'telegram', 'slack', 'webhook', 'record'];
 
 // A place in the steps: the top list, or the yes / no path of the fork at top index b.
@@ -36,9 +38,10 @@ function withList(acts: Act[], loc: Loc, fn: (l: Act[]) => Act[]): Act[] {
   if (loc.b == null) return fn(acts);
   return acts.map((a, k) => (k === loc.b && a.type === 'branch' ? { ...a, [loc.arm!]: fn(a[loc.arm!]) as Leaf[] } : a));
 }
-const count = (acts: Act[]) => acts.reduce((n, a) => n + (a.type === 'branch' ? a.then.length + a.else.length : a.type === 'wait' ? 0 : 1), 0);
+const count = (acts: Act[]) => acts.reduce((n, a) => n + (a.type === 'branch' ? a.then.length + a.else.length : a.type === 'wait' || a.type === 'approve' ? 0 : 1), 0);
+const countAi = (acts: Act[]) => acts.reduce((n, a) => n + (a.type === 'branch' ? [...a.then, ...a.else].filter((x) => x.type === 'ai').length : a.type === 'ai' ? 1 : 0), 0);
 const fresh = (type: LeafType | 'branch'): Act => (type === 'branch' ? { type: 'branch', conditions: [{ field: 'total', op: 'gt', value: '500' }], then: [], else: [] }
-  : type === 'wait' ? { type, minutes: 60 } : type === 'repeat' ? { type, field: 'items', max: 10, step: { type: 'notify', title: '{{item.name}}', body: '' } }
+  : type === 'wait' ? { type, minutes: 60 } : type === 'ai' ? { type, prompt: '', save: 'ai' } : type === 'approve' ? { type, title: '' } : type === 'repeat' ? { type, field: 'items', max: 10, step: { type: 'notify', title: '{{item.name}}', body: '' } }
   : type === 'notify' ? { type, title: '', body: '' } : type === 'email' ? { type, to: 'owner', subject: '', body: '' } : type === 'webhook' ? { type, url: '' } : type === 'record' ? { type, collection: '', fields: {} } : { type, body: '' });
 
 export function FlowCanvas({ ed, setEd, colls, t }: { ed: Flow; setEd: (f: Flow) => void; colls: { name: string }[]; t: T }) {
@@ -53,8 +56,11 @@ export function FlowCanvas({ ed, setEd, colls, t }: { ed: Flow; setEd: (f: Flow)
     if (type === 'branch' && loc.b != null) return t('لا يمكن وضع تفرّع داخل تفرّع.', 'A fork cannot go inside a fork.');
     if (type === 'wait' && loc.b != null) return t('الانتظار يكون في المسار الرئيسي فقط.', 'A wait goes in the main path only.');
     if (type === 'wait' && !moving && acts.filter((a) => a.type === 'wait').length >= MAX_WAITS) return t('الحد خطوتا انتظار.', 'At most 2 waits.');
+    if (type === 'approve' && loc.b != null) return t('انتظار الموافقة يكون في المسار الرئيسي فقط.', 'An approval goes in the main path only.');
+    if (type === 'approve' && !moving && acts.filter((a) => a.type === 'approve').length >= MAX_APPROVALS) return t('الحد خطوتا موافقة.', 'At most 2 approvals.');
+    if (type === 'ai' && !moving && countAi(acts) >= MAX_AI) return t('الحد خطوتا ذكاء اصطناعي.', 'At most 2 AI steps.');
     if (type === 'branch' && !moving && branches >= MAX_BRANCHES) return t('الحد 3 تفرّعات.', 'At most 3 forks.');
-    if (!moving && type !== 'branch' && type !== 'wait' && count(acts) >= MAX_LEAVES) return t('الحد 12 خطوة إرسال.', 'At most 12 sending steps.');
+    if (!moving && type !== 'branch' && type !== 'wait' && type !== 'approve' && count(acts) >= MAX_LEAVES) return t('الحد 12 خطوة إرسال.', 'At most 12 sending steps.');
     if (listOf(acts, loc).length >= MAX_TOP && !moving) return t('الحد 8 خطوات في كل مسار.', 'At most 8 steps in a path.');
     if (moving && loc.b == null && acts.length >= MAX_TOP) return t('الحد 8 خطوات في كل مسار.', 'At most 8 steps in a path.');
     return '';
@@ -103,7 +109,7 @@ export function FlowCanvas({ ed, setEd, colls, t }: { ed: Flow; setEd: (f: Flow)
   const label = (type: string) => { const x = ACTS.find((z) => z[0] === type); return x ? t(x[1], x[2]) : type; };
   const icon = (type: string) => { const x = ACTS.find((z) => z[0] === type); const I = x ? x[3] : Zap; return <I size={15} />; };
   const dur = (m: number) => (m % 1440 === 0 ? t(`${m / 1440} يوم`, `${m / 1440} day(s)`) : m % 60 === 0 ? t(`${m / 60} ساعة`, `${m / 60} hour(s)`) : t(`${m} دقيقة`, `${m} min`));
-  const summary0 = (a: Leaf): string => (a.type === 'wait' ? dur(a.minutes || 60) : a.type === 'repeat' ? `${a.field || 'items'} · ${a.step ? label(a.step.type) : ''}` : summary(a));
+  const summary0 = (a: Leaf): string => (a.type === 'wait' ? dur(a.minutes || 60) : a.type === 'ai' ? `{{${a.save || 'ai'}}} · ${(a.prompt || '').slice(0, 40)}` : a.type === 'approve' ? a.title || t('موافقة', 'Approval') : a.type === 'repeat' ? `${a.field || 'items'} · ${a.step ? label(a.step.type) : ''}` : summary(a));
   const summary = (a: Leaf) => a.type === 'email' ? `${a.to === 'customer' ? t('إلى العميل', 'to the customer') : t('إليك', 'to you')} · ${a.subject || ''}` : a.type === 'notify' ? a.title || '' : a.type === 'webhook' ? (a.url || '').replace(/^https:\/\//, '') : a.type === 'record' ? a.collection || '' : (a.body || '').slice(0, 50);
   const condText = (cs: Cond[]) => cs.length ? cs.map((c) => `${c.field} ${t(...((OPS.find((o) => o[0] === c.op) || [c.op, c.op, c.op]).slice(1) as [string, string]))}${c.op === 'exists' || c.op === 'empty' ? '' : ' ' + (c.value || '')}`).join(t(' و ', ' and ')) : t('بلا شروط', 'No conditions');
 
@@ -138,7 +144,7 @@ export function FlowCanvas({ ed, setEd, colls, t }: { ed: Flow; setEd: (f: Flow)
         <b>{t('الخطوات', 'Steps')}</b>
         {ACTS.map(([k, ar, en, I]) => (
           <button key={k} draggable onDragStart={(e) => { setDrag('new:' + k); e.dataTransfer.setData('text/plain', 'new:' + k); e.dataTransfer.effectAllowed = 'copy'; }} onDragEnd={() => { setDrag(null); setOver(null); }}
-            onClick={() => { const top = k === 'branch' || k === 'wait'; const loc: Loc = typeof sel === 'object' && sel.loc.b != null && !top ? sel.loc : typeof sel === 'object' && acts[sel.i]?.type === 'branch' && sel.loc.b == null && !top ? { b: sel.i, arm: 'then' } : {}; insert(k, loc, listOf(acts, loc).length); }}
+            onClick={() => { const top = TOP_ONLY.includes(k); const loc: Loc = typeof sel === 'object' && sel.loc.b != null && !top ? sel.loc : typeof sel === 'object' && acts[sel.i]?.type === 'branch' && sel.loc.b == null && !top ? { b: sel.i, arm: 'then' } : {}; insert(k, loc, listOf(acts, loc).length); }}
             title={t('اسحبه إلى اللوحة أو اضغط لإضافته', 'Drag it onto the canvas or click to add')}><I size={15} />{t(ar, en)}</button>
         ))}
         <small className="muted">{t('اسحب أي خطوة إلى مكانها، أو اضغطها لتُضاف في النهاية.', 'Drag a step into place, or click it to add it at the end.')}</small>
@@ -215,6 +221,15 @@ function LeafEd({ a, set, trig, colls, t }: { a: Leaf; set: (p: Partial<Leaf>) =
     <div className="fc-leaf">
       {ONCE.includes(a.type) && <select value={a.type} onChange={(e) => set({ type: e.target.value as LeafType })} aria-label={t('نوع الخطوة', 'Step type')}>{ACTS.filter((x) => ONCE.includes(x[0] as LeafType)).map(([k, x, y]) => <option key={k} value={k}>{t(x, y)}</option>)}</select>}
       {a.type === 'wait' && <WaitEd minutes={a.minutes || 60} set={(m) => set({ minutes: m })} t={t} />}
+      {a.type === 'ai' && <>
+        <small className="muted">{t('اكتب ما تريد من الذكاء الاصطناعي، مثل: «اكتب رسالة شكر قصيرة لـ {{name}} على طلبه {{items}}». النتيجة تُستخدم في الخطوات التالية بكتابة {{ai}}. تكلفة كل تشغيل 20 نجمة من رصيدك.', 'Tell AI what to write, e.g. "Write a short thank-you to {{name}} for ordering {{items}}". Later steps use the result as {{ai}}. Each run costs 20 stars from your balance.')}</small>
+        <textarea className="input" rows={4} dir="auto" value={a.prompt || ''} onChange={(e) => set({ prompt: e.target.value })} aria-label={t('التعليمات', 'Instruction')} />
+        <label className="muted sm" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>{t('اسم النتيجة', 'Result name')}<input className="input" dir="ltr" style={{ width: 120 }} value={a.save || 'ai'} onChange={(e) => set({ save: e.target.value.toLowerCase().replace(/[^a-z_]/g, '').slice(0, 20) || 'ai' })} /></label>
+      </>}
+      {a.type === 'approve' && <>
+        <small className="muted">{t('تتوقف الأتمتة هنا ويصلك تنبيه. تكمل الخطوات التالية فقط حين توافق من تبويب الأتمتة، وتتوقف إن رفضت أو مرّت 7 أيام دون رد.', 'The automation stops here and you get a notice. The next steps run only once you approve in the Automation tab; it ends if you reject or 7 days pass.')}</small>
+        <input className="input" dir="auto" value={a.title || ''} placeholder={t('مثل: هل أرسل عرض الخصم إلى {{name}}؟', 'e.g. Send the discount offer to {{name}}?')} onChange={(e) => set({ title: e.target.value })} aria-label={t('السؤال', 'Question')} />
+      </>}
       {a.type === 'repeat' && <>
         <small className="muted">{t('تُنفَّذ الخطوة مرة لكل عنصر في القائمة، مثل منتجات الطلب. داخلها تكتب {{item.name}} و{{item.qty}} و{{index}}.', 'The step runs once for each item in the list, such as the order\'s products. Inside it use {{item.name}}, {{item.qty}} and {{index}}.')}</small>
         <div className="fl-row">
