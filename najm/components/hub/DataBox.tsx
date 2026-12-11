@@ -261,6 +261,18 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
     setFromFile(shapeSheet({ file: 'products', sheets: [{ name: 'products', rows: [j.cols, ...j.rows] }], pick: 0 }, 0));
     say(t(`وجدت ${j.rows.length} منتجاً في متجر ${j.platform === 'shopify' ? 'Shopify' : 'WooCommerce'}. راجع الأعمدة ثم أنشئ الجدول.`, `Found ${j.rows.length} products on ${j.platform}. Check the columns, then create the table.`));
   }
+  /** A table from a Google Sheet shared with "anyone with the link", or any public CSV link. */
+  async function fromSheetLink() {
+    const url = window.prompt(t('رابط Google Sheets (مشارَك لأي شخص لديه الرابط) أو رابط ملف CSV', 'A Google Sheets link (shared with anyone with the link) or a CSV link'))?.trim();
+    if (!url) return;
+    setBusy(true); say('');
+    const r = await fetch('/api/import/sheet', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy(false);
+    if (!r || !r.ok) return say('', j.error === 'PRIVATE' ? t('الجدول غير مشارَك. في Google Sheets اختر «مشاركة» ثم «أي شخص لديه الرابط» وأعد المحاولة.', 'The sheet is not shared. In Google Sheets choose Share, then Anyone with the link, and try again.') : j.error === 'BAD_URL' ? t('الرابط ليس رابط Google Sheets أو ملف CSV.', 'This is not a Google Sheets or CSV link.') : j.error === 'EMPTY' ? t('الجدول فارغ.', 'The sheet is empty.') : j.error === 'RATE' ? t('محاولات كثيرة. انتظر عشر دقائق.', 'Too many tries. Wait ten minutes.') : t('تعذّر قراءة الجدول.', 'Could not read the sheet.'));
+    setFromFile(shapeSheet({ file: j.source === 'google' ? 'sheet' : 'data', sheets: [{ name: j.source === 'google' ? 'Google Sheets' : 'CSV', rows: j.rows }], pick: 0 }, 0));
+    say(t(`قرأت ${j.rows.length - 1} صفاً. راجع الأعمدة ثم أنشئ الجدول.`, `Read ${j.rows.length - 1} rows. Check the columns, then create the table.`));
+  }
   async function createFromFile() {
     const ff = fromFile; if (!ff) return;
     const name = slug(ff.name);
@@ -353,6 +365,7 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
             {colls === null ? <p className="muted">…</p> : colls.length === 0 ? <p className="muted">{t('لا توجد جداول بعد. الأنظمة تنشئها تلقائياً عند أول حفظ، أو أنشئ جدولاً هنا.', 'No tables yet. Systems create them on first save, or create one here.')}</p>
               : colls.map((c) => <button key={c.name} className={cur === c.name ? 'on' : ''} onClick={() => { setCur(c.name); setQ(''); setSort(null); }}><span dir="ltr">{c.name}</span><em dir="ltr">{c.count}</em></button>)}
             <div className="db-new"><input className="input" dir="ltr" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="products" /><button className="chip" onClick={() => createTable()} aria-label={t('جدول جديد', 'New table')}><Plus size={14} /></button></div>
+            <button className="btn btn-ghost sm" disabled={busy} onClick={fromSheetLink}>{t('من Google Sheets أو رابط CSV', 'From Google Sheets or a CSV link')}</button>
             <button className="btn btn-ghost sm" disabled={busy} onClick={fromStore}>{t('منتجات من متجر Shopify أو WooCommerce', 'Products from Shopify or WooCommerce')}</button>
             <label className="btn btn-ghost sm db-fromfile"><FileSpreadsheet size={14} />{t('جدول من ملف Excel', 'Table from Excel')}<input type="file" hidden accept=".xlsx,.csv,.json,text/csv,application/json" onChange={(e) => { openFromFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
           </aside>

@@ -10,6 +10,7 @@ import { VoiceButton } from '@/components/VoiceButton';
 import { sb } from '@/lib/supabase/client';
 import { PayBox } from '@/components/PayBox';
 import { ContentCards } from '@/components/hub/ContentCards';
+import { SlidesDeck } from '@/components/hub/SlidesDeck';
 import { BlogPanel } from '@/components/hub/BlogPanel';
 import { LogoMaker } from '@/components/hub/LogoMaker';
 import { PromoVideo } from '@/components/hub/PromoVideo';
@@ -113,6 +114,7 @@ export default function BusinessHub() {
   const [cTopic, setCTopic] = useState('');
   const [items, setItems] = useState<Item[]>([]);
   const [cRefresh, setCRefresh] = useState(0);
+  const [cId, setCId] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const end = useRef<HTMLDivElement>(null);
 
@@ -192,9 +194,9 @@ export default function BusinessHub() {
 
   async function makeContent() {
     if (!p || busy) return; setBusy(true); setErr(''); setItems([]);
-    const r = await fetch('/api/content', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: p.id, kind: cKind, topic: cTopic, count: 3, lang: cLang }) });
+    const r = await fetch('/api/content', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: p.id, kind: cKind, topic: cTopic, count: cKind === 'slides' ? 8 : 3, lang: cLang }) });
     const j = await r.json(); setBusy(false);
-    if (j.items) { setItems(j.items); setCRefresh((x) => x + 1); } else setErr(t('تعذّر الإنشاء هذه المرة، حاول بعد قليل.', 'Generation failed, try again shortly.'));
+    if (j.items) { setItems(j.items); setCId(j.contentId || null); setCRefresh((x) => x + 1); } else setErr(t('تعذّر الإنشاء هذه المرة، حاول بعد قليل.', 'Generation failed, try again shortly.'));
   }
 
   async function makeReport(period: 'day' | 'week') {
@@ -271,7 +273,7 @@ export default function BusinessHub() {
 
         {tab === 'content' && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div className="kinds">{[['post', 'منشورات', 'Posts'], ['story', 'قصص', 'Stories'], ['ad', 'إعلانات', 'Ads'], ['reel', 'أفكار ريلز', 'Reels'], ['blog', 'مقالات المدونة', 'Blog articles'], ['google', 'إعلانات Google', 'Google ads'], ['email', 'رسائل بريدية', 'Emails'], ['logo', 'مصمم الشعار', 'Logo maker'], ['video', 'فيديو إعلاني قصير', 'Short promo video']].map(([k, ar, en]) => <button key={k} className={'kind' + (cKind === k ? ' on' : '')} onClick={() => { setCKind(k); setItems([]); }}>{t(ar, en)}</button>)}</div>
+            <div className="kinds">{[['post', 'منشورات', 'Posts'], ['story', 'قصص', 'Stories'], ['ad', 'إعلانات', 'Ads'], ['reel', 'أفكار ريلز', 'Reels'], ['blog', 'مقالات المدونة', 'Blog articles'], ['google', 'إعلانات Google', 'Google ads'], ['email', 'رسائل بريدية', 'Emails'], ['slides', 'عرض تقديمي', 'Presentation'], ['logo', 'مصمم الشعار', 'Logo maker'], ['video', 'فيديو إعلاني قصير', 'Short promo video']].map(([k, ar, en]) => <button key={k} className={'kind' + (cKind === k ? ' on' : '')} onClick={() => { setCKind(k); setItems([]); }}>{t(ar, en)}</button>)}</div>
             {cKind === 'logo' && p ? <LogoMaker projectId={p.id} name={p.name} brand={mem.brand_color} onSaved={load} />
               : cKind === 'video' && p ? <PromoVideo name={p.name} brand={mem.brand_color} logo={mem.logo || mem.seo_icon} link={p.domain || (p.slug ? siteUrl(p.slug).replace(/^https:\/\//, '') : '')} />
               : <>
@@ -281,7 +283,7 @@ export default function BusinessHub() {
               <VoiceButton onText={(v) => setCTopic((x) => (x ? x + ' ' : '') + v)} />
               <button className="btn btn-mint" onClick={makeContent} disabled={busy}>{busy ? <span className="spin" /> : t('أنشئ المحتوى', 'Generate')}</button>
             </div>
-            {cKind === 'blog' && p ? <BlogPanel projectId={p.id} slug={p.slug} published={p.published} domain={p.domain} refresh={cRefresh} /> : <ContentCards items={items} kind={cKind} />}
+            {cKind === 'blog' && p ? <BlogPanel projectId={p.id} slug={p.slug} published={p.published} domain={p.domain} refresh={cRefresh} /> : cKind === 'slides' && p ? <SlidesDeck projectId={p.id} name={p.name} brand={mem.brand_color} logo={mem.logo || mem.seo_icon} items={items} contentId={cId} rtl={cLang === 'ar'} /> : <ContentCards items={items} kind={cKind} />}
             </>}
           </div>
         )}

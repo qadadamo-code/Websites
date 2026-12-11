@@ -31,19 +31,19 @@ create policy najm_support_log_sel on public.najm_support_log for select to auth
 -- the owner allows support for 1 to 72 hours
 create or replace function public.najm_support_grant(p_project uuid, p_hours int, p_reason text default null) returns timestamptz
 language plpgsql security definer set search_path = public as $$
-declare until timestamptz; nm text;
+declare v_until timestamptz; nm text;
 begin
   if auth.uid() is null or not najm_owns(p_project) then raise exception 'OWNER_ONLY'; end if;
   if p_hours is null or p_hours < 1 or p_hours > 72 then raise exception 'BAD_HOURS'; end if;
-  until := now() + make_interval(hours => p_hours);
-  insert into najm_support_grants(project_id, granted_by, reason, expires_at) values (p_project, auth.uid(), left(nullif(trim(p_reason), ''), 500), until)
+  v_until := now() + make_interval(hours => p_hours);
+  insert into najm_support_grants(project_id, granted_by, reason, expires_at) values (p_project, auth.uid(), left(nullif(trim(p_reason), ''), 500), v_until)
     on conflict (project_id) do update set granted_by = excluded.granted_by, reason = excluded.reason, expires_at = excluded.expires_at, created_at = now();
   insert into najm_support_log(project_id, actor, action) values (p_project, auth.uid(), 'granted');
   select name into nm from najm_projects where id = p_project;
   insert into najm_notifications(user_id, kind, title, body, link)
     select id, 'support', 'طلب دعم: ' || left(coalesce(nm, ''), 80), left(coalesce(nullif(trim(p_reason), ''), 'سمح صاحب المشروع للدعم بالاطلاع عليه.'), 500), '/admin?support=' || p_project::text
     from najm_profiles where is_admin;
-  return until;
+  return v_until;
 end $$;
 
 create or replace function public.najm_support_revoke(p_project uuid) returns boolean
