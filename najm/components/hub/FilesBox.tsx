@@ -1,0 +1,135 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { FileCode2, Plus, Save, Trash2, History, ExternalLink, Pencil } from 'lucide-react';
+import { useUI } from '@/components/providers';
+import { CodeEditor } from '@/components/CodeEditor';
+import { siteUrl } from '@/lib/env';
+import './hub.css';
+
+type F = { path: string; size: number; home?: boolean; updated_at?: string };
+const PATH = /^[a-z0-9][a-z0-9_-]{0,60}(\/[a-z0-9][a-z0-9_-]{0,60}){0,3}\.(html|css|js|json|txt|svg|xml|md)$/;
+const START: Record<string, string> = {
+  html: '<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>صفحة جديدة</title>\n</head>\n<body>\n  <a href="index.html">الرئيسية</a>\n  <h1>صفحة جديدة</h1>\n</body>\n</html>\n',
+  css: '/* styles */\n', js: '// script\n', json: '{}\n', md: '# \n', txt: '', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"></svg>\n', xml: '<?xml version="1.0" encoding="UTF-8"?>\n',
+};
+
+/** The project's files: the home page plus more pages, style sheets, scripts and data, each with its own code editor and earlier copies. */
+export function FilesBox({ projectId }: { projectId: string }) {
+  const { t } = useUI();
+  const [files, setFiles] = useState<F[] | null>(null); const [state, setState] = useState<'ok' | 'off' | 'plan'>('ok');
+  const [slug, setSlug] = useState<string | null>(null); const [pub, setPub] = useState(false);
+  const [cur, setCur] = useState(''); const [code, setCode] = useState(''); const [orig, setOrig] = useState('');
+  const [hist, setHist] = useState<{ id: number; saved_at: string }[] | null>(null);
+  const [newName, setNewName] = useState(''); const [rename, setRename] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [ask, setAsk] = useState('');
+  const say = (m: string, e = '') => { setMsg(m); setErr(e); };
+
+  const load = useCallback(async () => {
+    const r = await fetch('/api/files?project=' + projectId, { cache: 'no-store' });
+    if (r.status === 402) return setState('plan');
+    if (r.status === 503) return setState('off');
+    const j = await r.json().catch(() => ({}));
+    setFiles(j.files || []); setSlug(j.slug || null); setPub(!!j.published);
+  }, [projectId]);
+  useEffect(() => { load(); }, [load]);
+
+  async function open(path: string) {
+    if (code !== orig && !window.confirm(t('لديك تعديلات غير محفوظة. تتركها؟', 'You have unsaved changes. Leave them?'))) return;
+    say(''); setHist(null); setRename(null);
+    const r = await fetch(`/api/files?project=${projectId}&path=${encodeURIComponent(path)}`, { cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return say('', t('تعذّر فتح الملف.', 'Could not open the file.'));
+    setCur(path); setCode(j.content || ''); setOrig(j.content || '');
+  }
+  const E: Record<string, [string, string]> = {
+    PATH: ['اسم الملف بحروف إنجليزية صغيرة وأرقام وشرطة، وينتهي بامتداد مثل .html أو .css أو .js.', 'Use lowercase Latin letters, digits and dashes, ending in .html, .css, .js and so on.'],
+    EXISTS: ['يوجد ملف بهذا الاسم.', 'A file with this name exists.'], LIMIT: ['وصلت إلى 60 ملفاً في المشروع.', 'You reached 60 files in this project.'],
+    SIZE: ['حجم ملفات المشروع تجاوز 3 ميجابايت.', 'The project files passed 3 MB.'], TOO_LARGE: ['الملف أكبر من 400 كيلوبايت.', 'The file is over 400 KB.'],
+    JSON: ['ملف JSON غير صالح.', 'This JSON is not valid.'], NOT_HTML: ['صفحة HTML يجب أن تحتوي على <html> و</html>.', 'An HTML page needs <html> and </html>.'],
+    PLAN_REQUIRED: ['تعديل الكود متاح في باقتي Pro وBusiness.', 'Code editing is on Pro and Business.'], BUSY: ['نجم يبني الصفحة الآن. انتظر حتى ينتهي.', 'Najm is building the page now. Wait until it finishes.'],
+  };
+  async function save() {
+    if (!cur || busy || code === orig) return;
+    setBusy(true); say('');
+    const r = cur === 'index.html'
+      ? await fetch('/api/code', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, html: code }) })
+      : await fetch('/api/files', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, path: cur, content: code }) });
+    const j = await r.json().catch(() => ({})); setBusy(false);
+    if (!r.ok) {
+      if (j.error === 'CRITICAL') return say('', t('موقعك منشور، وهذا الكود فيه مشكلة تمنع نشره: ', 'Your site is live and this code has a problem that blocks it: ') + ((j.items || []) as { ar: string; en: string }[]).map((i) => t(i.ar, i.en)).join('، '));
+      const e = E[j.error] || ['لم يُحفظ الملف.', 'Not saved.']; return say('', t(e[0], e[1]));
+    }
+    setOrig(code); say(pub ? t('حُفظ، وصار على الموقع المنشور.', 'Saved, and live on the published site.') : t('حُفظ.', 'Saved.')); load();
+  }
+  async function create() {
+    const name = newName.trim().toLowerCase();
+    if (!PATH.test(name) || name === 'index.html') return say('', t(...E.PATH));
+    if (files?.some((f) => f.path === name)) return say('', t(...E.EXISTS));
+    const ext = name.slice(name.lastIndexOf('.') + 1);
+    const r = await fetch('/api/files', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, path: name, content: START[ext] ?? '' }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = E[j.error] || ['تعذّر إنشاء الملف.', 'Could not create the file.']; return say('', t(e[0], e[1])); }
+    setNewName(''); await load(); setCur(name); setCode(START[ext] ?? ''); setOrig(START[ext] ?? ''); setHist(null);
+    say(ext === 'html' ? t(`أُنشئت الصفحة. اربطها من أي صفحة بـ href="${name}".`, `Page created. Link to it with href="${name}".`) : ext === 'css' ? t(`أُنشئ الملف. أضفه في <head> بـ <link rel="stylesheet" href="${name}">.`, `Created. Add <link rel="stylesheet" href="${name}"> in <head>.`) : ext === 'js' ? t(`أُنشئ الملف. أضفه بـ <script src="${name}" defer></script>.`, `Created. Add <script src="${name}" defer></script>.`) : t('أُنشئ الملف.', 'File created.'));
+  }
+  async function remove(path: string) {
+    if (ask !== path) { setAsk(path); return; }
+    setAsk(''); await fetch(`/api/files?project=${projectId}&path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+    if (cur === path) { setCur(''); setCode(''); setOrig(''); }
+    say(t('حُذف الملف، وتبقى منه نسخة في السجل.', 'File removed; a copy stays in its history.')); load();
+  }
+  async function doRename() {
+    const to = (rename || '').trim().toLowerCase();
+    const r = await fetch('/api/files', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, action: 'rename', path: cur, to }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = E[j.error] || ['تعذّرت إعادة التسمية.', 'Could not rename.']; return say('', t(e[0], e[1])); }
+    setRename(null); setCur(to); say(t('أُعيدت التسمية. حدّث الروابط التي تشير إلى الاسم القديم.', 'Renamed. Update links that use the old name.')); load();
+  }
+  async function showHistory() {
+    const r = await fetch(`/api/files?project=${projectId}&path=${encodeURIComponent(cur)}&history=1`, { cache: 'no-store' });
+    setHist(((await r.json().catch(() => ({}))).history) || []);
+  }
+  async function loadOld(hid: number) {
+    const r = await fetch(`/api/files?project=${projectId}&path=${encodeURIComponent(cur)}&history=1&hid=${hid}`, { cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) { setCode(j.content || ''); setHist(null); say(t('فُتحت النسخة السابقة في المحرر. اضغط حفظ لاستعادتها.', 'The earlier copy is in the editor. Press Save to restore it.')); }
+  }
+
+  if (state === 'off') return null;
+  if (state === 'plan') return <div className="card db"><h3><FileCode2 size={18} /> {t('الملفات والكود', 'Files and code')}</h3><p className="muted">{t('المشاريع متعددة الصفحات ومحرر الكود متاحة في باقتي Pro وBusiness.', 'Multi-page projects and the code editor are on Pro and Business.')}</p></div>;
+  const liveUrl = (p: string) => (slug ? siteUrl(slug, p === 'index.html' ? '' : '/' + p) : '');
+  return (
+    <div className="card db fx">
+      <div className="db-top"><h3><FileCode2 size={18} /> {t('الملفات والكود', 'Files and code')}</h3></div>
+      <p className="muted sm">{t('أضف صفحات وملفات CSS وJavaScript إلى مشروعك، وعدّلها هنا. اربط بينها بأسمائها، مثل href="about.html"، ونجم يحوّل الروابط لتعمل على الموقع المنشور. يُحفظ قبل كل تعديل نسخة يمكنك الرجوع إليها.', 'Add pages, CSS and JavaScript to your project and edit them here. Link them by name, like href="about.html", and Najm makes the links work on the published site. Every save keeps the earlier copy.')}</p>
+      {msg && <div className="ok">{msg}</div>}{err && <div className="err">{err}</div>}
+      <div className="fx-g">
+        <div className="fx-l">
+          {(files || []).map((f) => (
+            <div key={f.path} className={'fx-f' + (cur === f.path ? ' on' : '')}>
+              <button className="fx-n" onClick={() => open(f.path)} dir="ltr">{f.path}{f.home ? ' ★' : ''}</button>
+              <small className="muted" dir="ltr">{f.size >= 1024 ? Math.round(f.size / 1024) + ' KB' : f.size + ' B'}</small>
+              {!f.home && <button className="btn btn-ghost sm db-del" onClick={() => remove(f.path)} title={t('حذف', 'Delete')}><Trash2 size={12} />{ask === f.path ? t('مجدداً', 'Again') : ''}</button>}
+            </div>
+          ))}
+          <div className="fx-new"><input className="input" dir="ltr" placeholder="about.html / css/site.css" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn btn-ghost sm" onClick={create}><Plus size={14} /></button></div>
+        </div>
+        <div className="fx-e">
+          {!cur ? <p className="muted db-empty">{t('اختر ملفاً لتعديله، أو أنشئ ملفاً جديداً.', 'Pick a file to edit, or create a new one.')}</p> : <>
+            <div className="db-tools">
+              {rename === null ? <b dir="ltr">{cur}</b> : <><input className="input" dir="ltr" value={rename} onChange={(e) => setRename(e.target.value)} /><button className="btn btn-ghost sm" onClick={doRename}>{t('حفظ الاسم', 'Save name')}</button><button className="btn btn-ghost sm" onClick={() => setRename(null)}>{t('إلغاء', 'Cancel')}</button></>}
+              {cur !== 'index.html' && rename === null && <button className="btn btn-ghost sm" onClick={() => setRename(cur)} title={t('إعادة تسمية', 'Rename')}><Pencil size={13} /></button>}
+              <span style={{ flex: 1 }} />
+              {cur !== 'index.html' && <button className="btn btn-ghost sm" onClick={showHistory}><History size={14} />{t('النسخ السابقة', 'Earlier copies')}</button>}
+              {pub && slug && /\.(html|css|js|json|txt|svg|xml|md)$/.test(cur) && <a className="btn btn-ghost sm" href={liveUrl(cur)} target="_blank" rel="noreferrer"><ExternalLink size={14} />{t('افتح', 'Open')}</a>}
+              <button className="btn btn-primary sm" onClick={save} disabled={busy || code === orig}><Save size={14} />{busy ? t('جارٍ الحفظ…', 'Saving…') : t('حفظ', 'Save')}</button>
+            </div>
+            {hist && <div className="fx-h">{hist.length ? hist.map((h) => <button key={h.id} className="btn btn-ghost sm" onClick={() => loadOld(h.id)}>{new Date(h.saved_at).toLocaleString()}</button>) : <span className="muted sm">{t('لا نسخ سابقة بعد.', 'No earlier copies yet.')}</span>}</div>}
+            <CodeEditor value={code} onChange={setCode} onSave={save} path={cur} height={520} />
+            <small className="muted" dir="ltr">{Math.round(code.length / 1024)} KB{code !== orig ? ' · ' + t('غير محفوظ', 'unsaved') : ''} · Ctrl/⌘+S</small>
+          </>}
+        </div>
+      </div>
+    </div>
+  );
+}

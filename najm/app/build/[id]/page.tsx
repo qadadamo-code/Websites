@@ -30,6 +30,7 @@ import { useSiteTest, TestReport, healPrompt, type TestResult } from '@/componen
 import { useStudio, StudioPanel, type Picked } from '@/components/Studio';
 import { PREVIEW_PICK } from '@/lib/visualEdit';
 import type { CheckItem } from '@/lib/sitecheck';
+import { CodeEditor } from '@/components/CodeEditor';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
 type Att = { key: string; name: string; type: string; size: number; url?: string; err?: string; colors?: string[]; brand?: boolean };
@@ -1155,7 +1156,7 @@ export default function Builder() {
             {modal === 'code' && (<>
               <h3>{t('تعديل الكود', 'Edit code')}</h3>
               <p className="muted">{t('هذا كود الصفحة كاملاً. الحفظ لا يستهلك نجوماً ويُسجَّل في سجل النسخ، فتستطيع الرجوع عنه.', 'This is the full page code. Saving costs no stars and is recorded in version history, so you can undo it.')}</p>
-              <textarea className="input code-ta" dir="ltr" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} />
+              <CodeEditor value={code} onChange={setCode} onSave={saveCode} path="index.html" height={460} />
               {codeNote && <p className="muted" role="status">{codeNote}</p>}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 <button className="btn btn-dark" onClick={saveCode} disabled={codeBusy || code === (project?.html || '')}>{codeBusy ? t('جارٍ الحفظ…', 'Saving…') : t('حفظ الكود', 'Save code')}</button>
