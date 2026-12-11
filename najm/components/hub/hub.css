@@ -117,3 +117,4 @@
 .st-ck{display:flex!important;flex-direction:row!important;gap:8px;align-items:center;font-size:13px}
 .st-in{flex:1 1 180px;height:34px;font-size:13px}.st-qty{width:90px;height:32px;font-size:13px}
 .st .fl-row label{display:flex;flex-direction:column;gap:4px;font-size:12px;flex:1 1 140px}
+.st-kpi.hl .good{background:rgba(18,184,134,.12)}.st-kpi.hl .mid{background:rgba(252,187,0,.16)}.st-kpi.hl .bad{background:rgba(229,72,77,.12)}

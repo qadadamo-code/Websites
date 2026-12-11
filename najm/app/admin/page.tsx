@@ -63,6 +63,7 @@ export default function Admin() {
   const [tab, setTab] = useState<Tab>('overview');
   const [role, setRole] = useState<AdminRole>('owner'); const [me, setMe] = useState<string | null>(null);
   const [churn, setChurn] = useState<{ base: number; churned: number; rate: number | null } | null>(null);
+  const [ins, setIns] = useState<{ funnel: { signed_up: number; built: number; published: number; paying: number }; cohorts: { week: string; users: number; active_after_7d: number }[]; features: { feature: string; stars: number; uses: number }[]; site_errors: { project: string; slug: string; errors: number; kinds: number }[] } | null>(null);
   const [file, setFile] = useState<File | null>(null); const [sending, setSending] = useState(false);
   const [pays, setPays] = useState<Pay[]>([]); const [users, setUsers] = useState<Prof[]>([]); const [emails, setEmails] = useState<Record<string, string>>({});
   const [help, setHelp] = useState<Help[]>([]); const [projs, setProjs] = useState<Proj[]>([]); const [logs, setLogs] = useState<Log[]>([]);
@@ -92,6 +93,7 @@ export default function Admin() {
     const myRole = (['owner', 'support', 'finance'].includes(prof.admin_role) ? prof.admin_role : 'owner') as AdminRole;
     setRole(myRole); setMe(u.user.id);
     if (myRole !== 'support') s.rpc('najm_admin_churn', { p_days: 30 }).then(({ data, error }) => setChurn(error ? null : (data as { base: number; churned: number; rate: number | null })));
+    if (myRole !== 'support') s.rpc('najm_admin_insights', { p_days: 30 }).then(({ data, error }) => setIns(error ? null : (data as typeof ins)));
     const since = new Date(Date.now() - 31 * DAY).toISOString();
     const [a, b, c, d, e, f, g, h, i, j, k, l1, l2, l3] = await Promise.all([
       s.from('najm_payments').select('*').order('created_at', { ascending: false }).limit(500),
@@ -372,6 +374,16 @@ export default function Admin() {
               </div>
               <div className="card"><div className="ad-ch-h"><b>{t('الأكثر استهلاكاً للنجوم', 'Top star usage')}</b><span className="muted">30 {t('يوم', 'days')}</span></div>
                 <div className="ad-bars">{stats.spend.map(([id, v]) => <div key={id}><span>{nameOf(id)}</span><i style={{ width: (v / stats.spend[0][1]) * 100 + '%', background: '#FCBB00' }} /><b>{v.toLocaleString('en-US')}</b></div>)}{!stats.spend.length && <p className="muted">{t('لا توجد بيانات بعد', 'No data yet')}</p>}</div></div>
+              {ins && <div className="card"><div className="ad-ch-h"><b>{t('رحلة المشتركين الجدد', 'New user journey')}</b><span className="muted">30 {t('يوم', 'days')}</span></div>
+                <div className="ad-bars">{([[t('سجّلوا', 'Signed up'), ins.funnel.signed_up], [t('بنوا مشروعاً', 'Built a project'), ins.funnel.built], [t('نشروا', 'Published'), ins.funnel.published], [t('اشتركوا بباقة', 'Paying'), ins.funnel.paying]] as [string, number][]).map(([k, v]) => <div key={k}><span>{k}</span><i style={{ width: (ins.funnel.signed_up ? (v / ins.funnel.signed_up) * 100 : 0) + '%', background: '#7C4DFF' }} /><b>{v} {ins.funnel.signed_up ? `· ${Math.round((v / ins.funnel.signed_up) * 100)}%` : ''}</b></div>)}</div>
+                <div className="ad-ch-h" style={{ marginTop: 12 }}><b>{t('بقوا نشطين بعد أسبوع', 'Still active after a week')}</b></div>
+                <div className="ad-bars">{ins.cohorts.map((c) => <div key={c.week}><span dir="ltr">{c.week}</span><i style={{ width: (c.users ? (c.active_after_7d / c.users) * 100 : 0) + '%', background: '#12B886' }} /><b>{c.active_after_7d}/{c.users}</b></div>)}</div>
+              </div>}
+              {ins && <div className="card"><div className="ad-ch-h"><b>{t('النجوم حسب الميزة', 'Stars by feature')}</b><span className="muted">30 {t('يوم', 'days')}</span></div>
+                <div className="ad-bars">{ins.features.slice(0, 10).map((f) => <div key={f.feature}><span>{f.feature || '—'}</span><i style={{ width: (f.stars / (ins.features[0]?.stars || 1)) * 100 + '%', background: '#FCBB00' }} /><b>{Number(f.stars).toLocaleString('en-US')} · {f.uses}×</b></div>)}</div>
+                {ins.site_errors.length > 0 && <><div className="ad-ch-h" style={{ marginTop: 12 }}><b>{t('مواقع منشورة فيها أخطاء', 'Published sites with errors')}</b></div>
+                  <div className="ad-bars">{ins.site_errors.map((e) => <div key={e.slug}><span>{e.project}</span><i style={{ width: (e.errors / (ins.site_errors[0]?.errors || 1)) * 100 + '%', background: '#E5484D' }} /><b>{e.errors} · {e.kinds}</b></div>)}</div></>}
+              </div>}
               <div className="card ad-recent"><div className="ad-ch-h"><b>{t('آخر المشتركين', 'Latest subscribers')}</b><button className="ab-link" onClick={() => setTab('users')}>{t('كلهم', 'All')}</button></div>
                 {users.slice(0, 6).map((u) => <button key={u.id} className="ad-urow" onClick={() => { setSel(u.id); setTab('users'); }}><span className="ab-av">{u.avatar_url ? <img src={u.avatar_url} alt="" /> : <span>{(u.full_name || emails[u.id] || '?').slice(0, 1).toUpperCase()}</span>}</span><span><b>{u.full_name || emails[u.id]}</b><small className="muted">{emails[u.id]}</small></span><em className={'pill ' + eff(u)}>{eff(u)}</em><small className="muted">{new Date(u.created_at).toLocaleDateString('en-GB')}</small></button>)}
               </div>

@@ -1,11 +1,13 @@
 import { sbAnon } from '@/lib/supabase/server';
 import { withSafeHead } from '@/lib/safeRuntime';
 import { rewriteImages } from '@/lib/images';
+import { sitePaths } from '@/lib/blog';
+import { siteSeoHead } from '@/lib/siteSeo';
 export const revalidate = 30;
 const BADGE = `<a href="/" target="_blank" style="position:fixed;bottom:14px;left:14px;z-index:2147483646;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;background:#1A0B3D;color:#F3EFFA;font:600 12px/1 'Inter Tight',system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.25)"><svg width="12" height="12" viewBox="-50 -50 100 100" fill="#FCBB00"><path d="M0-50C4-18 18-4 50 0 18 4 4 18 0 50-4 18-18 4-50 0-18-4-4-18 0-50Z"/></svg>Built with najm</a>`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 
-export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const slug = (await params).slug.toLowerCase();
   const sb = sbAnon();
   const [{ data }, { data: brain }, { data: payOn }, { data: acctOn }, { data: codOn }] = await Promise.all([sb.rpc('najm_public_site', { p_slug: slug }), sb.rpc('najm_site_brain', { p_slug: slug }), sb.rpc('najm_pay_enabled', { p_slug: slug }), sb.rpc('najm_site_accounts_enabled', { p_slug: slug }), sb.rpc('najm_store_cod', { p_slug: slug })]);
@@ -18,7 +20,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const kind = b?.kind || 'website';
   const chat = b?.memory?.chat_enabled === false ? '0' : '1';
   const head = `<link rel="manifest" href="/s/${slug}/manifest.webmanifest"><link rel="apple-touch-icon" href="/s/${slug}/icon"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="${esc(b?.name || 'najm')}">`;
-  const script = `<script src="/najm-runtime.js?v=6" defer data-slug="${slug}" data-kind="${kind}" data-pay="${payOn === true ? '1' : '0'}" data-cod="${codOn === true ? '1' : '0'}" data-acct="${acctOn === true && kind !== 'system' ? '1' : '0'}" data-chat="${kind === 'system' ? '0' : chat}" data-name="${esc(b?.name || '')}"></script>`;
+  const script = `<script src="/najm-runtime.js?v=7" defer data-slug="${slug}" data-kind="${kind}" data-pay="${payOn === true ? '1' : '0'}" data-cod="${codOn === true ? '1' : '0'}" data-acct="${acctOn === true && kind !== 'system' ? '1' : '0'}" data-chat="${kind === 'system' ? '0' : chat}" data-name="${esc(b?.name || '')}"></script>`;
   // SEO settings the owner saved in the project hub (title, description, share image)
   const seo = (k: string) => { const v = b?.memory?.[k]; return typeof v === 'string' ? v.trim().slice(0, k === 'seo_title' ? 90 : 300) : ''; };
   const sTitle = seo('seo_title'); const sDesc = seo('seo_desc'); const sImg = /^https:\/\//.test(seo('seo_image')) ? seo('seo_image') : '';
@@ -28,6 +30,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const sIcon = /^https:\/\//.test(seo('seo_icon')) ? seo('seo_icon') : '';
   if (sIcon) { html = html.replace(/<link[^>]+rel=["'](?:shortcut )?icon["'][^>]*>/gi, ''); seoHead += `<link rel="icon" href="${esc(sIcon)}">`; }
   if (sImg) seoHead += `<meta property="og:image" content="${esc(sImg)}"><meta name="twitter:card" content="summary_large_image">`;
+  // canonical address, share tags, search-engine visibility and business details for search and AI answers
+  const { origin, home } = sitePaths(req, slug);
+  const extra = siteSeoHead(html, (b?.memory || {}) as Record<string, unknown>, { name: b?.name || '', url: origin ? origin + home : '', title: sTitle, desc: sDesc, image: sImg });
+  html = extra.html; seoHead += extra.head;
   html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, head + seoHead + '</head>') : head + seoHead + html;
   html = html.replace(/<\/body>/i, script + (row.plan === 'free' ? BADGE : '') + '</body>');
   if (!/<\/body>/i.test(row.html)) html += script;

@@ -1422,3 +1422,5 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .chs-q{height:34px;font-size:13px;flex:1 1 100%}
 .msg-q-n{font-size:12px;padding:4px 8px}
 .chs{flex-wrap:wrap}
+.seo-biz{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;border:1px solid var(--line-2);border-radius:14px}.seo-biz>b,.seo-biz>small,.seo-biz>.seo-ck{grid-column:1/-1}@media (max-width:720px){.seo-biz{grid-template-columns:1fr}}
+.seo-ck{display:flex;gap:8px;align-items:center;font-size:14px}

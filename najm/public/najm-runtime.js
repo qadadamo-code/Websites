@@ -49,6 +49,28 @@
   // One visit per session (for reports)
   if (!lite) try { if (!sessionStorage.getItem('najm-v-' + slug)) { sessionStorage.setItem('najm-v-' + slug, '1'); post('/api/track', { slug: slug, type: 'visit', data: { ref: document.referrer.slice(0, 200), path: location.pathname, w: window.innerWidth } }).catch(function () {}); } } catch (e) {}
 
+  // Site health for the owner: script errors (a few per visit) and speed (Core Web Vitals), sent with no personal data.
+  if (!lite) try {
+    var errs = 0, seen = {};
+    var report = function (msg, src) {
+      msg = String(msg || '').slice(0, 300); if (!msg || seen[msg] || errs >= 3 || /najm-runtime|Script error\.?$/.test(msg + src)) return;
+      seen[msg] = 1; errs++;
+      post('/api/health/' + slug, { kind: 'error', data: { msg: msg, src: String(src || '').slice(0, 300) } }).catch(function () {});
+    };
+    window.addEventListener('error', function (e) { if (e && e.message) report(e.message, e.filename || ''); });
+    window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; report('Unhandled: ' + (r && r.message ? r.message : String(r)), ''); });
+    if (window.PerformanceObserver && Math.random() < 0.5) {
+      var vit = { lcp: null, cls: 0, inp: null, ttfb: null, m: window.innerWidth < 768 ? 1 : 0 }, sent = false;
+      try { var nav = performance.getEntriesByType('navigation')[0]; if (nav) vit.ttfb = Math.round(nav.responseStart); } catch (x) {}
+      try { new PerformanceObserver(function (l) { var es = l.getEntries(); if (es.length) vit.lcp = Math.round(es[es.length - 1].startTime); }).observe({ type: 'largest-contentful-paint', buffered: true }); } catch (x) {}
+      try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (!e.hadRecentInput) vit.cls += e.value; }); }).observe({ type: 'layout-shift', buffered: true }); } catch (x) {}
+      try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (e.interactionId && (vit.inp == null || e.duration > vit.inp)) vit.inp = Math.round(e.duration); }); }).observe({ type: 'event', buffered: true, durationThreshold: 40 }); } catch (x) {}
+      var flush = function () { if (sent || vit.lcp == null) return; sent = true; vit.cls = Math.round(vit.cls * 1000) / 1000; post('/api/health/' + slug, { kind: 'vitals', data: vit }).catch(function () {}); };
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
+      window.addEventListener('pagehide', flush);
+    }
+  } catch (e) {}
+
   // PWA: installable on phones
   if (!lite && 'serviceWorker' in navigator) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('/s/' + slug + '/sw.js', { scope: '/s/' + slug }).catch(function () {}); });
