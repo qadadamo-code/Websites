@@ -143,3 +143,8 @@
 .ho-ck{display:flex;gap:8px;align-items:center;font-size:14px}
 .ho-pend{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:rgba(252,187,0,.1);margin-top:8px}
 .ho-gal{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px;font-size:14px}.ho-gal .ab-link{margin-inline-start:8px}
+/* connections */
+.cn{margin-top:16px}.cn-row{border-top:1px solid var(--line-2,var(--line));padding:14px 0;display:grid;gap:6px}
+.cn-h{display:flex;gap:8px;align-items:center}.cn-on{font-size:12px;font-weight:700;color:#1c8a5b;background:rgba(34,160,107,.12);border-radius:99px;padding:1px 8px}
+.cn-f{display:flex;gap:8px;flex-wrap:wrap}.cn-f .input{flex:1;min-width:200px}
+.cn-info{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px}.cn-act{display:flex;gap:6px}

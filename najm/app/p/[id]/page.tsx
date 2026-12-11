@@ -16,11 +16,13 @@ import { PromoVideo } from '@/components/hub/PromoVideo';
 import { DataBox } from '@/components/hub/DataBox';
 import { FlowsBox } from '@/components/hub/FlowsBox';
 import { AgentsBox } from '@/components/hub/AgentsBox';
+import { PIXELS, type PixelKey } from '@/lib/sitePixels';
 import { HandoffBox } from '@/components/hub/HandoffBox';
 import { StoreBox } from '@/components/hub/StoreBox';
 import { HealthBox } from '@/components/hub/HealthBox';
 import { MembersBox } from '@/components/hub/MembersBox';
 import { IntegrationsBox } from '@/components/IntegrationsBox';
+import { ConnectionsBox } from '@/components/hub/ConnectionsBox';
 import { WaPrice } from '@/components/PriceLabel';
 
 type Ev = { id: number; type: string; data: Record<string, unknown>; total: number | null; status: string; created_at: string };
@@ -247,6 +249,7 @@ export default function BusinessHub() {
 
         {tab === 'pay' && p && <PayBox projectId={p.id} slug={p.slug} published={p.published} />}
         {tab === 'integrations' && p && <IntegrationsBox projectId={p.id} />}
+        {tab === 'integrations' && p && <ConnectionsBox projectId={p.id} />}
 
         {tab === 'ask' && (
           <div className="card hub-chat">
@@ -347,6 +350,14 @@ export default function BusinessHub() {
               <label className="field">{t('العنوان', 'Address')}<input className="input" dir="auto" value={mem.address || ''} onChange={(e) => setMem({ ...mem, address: e.target.value })} /></label>
               <label className="field">{t('مواعيد العمل', 'Opening hours')}<input className="input" dir="ltr" placeholder="Sa-Th 10:00-22:00" value={mem.hours || ''} onChange={(e) => setMem({ ...mem, hours: e.target.value })} /></label>
               <label className="seo-ck"><input type="checkbox" checked={mem.seo_noindex === '1'} onChange={(e) => setMem({ ...mem, seo_noindex: e.target.checked ? '1' : '' })} />{t('إخفاء الموقع من محركات البحث (مثلاً أثناء التجربة)', 'Hide the site from search engines (for example while testing)')}</label>
+            </div>
+            <div className="seo-biz">
+              <b>{t('أدوات التحليلات والإعلانات', 'Analytics and ad tools')}</b>
+              <small className="muted">{t('الصق المعرّف فقط، لا الكود كاملاً. يُضاف للموقع المنشور خلال دقيقة، وتُرسل الطلبات والحجوزات والرسائل كأحداث تحويل. المعرّف الذي لا يطابق الصيغة الرسمية لا يُضاف.', 'Paste the ID only, not the whole code. It is added to the live site within a minute, and orders, bookings and messages are sent as conversion events. An ID that does not match the official format is not added.')}</small>
+              {(Object.keys(PIXELS) as PixelKey[]).map((k) => {
+                const v = (mem[k] || '').trim(); const bad = !!v && !PIXELS[k].re.test(v);
+                return <label key={k} className="field">{PIXELS[k].ar}<input className="input" dir="ltr" placeholder={PIXELS[k].hint} value={mem[k] || ''} onChange={(e) => setMem({ ...mem, [k]: e.target.value.trim() })} />{bad && <small className="err">{t('الصيغة غير صحيحة، ولن يُضاف.', 'Wrong format; it will not be added.')}</small>}</label>;
+              })}
             </div>
             <div className="seo-prev"><small className="muted">{t('المعاينة في نتائج البحث', 'Search preview')}</small><span dir="ltr">najm.theplanetco.com/s/{p?.slug || '…'}</span><b dir="auto">{mem.seo_title || p?.name}</b><p dir="auto">{mem.seo_desc || t('أضف وصفاً من جملة أو جملتين يشرح ما يقدمه نشاطك.', 'Add one or two sentences about what your business offers.')}</p></div>
             <button className="btn btn-mint" onClick={saveMemory}>{t('حفظ', 'Save')}</button>

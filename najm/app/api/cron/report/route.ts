@@ -4,6 +4,8 @@ import { waNotify, waReady } from '@/lib/wa';
 import { mailReady, sendMail } from '@/lib/mail';
 import { expiryMail, lowStarsMail, reportMail } from '@/lib/ownerMail';
 import { LOW_DEFAULT } from '@/lib/lowStars';
+import { sweepStripe } from '@/lib/stripePay';
+import { siteUrl } from '@/lib/env';
 
 export const maxDuration = 300;
 
@@ -42,9 +44,11 @@ export async function GET(req: Request) {
   const alerts = mail ? await accountMails(secret) : 0;
   const flows = await scheduledFlows(secret);
   const agents = await scheduledAgents(secret);
+  const stripe = await sweepStripe(); // Stripe orders whose customer never came back to the order page
+  const carts = mail ? await cartReminders(secret) : 0;
   // one health sample for the status history even when nobody opens the status page
   await fetch(new URL('/api/status', req.url), { cache: 'no-store' }).catch(() => null);
-  return Response.json({ ok: true, reports: done, whatsapp: waSent, emails: mailed, archived, expiry, alerts, backups: backedUp, flows, agents });
+  return Response.json({ ok: true, reports: done, whatsapp: waSent, emails: mailed, archived, expiry, alerts, backups: backedUp, flows, agents, stripe, carts });
 }
 
 /** Low-balance and plan-expiry emails, each once per occasion (claimed before sending, released if sending fails). */
@@ -90,6 +94,23 @@ async function scheduledFlows(secret: string) {
     // fireFlows runs every schedule flow of the project; flows set to another weekday are passed over by the condition below
     const runs = await fireFlows({ projectId: pid }, 'schedule', { weekday: wd, today }, { key: 'day:' + today });
     n += runs.filter((r) => r.status === 'ok' || r.status === 'partial').length;
+  }
+  return n;
+}
+
+/** One reminder, by email, to customers who left their cart at the payment page and ticked "remind me". */
+async function cartReminders(secret: string) {
+  const { data, error } = await sbAnon().rpc('najm_cart_reminders', { p_secret: secret }); // null before schema v44
+  if (error || !data) return 0;
+  const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+  let n = 0;
+  for (const c of data as { email: string; name: string | null; items: { name: string; qty: number; variant?: string }[]; total: number; currency: string; site: string; slug: string }[]) {
+    const url = siteUrl(c.slug, '');
+    const list = (c.items || []).slice(0, 10).map((i) => `${i.qty} × ${i.name}${i.variant ? ' (' + i.variant + ')' : ''}`);
+    const subject = `${c.site}: سلتك ما زالت بانتظارك / Your cart is waiting`;
+    const text = `${c.name ? 'مرحباً ' + c.name + '،' : 'مرحباً،'}\nلم يكتمل طلبك في ${c.site}:\n${list.join('\n')}\nالإجمالي: ${Number(c.total).toLocaleString('en-US')} ${c.currency}\nأكمل طلبك: ${url}\n\nYou asked us to remind you once about this cart. This is the only reminder.`;
+    const html = `<div dir="rtl" style="font-family:system-ui,sans-serif;color:#1A0B3D;max-width:520px;margin:auto"><h2 style="margin:0 0 8px">${esc(c.site)}</h2><p>${c.name ? 'مرحباً ' + esc(c.name) + '،' : 'مرحباً،'} لم يكتمل طلبك:</p><ul>${list.map((l) => `<li>${esc(l)}</li>`).join('')}</ul><p><b dir="ltr">${Number(c.total).toLocaleString('en-US')} ${esc(c.currency)}</b></p><p><a href="${esc(url)}" style="display:inline-block;background:#FCBB00;color:#1A0B3D;padding:12px 20px;border-radius:12px;font-weight:700;text-decoration:none">أكمل طلبك</a></p><p style="color:#8A82A0;font-size:12px" dir="ltr">You asked to be reminded once about this cart. This is the only reminder.</p></div>`;
+    if ((await sendMail(c.email, subject, html, text)).ok) n++;
   }
   return n;
 }

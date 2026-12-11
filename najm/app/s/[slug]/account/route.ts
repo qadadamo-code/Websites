@@ -51,7 +51,7 @@ h2{margin:8px 4px 0;font-size:17px}
 .it a{color:#3A0F8C;font-size:13px;font-weight:700;text-decoration:none}
 .by{text-align:center;color:#B3ABC7;font-size:11px;margin-top:6px}
 </style></head><body>${body}
-${acct ? `<script src="/najm-runtime.js?v=7" defer data-slug="${esc(slug)}" data-kind="website" data-pay="0" data-chat="0" data-acct="1" data-lite="1"></script>` : ''}
+${acct ? `<script src="/najm-runtime.js?v=9" defer data-slug="${esc(slug)}" data-kind="website" data-pay="0" data-chat="0" data-acct="1" data-lite="1"></script>` : ''}
 </body></html>`;
 
 /** Sign in with a password (for customers who set one after their first code sign-in). */

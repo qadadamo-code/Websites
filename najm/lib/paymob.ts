@@ -6,7 +6,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 export const PAYMOB_API = 'https://accept.paymob.com/v1/intention/';
 export const PAYMOB_CHECKOUT = 'https://eg.checkout.paymob.com/';
 
-export type PayItem = { name: string; price: number; qty: number };
+export type PayItem = { name: string; price: number; qty: number; variant?: string };
 export type PayCustomer = { name: string; phone: string; email?: string; address?: string; notes?: string };
 
 export function checkoutUrl(publicKey: string, clientSecret: string) {
@@ -89,7 +89,9 @@ export function cleanItems(raw: unknown): PayItem[] | null {
     const price = Number(o.price ?? o.amount);
     const qty = Math.floor(Number(o.qty ?? o.quantity ?? 1));
     if (!name || !Number.isFinite(price) || price <= 0 || price > 500000 || !Number.isFinite(qty) || qty < 1 || qty > 999) return null;
-    out.push({ name, price: Math.round(price * 100) / 100, qty });
+    // a chosen option (size, colour) travels with the line and gets its own stock row
+    const variant = String(o.variant ?? o.option ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    out.push(variant ? { name, price: Math.round(price * 100) / 100, qty, variant } : { name, price: Math.round(price * 100) / 100, qty });
   }
   const total = out.reduce((a, i) => a + i.price * i.qty, 0);
   return total > 0 && total < 1_000_000 ? out : null;
@@ -151,6 +153,9 @@ export function checkPrices(items: PayItem[], html: string): { ok: boolean; bad:
   const bad: string[] = [];
   for (const i of items) {
     const n = normName(i.name); const c = Math.round(i.price * 100);
+    // an option may carry its own price on the page ("Hoodie / XL"); otherwise the product's price applies
+    const own = i.variant ? list.get(normName(i.name + ' / ' + i.variant)) : undefined;
+    if (own) { if (!own.has(c)) bad.push(i.name); continue; }
     const listed = list.get(n);
     if (listed) { if (!listed.has(c)) bad.push(i.name); continue; }
     // Not in the list: the name must be on the page with this price within about 160 characters of it.
@@ -176,3 +181,6 @@ export function phoneOk(p: string) {
   const d = p.replace(/[^\d+]/g, '');
   return /^\+?\d{9,15}$/.test(d) ? d : null;
 }
+
+/** The stock key of a line: the product, or the product and its option ("hoodie / red l"). */
+export const itemKey = (i: { name: string; variant?: string }) => normName(i.variant ? `${i.name} / ${i.variant}` : i.name).slice(0, 160);

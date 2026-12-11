@@ -16,6 +16,8 @@
   var najm = window.najm = window.najm || {};
   najm.track = function (type, data, total) {
     lastTrack = Date.now();
+    // analytics tools the owner connected (GA4, Meta, TikTok) hear about orders, bookings and messages too
+    try { if (type !== 'visit' && typeof window.najmPixel === 'function') window.najmPixel(type, typeof total === 'number' ? total : null); } catch (e) {}
     // A signed-in customer's order or booking carries the verified phone or email, so it shows on their "My orders" page.
     if (who && type !== 'visit' && data && typeof data === 'object' && !Array.isArray(data)) { var d2 = {}; for (var k in data) d2[k] = data[k]; d2._account = { phone: who.phone || null, email: who.email || null }; data = d2; }
     try { return post('/api/track', { slug: slug, type: type, data: data || {}, total: typeof total === 'number' ? total : null }).catch(function () {}); } catch (e) {}
@@ -115,7 +117,8 @@
 
   // Online payments (Paymob, the owner's own account). najm.pay.checkout(items[, customer]) opens a checkout
   // sheet, then sends the visitor to Paymob's secure page. Buttons with data-najm-pay work with no code.
-  var payOn = me.getAttribute('data-pay') === '1', codOn = me.getAttribute('data-cod') === '1', shopOn = payOn || codOn;
+  var payOn = me.getAttribute('data-pay') === '1', codOn = me.getAttribute('data-cod') === '1', stripeOn = me.getAttribute('data-stripe') === '1', shopOn = payOn || codOn || stripeOn;
+  var CUR = /^[A-Z]{3}$/.test(me.getAttribute('data-cur') || '') ? me.getAttribute('data-cur') : 'EGP', remindOn = me.getAttribute('data-remind') === '1';
   var pcss = document.createElement('style');
   pcss.textContent = (shopOn ? '' : '[data-najm-pay]{display:none!important}') +
     '.nj-pay{position:fixed;inset:0;z-index:2147483647;background:rgba(14,5,38,.55);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;font-family:"IBM Plex Sans Arabic","Inter Tight",system-ui,sans-serif;direction:' + (isAr ? 'rtl' : 'ltr') + ';animation:njf .2s}' +
@@ -139,44 +142,54 @@
   }
   function startPay(items, customer, extra) {
     extra = extra || {};
-    return payCall({ items: items, customer: customer, coupon: extra.coupon || '', zone: extra.zone || '', method: extra.method || (payOn ? 'card' : 'cod') }).then(function (j) {
+    return payCall({ items: items, customer: customer, coupon: extra.coupon || '', zone: extra.zone || '', method: extra.method || (payOn ? 'card' : stripeOn ? 'stripe' : 'cod') }).then(function (j) {
       location.href = j.url || j.order; return j;
     });
   }
   najm.pay = {
-    enabled: shopOn, card: payOn, cod: codOn,
+    enabled: shopOn, card: payOn, cod: codOn, stripe: stripeOn, currency: CUR,
     quote: function (items, coupon, zone) { return payCall({ action: 'quote', items: items, coupon: coupon || '', zone: zone || '' }); },
     checkout: function (items, customer) {
       if (!shopOn) return Promise.reject(new Error('OFF'));
-      items = (Array.isArray(items) ? items : [items]).map(function (i) { return { name: i.name || i.title, price: Number(i.price), qty: Math.max(1, parseInt(i.qty || i.quantity || 1, 10)) }; });
+      items = (Array.isArray(items) ? items : [items]).map(function (i) { var x = { name: i.name || i.title, price: Number(i.price), qty: Math.max(1, parseInt(i.qty || i.quantity || 1, 10)) }; var v = String(i.variant || i.option || '').trim(); if (v) x.variant = v.slice(0, 60); return x; });
       if (customer && customer.name && customer.phone && customer.method) return startPay(items, customer, customer);
       return new Promise(function (resolve, reject) {
-        var total = items.reduce(function (a, i) { return a + i.price * i.qty; }, 0), q = null, method = payOn ? 'card' : 'cod';
+        var total = items.reduce(function (a, i) { return a + i.price * i.qty; }, 0), q = null, method = payOn ? 'card' : stripeOn ? 'stripe' : 'cod';
+        var M = [];
+        if (payOn) M.push(['card', T('بطاقة أو محفظة', 'Card or wallet')]);
+        if (stripeOn) M.push(['stripe', payOn ? T('بطاقة دولية', 'International card') : T('بطاقة', 'Card')]);
+        if (codOn) M.push(['cod', T('الدفع عند الاستلام', 'Cash on delivery')]);
         try { localStorage.removeItem('najm-buyer'); } catch (e) {}
         var o = document.createElement('div'); o.className = 'nj-pay';
-        o.innerHTML = '<form novalidate><h3>' + T('إتمام الطلب', 'Checkout') + (payOn ? ' <span class="nj-lock">🔒 ' + T('دفع آمن', 'Secure') + '</span>' : '') + '</h3>' +
-          '<div class="nj-li"><div class="nj-lines">' + items.map(function (i) { return '<div class="nj-row"><span>' + esc2(i.name) + ' <small>× ' + i.qty + '</small></span><b dir="ltr">' + money(i.price * i.qty) + '</b></div>'; }).join('') + '</div>' +
-          '<div class="nj-extra"></div><div class="nj-row nj-tot"><span>' + T('الإجمالي', 'Total') + '</span><span dir="ltr" class="nj-t">' + money(total) + ' EGP</span></div></div>' +
+        o.innerHTML = '<form novalidate><h3>' + T('إتمام الطلب', 'Checkout') + (payOn || stripeOn ? ' <span class="nj-lock">🔒 ' + T('دفع آمن', 'Secure') + '</span>' : '') + '</h3>' +
+          '<div class="nj-li"><div class="nj-lines">' + items.map(function (i) { return '<div class="nj-row"><span>' + esc2(i.name) + (i.variant ? ' <small>(' + esc2(i.variant) + ')</small>' : '') + ' <small>× ' + i.qty + '</small></span><b dir="ltr">' + money(i.price * i.qty) + '</b></div>'; }).join('') + '</div>' +
+          '<div class="nj-extra"></div><div class="nj-row nj-tot"><span>' + T('الإجمالي', 'Total') + '</span><span dir="ltr" class="nj-t">' + money(total) + ' ' + CUR + '</span></div></div>' +
           '<select name="zone" hidden></select>' +
           '<div class="nj-cp"><input name="coupon" dir="ltr" autocomplete="off" placeholder="' + T('كود خصم (اختياري)', 'Discount code (optional)') + '"><button type="button" class="nj-ap">' + T('تطبيق', 'Apply') + '</button></div><div class="nj-cm"></div>' +
           '<input name="name" autocomplete="name" dir="auto" placeholder="' + T('الاسم', 'Full name') + '">' +
           '<input name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="' + T('رقم الهاتف', 'Phone number') + '">' +
+          '<input name="email" type="email" autocomplete="email" dir="ltr" placeholder="' + T('البريد الإلكتروني (اختياري)', 'Email (optional)') + '">' +
           '<input name="address" autocomplete="street-address" dir="auto" placeholder="' + T('العنوان (للتوصيل)', 'Address (for delivery)') + '">' +
           '<textarea name="notes" rows="2" dir="auto" placeholder="' + T('ملاحظات (اختياري)', 'Notes (optional)') + '"></textarea>' +
-          (payOn && codOn ? '<div class="nj-mt"><label class="on"><input type="radio" name="m" value="card" checked>' + T('بطاقة أو محفظة', 'Card or wallet') + '</label><label><input type="radio" name="m" value="cod">' + T('الدفع عند الاستلام', 'Cash on delivery') + '</label></div>' : '') +
+          (M.length > 1 ? '<div class="nj-mt">' + M.map(function (m, k) { return '<label' + (k ? '' : ' class="on"') + '><input type="radio" name="m" value="' + m[0] + '"' + (k ? '' : ' checked') + '>' + m[1] + '</label>'; }).join('') + '</div>' : '') +
+          (remindOn && (payOn || stripeOn) ? '<label class="nj-rm" style="display:flex;gap:8px;align-items:center;font-size:13px;color:#6B6283"><input type="checkbox" name="remind" style="width:auto"> ' + T('ذكّرني مرة واحدة بالبريد إن لم أكمل الدفع', 'Email me once if I do not finish paying') + '</label>' : '') +
           '<div class="nj-er"></div><button class="nj-go"></button>' +
-          '<div class="nj-pm">' + (payOn ? T('بطاقة · محفظة إلكترونية · عبر Paymob', 'Card · mobile wallet · via Paymob') : T('الدفع نقداً عند الاستلام', 'Pay in cash on delivery')) + '</div><button type="button" class="nj-x2">' + T('إلغاء', 'Cancel') + '</button></form>';
+          '<div class="nj-pm"></div><button type="button" class="nj-x2">' + T('إلغاء', 'Cancel') + '</button></form>';
         document.body.appendChild(o);
         var f = o.querySelector('form'), er = o.querySelector('.nj-er'), go = o.querySelector('.nj-go'), cm = o.querySelector('.nj-cm');
         var F = function (n) { return f.querySelector('[name="' + n + '"]'); }, fn = F('name'), fp = F('phone'), fa = F('address'), fo = F('notes'), fz = F('zone'), fc = F('coupon');
-        function label() { var t = q ? q.total : total; go.innerHTML = (method === 'cod' ? T('أكّد الطلب ', 'Place order ') : T('ادفع ', 'Pay ')) + '<span dir="ltr">' + money(t) + ' EGP</span>'; }
+        function label() {
+          var t = q ? q.total : total; go.innerHTML = (method === 'cod' ? T('أكّد الطلب ', 'Place order ') : T('ادفع ', 'Pay ')) + '<span dir="ltr">' + money(t) + ' ' + CUR + '</span>';
+          o.querySelector('.nj-pm').textContent = method === 'card' ? T('بطاقة · محفظة إلكترونية · عبر Paymob', 'Card · mobile wallet · via Paymob') : method === 'stripe' ? T('بطاقة · عبر Stripe', 'Card · via Stripe') : T('الدفع نقداً عند الاستلام', 'Pay in cash on delivery');
+          var rm = o.querySelector('.nj-rm'); if (rm) rm.style.display = method === 'cod' ? 'none' : 'flex';
+        }
         function show() {
           var x = '';
           if (q) {
             if (q.discount > 0) x += '<div class="nj-row"><span>' + T('خصم', 'Discount') + (q.coupon ? ' (' + esc2(q.coupon) + ')' : '') + '</span><b dir="ltr">-' + money(q.discount) + '</b></div>';
             if (q.zones && q.zones.length) x += '<div class="nj-row"><span>' + T('التوصيل', 'Delivery') + '</span><b dir="ltr">' + (q.zone ? (q.shipping > 0 ? money(q.shipping) : T('مجاناً', 'Free')) : '—') + '</b></div>';
             if (q.tax > 0) x += '<div class="nj-row"><span>' + T('الضريبة', 'Tax') + '</span><b dir="ltr">' + money(q.tax) + '</b></div>';
-            o.querySelector('.nj-t').textContent = money(q.total) + ' EGP';
+            o.querySelector('.nj-t').textContent = money(q.total) + ' ' + CUR;
           }
           o.querySelector('.nj-extra').innerHTML = x; label();
         }
@@ -186,7 +199,7 @@
             if (j.zones && j.zones.length && fz.hidden) { fz.hidden = false; fz.innerHTML = '<option value="">' + T('اختر منطقة التوصيل', 'Choose delivery area') + '</option>' + j.zones.map(function (z) { return '<option>' + esc2(z.name) + '</option>'; }).join(''); }
             cm.className = j.couponError ? 'nj-er' : 'nj-ok';
             cm.textContent = fc.value.trim() ? (j.couponError ? T('كود الخصم غير صالح أو انتهى.', 'This code is not valid.') : T('تم تطبيق الخصم.', 'Discount applied.')) : '';
-            er.textContent = j.stock && j.stock.length ? T('غير متوفر حالياً: ', 'Out of stock: ') + j.stock.join('، ') : j.error === 'MIN' ? T('الحد الأدنى للطلب ', 'Minimum order ') + money(j.minOrder) + ' EGP' : '';
+            er.textContent = j.stock && j.stock.length ? T('غير متوفر حالياً: ', 'Out of stock: ') + j.stock.join('، ') : j.error === 'MIN' ? T('الحد الأدنى للطلب ', 'Minimum order ') + money(j.minOrder) + ' ' + CUR : '';
             show();
           }).catch(function (x) { if (x.code === 'PRICE') er.textContent = x.message; });
         }
@@ -199,7 +212,9 @@
         fn.focus();
         f.onsubmit = function (e) {
           e.preventDefault();
-          var c = { name: fn.value.trim(), phone: fp.value.trim(), address: fa.value.trim(), notes: fo.value.trim() };
+          var fe = F('email'), fr = F('remind');
+          var c = { name: fn.value.trim(), phone: fp.value.trim(), email: fe.value.trim(), address: fa.value.trim(), notes: fo.value.trim() };
+          if (fr && fr.checked && method !== 'cod') { if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)) { er.textContent = T('اكتب بريدك الإلكتروني ليصلك التذكير.', 'Enter your email for the reminder.'); return; } c.remind = true; }
           if (c.name.length < 2 || c.phone.replace(/\D/g, '').length < 9) { er.textContent = T('اكتب الاسم ورقم الهاتف.', 'Enter your name and phone.'); return; }
           if (!fz.hidden && !fz.value) { er.textContent = T('اختر منطقة التوصيل.', 'Choose the delivery area.'); return; }
           if (method === 'cod' && c.address.length < 5) { er.textContent = T('اكتب عنوان التوصيل.', 'Enter the delivery address.'); return; }
@@ -209,13 +224,27 @@
       });
     }
   };
+  // Options (size, colour): inside an element with data-najm-product, every field marked data-najm-option is read
+  // when its pay button is pressed and joined as "Red / L". An empty required option stops the checkout.
+  function pickedOptions(b) {
+    var box = b.closest && b.closest('[data-najm-product]'); if (!box) return '';
+    var out = [], missing = false;
+    Array.prototype.forEach.call(box.querySelectorAll('[data-najm-option]'), function (f) {
+      var v = '';
+      if (f.type === 'radio' || f.type === 'checkbox') { if (!f.checked) return; v = f.value; } else v = f.value;
+      v = String(v || '').trim();
+      if (v) out.push(v); else if (f.required) { missing = true; try { f.focus(); } catch (e) {} }
+    });
+    return missing ? null : out.join(' / ');
+  }
   if (shopOn) {
     document.addEventListener('click', function (e) {
       var b = e.target && e.target.closest && e.target.closest('[data-najm-pay]');
       if (!b) return;
       e.preventDefault();
       var items;
-      try { items = b.getAttribute('data-items') ? JSON.parse(b.getAttribute('data-items')) : [{ name: b.getAttribute('data-name'), price: b.getAttribute('data-price'), qty: b.getAttribute('data-qty') || 1 }]; } catch (x) { return; }
+      try { items = b.getAttribute('data-items') ? JSON.parse(b.getAttribute('data-items')) : [{ name: b.getAttribute('data-name'), price: b.getAttribute('data-price'), qty: b.getAttribute('data-qty') || 1, variant: b.getAttribute('data-variant') || pickedOptions(b) }]; } catch (x) { return; }
+      if (items.length === 1 && items[0].variant === null) { b.dispatchEvent(new CustomEvent('najm-option-missing', { bubbles: true })); return; }
       najm.pay.checkout(items).catch(function () {});
     }, true);
     var unhide = function () { Array.prototype.forEach.call(document.querySelectorAll('[data-najm-pay][hidden]'), function (b) { b.hidden = false; }); };

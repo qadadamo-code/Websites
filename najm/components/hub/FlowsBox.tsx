@@ -9,13 +9,13 @@ import './hub.css';
 
 type TT = 'order' | 'booking' | 'review' | 'contact' | 'payment' | 'record' | 'schedule' | 'webhook';
 type Cond = { field: string; op: string; value?: string };
-type Act = { type: 'notify' | 'email' | 'whatsapp' | 'webhook' | 'record'; title?: string; body?: string; to?: 'owner' | 'customer'; subject?: string; url?: string; collection?: string; fields?: Record<string, string> };
+type Act = { type: 'notify' | 'email' | 'whatsapp' | 'telegram' | 'slack' | 'webhook' | 'record'; title?: string; body?: string; to?: 'owner' | 'customer'; subject?: string; url?: string; collection?: string; fields?: Record<string, string> };
 type Flow = { id?: number; name: string; enabled?: boolean; trigger: { type: TT; collection?: string; ops?: ('add' | 'update')[]; weekday?: number | null }; conditions: Cond[]; actions: Act[]; hook_token?: string };
 type Run = { id: number; flow_id: number; status: string; test: boolean; steps: { i: number; type: string; ok: boolean; skipped?: boolean; note?: string }[]; ms: number | null; at: string };
 
 const TRIG: [TT, string, string][] = [['order', 'طلب جديد', 'New order'], ['booking', 'حجز جديد', 'New booking'], ['payment', 'دفعة مؤكدة', 'Confirmed payment'], ['contact', 'رسالة تواصل', 'Contact message'], ['review', 'تقييم جديد', 'New review'], ['record', 'سجل في جدول', 'Row in a table'], ['schedule', 'كل ليلة / أسبوع', 'Nightly / weekly'], ['webhook', 'استدعاء من نظام آخر', 'Call from another system']];
 const OPS: [string, string, string][] = [['eq', 'يساوي', 'equals'], ['neq', 'لا يساوي', 'is not'], ['gt', 'أكبر من', 'greater than'], ['lt', 'أصغر من', 'less than'], ['contains', 'يحتوي', 'contains'], ['exists', 'موجود', 'is filled'], ['empty', 'فارغ', 'is empty']];
-const ACTS: [Act['type'], string, string][] = [['notify', 'تنبيه داخل نجم', 'Najm notification'], ['email', 'بريد', 'Email'], ['whatsapp', 'واتساب لك', 'WhatsApp to you'], ['webhook', 'إرسال لنظام آخر', 'Send to another system'], ['record', 'إضافة سجل لجدول', 'Add a table row']];
+const ACTS: [Act['type'], string, string][] = [['notify', 'تنبيه داخل نجم', 'Najm notification'], ['email', 'بريد', 'Email'], ['whatsapp', 'واتساب لك', 'WhatsApp to you'], ['telegram', 'رسالة Telegram', 'Telegram message'], ['slack', 'رسالة Slack', 'Slack message'], ['webhook', 'إرسال لنظام آخر', 'Send to another system'], ['record', 'إضافة سجل لجدول', 'Add a table row']];
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const STATUS: Record<string, [string, string]> = { ok: ['تم', 'Done'], test: ['تجربة ناجحة', 'Test passed'], partial: ['تم جزئياً', 'Partly done'], failed: ['فشل', 'Failed'], skipped: ['لم تتحقق الشروط', 'Conditions not met'], running: ['يعمل', 'Running'] };
 
@@ -177,6 +177,7 @@ export function FlowsBox({ projectId }: { projectId: string }) {
                 {a.type === 'notify' && <><input className="input" value={a.title || ''} placeholder={t('العنوان', 'Title')} onChange={(e) => setA(i, { title: e.target.value })} /><textarea className="input" rows={2} value={a.body || ''} onChange={(e) => setA(i, { body: e.target.value })} /></>}
                 {a.type === 'email' && <><input className="input" value={a.subject || ''} placeholder={t('الموضوع', 'Subject')} onChange={(e) => setA(i, { subject: e.target.value })} /><textarea className="input" rows={4} value={a.body || ''} onChange={(e) => setA(i, { body: e.target.value })} /></>}
                 {a.type === 'whatsapp' && <textarea className="input" rows={3} value={a.body || ''} onChange={(e) => setA(i, { body: e.target.value })} />}
+                {(a.type === 'telegram' || a.type === 'slack') && <><textarea className="input" rows={3} value={a.body || ''} onChange={(e) => setA(i, { body: e.target.value })} /><small className="muted">{t('يُرسل إلى الحساب الذي تربطه في تبويب «الربط».', 'Sent to the account you connect in the Integrations tab.')}</small></>}
                 {a.type === 'webhook' && <input className="input" dir="ltr" value={a.url || ''} placeholder="https://" onChange={(e) => setA(i, { url: e.target.value })} />}
                 {a.type === 'record' && <>
                   <select value={a.collection || ''} onChange={(e) => setA(i, { collection: e.target.value })}><option value="">{t('اختر الجدول', 'Pick a table')}</option>{colls.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}{a.collection && !colls.some((c) => c.name === a.collection) && <option value={a.collection}>{a.collection}</option>}</select>

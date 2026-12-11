@@ -1,7 +1,8 @@
 import { sbAnon } from '@/lib/supabase/server';
 import { SITES_ORIGIN } from '@/lib/env';
 import { allow, visitorKey } from '@/lib/rateLimit';
-import { checkPrices, checkoutUrl, cleanItems, createIntention, newRef, normName, phoneOk, type PayCustomer } from '@/lib/paymob';
+import { checkPrices, checkoutUrl, cleanItems, createIntention, itemKey, newRef, normName, phoneOk, type PayCustomer } from '@/lib/paymob';
+import { stripeCheckout, sweepStripe } from '@/lib/stripePay';
 import { quote, type Coupon, type StoreCfg } from '@/lib/store';
 import { afterEvent } from '@/lib/events';
 
@@ -19,29 +20,32 @@ const ERR: Record<string, string> = {
   ZONE: 'اختر منطقة التوصيل. / Choose the delivery area.',
   MIN: 'الطلب أقل من الحد الأدنى. / The order is below the minimum.',
   RATE: 'طلبات كثيرة في وقت قصير، حاول بعد دقائق. / Too many orders, try again in a few minutes.',
+  STRIPE_OFF: 'الدفع عبر Stripe غير متاح في هذا الموقع. / Stripe is not available on this site.',
+  CURRENCY: 'الدفع عبر Paymob متاح بالجنيه المصري فقط. / Paymob takes Egyptian pounds only.',
   PAYMOB: 'بوابة الدفع لا ترد الآن، حاول بعد قليل أو اطلب عبر واتساب. / The payment gateway is not responding, try again shortly.',
 };
 const fail = (code: string, status: number, extra: Record<string, unknown> = {}) => Response.json({ error: code, message: ERR[code] || ERR.PAYMOB, ...extra }, { status });
 
-type Site = { project_id: string; html: string; name: string; store: StoreCfg; pay: boolean; coupon: Coupon; stock: Record<string, number> };
+type Site = { project_id: string; html: string; name: string; store: (StoreCfg & { remind?: boolean }) | null; pay: boolean; stripe?: boolean; currency?: string; coupon: Coupon; stock: Record<string, number> };
 
-/** POST {items, customer, coupon?, zone?, method?: 'card' | 'cod', action?: 'quote'}.
- *  quote: the amounts for this cart (nothing is saved). card: returns the Paymob checkout link. cod: places a cash-on-delivery order. */
+/** POST {items, customer, coupon?, zone?, method?: 'card' | 'stripe' | 'cod', action?: 'quote'}.
+ *  quote: the amounts for this cart (nothing is saved). card: the Paymob checkout link. stripe: the owner's Stripe
+ *  checkout link. cod: places a cash-on-delivery order. Items may carry a chosen option ("variant"). */
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const slug = (await params).slug.toLowerCase();
   const secret = process.env.NAJM_CRON_SECRET;
   if (!secret) return fail('OFF', 503);
-  const body = await req.json().catch(() => null) as { items?: unknown; customer?: Partial<PayCustomer>; coupon?: string; zone?: string; method?: string; action?: string } | null;
+  const body = await req.json().catch(() => null) as { items?: unknown; customer?: Partial<PayCustomer> & { remind?: boolean }; coupon?: string; zone?: string; method?: string; action?: string } | null;
   const items = cleanItems(body?.items);
   if (!items) return fail('ITEMS', 400);
   const isQuote = body?.action === 'quote';
-  const method = body?.method === 'cod' ? 'cod' : 'card';
+  const method = body?.method === 'cod' ? 'cod' : body?.method === 'stripe' ? 'stripe' : 'card';
   const couponAsked = String(body?.coupon || '').trim().toUpperCase().slice(0, 30);
   const zoneName = String(body?.zone || '').trim().slice(0, 60);
   if (!(await allow((isQuote ? 'quote:' : 'pay:') + visitorKey(req), 600, isQuote ? 60 : 8))) return fail('RATE', 429);
 
   const sb = sbAnon();
-  const keyed = items.map((i) => ({ ...i, key: normName(i.name).slice(0, 160) }));
+  const keyed = items.map((i) => ({ ...i, key: itemKey(i), base: normName(i.name).slice(0, 160) }));
   const { data: siteRaw, error: siteErr } = await sb.rpc('najm_store_site', { p_secret: secret, p_slug: slug, p_coupon: couponAsked || null, p_keys: keyed.map((i) => i.key) });
   // before schema v35: the old card-only checkout
   const site: Site | null = siteErr ? await legacySite(sb, secret, slug) : (siteRaw as Site | null);
@@ -51,9 +55,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (!check.ok) return fail('PRICE', 409, { items: check.bad.slice(0, 5) });
   const q = quote(items, site.store, site.coupon, couponAsked, zoneName);
   const out = keyed.filter((i) => site.stock?.[i.key] != null && site.stock[i.key] < i.qty).map((i) => i.name);
-  if (isQuote) return Response.json({ ...q, stock: out, pay: site.pay, cod: !!site.store?.cod }, { headers: { 'cache-control': 'no-store' } });
+  if (isQuote) return Response.json({ ...q, stock: out, pay: site.pay, cod: !!site.store?.cod, stripe: !!site.stripe, currency: site.currency || 'EGP', remind: !!site.store?.remind }, { headers: { 'cache-control': 'no-store' } });
 
-  if (method === 'card' && !site.pay) return fail('OFF', 404);
+  if (method === 'card' && !site.pay) return fail((site.currency || 'EGP') !== 'EGP' ? 'CURRENCY' : 'OFF', 404);
+  if (method === 'stripe' && !site.stripe) return fail('STRIPE_OFF', 404);
   if (method === 'cod' && !site.store?.cod) return fail('COD_OFF', 404);
   if (couponAsked && q.couponError) return fail('COUPON', 409, { reason: q.couponError });
   if (q.error) return fail(q.error, 409, q.error === 'MIN' ? { min: q.minOrder } : {});
@@ -71,13 +76,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const amounts = { subtotal: q.subtotal, discount: q.discount, shipping: q.shipping, tax: q.tax, total: q.total };
   const placed = siteErr
     ? await sb.rpc('najm_pay_create', { p_secret: secret, p_slug: slug, p_ref: ref, p_items: items, p_total: q.total, p_customer: customer, p_verified: true })
-    : await sb.rpc('najm_store_place', { p_secret: secret, p_slug: slug, p_ref: ref, p_items: keyed, p_amounts: amounts, p_customer: customer, p_coupon: q.coupon, p_zone: q.zone, p_method: method, p_verified: true });
+    : await sb.rpc('najm_store_place', { p_secret: secret, p_slug: slug, p_ref: ref, p_items: keyed, p_amounts: amounts, p_customer: body?.customer?.remind === true && site.store?.remind && email ? { ...customer, remind: 'true' } : customer, p_coupon: q.coupon, p_zone: q.zone, p_method: method, p_verified: true });
   if (placed.error) return fail('PAYMOB', 500);
   const pe = (placed.data as { error?: string; bad?: string[] } | null)?.error;
   if (pe === 'rate') return fail('RATE', 429);
   if (pe === 'stock') return fail('STOCK', 409, { items: (placed.data as { bad?: string[] }).bad || [] });
   if (pe === 'coupon') return fail('COUPON', 409);
   if (pe === 'cod_off') return fail('COD_OFF', 404);
+  if (pe === 'stripe_off') return fail('STRIPE_OFF', 404);
+  if (pe === 'currency') return fail('CURRENCY', 409);
 
   const origin = new URL(req.url).origin;
   const back = (/^https:\/\//.test(origin) ? origin : SITES_ORIGIN) + `/s/${slug}/order/${ref}`;
@@ -85,6 +92,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     // the owner's WhatsApp alert, webhooks and workflows, like any new order
     afterEvent(slug, 'order', { cod: true, ref, items, name, phone, email: email || null, address: customer.address, notes: customer.notes || null, zone: q.zone, coupon: q.coupon, discount: q.discount, shipping: q.shipping }, q.total);
     return Response.json({ ok: true, ref, total: q.total, order: back });
+  }
+  if (method === 'stripe') {
+    const st = await stripeCheckout({ projectId: site.project_id, ref, total: q.total, currency: site.currency || 'EGP', site: site.name, email, back });
+    if (!st.ok) return Response.json({ error: st.error, message: ERR.PAYMOB }, { status: 502 });
+    return Response.json({ ok: true, ref, total: q.total, url: st.url, order: back });
   }
   const full = await sb.rpc('najm_pay_site', { p_secret: secret, p_slug: slug });
   const keys = full.data as { secret_key: string; public_key: string; integration_ids: number[] } | null;
@@ -107,7 +119,11 @@ async function legacySite(sb: ReturnType<typeof sbAnon>, secret: string, slug: s
 export async function GET(req: Request) {
   const ref = new URL(req.url).searchParams.get('ref') || '';
   if (!/^nj[a-z0-9]{10,20}$/.test(ref)) return Response.json({ error: 'REF' }, { status: 400 });
-  const { data } = await sbAnon().rpc('najm_pay_status', { p_ref: ref });
+  let { data } = await sbAnon().rpc('najm_pay_status', { p_ref: ref });
   if (!data) return Response.json({ error: 'NONE' }, { status: 404 });
+  // a Stripe order still waiting: ask Stripe now and then while the customer's page polls
+  if (data.status === 'pending' && data.method === 'stripe' && (await allow('sx:' + ref, 60, 6))) {
+    if (await sweepStripe(ref)) data = (await sbAnon().rpc('najm_pay_status', { p_ref: ref })).data || data;
+  }
   return Response.json(data, { headers: { 'cache-control': 'no-store' } });
 }
