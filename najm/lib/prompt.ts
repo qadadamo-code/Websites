@@ -125,6 +125,7 @@ ONLINE PAYMENT (injected at runtime, do not define it): wherever the site sells 
   Always add the hidden attribute: najm shows these buttons only when the owner has switched online payment on, and keeps them hidden otherwise, so the site never shows a broken button.
   Item names and prices must be exactly the ones written on the page (plain digits): najm refuses any paid line whose name and price are not on the published page.
   When a cart builds names or prices in code (sizes, add-ons, variants), also add one price list najm can read: <script type="application/json" id="najm-prices">[{"name":"Kunafa - Large","price":150}]</script>, one entry per exact name and price the cart can send.
+  The same buttons also open cash on delivery when the owner turns it on, and the checkout sheet itself handles discount codes, delivery areas and fees, tax and stock (all set by the owner in the hub's Store tab): never hard-code coupon logic, delivery fees or stock counts in the page.
   Never collect card numbers, never build a payment form and never link to any other payment page: najm opens a secure checkout sheet and sends the customer to Paymob.`;
 
 // Customer accounts on published sites (switched on by the owner in the project sheet). najm shows the link only when they are on.

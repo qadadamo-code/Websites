@@ -8,7 +8,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const slug = (await params).slug.toLowerCase();
   const sb = sbAnon();
-  const [{ data }, { data: brain }, { data: payOn }, { data: acctOn }] = await Promise.all([sb.rpc('najm_public_site', { p_slug: slug }), sb.rpc('najm_site_brain', { p_slug: slug }), sb.rpc('najm_pay_enabled', { p_slug: slug }), sb.rpc('najm_site_accounts_enabled', { p_slug: slug })]);
+  const [{ data }, { data: brain }, { data: payOn }, { data: acctOn }, { data: codOn }] = await Promise.all([sb.rpc('najm_public_site', { p_slug: slug }), sb.rpc('najm_site_brain', { p_slug: slug }), sb.rpc('najm_pay_enabled', { p_slug: slug }), sb.rpc('najm_site_accounts_enabled', { p_slug: slug }), sb.rpc('najm_store_cod', { p_slug: slug })]);
   const row = Array.isArray(data) ? data[0] : data;
   const b = Array.isArray(brain) ? brain[0] : brain;
   if (!row?.html) {
@@ -18,7 +18,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const kind = b?.kind || 'website';
   const chat = b?.memory?.chat_enabled === false ? '0' : '1';
   const head = `<link rel="manifest" href="/s/${slug}/manifest.webmanifest"><link rel="apple-touch-icon" href="/s/${slug}/icon"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="${esc(b?.name || 'najm')}">`;
-  const script = `<script src="/najm-runtime.js?v=5" defer data-slug="${slug}" data-kind="${kind}" data-pay="${payOn === true ? '1' : '0'}" data-acct="${acctOn === true && kind !== 'system' ? '1' : '0'}" data-chat="${kind === 'system' ? '0' : chat}" data-name="${esc(b?.name || '')}"></script>`;
+  const script = `<script src="/najm-runtime.js?v=6" defer data-slug="${slug}" data-kind="${kind}" data-pay="${payOn === true ? '1' : '0'}" data-cod="${codOn === true ? '1' : '0'}" data-acct="${acctOn === true && kind !== 'system' ? '1' : '0'}" data-chat="${kind === 'system' ? '0' : chat}" data-name="${esc(b?.name || '')}"></script>`;
   // SEO settings the owner saved in the project hub (title, description, share image)
   const seo = (k: string) => { const v = b?.memory?.[k]; return typeof v === 'string' ? v.trim().slice(0, k === 'seo_title' ? 90 : 300) : ''; };
   const sTitle = seo('seo_title'); const sDesc = seo('seo_desc'); const sImg = /^https:\/\//.test(seo('seo_image')) ? seo('seo_image') : '';

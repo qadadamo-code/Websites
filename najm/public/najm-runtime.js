@@ -93,9 +93,9 @@
 
   // Online payments (Paymob, the owner's own account). najm.pay.checkout(items[, customer]) opens a checkout
   // sheet, then sends the visitor to Paymob's secure page. Buttons with data-najm-pay work with no code.
-  var payOn = me.getAttribute('data-pay') === '1';
+  var payOn = me.getAttribute('data-pay') === '1', codOn = me.getAttribute('data-cod') === '1', shopOn = payOn || codOn;
   var pcss = document.createElement('style');
-  pcss.textContent = (payOn ? '' : '[data-najm-pay]{display:none!important}') +
+  pcss.textContent = (shopOn ? '' : '[data-najm-pay]{display:none!important}') +
     '.nj-pay{position:fixed;inset:0;z-index:2147483647;background:rgba(14,5,38,.55);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;font-family:"IBM Plex Sans Arabic","Inter Tight",system-ui,sans-serif;direction:' + (isAr ? 'rtl' : 'ltr') + ';animation:njf .2s}' +
     '@keyframes njf{from{opacity:0}}@keyframes nju{from{transform:translateY(40px);opacity:0}}' +
     '.nj-pay form{width:min(460px,100%);max-height:92vh;overflow:auto;background:#fff;color:#1A0B3D;border-radius:26px 26px 0 0;padding:22px 20px 18px;display:flex;flex-direction:column;gap:10px;animation:nju .3s cubic-bezier(.2,.8,.2,1)}' +
@@ -103,56 +103,91 @@
     '.nj-pay h3{margin:0 0 2px;font-size:19px;display:flex;align-items:center;gap:8px}.nj-pay .nj-lock{font-size:12px;color:#12B886;font-weight:600}' +
     '.nj-pay .nj-li{background:#F6F4FB;border-radius:16px;padding:10px 14px;font-size:14px}.nj-pay .nj-row{display:flex;justify-content:space-between;gap:10px;padding:5px 0}.nj-pay .nj-row small{color:#8A82A0}' +
     '.nj-pay .nj-tot{border-top:1px dashed #D8D0EA;margin-top:6px;padding-top:8px;font-weight:800;font-size:17px}' +
-    '.nj-pay input,.nj-pay textarea{width:100%;border:1px solid #E3DDEF;border-radius:13px;padding:12px 13px;font:inherit;font-size:15px;color:#1A0B3D;background:#fff;outline:none}.nj-pay input:focus,.nj-pay textarea:focus{border-color:#7C4DFF;box-shadow:0 0 0 3px rgba(124,77,255,.15)}' +
+    '.nj-pay input,.nj-pay textarea,.nj-pay select{width:100%;border:1px solid #E3DDEF;border-radius:13px;padding:12px 13px;font:inherit;font-size:15px;color:#1A0B3D;background:#fff;outline:none}.nj-pay input:focus,.nj-pay textarea:focus,.nj-pay select:focus{border-color:#7C4DFF;box-shadow:0 0 0 3px rgba(124,77,255,.15)}' +
+    '.nj-pay .nj-cp{display:flex;gap:6px}.nj-pay .nj-cp button{border:1px solid #E3DDEF;background:#F6F4FB;border-radius:13px;padding:0 14px;font:inherit;cursor:pointer;color:#1A0B3D}' +
+    '.nj-pay .nj-mt{display:flex;gap:6px}.nj-pay .nj-mt label{flex:1;display:flex;gap:6px;align-items:center;justify-content:center;border:1px solid #E3DDEF;border-radius:13px;padding:11px;cursor:pointer;font-size:14px}.nj-pay .nj-mt input{width:auto}.nj-pay .nj-mt label.on{border-color:#7C4DFF;background:#F3EEFF}' +
     '.nj-pay .nj-go{border:0;border-radius:15px;padding:15px;background:#FCBB00;color:#1A0B3D;font:inherit;font-weight:800;font-size:16px;cursor:pointer}.nj-pay .nj-go[disabled]{opacity:.6;cursor:wait}' +
-    '.nj-pay .nj-x2{background:none;border:0;color:#6B6283;font:inherit;cursor:pointer;padding:6px}.nj-pay .nj-er{color:#E5484D;font-size:13px;min-height:16px}' +
+    '.nj-pay .nj-x2{background:none;border:0;color:#6B6283;font:inherit;cursor:pointer;padding:6px}.nj-pay .nj-er{color:#E5484D;font-size:13px;min-height:16px}.nj-pay .nj-ok{color:#12B886;font-size:13px}' +
     '.nj-pay .nj-pm{display:flex;gap:6px;justify-content:center;color:#8A82A0;font-size:12px}';
   document.head.appendChild(pcss);
   function money(n) { return Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
   function esc2(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function startPay(items, customer) {
-    return post('/api/pay/' + slug, { items: items, customer: customer }).then(function (r) {
-      return r.json().then(function (j) { if (!r.ok || !j.url) throw new Error(j.message || 'PAY'); location.href = j.url; return j; });
+  function payCall(body) {
+    return post('/api/pay/' + slug, body).then(function (r) { return r.json().then(function (j) { if (!r.ok) { var x = new Error(j.message || 'PAY'); x.code = j.error; x.items = j.items; throw x; } return j; }); });
+  }
+  function startPay(items, customer, extra) {
+    extra = extra || {};
+    return payCall({ items: items, customer: customer, coupon: extra.coupon || '', zone: extra.zone || '', method: extra.method || (payOn ? 'card' : 'cod') }).then(function (j) {
+      location.href = j.url || j.order; return j;
     });
   }
   najm.pay = {
-    enabled: payOn,
+    enabled: shopOn, card: payOn, cod: codOn,
+    quote: function (items, coupon, zone) { return payCall({ action: 'quote', items: items, coupon: coupon || '', zone: zone || '' }); },
     checkout: function (items, customer) {
-      if (!payOn) return Promise.reject(new Error('OFF'));
+      if (!shopOn) return Promise.reject(new Error('OFF'));
       items = (Array.isArray(items) ? items : [items]).map(function (i) { return { name: i.name || i.title, price: Number(i.price), qty: Math.max(1, parseInt(i.qty || i.quantity || 1, 10)) }; });
-      if (customer && customer.name && customer.phone) return startPay(items, customer);
+      if (customer && customer.name && customer.phone && customer.method) return startPay(items, customer, customer);
       return new Promise(function (resolve, reject) {
-        var total = items.reduce(function (a, i) { return a + i.price * i.qty; }, 0);
+        var total = items.reduce(function (a, i) { return a + i.price * i.qty; }, 0), q = null, method = payOn ? 'card' : 'cod';
         try { localStorage.removeItem('najm-buyer'); } catch (e) {}
-        var saved = {}; // shopper details are not kept: every published site shares this origin and could read them
         var o = document.createElement('div'); o.className = 'nj-pay';
-        o.innerHTML = '<form novalidate><h3>' + T('إتمام الطلب', 'Checkout') + ' <span class="nj-lock">🔒 ' + T('دفع آمن', 'Secure') + '</span></h3>' +
-          '<div class="nj-li">' + items.map(function (i) { return '<div class="nj-row"><span>' + esc2(i.name) + ' <small>× ' + i.qty + '</small></span><b dir="ltr">' + money(i.price * i.qty) + '</b></div>'; }).join('') +
-          '<div class="nj-row nj-tot"><span>' + T('الإجمالي', 'Total') + '</span><span dir="ltr">' + money(total) + ' EGP</span></div></div>' +
-          '<input name="name" autocomplete="name" dir="auto" placeholder="' + T('الاسم', 'Full name') + '" value="' + esc2(saved.name || '') + '">' +
-          '<input name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="' + T('رقم الهاتف', 'Phone number') + '" value="' + esc2(saved.phone || '') + '">' +
-          '<input name="address" autocomplete="street-address" dir="auto" placeholder="' + T('العنوان (للتوصيل)', 'Address (for delivery)') + '" value="' + esc2(saved.address || '') + '">' +
+        o.innerHTML = '<form novalidate><h3>' + T('إتمام الطلب', 'Checkout') + (payOn ? ' <span class="nj-lock">🔒 ' + T('دفع آمن', 'Secure') + '</span>' : '') + '</h3>' +
+          '<div class="nj-li"><div class="nj-lines">' + items.map(function (i) { return '<div class="nj-row"><span>' + esc2(i.name) + ' <small>× ' + i.qty + '</small></span><b dir="ltr">' + money(i.price * i.qty) + '</b></div>'; }).join('') + '</div>' +
+          '<div class="nj-extra"></div><div class="nj-row nj-tot"><span>' + T('الإجمالي', 'Total') + '</span><span dir="ltr" class="nj-t">' + money(total) + ' EGP</span></div></div>' +
+          '<select name="zone" hidden></select>' +
+          '<div class="nj-cp"><input name="coupon" dir="ltr" autocomplete="off" placeholder="' + T('كود خصم (اختياري)', 'Discount code (optional)') + '"><button type="button" class="nj-ap">' + T('تطبيق', 'Apply') + '</button></div><div class="nj-cm"></div>' +
+          '<input name="name" autocomplete="name" dir="auto" placeholder="' + T('الاسم', 'Full name') + '">' +
+          '<input name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="' + T('رقم الهاتف', 'Phone number') + '">' +
+          '<input name="address" autocomplete="street-address" dir="auto" placeholder="' + T('العنوان (للتوصيل)', 'Address (for delivery)') + '">' +
           '<textarea name="notes" rows="2" dir="auto" placeholder="' + T('ملاحظات (اختياري)', 'Notes (optional)') + '"></textarea>' +
-          '<div class="nj-er"></div><button class="nj-go">' + T('ادفع ', 'Pay ') + '<span dir="ltr">' + money(total) + ' EGP</span></button>' +
-          '<div class="nj-pm">' + T('بطاقة · محفظة إلكترونية · عبر Paymob', 'Card · mobile wallet · via Paymob') + '</div><button type="button" class="nj-x2">' + T('إلغاء', 'Cancel') + '</button></form>';
+          (payOn && codOn ? '<div class="nj-mt"><label class="on"><input type="radio" name="m" value="card" checked>' + T('بطاقة أو محفظة', 'Card or wallet') + '</label><label><input type="radio" name="m" value="cod">' + T('الدفع عند الاستلام', 'Cash on delivery') + '</label></div>' : '') +
+          '<div class="nj-er"></div><button class="nj-go"></button>' +
+          '<div class="nj-pm">' + (payOn ? T('بطاقة · محفظة إلكترونية · عبر Paymob', 'Card · mobile wallet · via Paymob') : T('الدفع نقداً عند الاستلام', 'Pay in cash on delivery')) + '</div><button type="button" class="nj-x2">' + T('إلغاء', 'Cancel') + '</button></form>';
         document.body.appendChild(o);
-        var f = o.querySelector('form'), er = o.querySelector('.nj-er'), go = o.querySelector('.nj-go');
-        var F = function (n) { return f.querySelector('[name="' + n + '"]'); }, fn = F('name'), fp = F('phone'), fa = F('address'), fo = F('notes');
+        var f = o.querySelector('form'), er = o.querySelector('.nj-er'), go = o.querySelector('.nj-go'), cm = o.querySelector('.nj-cm');
+        var F = function (n) { return f.querySelector('[name="' + n + '"]'); }, fn = F('name'), fp = F('phone'), fa = F('address'), fo = F('notes'), fz = F('zone'), fc = F('coupon');
+        function label() { var t = q ? q.total : total; go.innerHTML = (method === 'cod' ? T('أكّد الطلب ', 'Place order ') : T('ادفع ', 'Pay ')) + '<span dir="ltr">' + money(t) + ' EGP</span>'; }
+        function show() {
+          var x = '';
+          if (q) {
+            if (q.discount > 0) x += '<div class="nj-row"><span>' + T('خصم', 'Discount') + (q.coupon ? ' (' + esc2(q.coupon) + ')' : '') + '</span><b dir="ltr">-' + money(q.discount) + '</b></div>';
+            if (q.zones && q.zones.length) x += '<div class="nj-row"><span>' + T('التوصيل', 'Delivery') + '</span><b dir="ltr">' + (q.zone ? (q.shipping > 0 ? money(q.shipping) : T('مجاناً', 'Free')) : '—') + '</b></div>';
+            if (q.tax > 0) x += '<div class="nj-row"><span>' + T('الضريبة', 'Tax') + '</span><b dir="ltr">' + money(q.tax) + '</b></div>';
+            o.querySelector('.nj-t').textContent = money(q.total) + ' EGP';
+          }
+          o.querySelector('.nj-extra').innerHTML = x; label();
+        }
+        function refresh() {
+          return najm.pay.quote(items, fc.value.trim(), fz.value).then(function (j) {
+            q = j;
+            if (j.zones && j.zones.length && fz.hidden) { fz.hidden = false; fz.innerHTML = '<option value="">' + T('اختر منطقة التوصيل', 'Choose delivery area') + '</option>' + j.zones.map(function (z) { return '<option>' + esc2(z.name) + '</option>'; }).join(''); }
+            cm.className = j.couponError ? 'nj-er' : 'nj-ok';
+            cm.textContent = fc.value.trim() ? (j.couponError ? T('كود الخصم غير صالح أو انتهى.', 'This code is not valid.') : T('تم تطبيق الخصم.', 'Discount applied.')) : '';
+            er.textContent = j.stock && j.stock.length ? T('غير متوفر حالياً: ', 'Out of stock: ') + j.stock.join('، ') : j.error === 'MIN' ? T('الحد الأدنى للطلب ', 'Minimum order ') + money(j.minOrder) + ' EGP' : '';
+            show();
+          }).catch(function (x) { if (x.code === 'PRICE') er.textContent = x.message; });
+        }
+        label(); refresh();
+        fz.onchange = refresh; o.querySelector('.nj-ap').onclick = refresh;
+        Array.prototype.forEach.call(f.querySelectorAll('[name="m"]'), function (r) { r.onchange = function () { method = r.value; Array.prototype.forEach.call(f.querySelectorAll('.nj-mt label'), function (l) { l.classList.toggle('on', l.contains(f.querySelector('[name="m"]:checked'))); }); label(); }; });
         function close() { o.remove(); reject(new Error('CANCELLED')); }
         o.addEventListener('click', function (e) { if (e.target === o) close(); });
         o.querySelector('.nj-x2').onclick = close;
-        (fn.value ? fp.value ? fa : fp : fn).focus();
+        fn.focus();
         f.onsubmit = function (e) {
           e.preventDefault();
           var c = { name: fn.value.trim(), phone: fp.value.trim(), address: fa.value.trim(), notes: fo.value.trim() };
           if (c.name.length < 2 || c.phone.replace(/\D/g, '').length < 9) { er.textContent = T('اكتب الاسم ورقم الهاتف.', 'Enter your name and phone.'); return; }
-          go.disabled = true; go.textContent = T('جارٍ فتح صفحة الدفع…', 'Opening secure checkout…'); er.textContent = '';
-          startPay(items, c).then(resolve, function (x) { go.disabled = false; go.innerHTML = T('ادفع ', 'Pay ') + '<span dir="ltr">' + money(total) + ' EGP</span>'; er.textContent = x.message && x.message !== 'PAY' ? x.message : T('تعذّر بدء الدفع، حاول مرة أخرى.', 'Could not start the payment.'); });
+          if (!fz.hidden && !fz.value) { er.textContent = T('اختر منطقة التوصيل.', 'Choose the delivery area.'); return; }
+          if (method === 'cod' && c.address.length < 5) { er.textContent = T('اكتب عنوان التوصيل.', 'Enter the delivery address.'); return; }
+          go.disabled = true; go.textContent = method === 'cod' ? T('جارٍ تأكيد الطلب…', 'Placing your order…') : T('جارٍ فتح صفحة الدفع…', 'Opening secure checkout…'); er.textContent = '';
+          startPay(items, c, { coupon: fc.value.trim(), zone: fz.value, method: method }).then(resolve, function (x) { go.disabled = false; label(); er.textContent = x.message && x.message !== 'PAY' ? x.message : T('تعذّر إتمام الطلب، حاول مرة أخرى.', 'Could not place the order.'); });
         };
       });
     }
   };
-  if (payOn) {
+  if (shopOn) {
     document.addEventListener('click', function (e) {
       var b = e.target && e.target.closest && e.target.closest('[data-najm-pay]');
       if (!b) return;

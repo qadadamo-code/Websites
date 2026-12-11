@@ -22,9 +22,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   if (!o || o.slug !== slug.toLowerCase()) return new Response('Not found', { status: 404 });
   const items = (o.items || []) as { name: string; price: number; qty: number }[];
   const fmt = (n: number) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
-  const rows = items.map((i) => `<div class="r"><span>${esc(i.name)} <small>× ${i.qty}</small></span><b>${fmt(i.price * i.qty)}</b></div>`).join('');
+  const rows = items.map((i) => `<div class="r"><span>${esc(i.name)} <small>× ${i.qty}</small></span><b>${fmt(i.price * i.qty)}</b></div>`).join('')
+    + (Number(o.discount) > 0 ? `<div class="r"><span>خصم${o.coupon ? ' (' + esc(o.coupon) + ')' : ''}</span><b>-${fmt(o.discount)}</b></div>` : '')
+    + (o.zone || Number(o.shipping) > 0 ? `<div class="r"><span>التوصيل${o.zone ? ' · ' + esc(o.zone) : ''}</span><b>${Number(o.shipping) > 0 ? fmt(o.shipping) : 'مجاناً'}</b></div>` : '')
+    + (Number(o.tax) > 0 ? `<div class="r"><span>الضريبة</span><b>${fmt(o.tax)}</b></div>` : '');
+  const ok = o.status === 'paid' || o.status === 'cod';
+  const STEPS: [string, string][] = [['new', 'استلمنا الطلب'], ['preparing', 'قيد التجهيز'], ['shipped', 'خرج للتوصيل'], ['delivered', 'تم التسليم']];
+  const at = STEPS.findIndex((x) => x[0] === o.fulfillment);
+  const track = !ok ? '' : o.fulfillment === 'cancelled' ? '<p class="sub" style="color:#E5484D">أُلغي هذا الطلب. للاستفسار تواصل مع المتجر.</p>'
+    : `<div class="steps">${STEPS.map((x, i) => `<div class="st${i <= at ? ' on' : ''}"><i></i><span>${x[1]}</span></div>`).join('')}</div>${o.tracking ? `<p class="sub">رقم الشحنة${o.carrier ? ' (' + esc(o.carrier) + ')' : ''}: <b dir="ltr">${esc(o.tracking)}</b></p>` : ''}`;
   const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>${esc(o.site)} · ${o.status === 'paid' ? 'تم الدفع' : 'حالة الطلب'}</title>
+<title>${esc(o.site)} · ${o.status === 'paid' ? 'تم الدفع' : o.status === 'cod' ? 'تم استلام طلبك' : 'حالة الطلب'}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(1200px 600px at 50% -10%,#3A0F8C 0,#1A0B3D 45%,#0E0526 100%);font-family:"IBM Plex Sans Arabic","Inter Tight",system-ui,sans-serif;color:#1A0B3D}
 .card{position:relative;width:min(440px,100%);background:#fff;border-radius:28px;padding:30px 26px 22px;box-shadow:0 40px 100px rgba(0,0,0,.45);overflow:hidden;animation:up .6s cubic-bezier(.2,.8,.2,1)}
@@ -43,20 +51,21 @@ h1{margin:0;text-align:center;font-size:24px}.sub{text-align:center;color:#6B628
 .pri{background:#FCBB00;color:#1A0B3D}.gh{background:#F1EDF9;color:#1A0B3D}
 .star{position:absolute;width:10px;height:10px;background:#FCBB00;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);opacity:0;animation:fall 1.8s ease-out forwards}
 @keyframes fall{0%{opacity:1;transform:translateY(-20px) rotate(0)}100%{opacity:0;transform:translateY(240px) rotate(260deg)}}
+.steps{display:flex;gap:6px;margin:16px 0 4px}.st{flex:1;text-align:center;font-size:11px;color:#B3ABC7}.st i{display:block;height:6px;border-radius:4px;background:#EEE9F7;margin-bottom:6px}.st.on{color:#1A0B3D}.st.on i{background:#12B886}
 .by{text-align:center;margin-top:14px;font-size:11px;color:#B3ABC7}
 @media print{body{background:#fff}.act,.by,.star{display:none}.card{box-shadow:none}}
 </style></head><body>
-<div class="card ${o.status === 'paid' ? 'paid' : o.status === 'failed' ? 'fail' : 'pend'}" id="c">
-<div class="ic">${o.status === 'paid' ? '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : o.status === 'failed' ? '<svg viewBox="0 0 24 24" fill="none" stroke="#E5484D" stroke-width="3" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="#C99500" stroke-width="2.5" stroke-linecap="round"><path d="M12 7v5l3 2"/></svg>'}</div>
-<h1>${o.status === 'paid' ? 'تم الدفع بنجاح' : o.status === 'failed' ? 'لم تكتمل عملية الدفع' : 'نتحقق من الدفع…'}</h1>
-<p class="sub">${o.status === 'paid' ? `شكراً ${esc(o.name || '')}، وصل طلبك إلى ${esc(o.site)} وسيتواصلون معك قريباً.` : o.status === 'failed' ? 'لم يُخصم أي مبلغ. يمكنك المحاولة مرة أخرى من المتجر.' : 'تبقى هذه الصفحة مفتوحة وتتحدّث وحدها خلال ثوانٍ.'}</p>
+<div class="card ${ok ? 'paid' : o.status === 'failed' ? 'fail' : 'pend'}" id="c">
+<div class="ic">${ok ? '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : o.status === 'failed' ? '<svg viewBox="0 0 24 24" fill="none" stroke="#E5484D" stroke-width="3" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="#C99500" stroke-width="2.5" stroke-linecap="round"><path d="M12 7v5l3 2"/></svg>'}</div>
+<h1>${o.status === 'paid' ? 'تم الدفع بنجاح' : o.status === 'cod' ? 'تم استلام طلبك' : o.status === 'failed' ? 'لم تكتمل عملية الدفع' : 'نتحقق من الدفع…'}</h1>
+<p class="sub">${o.status === 'cod' ? `شكراً ${esc(o.name || '')}، وصل طلبك إلى ${esc(o.site)}. تدفع عند الاستلام.` : o.status === 'paid' ? `شكراً ${esc(o.name || '')}، وصل طلبك إلى ${esc(o.site)} وسيتواصلون معك قريباً.` : o.status === 'failed' ? 'لم يُخصم أي مبلغ. يمكنك المحاولة مرة أخرى من المتجر.' : 'تبقى هذه الصفحة مفتوحة وتتحدّث وحدها خلال ثوانٍ.'}</p>
 <div class="sum">${rows}<div class="tot"><span>الإجمالي</span><b dir="ltr">${fmt(o.total)} <small style="font-size:14px">EGP</small></b></div></div>
-<div class="meta"><span>#${esc(ref.slice(2, 10).toUpperCase())}</span><span>${new Date(o.paid_at || o.created_at).toLocaleString('en-GB', { timeZone: 'Africa/Cairo' })}</span></div>
-<div class="act">${o.status === 'paid' ? '<button class="btn gh" onclick="print()">احفظ الإيصال</button>' : ''}<a class="btn pri" href="/s/${esc(o.slug)}">${o.status === 'failed' ? 'حاول مرة أخرى' : 'العودة إلى المتجر'}</a></div>
-<div class="by">الدفع الآمن عبر Paymob · مدعوم من نجم</div>
+${track}<div class="meta"><span>#${esc(ref.slice(2, 10).toUpperCase())}</span><span>${new Date(o.paid_at || o.created_at).toLocaleString('en-GB', { timeZone: 'Africa/Cairo' })}</span></div>
+<div class="act">${ok ? '<button class="btn gh" onclick="print()">احفظ الإيصال</button>' : ''}<a class="btn pri" href="/s/${esc(o.slug)}">${o.status === 'failed' ? 'حاول مرة أخرى' : 'العودة إلى المتجر'}</a></div>
+<div class="by">${o.status === 'cod' ? 'مدعوم من نجم' : 'الدفع الآمن عبر Paymob · مدعوم من نجم'}</div>
 </div>
 <script>
-${o.status === 'paid' ? `(function(){var c=document.getElementById('c');for(var i=0;i<26;i++){var s=document.createElement('i');s.className='star';s.style.left=(Math.random()*100)+'%';s.style.top=(Math.random()*20)+'px';s.style.animationDelay=(Math.random()*.6)+'s';s.style.transform='scale('+(.6+Math.random())+')';c.appendChild(s)}})();` : ''}
+${ok && Date.now() - new Date(o.paid_at || o.created_at).getTime() < 600000 ? `(function(){var c=document.getElementById('c');for(var i=0;i<26;i++){var s=document.createElement('i');s.className='star';s.style.left=(Math.random()*100)+'%';s.style.top=(Math.random()*20)+'px';s.style.animationDelay=(Math.random()*.6)+'s';s.style.transform='scale('+(.6+Math.random())+')';c.appendChild(s)}})();` : ''}
 ${o.status === 'pending' ? `(function(){var n=0;var t=setInterval(function(){if(++n>60)return clearInterval(t);fetch('/api/pay/${esc(slug)}?ref=${esc(ref)}',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j.status&&j.status!=='pending'){clearInterval(t);location.replace(location.pathname)}}).catch(function(){})},3000)})();` : ''}
 </script></body></html>`;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
