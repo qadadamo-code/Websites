@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FileCode2, Plus, Save, Trash2, History, ExternalLink, Pencil, GitBranch, Upload, Download } from 'lucide-react';
+import { FileCode2, Plus, Save, Trash2, History, ExternalLink, Pencil, GitBranch, Upload, Download, X, GitCompare, FileUp } from 'lucide-react';
 import { useUI } from '@/components/providers';
 import { CodeEditor, langOf } from '@/components/CodeEditor';
 import { checkCode, formatCode, type Issue } from '@/lib/codeTools';
@@ -24,6 +24,12 @@ export function FilesBox({ projectId }: { projectId: string }) {
   const [cur, setCur] = useState(''); const [code, setCode] = useState(''); const [orig, setOrig] = useState('');
   const [issues, setIssues] = useState<Issue[] | null>(null);
   const curRef = useRef(''); curRef.current = cur;
+  // open tabs: each keeps its own text and saved copy, so switching files never loses an unsaved edit
+  const [tabs, setTabs] = useState<string[]>([]);
+  const bufs = useRef<Record<string, { code: string; orig: string }>>({});
+  const [diff, setDiff] = useState(false);
+  const upRef = useRef<HTMLInputElement>(null);
+  const dirtyOthers = () => Object.entries(bufs.current).some(([p, b]) => p !== cur && b.code !== b.orig);
   const [hist, setHist] = useState<{ id: number; saved_at: string }[] | null>(null);
   const [newName, setNewName] = useState(''); const [rename, setRename] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [ask, setAsk] = useState('');
@@ -63,13 +69,13 @@ export function FilesBox({ projectId }: { projectId: string }) {
   async function ghRun(action: 'push' | 'pull', prov: 'github' | 'gitlab' | 'bitbucket' = 'github') {
     const name = prov === 'bitbucket' ? 'Bitbucket' : prov === 'gitlab' ? 'GitLab' : 'GitHub';
     if (action === 'pull' && !window.confirm(t(`سحب الملفات من ${name} يستبدل ملفات المشروع التي تحمل الأسماء نفسها، وتبقى نسخها السابقة في السجل. نتابع؟`, 'Pulling replaces project files with the same names; their earlier copies stay in history. Continue?'))) return;
-    if (code !== orig && !window.confirm(t('لديك تعديلات غير محفوظة لن تدخل. نتابع؟', 'Unsaved edits will not be included. Continue?'))) return;
+    if ((code !== orig || dirtyOthers()) && !window.confirm(t('لديك تعديلات غير محفوظة لن تدخل. نتابع؟', 'Unsaved edits will not be included. Continue?'))) return;
     setGhBusy(action); setGhMsg(''); say('');
     const r = await fetch('/api/github', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, action, provider: prov, message: action === 'push' ? 'Update from Najm' : undefined }) });
     const j = await r.json().catch(() => ({})); setGhBusy('');
     if (!r.ok) { const e = GE[j.error] || [`تعذّر الاتصال بـ ${name}.`, `Could not reach ${name}.`]; return say('', t(e[0], e[1])); }
     if (action === 'push') setGhMsg(t(`رُفعت ${j.files} ملفات في التزام واحد.`, `${j.files} files pushed in one commit.`) + (/^https:\/\/(github\.com|gitlab\.com|bitbucket\.org)\//.test(j.url || '') ? ' ' + j.url : ''));
-    else { setGhMsg(t(`سُحب ${j.files} ملفاً${j.home ? ' والصفحة الرئيسية' : ''}.${j.skipped ? ` تُرك ${j.skipped} ملفاً لا يناسب نجم (صور أو أنواع أخرى).` : ''}${j.blocked?.length ? ' لم تُستبدل الصفحة الرئيسية لأن فيها مشكلة تمنع نشرها.' : ''}`, `${j.files} files pulled${j.home ? ' and the home page' : ''}.`)); setCur(''); setCode(''); setOrig(''); load(); }
+    else { setGhMsg(t(`سُحب ${j.files} ملفاً${j.home ? ' والصفحة الرئيسية' : ''}.${j.skipped ? ` تُرك ${j.skipped} ملفاً لا يناسب نجم (صور أو أنواع أخرى).` : ''}${j.blocked?.length ? ' لم تُستبدل الصفحة الرئيسية لأن فيها مشكلة تمنع نشرها.' : ''}`, `${j.files} files pulled${j.home ? ' and the home page' : ''}.`)); bufs.current = {}; setTabs([]); setCur(''); setCode(''); setOrig(''); load(); }
   }
   async function ghCall(action: 'changes' | 'history' | 'pr' | 'push', message?: string) {
     const r = await fetch('/api/github', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, action, provider: 'github', message }) });
@@ -78,7 +84,7 @@ export function FilesBox({ projectId }: { projectId: string }) {
     return j;
   }
   async function ghReview() {
-    if (code !== orig && !window.confirm(t('لديك تعديلات غير محفوظة لن تدخل. نتابع؟', 'Unsaved edits will not be included. Continue?'))) return;
+    if ((code !== orig || dirtyOthers()) && !window.confirm(t('لديك تعديلات غير محفوظة لن تدخل. نتابع؟', 'Unsaved edits will not be included. Continue?'))) return;
     setGhBusy('review'); setGhMsg(''); setGhLog(null); say('');
     const j = await ghCall('changes'); setGhBusy('');
     if (j) { setGhRev({ added: j.added || [], changed: j.changed || [], removed: j.removed || [], auto: String(j.message || '') }); setGhText(''); }
@@ -101,13 +107,51 @@ export function FilesBox({ projectId }: { projectId: string }) {
 
   // someone else saved the file that is open here: say so, so their change is not overwritten by mistake
   const live = useLive(projectId, 'files', (c) => { if (c.what === 'file' && c.path && c.path === curRef.current) setStale(c.by); });
-  async function open(path: string) {
-    if (code !== orig && !window.confirm(t('لديك تعديلات غير محفوظة. تتركها؟', 'You have unsaved changes. Leave them?'))) return;
-    say(''); setHist(null); setRename(null);
+  async function open(path: string, fresh = false) {
+    if (cur) bufs.current[cur] = { code, orig };
+    say(''); setHist(null); setRename(null); setDiff(false);
+    const kept = bufs.current[path];
+    if (kept && !fresh) { setCur(path); setCode(kept.code); setOrig(kept.orig); setStale(''); setTabs((x) => (x.includes(path) ? x : [...x, path].slice(-8))); return; }
     const r = await fetch(`/api/files?project=${projectId}&path=${encodeURIComponent(path)}`, { cache: 'no-store' });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return say('', t('تعذّر فتح الملف.', 'Could not open the file.'));
-    setCur(path); setCode(j.content || ''); setOrig(j.content || ''); setStale('');
+    bufs.current[path] = { code: j.content || '', orig: j.content || '' };
+    setCur(path); setCode(j.content || ''); setOrig(j.content || ''); setStale(''); setTabs((x) => (x.includes(path) ? x : [...x, path].slice(-8)));
+  }
+  function closeTab(path: string) {
+    const b = path === cur ? { code, orig } : bufs.current[path];
+    if (b && b.code !== b.orig && !window.confirm(t(`في ${path} تعديلات غير محفوظة. تغلقه؟`, `${path} has unsaved changes. Close it?`))) return;
+    delete bufs.current[path];
+    const rest = tabs.filter((x) => x !== path); setTabs(rest);
+    if (path === cur) { const nx = rest[rest.length - 1]; if (nx) { const k = bufs.current[nx]; setCur(nx); setCode(k?.code || ''); setOrig(k?.orig || ''); } else { setCur(''); setCode(''); setOrig(''); } setDiff(false); }
+  }
+  function download() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([code], { type: 'text/plain;charset=utf-8' }));
+    a.download = cur.split('/').pop() || 'file.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  async function upload(f: File | undefined) {
+    if (!f) return;
+    const name = f.name.trim().toLowerCase().replace(/\s+/g, '-');
+    if (!PATH.test(name) || name === 'index.html') return say('', t(...E.PATH));
+    if (f.size > 400 * 1024) return say('', t(...E.TOO_LARGE));
+    const text = await f.text();
+    if (files?.some((x) => x.path === name) && !window.confirm(t(`يوجد ملف باسم ${name}. تستبدله بالملف المرفوع؟ تبقى نسخته الحالية في السجل.`, `${name} exists. Replace it with the uploaded file? Its current copy stays in history.`))) return;
+    const r = await fetch('/api/files', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, path: name, content: text }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = E[j.error] || ['تعذّر رفع الملف.', 'Could not upload the file.']; return say('', t(e[0], e[1])); }
+    delete bufs.current[name]; await load(); await open(name, true); say(t(`رُفع ${name}.`, `${name} uploaded.`));
+  }
+  /** Line differences between the saved copy and the editor: kept, removed (-) and added (+) lines. */
+  function lineDiff(a: string, b: string): { k: ' ' | '-' | '+'; t: string }[] {
+    const A = a.split('\n'), B = b.split('\n');
+    if (A.length * B.length > 4_000_000) return [{ k: ' ', t: t('الملف كبير جداً للمقارنة سطراً بسطر.', 'The file is too large to compare line by line.') }];
+    const L = Array.from({ length: A.length + 1 }, () => new Uint32Array(B.length + 1));
+    for (let i = A.length - 1; i >= 0; i--) for (let j = B.length - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const out: { k: ' ' | '-' | '+'; t: string }[] = []; let i = 0, j = 0;
+    while (i < A.length && j < B.length) { if (A[i] === B[j]) { out.push({ k: ' ', t: A[i] }); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) out.push({ k: '-', t: A[i++] }); else out.push({ k: '+', t: B[j++] }); }
+    while (i < A.length) out.push({ k: '-', t: A[i++] }); while (j < B.length) out.push({ k: '+', t: B[j++] });
+    return out;
   }
   const E: Record<string, [string, string]> = {
     PATH: ['اسم الملف بحروف إنجليزية صغيرة وأرقام وشرطة، وينتهي بامتداد مثل .html أو .css أو .js.', 'Use lowercase Latin letters, digits and dashes, ending in .html, .css, .js and so on.'],
@@ -127,7 +171,7 @@ export function FilesBox({ projectId }: { projectId: string }) {
       if (j.error === 'CRITICAL') return say('', t('موقعك منشور، وهذا الكود فيه مشكلة تمنع نشره: ', 'Your site is live and this code has a problem that blocks it: ') + ((j.items || []) as { ar: string; en: string }[]).map((i) => t(i.ar, i.en)).join('، '));
       const e = E[j.error] || ['لم يُحفظ الملف.', 'Not saved.']; return say('', t(e[0], e[1]));
     }
-    setOrig(code); setStale(''); live.changed('file', cur); say(pub ? t('حُفظ، وصار على الموقع المنشور.', 'Saved, and live on the published site.') : t('حُفظ.', 'Saved.')); load();
+    setOrig(code); bufs.current[cur] = { code, orig: code }; setStale(''); live.changed('file', cur); say(pub ? t('حُفظ، وصار على الموقع المنشور.', 'Saved, and live on the published site.') : t('حُفظ.', 'Saved.')); load();
   }
   async function create() {
     const name = newName.trim().toLowerCase();
@@ -137,12 +181,15 @@ export function FilesBox({ projectId }: { projectId: string }) {
     const r = await fetch('/api/files', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, path: name, content: START[ext] ?? '' }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = E[j.error] || ['تعذّر إنشاء الملف.', 'Could not create the file.']; return say('', t(e[0], e[1])); }
-    setNewName(''); await load(); setCur(name); setCode(START[ext] ?? ''); setOrig(START[ext] ?? ''); setHist(null);
+    if (cur) bufs.current[cur] = { code, orig };
+    setNewName(''); await load(); bufs.current[name] = { code: START[ext] ?? '', orig: START[ext] ?? '' }; setTabs((x) => [...x.filter((p) => p !== name), name].slice(-8));
+    setCur(name); setCode(START[ext] ?? ''); setOrig(START[ext] ?? ''); setHist(null);
     say(ext === 'html' ? t(`أُنشئت الصفحة. اربطها من أي صفحة بـ href="${name}".`, `Page created. Link to it with href="${name}".`) : ext === 'css' ? t(`أُنشئ الملف. أضفه في <head> بـ <link rel="stylesheet" href="${name}">.`, `Created. Add <link rel="stylesheet" href="${name}"> in <head>.`) : ext === 'js' ? t(`أُنشئ الملف. أضفه بـ <script src="${name}" defer></script>.`, `Created. Add <script src="${name}" defer></script>.`) : t('أُنشئ الملف.', 'File created.'));
   }
   async function remove(path: string) {
     if (ask !== path) { setAsk(path); return; }
     setAsk(''); await fetch(`/api/files?project=${projectId}&path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+    delete bufs.current[path]; setTabs((x) => x.filter((p) => p !== path));
     if (cur === path) { setCur(''); setCode(''); setOrig(''); }
     say(t('حُذف الملف، وتبقى منه نسخة في السجل.', 'File removed; a copy stays in its history.')); load();
   }
@@ -151,6 +198,7 @@ export function FilesBox({ projectId }: { projectId: string }) {
     const r = await fetch('/api/files', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, action: 'rename', path: cur, to }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = E[j.error] || ['تعذّرت إعادة التسمية.', 'Could not rename.']; return say('', t(e[0], e[1])); }
+    bufs.current[to] = { code, orig }; delete bufs.current[cur]; setTabs((x) => x.map((p) => (p === cur ? to : p)));
     setRename(null); setCur(to); say(t('أُعيدت التسمية. حدّث الروابط التي تشير إلى الاسم القديم.', 'Renamed. Update links that use the old name.')); load();
   }
   async function showHistory() {
@@ -210,8 +258,16 @@ export function FilesBox({ projectId }: { projectId: string }) {
             </div>
           ))}
           <div className="fx-new"><input className="input" dir="ltr" placeholder="about.html / css/site.css" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn btn-ghost sm" onClick={create}><Plus size={14} /></button></div>
+          <button className="btn btn-ghost sm fx-up" onClick={() => upRef.current?.click()}><FileUp size={14} />{t('ارفع ملفاً من جهازك', 'Upload a file')}</button>
+          <input ref={upRef} type="file" hidden accept=".html,.css,.js,.json,.txt,.svg,.xml,.md" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
         </div>
         <div className="fx-e">
+          {tabs.length > 1 && (
+            <div className="fx-tabs" role="tablist" dir="ltr">{tabs.map((p) => { const b = p === cur ? { code, orig } : bufs.current[p]; const dirty = !!b && b.code !== b.orig; return (
+              <span key={p} className={'fx-tab' + (p === cur ? ' on' : '')} role="tab" aria-selected={p === cur}>
+                <button onClick={() => p !== cur && open(p)}>{p.split('/').pop()}{dirty ? ' •' : ''}</button>
+                <button className="x" onClick={() => closeTab(p)} aria-label={t('أغلق', 'Close')}><X size={11} /></button>
+              </span>); })}</div>)}
           {!cur ? <p className="muted db-empty">{t('اختر ملفاً لتعديله، أو أنشئ ملفاً جديداً.', 'Pick a file to edit, or create a new one.')}</p> : <>
             <div className="db-tools">
               {rename === null ? <b dir="ltr">{cur}</b> : <><input className="input" dir="ltr" value={rename} onChange={(e) => setRename(e.target.value)} /><button className="btn btn-ghost sm" onClick={doRename}>{t('حفظ الاسم', 'Save name')}</button><button className="btn btn-ghost sm" onClick={() => setRename(null)}>{t('إلغاء', 'Cancel')}</button></>}
@@ -222,12 +278,17 @@ export function FilesBox({ projectId }: { projectId: string }) {
               <button className="btn btn-primary sm" onClick={save} disabled={busy || code === orig}><Save size={14} />{busy ? t('جارٍ الحفظ…', 'Saving…') : t('حفظ', 'Save')}</button>
             </div>
             {hist && <div className="fx-h">{hist.length ? hist.map((h) => <button key={h.id} className="btn btn-ghost sm" onClick={() => loadOld(h.id)}>{new Date(h.saved_at).toLocaleString()}</button>) : <span className="muted sm">{t('لا نسخ سابقة بعد.', 'No earlier copies yet.')}</span>}</div>}
-            {stale && <div className="err" role="alert">{t(`${stale} حفظ نسخة أحدث من هذا الملف للتو. افتحها قبل أن تحفظ حتى لا تكتب فوق تغييره.`, `${stale} just saved a newer copy of this file. Open it before you save so you do not overwrite their change.`)} <button className="btn btn-ghost sm" onClick={() => { setOrig(code); open(cur); }}>{t('افتح الأحدث', 'Open the newer copy')}</button></div>}
+            {stale && <div className="err" role="alert">{t(`${stale} حفظ نسخة أحدث من هذا الملف للتو. افتحها قبل أن تحفظ حتى لا تكتب فوق تغييره.`, `${stale} just saved a newer copy of this file. Open it before you save so you do not overwrite their change.`)} <button className="btn btn-ghost sm" onClick={() => { delete bufs.current[cur]; open(cur, true); }}>{t('افتح الأحدث', 'Open the newer copy')}</button></div>}
             {live.others.length > 0 && <small className="muted">{t('يعمل معك الآن: ', 'Working with you now: ')}{live.others.map((p) => p.name).join('، ')}</small>}
             <div className="fx-tools">
               <button className="btn btn-ghost sm" onClick={() => { try { setCode(formatCode(code, langOf(cur))); setIssues(null); } catch { setIssues([{ line: 1, level: 'error', ar: 'تعذّر التنسيق: في الكود خطأ يمنع قراءته.', en: 'Could not format: the code has an error.' }]); } }}>{t('تنسيق الكود', 'Format code')}</button>
               <button className="btn btn-ghost sm" onClick={() => setIssues(checkCode(code, langOf(cur)))}>{t('افحص الكود', 'Check code')}</button>
+              <button className="btn btn-ghost sm" disabled={code === orig && !diff} onClick={() => setDiff(!diff)}><GitCompare size={13} />{diff ? t('أخفِ المقارنة', 'Hide changes') : t('قارن بالمحفوظ', 'Compare with saved')}</button>
+              <button className="btn btn-ghost sm" onClick={download}><Download size={13} />{t('نزّل الملف', 'Download file')}</button>
+              <small className="muted">{t('بحث واستبدال: Ctrl/⌘+F و Ctrl/⌘+H', 'Find and replace: Ctrl/⌘+F, Ctrl/⌘+H')}</small>
             </div>
+            {diff && (code === orig ? <div className="ok">{t('لا فرق بين المحرر والنسخة المحفوظة.', 'No difference from the saved copy.')}</div> : (
+              <pre className="fx-diff" dir="ltr">{lineDiff(orig, code).map((l, k) => l.k === ' ' ? null : <div key={k} className={l.k === '+' ? 'add' : 'del'}>{l.k} {l.t}</div>)}</pre>))}
             {issues && (issues.length === 0 ? <div className="ok">{t('لم أجد مشاكل في هذا الملف.', 'No problems found in this file.')}</div>
               : <ul className="fx-issues">{issues.map((x, k) => <li key={k} className={x.level}><b dir="ltr">{t('سطر', 'Line')} {x.line}</b> <span dir="auto">{t(x.ar, x.en)}</span></li>)}</ul>)}
             <CodeEditor value={code} onChange={setCode} onSave={save} path={cur} height={520} />
