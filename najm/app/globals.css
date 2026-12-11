@@ -1428,3 +1428,13 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .chs{flex-wrap:wrap}
 .seo-biz{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;border:1px solid var(--line-2);border-radius:14px}.seo-biz>b,.seo-biz>small,.seo-biz>.seo-ck{grid-column:1/-1}@media (max-width:720px){.seo-biz{grid-template-columns:1fr}}
 .seo-ck{display:flex;gap:8px;align-items:center;font-size:14px}
+/* account: team */
+.tm-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}
+.tm-sum>div{border:1px solid var(--line-2);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}.tm-sum b{font-size:20px}
+.tm-list{display:flex;flex-direction:column;border:1px solid var(--line-2);border-radius:14px;overflow:hidden;margin-bottom:16px}
+.tm-row{display:flex;gap:12px;align-items:center;padding:12px 14px;border-top:1px solid var(--line-2);flex-wrap:wrap}.tm-row:first-child{border-top:0}
+.tm-row>div:first-child{flex:1;min-width:180px;display:flex;flex-direction:column;gap:2px}
+.tm-use{display:flex;flex-direction:column;gap:3px;min-width:150px}.tm-use span{font-weight:700}
+.tm-use i{display:block;height:5px;border-radius:9px;background:var(--line-2);overflow:hidden}.tm-use em{display:block;height:100%;background:#7B3FF2}
+.tm-act{display:flex;gap:6px}
+.tm-form{display:grid;gap:8px;max-width:420px;margin-bottom:12px}

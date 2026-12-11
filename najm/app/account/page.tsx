@@ -14,13 +14,14 @@ import { MODELS } from '@/lib/models';
 import { PasskeyBox } from '@/components/PasskeyBox';
 import { WaBox } from '@/components/WaBox';
 import { MfaBox } from '@/components/MfaBox';
+import { Team } from './Team';
 import { DevKeys } from './DevKeys';
 import { Partner } from './Partner';
 
 type Prof = { id: string; full_name: string | null; phone: string | null; company?: string | null; avatar_url?: string | null; credits: number; plan: string; plan_expires_at: string | null; created_at: string; ref_code?: string | null; paddle_customer_id?: string | null; paddle_status?: string | null };
 type Log = { id: number; delta: number; reason: string; created_at: string };
 type Pay = { id: string; plan: string; amount_egp: number; method: string; status: string; created_at: string };
-const TABS = ['profile', 'plan', 'usage', 'referral', 'developers'] as const;
+const TABS = ['profile', 'plan', 'usage', 'team', 'referral', 'developers'] as const;
 type Tab = (typeof TABS)[number];
 
 function reasonLabel(r: string, t: (a: string, b: string) => string) {
@@ -107,7 +108,7 @@ function AccountInner() {
           <span className={'acc-plan' + (active ? ' on' : '')}>{t(plan.ar, plan.en)}{active ? ` · ${daysLeft} ${t('يوم', 'days')}` : ''}</span>
         </div>
         <nav>
-          {([['profile', t('الملف الشخصي', 'Profile'), 'user'], ['plan', t('الاشتراك والمدفوعات', 'Subscription'), 'card'], ['usage', t('الاستهلاك', 'Usage'), 'bolt'], ['referral', t('الدعوات والعمولات', 'Referrals'), 'share'], ['developers', t('المطورون', 'Developers'), 'gear']] as const).map(([k, l, ic]) => (
+          {([['profile', t('الملف الشخصي', 'Profile'), 'user'], ['plan', t('الاشتراك والمدفوعات', 'Subscription'), 'card'], ['usage', t('الاستهلاك', 'Usage'), 'bolt'], ['team', t('الفريق', 'Team'), 'user'], ['referral', t('الدعوات والعمولات', 'Referrals'), 'share'], ['developers', t('المطورون', 'Developers'), 'gear']] as const).map(([k, l, ic]) => (
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => go(k)}><Ico d={ic} s={17} /> {l}</button>
           ))}
           <button onClick={() => window.dispatchEvent(new Event('najm-support'))}><Ico d="chat" s={17} /> {t('الدعم الفني', 'Support')}</button>
@@ -196,6 +197,7 @@ function AccountInner() {
         )}
         {tab === 'referral' && <Partner />}
 
+        {tab === 'team' && <Team />}
         {tab === 'developers' && <DevKeys />}
       </section>
     </main>
