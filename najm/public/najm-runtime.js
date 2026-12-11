@@ -397,6 +397,42 @@
   } else if (acctOn) najm.account.me();
   window.dispatchEvent(new Event('najm-account-ready'));
 
+  // Wishlist: kept on the visitor's device; the owner sees which products are wished for most (names only, no visitor data).
+  var wkey = 'najm-wish-' + slug, wishes = [];
+  try { wishes = JSON.parse(localStorage.getItem(wkey) || '[]'); if (!Array.isArray(wishes)) wishes = []; } catch (e) { wishes = []; }
+  function wsave() { try { localStorage.setItem(wkey, JSON.stringify(wishes.slice(0, 200))); } catch (e) {} }
+  function wid(x) { return String(x && typeof x === 'object' ? (x.id != null ? x.id : x.name) : x || '').slice(0, 120); }
+  function wpaint() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-najm-wish]'), function (el) {
+      var on = najm.wish.has(el.getAttribute('data-najm-wish') || el.getAttribute('data-name'));
+      el.classList.toggle('najm-wished', on); el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-najm-wish-count]'), function (el) { el.textContent = String(wishes.length); el.hidden = !wishes.length; });
+    try { window.dispatchEvent(new CustomEvent('najm-wish', { detail: wishes.slice() })); } catch (e) {}
+  }
+  najm.wish = {
+    list: function () { return wishes.slice(); },
+    count: function () { return wishes.length; },
+    has: function (x) { var id = wid(x); return wishes.some(function (w) { return w.id === id; }); },
+    toggle: function (item) {
+      var it = typeof item === 'object' && item ? item : { name: String(item || '') };
+      var id = wid(it); if (!id) return false;
+      var on = !najm.wish.has(id);
+      if (on) wishes.unshift({ id: id, name: String(it.name || id).slice(0, 120), price: typeof it.price === 'number' ? it.price : Number(it.price) || null, image: typeof it.image === 'string' ? it.image.slice(0, 500) : null, at: Date.now() });
+      else wishes = wishes.filter(function (w) { return w.id !== id; });
+      wsave(); wpaint();
+      try { post('/api/wish', { slug: slug, item: String(it.name || id).slice(0, 120), on: on }).catch(function () {}); } catch (e) {}
+      return on;
+    },
+    clear: function () { wishes = []; wsave(); wpaint(); },
+  };
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('[data-najm-wish]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    najm.wish.toggle({ id: b.getAttribute('data-najm-wish') || b.getAttribute('data-name'), name: b.getAttribute('data-name') || b.getAttribute('data-najm-wish'), price: b.getAttribute('data-price'), image: b.getAttribute('data-image') });
+  }, true);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wpaint); else wpaint();
+
   // Management systems: PIN + database
   if (kind === 'system') {
     var key = 'najm-pin-' + slug;

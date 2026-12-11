@@ -33,6 +33,7 @@ import { useStudio, StudioPanel, type Picked } from '@/components/Studio';
 import { PREVIEW_PICK } from '@/lib/visualEdit';
 import type { CheckItem } from '@/lib/sitecheck';
 import { CodeEditor } from '@/components/CodeEditor';
+import { GuidedTour, type TourStep } from '@/components/GuidedTour';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
 type Att = { key: string; name: string; type: string; size: number; url?: string; err?: string; colors?: string[]; brand?: boolean };
@@ -54,6 +55,16 @@ function parseMsg(content: string) {
   return { text: text.trim(), atts, sug, plan };
 }
 const fmtSize = (n: number) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+// The first-visit tour of the build screen (shown once the project has a site to work on).
+const TOUR: TourStep[] = [
+  { key: 'ask', titleAr: 'اطلب أي تعديل', titleEn: 'Ask for any change', ar: 'اكتب هنا ما تريد تغييره بكلماتك، مثل «غيّر الألوان إلى الأزرق» أو «أضف صفحة للعروض»، ثم اضغط إرسال.', en: 'Type the change you want in your own words, like "make the colours blue" or "add an offers page", then send.' },
+  { key: 'plus', titleAr: 'المرفقات والأدوات', titleEn: 'Files and tools', ar: 'من زر + ترفع شعارك وصورك وملفات الأسعار، وتفتح سجل النسخ لترجع لأي نسخة سابقة مجاناً.', en: 'The + button adds your logo, photos and price files, and opens the version history to go back for free.' },
+  { key: 'model', titleAr: 'النموذج', titleEn: 'The model', ar: 'اتركه على «تلقائي» ليختار نجم الأنسب لكل طلب، أو اختر نموذجاً أقوى للطلبات الكبيرة.', en: 'Leave it on Automatic and Najm picks the best model for each request, or choose a stronger one for big requests.' },
+  { key: 'preview', titleAr: 'المعاينة', titleEn: 'The preview', ar: 'جرّب موقعك على الهاتف والحاسوب، واضغط على أي نص لتعديله مباشرة.', en: 'Try your site on phone and desktop, and click any text to edit it in place.' },
+  { key: 'business', titleAr: 'إدارة النشاط', titleEn: 'Your business', ar: 'هنا الطلبات والحجوزات والبيانات والأتمتة والمتجر، كلها في مكان واحد.', en: 'Orders, bookings, data, automations and the store, all in one place.' },
+  { key: 'publish', titleAr: 'النشر', titleEn: 'Publishing', ar: 'حين يعجبك الموقع انشره برابط خاص بك، ويفحصه نجم قبل النشر.', en: 'When you like the site, publish it on your own link; Najm checks it before it goes live.' },
+];
+
 type Project = { id: string; name: string; slug: string | null; published: boolean; html: string | null; prompt: string | null; kind: string; model: string | null; memory?: Record<string, unknown> | null };
 
 // In the editor preview there is no server: fake najm.track and an in-memory najm.db so systems work while building.
@@ -486,7 +497,7 @@ export default function Builder() {
   ) : null;
   const plusMenu = (
     <div className="pm">
-      <button type="button" className={'chip pm-btn' + (plus ? ' on' : '')} onClick={() => setPlus((x) => !x)} disabled={busy && !canQueue} aria-haspopup="menu" aria-expanded={plus} aria-label={t('إضافة', 'Add')} title={t('إضافة', 'Add')}><Plus size={18} /></button>
+      <button type="button" data-tour="plus" className={'chip pm-btn' + (plus ? ' on' : '')} onClick={() => setPlus((x) => !x)} disabled={busy && !canQueue} aria-haspopup="menu" aria-expanded={plus} aria-label={t('إضافة', 'Add')} title={t('إضافة', 'Add')}><Plus size={18} /></button>
       {plus && (
         <div className="pm-menu" role="menu">
           <button type="button" role="menuitem" onClick={() => { setPlus(false); fileRef.current?.click(); }}><Paperclip size={16} /><span><b>{t('صور أو ملفات', 'Images or files')}</b><small>{t('شعار، صور، قائمة أسعار، ملف PDF', 'Logo, photos, price list, PDF')}</small></span></button>
@@ -494,6 +505,7 @@ export default function Builder() {
           {process.env.NEXT_PUBLIC_NAJM_VOICE_AGENT && <button type="button" role="menuitem" onClick={() => { setPlus(false); window.dispatchEvent(new Event('najm-voice')); }}><Phone size={16} /><span><b>{t('تحدّث مع نجم', 'Talk to Najm')}</b><small>{t('مكالمة صوتية يشرح فيها ويساعدك', 'A voice call that guides you')}</small></span></button>}
           {project?.html && !member && plan !== 'free' && <button type="button" role="menuitem" onClick={() => { setPlus(false); openReview(); }}><MessageSquareText size={16} /><span><b>{t('رابط مراجعة خاص', 'Private review link')}</b><small>{t('اعرض التصميم على عميلك أو شريكك قبل النشر', 'Show the design to your client or partner before publishing')}</small></span></button>}
           {project?.html && <button type="button" role="menuitem" onClick={() => { setPlus(false); openVersions(); }}><History size={16} /><span><b>{t('سجل النسخ', 'Version history')}</b><small>{t('ارجع إلى أي نسخة سابقة مجاناً', 'Go back to any earlier version for free')}</small></span></button>}
+          {project?.html && <button type="button" role="menuitem" onClick={() => { setPlus(false); window.dispatchEvent(new Event('najm-tour')); }}><LifeBuoy size={16} /><span><b>{t('جولة تعريفية', 'Quick tour')}</b><small>{t('تعرّف على أدوات هذه الشاشة في دقيقة', 'Learn this screen\'s tools in a minute')}</small></span></button>}
         </div>)}
     </div>);
   const modeSw = canTalk ? (
@@ -799,17 +811,18 @@ export default function Builder() {
 
   return (
     <div>
+      {!member && <GuidedTour id="build" steps={TOUR} ready={!!project?.html && !busy} />}
       <div className="b-top">
         <Link href="/dashboard" className="chip" aria-label="back">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ transform: 'var(--flip, none)' }}><path d="M15 18l-6-6 6-6" /></svg>
         </Link>
         {project && <input className="name" defaultValue={project.name} readOnly={member} onBlur={(e) => { if (!member) saveName(e.target.value); }} />}
         <div className="end">
-          {member ? <span className="pill hide-sm">{t('مشروع مشترك معك', 'Shared with you')}</span> : <Link className="btn btn-ghost sm hide-sm" href={'/p/' + id}>{t('إدارة النشاط', 'Business')}</Link>}
+          {member ? <span className="pill hide-sm">{t('مشروع مشترك معك', 'Shared with you')}</span> : <Link className="btn btn-ghost sm hide-sm" data-tour="business" href={'/p/' + id}>{t('إدارة النشاط', 'Business')}</Link>}
           <button className="btn btn-ghost sm hide-sm" onClick={() => window.dispatchEvent(new Event('najm-support'))}>{t('الدعم', 'Support')}</button>
           {project && <LiveTogether projectId={id} busy={busy} onChanged={() => { if (!busy) load(); }} />}
           <Toggles />
-          {!member && <button className="btn btn-mint sm" disabled={!project?.html || busy} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setNote(''); setModal('publish'); }}>{project?.published ? t('منشور', 'Live') : t('نشر', 'Publish')}</button>}
+          {!member && <button className="btn btn-mint sm" data-tour="publish" disabled={!project?.html || busy} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setNote(''); setModal('publish'); }}>{project?.published ? t('منشور', 'Live') : t('نشر', 'Publish')}</button>}
           <AccountBar compact />
         </div>
       </div>
@@ -940,7 +953,7 @@ export default function Builder() {
             ) : (
               <div className="box">
                 {aim && <div className="aim-chip"><Crosshair size={14} /><span dir="auto">{t('الطلب على العنصر المحدد: ', 'Request aimed at: ')}<b>{aim.tag}</b>{aim.text ? ' · ' + aim.text.slice(0, 50) : ''}</span><button type="button" onClick={() => setAim(null)} aria-label="remove">×</button></div>}
-                <textarea ref={taRef} dir="auto" value={input} onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); addFiles(e.clipboardData.files); } }} onChange={(e) => setInput(e.target.value)} disabled={busy && !canQueue}
+                <textarea ref={taRef} data-tour="ask" dir="auto" value={input} onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); addFiles(e.clipboardData.files); } }} onChange={(e) => setInput(e.target.value)} disabled={busy && !canQueue}
                   placeholder={canQueue ? t('اكتب طلبك التالي الآن. يُرسل تلقائياً فور انتهاء نجم من الطلب الحالي.', 'Write your next request now. It is sent as soon as Najm finishes the current one.') : project?.html ? t('ما التعديل المطلوب؟ اكتب، أو سجّل صوتك، أو الصق رابطاً، أو اسحب الصور والملفات هنا', 'What should change? e.g. make the main color green and add a reviews section') : t('صِف مشروعك…', 'Tell us about your business…')}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
                 <div className="row">
@@ -954,7 +967,7 @@ export default function Builder() {
                     {plusMenu}
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />
                     {modeSw}
-                    {!member && <ModelPicker auto value={pick} onChange={setPick} disabled={busy} free={plan === 'free'} />}
+                    {!member && <span data-tour="model" style={{ display: 'inline-flex' }}><ModelPicker auto value={pick} onChange={setPick} disabled={busy} free={plan === 'free'} /></span>}
                     <button data-voice-send className={'btn sm ' + (canQueue ? 'btn-dark' : 'btn-mint')} onClick={send} disabled={(busy && !canQueue) || talking || uploading || (!input.trim() && !atts.some((a) => a.url))}>{talking ? <span className="spin" /> : canQueue ? t('أرسله بعد الانتهاء', 'Send when done') : talk && canTalk ? t('خطّط', 'Plan') : t('إرسال', 'Send')}</button>
                   </div>
                 </div>
@@ -963,7 +976,7 @@ export default function Builder() {
           </div>
         </aside>
         <section className={'preview' + (tab === 'preview' ? '' : ' hide')}>
-          <div className="pv-bar">
+          <div className="pv-bar" data-tour="preview">
             <div className="dev-sw" role="group" aria-label={t('حجم المعاينة', 'Preview size')}>
               {([['desktop', Monitor, t('كمبيوتر', 'Desktop')], ['tablet', Tablet, t('تابلت', 'Tablet')], ['mobile', Smartphone, t('جوال', 'Phone')]] as const).map(([k, I, label]) => (
                 <button key={k} type="button" className={'chip' + (device === k ? ' on' : '')} aria-pressed={device === k} onClick={() => setDevice(k)} aria-label={label} title={label}><I size={15} /></button>))}

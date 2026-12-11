@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ShoppingBag, Plus, Trash2, Save, Truck, Ticket, Boxes, BarChart3, Settings2, Download, Undo2, FileDown } from 'lucide-react';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
+import { toXlsx, downloadBlob } from '@/lib/xlsx';
 import './hub.css';
 
 // The store behind a site's checkout: orders with their delivery status and tracking number, coupons,
@@ -25,7 +26,7 @@ const norm = (t: string) => t.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦�
 const fmt = (n: number) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 export function StoreBox({ projectId }: { projectId: string }) {
-  const { t } = useUI();
+  const { t, lang } = useUI();
   const [view, setView] = useState<'orders' | 'returns' | 'report' | 'coupons' | 'stock' | 'digital' | 'settings'>('orders');
   const [rets, setRets] = useState<Ret[]>([]);
   const [digi, setDigi] = useState<Digital[]>([]);
@@ -38,6 +39,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [rep, setRep] = useState<Report | null>(null);
   const [days, setDays] = useState(30);
+  const [wish, setWish] = useState<{ item: string; adds: number; removes: number }[] | null>(null);
   const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
   const [newC, setNewC] = useState<Coupon | null>(null);
   const [newS, setNewS] = useState({ name: '', qty: '' });
@@ -65,6 +67,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
   useEffect(() => {
     if (view !== 'report') return;
     sb().rpc('najm_store_report', { p_project: projectId, p_days: days }).then(({ data }) => setRep(data as Report));
+    sb().from('najm_wishes').select('item,adds,removes').eq('project_id', projectId).order('adds', { ascending: false }).limit(10).then(({ data, error }) => setWish(error ? null : ((data as { item: string; adds: number; removes: number }[]) || [])));
   }, [view, days, projectId]);
 
   async function saveStore() {
@@ -132,8 +135,9 @@ export function StoreBox({ projectId }: { projectId: string }) {
     if (delAsk !== 'd' + key) { setDelAsk('d' + key); return; }
     setDelAsk(null); await sb().from('najm_digital').delete().eq('project_id', projectId).eq('key', key); load();
   }
-  function exportOrders() {
+  function exportOrders(kind: 'csv' | 'xlsx' = 'csv') {
     const head = ['ref', 'date', 'status', 'fulfillment', 'name', 'phone', 'address', 'zone', 'coupon', 'discount', 'shipping', 'total', 'items', 'tracking'];
+    if (kind === 'xlsx') return downloadBlob(toXlsx([head, ...orders.map((o) => [o.ref, o.created_at, o.status, o.fulfillment, o.customer?.name, o.customer?.phone, o.customer?.address, o.zone, o.coupon, o.discount, o.shipping, o.total, o.items.map((i) => `${i.qty}x ${i.name}${i.variant ? ' (' + i.variant + ')' : ''}`).join('; '), o.tracking])], { sheet: 'orders', rtl: lang === 'ar' }), 'orders.xlsx');
     const esc = (v: unknown) => { const x = String(v ?? ''); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
     const lines = orders.map((o) => [o.ref, o.created_at, o.status, o.fulfillment, o.customer?.name, o.customer?.phone, o.customer?.address, o.zone, o.coupon, o.discount, o.shipping, o.total, o.items.map((i) => `${i.qty}x ${i.name}${i.variant ? ' (' + i.variant + ')' : ''}`).join('; '), o.tracking].map(esc).join(','));
     const blob = new Blob(['﻿' + [head.join(','), ...lines].join('\n')], { type: 'text/csv' });
@@ -153,7 +157,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
       {view === 'orders' && (
         <div className="db-main">
           <div className="db-tools"><span className="muted">{t('الطلبات المدفوعة والدفع عند الاستلام. غيّر حالة كل طلب ليراها العميل في صفحة طلبه.', 'Paid and cash-on-delivery orders. The customer sees each status on their order page.')}</span>
-            <button className="btn btn-ghost sm" onClick={exportOrders} disabled={!orders.length}><Download size={14} />CSV</button></div>
+            <button className="btn btn-ghost sm" onClick={() => exportOrders('xlsx')} disabled={!orders.length}><Download size={14} />Excel</button><button className="btn btn-ghost sm" onClick={() => exportOrders('csv')} disabled={!orders.length}><Download size={14} />CSV</button></div>
           {orders.length === 0 ? <p className="muted db-empty">{t('لا طلبات بعد.', 'No orders yet.')}</p> : orders.map((o) => (
             <div key={o.ref} className={'st-o ' + o.fulfillment}>
               <div className="st-oh"><b>#{o.ref.slice(2, 10).toUpperCase()}</b><span>{o.customer?.name} · <span dir="ltr">{o.customer?.phone}</span></span><b dir="ltr">{fmt(o.total)} {o.currency || 'EGP'}</b><em>{o.status === 'cod' ? t('عند الاستلام', 'COD') : o.method === 'stripe' ? t('مدفوع · Stripe', 'Paid · Stripe') : t('مدفوع', 'Paid')}</em></div>
@@ -207,6 +211,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
             <div className="st-cols">
               <div><b>{t('الأكثر مبيعاً', 'Top products')}</b>{rep.top.length ? rep.top.map((x) => <div key={x.name} className="st-li"><span>{x.name}</span><span>{x.qty} · <span dir="ltr">{fmt(x.revenue)}</span></span></div>) : <p className="muted sm">—</p>}</div>
               <div><b>{t('الكوبونات', 'Coupons')}</b>{rep.coupons.length ? rep.coupons.map((x) => <div key={x.code} className="st-li"><span dir="ltr">{x.code}</span><span>{x.uses} · -<span dir="ltr">{fmt(x.discount)}</span></span></div>) : <p className="muted sm">—</p>}
+                {wish && <><b style={{ marginTop: 10, display: 'block' }}>{t('الأكثر إضافة للمفضلة', 'Most wished for')}</b>{wish.length ? wish.map((x) => <div key={x.item} className="st-li"><span>{x.item}</span><span title={t('أُضيف · أُزيل', 'Added · removed')}>{x.adds} · {x.removes}</span></div>) : <p className="muted sm">{t('لم يُضف أحد منتجاً للمفضلة بعد.', 'No one has saved a product yet.')}</p>}</>}
                 <b style={{ marginTop: 10, display: 'block' }}>{t('مخزون منخفض', 'Low stock')}</b>{rep.low.length ? rep.low.map((x) => <div key={x.name} className="st-li"><span>{x.name}</span><span>{x.qty}</span></div>) : <p className="muted sm">—</p>}</div>
             </div>
             <p className="muted sm">{t(`بطاقة: ${rep.card} · عند الاستلام: ${rep.cod} · خصومات: ${fmt(rep.discounts)} · توصيل: ${fmt(rep.shipping)} · ضريبة: ${fmt(rep.tax)}`, `Card: ${rep.card} · COD: ${rep.cod} · Discounts: ${fmt(rep.discounts)} · Delivery: ${fmt(rep.shipping)} · Tax: ${fmt(rep.tax)}`)}</p>
