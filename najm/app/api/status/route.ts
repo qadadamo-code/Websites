@@ -20,5 +20,8 @@ export async function GET() {
     timed('storage', async () => (await fetch(SUPABASE_URL + '/storage/v1/status', { cache: 'no-store' })).status < 500),
     timed('ai', async () => (await fetch('https://ai-gateway.vercel.sh/v1/models', { cache: 'no-store' })).ok),
   ]);
+  // keep the result for the status history (the database keeps at most one sample every 4 minutes)
+  const secret = process.env.NAJM_CRON_SECRET;
+  if (secret) await sbAnon().rpc('najm_status_record', { p_secret: secret, p_checks: checks }).then(() => {}, () => {});
   return Response.json({ at: new Date().toISOString(), checks }, { headers: { 'cache-control': 'public, s-maxage=30, stale-while-revalidate=30' } });
 }

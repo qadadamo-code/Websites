@@ -41,6 +41,8 @@ export async function GET(req: Request) {
   const { data: expiry } = await sb.rpc('najm_cron_expiry', { p_secret: secret }); // in-site reminder 3 days before a plan ends
   const alerts = mail ? await accountMails(secret) : 0;
   const flows = await scheduledFlows(secret);
+  // one health sample for the status history even when nobody opens the status page
+  await fetch(new URL('/api/status', req.url), { cache: 'no-store' }).catch(() => null);
   return Response.json({ ok: true, reports: done, whatsapp: waSent, emails: mailed, archived, expiry, alerts, backups: backedUp, flows });
 }
 

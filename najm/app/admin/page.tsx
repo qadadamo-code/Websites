@@ -12,6 +12,7 @@ import { usePlans } from '@/components/usePlans';
 import { SupportAttach } from '@/components/SupportAttach';
 import { AiCosts } from '@/components/admin/AiCosts';
 import { PlanPricing } from '@/components/admin/PlanPricing';
+import { IncidentsBox } from '@/components/admin/IncidentsBox';
 import { AdminRoles, ROLE_LABEL, type AdminRole } from '@/components/admin/AdminRoles';
 import { MODELS } from '@/lib/models';
 import QRCode from 'qrcode';
@@ -426,6 +427,7 @@ export default function Admin() {
             </div>
           )}
 
+          {tab === 'support' && <IncidentsBox />}
           {tab === 'support' && (
             sup === null ? <div className="card empty"><h3>{t('تعمل دردشة الدعم بعد تحديث قاعدة البيانات', 'Support chat goes live after the database update')}</h3></div> : (
               <div className="card ad-inbox">
