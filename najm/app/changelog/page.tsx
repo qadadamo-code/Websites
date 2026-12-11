@@ -5,6 +5,7 @@ import { useUI } from '@/components/providers';
 // Only things that are live on the site. Add newest first.
 const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
   { d: '2026-12-11', ar: [
+    ['تجربة مجانية بالنشر', 'الحساب المجاني ينشر تصميمه الأول كما بناه نجم على رابط نجم لمدة 7 أيام بشارة نجم، دون نجوم إضافية، ثم يتوقف النشر ما لم يشترك.'],
     ['برنامج الوكالات', 'الوكالات التي تبني لعملائها على نجم تقدّم من صفحة الحساب، وبعد اعتمادها تأخذ عمولة أعلى من مدفوعات عملائها، وترى قائمتهم، ويظهر اسمها وشعارها لعملائها بعبارة «بإدارة».'],
     ['Bitbucket أيضاً', 'اربط مستودعك على Bitbucket، وارفع ملفات مشروعك إليه أو اسحبها منه كما مع GitHub وGitLab.'],
     ['GitLab بجانب GitHub', 'اربط مستودعك على GitLab، وارفع ملفات مشروعك إليه في التزام واحد أو اسحبها منه، من تبويب الملفات والكود.'],
@@ -36,6 +37,7 @@ const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
     ['البحث في مشاريعك', 'ابحث في لوحة التحكم باسم المشروع أو رابطه أو مجلده.'],
     ['فيديو إعلاني قصير', 'إعلان متحرك مدته 8 ثوانٍ بمقاس الستوري من صورك ونصك، يُسجَّل داخل متصفحك وتنزّله ملف فيديو مجاناً.'],
   ], en: [
+    ['Free trial with publishing', 'A free account can publish the first design Najm built on a Najm link for 7 days with the Najm badge, with no extra stars; then it stops unless the owner subscribes.'],
     ['Agency program', 'Agencies that build for clients on Najm apply from their account. Once approved they earn a higher commission on their clients\' payments, see their client list, and show their name and logo to clients as "managed by".'],
     ['Bitbucket too', 'Connect your Bitbucket repository and push or pull your project files, as with GitHub and GitLab.'],
     ['GitLab next to GitHub', 'Connect your GitLab repository and push your project files to it in one commit, or pull them back, from the Files and code tab.'],

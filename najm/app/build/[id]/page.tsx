@@ -118,6 +118,8 @@ export default function Builder() {
   const brandRef = useRef<{ url: string; name: string; colors: string[] }[]>([]);
   const [issueText, setIssueText] = useState('');
   const [planBlock, setPlanBlock] = useState('');
+  // Free trial: a free account may publish the first design Najm built for it, for a few days, with the Najm badge.
+  const [trial, setTrial] = useState<{ project?: string | null; until?: string | null; days: number } | null>(null);
   const [issueNote, setIssueNote] = useState('');
   const [issueBusy, setIssueBusy] = useState(false);
   const [slug, setSlug] = useState('');
@@ -228,6 +230,7 @@ export default function Builder() {
     if (guest) { const { data: role } = await s.rpc('najm_member_role', { p_project: id }); if (role && role !== 'editor') { router.replace(memberHome(id, role as string)); return null; } } // only editors use the builder
     if (guest) { const { data: pay } = await s.rpc('najm_payer', { p_project: id }); const py = pay as { plan?: string; plan_expires_at?: string | null; is_admin?: boolean } | null; setPlan(py && (py.is_admin || (py.plan !== 'free' && (!py.plan_expires_at || new Date(py.plan_expires_at) > new Date()))) ? 'member' : 'free'); }
     else setPlan(prof?.is_admin ? 'admin' : (prof?.plan || 'free'));
+    if (!guest && !prof?.is_admin && (prof?.plan || 'free') === 'free') { const { data: tr } = await s.rpc('najm_my_trial'); setTrial((tr as { project?: string | null; until?: string | null; days: number } | null) || null); }
     setSlug(p.slug || ''); setModel(p.model || 'fast');
     const since = (p as { building_since?: string | null }).building_since;
     const live = !!since && Date.now() - new Date(since).getTime() < 6 * 60 * 1000;
@@ -747,6 +750,17 @@ export default function Builder() {
 
   async function saveName(name: string) { if (!project || !name.trim()) return; await sb().from('najm_projects').update({ name: name.trim() }).eq('id', project.id); }
 
+  const trialOpen = plan === 'free' && !!trial && trial.project === id && !(trial.until && new Date(trial.until).getTime() <= Date.now());
+  function openPublish() {
+    if (plan === 'free' && !trialOpen && !project?.published) { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; }
+    setNote(''); setModal('publish');
+  }
+  const trialErr = (m: string) => /TRIAL_USED/.test(m) ? t('استخدمت التجربة المجانية لموقع آخر. اشترك في باقة لتنشر هذا الموقع.', 'You used the free trial on another site. Subscribe to publish this one.')
+    : /TRIAL_ENDED/.test(m) ? t('انتهت أيام التجربة المجانية. اشترك في باقة لتعيد نشر موقعك.', 'The free trial days ended. Subscribe to publish again.')
+    : /TRIAL_CHANGED/.test(m) ? t('التجربة المجانية تنشر التصميم الأول كما بناه نجم فقط.', 'The free trial publishes only the first design Najm built.')
+    : /TRIAL_CONFIRM/.test(m) ? t('أكّد بريدك الإلكتروني أولاً من الرسالة التي وصلتك، ثم انشر.', 'Confirm your email from the message we sent, then publish.')
+    : /TRIAL_FULL/.test(m) ? t('اكتمل عدد التجارب المجانية لليوم. حاول غداً أو اشترك في باقة.', 'Today\'s free trials are full. Try tomorrow or subscribe.')
+    : /PLAN_REQUIRED/.test(m) ? t('النشر متاح في الباقات المدفوعة.', 'Publishing needs a paid plan.') : '';
   async function publish(on: boolean, ack = false) {
     if (!project) return; setNote('');
     const clean = slug.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 63).replace(/^-+|-+$/g, '');
@@ -760,7 +774,8 @@ export default function Builder() {
     if (on && ack && project.html) await tester.run(project.html, { ack: true });
     const { error } = await sb().from('najm_projects').update({ published: on, slug: on ? clean : project.slug, published_at: on ? new Date().toISOString() : null }).eq('id', project.id);
     if (error && /CHECK_REQUIRED/.test(error.message)) { if (project.html) await tester.run(project.html); setTestFor('publish'); setModal('test'); return; }
-    if (error) { setNote(error.message.includes('duplicate') ? t('الرابط مستخدم، اختر رابطاً آخر', 'That link is taken') : error.message); return; }
+    if (error) { setNote(error.message.includes('duplicate') ? t('الرابط مستخدم، اختر رابطاً آخر', 'That link is taken') : trialErr(error.message) || error.message); return; }
+    if (on && plan === 'free') { const { data: tr } = await sb().rpc('najm_my_trial'); setTrial((tr as { project?: string | null; until?: string | null; days: number } | null) || null); }
     setSlug(clean); await load();
     if (!on) { setNote(t('تم إيقاف النشر', 'Unpublished')); return; }
     setNote(''); setCopied(false); setLiveQr('');
@@ -879,7 +894,7 @@ export default function Builder() {
           <button className="btn btn-ghost sm hide-sm" onClick={() => window.dispatchEvent(new Event('najm-support'))}>{t('الدعم', 'Support')}</button>
           {project && <LiveTogether projectId={id} busy={busy} onChanged={() => { if (!busy) load(); }} />}
           <Toggles />
-          {!member && <button className="btn btn-mint sm" data-tour="publish" disabled={!project?.html || busy} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setNote(''); setModal('publish'); }}>{project?.published ? t('منشور', 'Live') : t('نشر', 'Publish')}</button>}
+          {!member && <button className="btn btn-mint sm" data-tour="publish" disabled={!project?.html || busy} onClick={openPublish}>{project?.published ? t('منشور', 'Live') : t('نشر', 'Publish')}</button>}
           <AccountBar compact />
         </div>
       </div>
@@ -1134,6 +1149,11 @@ export default function Builder() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, direction: 'ltr' }}><span className="muted" style={{ fontSize: 13 }}>/s/</span><input className="input" style={{ flex: 1, minWidth: 0 }} value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="my-business" /></div>
               </label>
               {project?.published && <a href={publicUrl} target="_blank" className="ok" dir="ltr">{publicUrl}</a>}
+              {plan === 'free' && trial && (
+                <div className="sq"><small>{trial.until
+                  ? t(`موقعك منشور مجاناً حتى ${new Date(trial.until).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' })} بشارة نجم. اشترك في باقة ليبقى منشوراً وتعدّله.`, `Your site is live for free until ${new Date(trial.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })} with the Najm badge. Subscribe to keep it live and edit it.`)
+                  : t(`النشر مجاني لمدة ${trial.days} أيام بشارة نجم، ثم يتوقف ما لم تشترك في باقة. التعديل متاح في الباقات المدفوعة.`, `Publishing is free for ${trial.days} days with the Najm badge, then it stops unless you subscribe. Editing is on paid plans.`)}</small></div>
+              )}
               {(() => { const items = seoCheck(project?.html || '', project?.memory); const bad = items.filter((i) => !i.ok); const page = bad.filter((i) => i.where === 'page'); const sett = bad.filter((i) => i.where === 'settings');
                 return (<div className="sq">
                   <div className="sq-h"><b>{t('جاهزية الظهور في البحث', 'Search readiness')}</b><span className={bad.length ? 'sq-n' : 'sq-n ok'} dir="ltr">{items.length - bad.length}/{items.length}</span></div>
@@ -1183,7 +1203,7 @@ export default function Builder() {
             {modal === 'tools' && (<>
               <h3>{t('المشروع', 'Project')}</h3>
               <div className="tl">
-                {!member && <button type="button" disabled={!project?.html || busy} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setNote(''); setModal('publish'); }}><Rocket size={18} /><span><b>{project?.published ? t('الموقع منشور', 'The site is live') : t('نشر الموقع', 'Publish the site')}</b><small>{project?.published ? t('حدّث النشر أو أوقفه', 'Update or stop publishing') : t('اجعل موقعك متاحاً للجميع برابط', 'Make your site open to everyone with a link')}</small></span><ChevronLeft size={16} className="tl-go" /></button>}
+                {!member && <button type="button" disabled={!project?.html || busy} onClick={openPublish}><Rocket size={18} /><span><b>{project?.published ? t('الموقع منشور', 'The site is live') : t('نشر الموقع', 'Publish the site')}</b><small>{project?.published ? t('حدّث النشر أو أوقفه', 'Update or stop publishing') : t('اجعل موقعك متاحاً للجميع برابط', 'Make your site open to everyone with a link')}</small></span><ChevronLeft size={16} className="tl-go" /></button>}
                 {!member && plan !== 'free' && <button type="button" disabled={!project?.html} onClick={openReview}><MessageSquareText size={18} /><span><b>{t('رابط مراجعة خاص', 'Private review link')}</b><small>{t('اعرض التصميم قبل النشر واستقبل الملاحظات', 'Show the design before publishing and collect notes')}</small></span><ChevronLeft size={16} className="tl-go" /></button>}
                 <button type="button" disabled={!project?.html || busy} onClick={openVersions}><History size={18} /><span><b>{t('سجل النسخ', 'Version history')}</b><small>{t('ارجع إلى أي نسخة سابقة مجاناً', 'Go back to any earlier version for free')}</small></span><ChevronLeft size={16} className="tl-go" /></button>
                 <button type="button" disabled={!project?.html || busy} onClick={openTest}><FlaskConical size={18} /><span><b>{t('اختبار الموقع', 'Test the site')}</b><small>{t('يفتح موقعك في متصفح حقيقي على 3 أحجام ويضغط كل زر', 'Opens your site in a real browser at 3 sizes and presses every button')}</small></span><ChevronLeft size={16} className="tl-go" /></button>

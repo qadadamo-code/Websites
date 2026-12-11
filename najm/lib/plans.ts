@@ -1,8 +1,8 @@
 export type Plan = { id: string; ar: string; en: string; price: number; credits: number; featuresAr: string[]; featuresEn: string[]; highlight?: boolean };
 export const PLANS: Plan[] = [
   { id: 'free', ar: 'مجاني', en: 'Free', price: 0, credits: 1000,
-    featuresAr: ['تصميم موقعك: الهوية والواجهة الرئيسية', 'بالنماذج الاقتصادية فقط', 'التعديل والنشر وتفعيل المزايا في الباقات المدفوعة'],
-    featuresEn: ['Your site design: identity and main screen', 'Economical models only', 'Editing, publishing and features on paid plans'] },
+    featuresAr: ['تصميم موقعك: الهوية والواجهة الرئيسية', 'نشر تصميمك الأول مجاناً 7 أيام بشارة نجم', 'بالنماذج الاقتصادية فقط', 'التعديل وتفعيل المزايا في الباقات المدفوعة'],
+    featuresEn: ['Your site design: identity and main screen', 'Publish your first design free for 7 days with the Najm badge', 'Economical models only', 'Editing and features on paid plans'] },
   { id: 'start', ar: 'بداية', en: 'Start', price: 499, credits: 3000,
     featuresAr: ['3,000 نجمة شهرياً', 'ربط نطاقك الخاص', 'بلا شارة نجم', 'دعم داخل المنصة'],
     featuresEn: ['3,000 stars / month', 'Connect your own domain', 'No Najm badge', 'In-app support'], highlight: true },
