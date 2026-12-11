@@ -23,7 +23,7 @@ create table if not exists public.najm_digital (
   project_id uuid not null references public.najm_projects(id) on delete cascade,
   key text not null,
   name text not null,
-  url text not null check (url ~ '^https://[^\s<>"]{4,600}$'),
+  url text not null check (url ~ '^https://[^\s<>"]{4,}$' and length(url) <= 608),
   note text check (note is null or length(note) <= 300),
   updated_at timestamptz not null default now(),
   primary key (project_id, key)
@@ -158,9 +158,8 @@ language plpgsql security definer set search_path = public as $$
 begin
   if not najm_secret_ok(p_secret) then raise exception 'unauthorized'; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('ref', o.ref, 'project_id', o.project_id, 'session', o.stripe_session) order by o.id)
-    from najm_pay_orders o where o.method = 'stripe' and o.status = 'pending' and o.stripe_session is not null
-      and (case when p_ref is null then o.created_at > now() - interval '3 days' else o.ref = p_ref end)
-    limit 200), '[]'::jsonb);
+    from (select * from najm_pay_orders x where x.method = 'stripe' and x.status = 'pending' and x.stripe_session is not null
+      and (case when p_ref is null then x.created_at > now() - interval '3 days' else x.ref = p_ref end) order by x.id limit 200) o), '[]'::jsonb);
 end $$;
 revoke execute on function public.najm_stripe_pending(text, text) from public;
 grant execute on function public.najm_stripe_pending(text, text) to anon, authenticated;
