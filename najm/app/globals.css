@@ -1598,3 +1598,22 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .note-tx li::marker{color:var(--mint)}
 /* Phones: the composer's buttons drop to a second line rather than push the send button off screen */
 @media (max-width:720px){.composer .box .row>div{flex-wrap:wrap;row-gap:8px}}
+
+/* Project tools: one grouped list (settings style) with thin separators; on phones a bottom sheet that fits the screen */
+.modal.tools{gap:12px}
+.modal.tools h3{margin:0}
+.tl-busy{margin:0;font-size:13px!important;line-height:1.6!important}
+.modal.tools .tl{gap:0;border:1px solid var(--line-2);border-radius:16px;overflow:hidden}
+.modal.tools .tl>button,.modal.tools .tl>a{border:0;border-radius:0;padding:12px 14px;border-bottom:1px solid var(--line-2)}
+.modal.tools .tl>*:last-child{border-bottom:0}
+.modal.tools .tl>button:disabled{opacity:.4}
+@keyframes najmSheetUp{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+@media (max-width:720px){
+  .modal-bg.sheet-bg{place-items:end stretch;padding:0}
+  .modal.tools{width:100%;max-height:88vh;max-height:88dvh;border-radius:22px 22px 0 0;border-bottom:0;padding:8px 14px calc(14px + env(safe-area-inset-bottom));animation:najmSheetUp .25s ease-out}
+  .modal.tools::before{content:'';flex:none;display:block;width:40px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 2px}
+  .modal.tools h3{font-size:18px}
+  .modal.tools .tl>button,.modal.tools .tl>a{padding:11px 12px;gap:10px}
+  .modal.tools .tl b{font-size:14px}.modal.tools .tl small{font-size:12px;line-height:1.45}
+}
+@media (prefers-reduced-motion:reduce){.modal.tools{animation:none}}

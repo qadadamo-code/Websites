@@ -1164,8 +1164,8 @@ export default function Builder() {
 
       {tester.frames}
       {modal && (
-        <div className="modal-bg" onClick={() => setModal('')}>
-          <div className={'card modal' + (modal === 'versions' || modal === 'code' ? ' wide' : '')} onClick={(e) => e.stopPropagation()}>
+        <div className={'modal-bg' + (modal === 'tools' ? ' sheet-bg' : '')} onClick={() => setModal('')}>
+          <div className={'card modal' + (modal === 'versions' || modal === 'code' ? ' wide' : '') + (modal === 'tools' ? ' tools' : '')} onClick={(e) => e.stopPropagation()}>
             {modal === 'publish' && (<>
               <h3>{t('انشر موقعك', 'Publish your site')}</h3>
               <label className="field">{t('رابط الموقع (أحرف إنجليزية)', 'Site link (latin letters)')}
@@ -1225,6 +1225,7 @@ export default function Builder() {
             </>)}
             {modal === 'tools' && (<>
               <h3>{t('المشروع', 'Project')}</h3>
+              {busy && <p className="tl-busy">{t('بعض الأدوات تعود متاحة فور انتهاء نجم من الطلب الحالي.', 'Some tools come back as soon as Najm finishes the current request.')}</p>}
               <div className="tl">
                 {!member && <button type="button" disabled={!project?.html || busy} onClick={openPublish}><Rocket size={18} /><span><b>{project?.published ? t('الموقع منشور', 'The site is live') : t('نشر الموقع', 'Publish the site')}</b><small>{project?.published ? t('حدّث النشر أو أوقفه', 'Update or stop publishing') : t('اجعل موقعك متاحاً للجميع برابط', 'Make your site open to everyone with a link')}</small></span><ChevronLeft size={16} className="tl-go" /></button>}
                 {!member && plan !== 'free' && <button type="button" disabled={!project?.html} onClick={openReview}><MessageSquareText size={18} /><span><b>{t('رابط مراجعة خاص', 'Private review link')}</b><small>{t('اعرض التصميم قبل النشر واستقبل الملاحظات', 'Show the design before publishing and collect notes')}</small></span><ChevronLeft size={16} className="tl-go" /></button>}
