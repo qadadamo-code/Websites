@@ -16,6 +16,7 @@ import { WaBox } from '@/components/WaBox';
 import { MfaBox } from '@/components/MfaBox';
 import { Team } from './Team';
 import { DevKeys } from './DevKeys';
+import { ClaudeConnect } from './ClaudeConnect';
 import { Partner } from './Partner';
 import { AccountData } from './AccountData';
 
@@ -200,7 +201,7 @@ function AccountInner() {
         {tab === 'referral' && <Partner />}
 
         {tab === 'team' && <Team />}
-        {tab === 'developers' && <DevKeys />}
+        {tab === 'developers' && <><ClaudeConnect /><DevKeys /></>}
       </section>
     </main>
   );

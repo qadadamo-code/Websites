@@ -15,6 +15,15 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   env: { NEXT_PUBLIC_BUILD: process.env.VERCEL_GIT_COMMIT_SHA || 'dev' },
+  // Claude connector (MCP): OAuth discovery documents on their standard paths (app/api/mcp/oauth/metadata).
+  async rewrites() {
+    return [
+      { source: '/.well-known/oauth-protected-resource', destination: '/api/mcp/oauth/metadata?f=resource' },
+      { source: '/.well-known/oauth-protected-resource/api/mcp', destination: '/api/mcp/oauth/metadata?f=resource' },
+      { source: '/.well-known/oauth-authorization-server', destination: '/api/mcp/oauth/metadata?f=as' },
+      { source: '/.well-known/oauth-authorization-server/api/mcp', destination: '/api/mcp/oauth/metadata?f=as' },
+    ];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: common },
