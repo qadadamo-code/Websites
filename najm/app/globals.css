@@ -1459,6 +1459,13 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .ih{padding:16px 18px;margin-bottom:16px;display:grid;gap:10px;border-color:#FCBB00}
 .ih-row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 /* code editor */
+.ce-box{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ce-find{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:12px;background:#140a2e;font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.ce-find input{flex:1;min-width:120px;padding:6px 9px;border-radius:8px;border:1px solid #3a2d63;background:#0f0724;color:#e9e4f7;font:inherit}
+.ce-find button{min-width:30px;height:30px;padding:0 8px;border-radius:8px;border:1px solid #3a2d63;background:transparent;color:#cfc6ee;cursor:pointer;font:inherit}
+.ce-find button.on{background:#5b2eff;border-color:#5b2eff;color:#fff}.ce-find button:disabled{opacity:.45;cursor:default}
+.ce-cnt{color:#9d93c2;min-width:44px;text-align:center}
+.ce-rep{display:flex;gap:4px;flex-basis:100%;flex-wrap:wrap}
 .ce{display:flex;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#140a2e;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:left}
 .ce-n{flex:0 0 auto;padding:12px 8px;color:#6f6590;background:#0f0724;overflow:hidden;user-select:none;text-align:right;min-width:44px}
 .ce-w{position:relative;flex:1;min-width:0}
