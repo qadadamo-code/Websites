@@ -41,6 +41,7 @@ function ad_boot(): void {
     }
     ad_migrate();
     ad_backup_auto();
+    ad_reminders();
 }
 
 /** One-time additions to live data. Each migration runs once and never removes client edits. */
@@ -76,6 +77,11 @@ function ad_migrate(): void {
                 $st['booking']['types'] = array_values(array_filter($st['booking']['types'], fn($t) => !in_array($t['id'] ?? '', $drop, true)));
                 ad_write('settings', $st);
             }
+        }
+        if (!empty($m['booking_type_min']) && is_array($m['booking_type_min'])) {
+            $st = ad_load('settings');
+            foreach ((array)($st['booking']['types'] ?? []) as $i => $t) if (isset($m['booking_type_min'][$t['id'] ?? ''])) $st['booking']['types'][$i]['min'] = (int)$m['booking_type_min'][$t['id']];
+            ad_write('settings', $st);
         }
         if (!empty($m['booking_drop_days']) && is_array($m['booking_drop_days'])) {
             $st = ad_load('settings');
@@ -414,6 +420,55 @@ function booking_slots(string $date, string $type): array {
         if ($n < $per) $out[] = date('H:i', $t);
     }
     return $out;
+}
+
+/* ---------- appointment reminders: e-mail the customer 1 day and 4 hours before ----------
+   Runs on any page visit (at most every 5 minutes) and from api/remind.php, so no server cron is needed. */
+function ad_reminders(bool $force = false): int {
+    $stamp = AD_STORAGE . '/remind.stamp';
+    if (!$force && is_file($stamp) && time() - (int)filemtime($stamp) < 300) return 0;
+    @touch($stamp);
+    $due = [];
+    ad_tx('bookings', function (&$all) use (&$due) {
+        $now = time();
+        foreach ($all as &$b) {
+            if (in_array($b['status'] ?? '', ['cancelled', 'noshow', 'done'], true) || !valid_email((string)($b['email'] ?? ''))) continue;
+            $start = strtotime(($b['date'] ?? '') . ' ' . ($b['time'] ?? ''));
+            if (!$start || $start <= $now) continue;
+            $left = $start - $now;
+            if ($left <= 4 * 3600) {
+                if (empty($b['rem4'])) { $b['rem4'] = now_iso(); $b['rem24'] = $b['rem24'] ?? now_iso(); $due[] = [$b, 4]; }
+            } elseif ($left <= 24 * 3600) {
+                if (empty($b['rem24'])) { $b['rem24'] = now_iso(); $due[] = [$b, 24]; }
+            }
+        }
+        unset($b);
+    });
+    $s = settings();
+    foreach ($due as [$b, $h]) {
+        $en = ($b['lang'] ?? 'sv') === 'en';
+        $tyName = $b['typeName'] ?? '';
+        foreach ((array)($s['booking']['types'] ?? []) as $t) if (($t['id'] ?? '') === ($b['type'] ?? '')) $tyName = $t['name'][$en ? 'en' : 'sv'] ?? $tyName;
+        $when = $b['date'] . ' ' . $b['time'];
+        $subj = $en ? ($h === 24 ? 'Reminder: your visit to Ateljé Dantel tomorrow at ' : 'Reminder: your visit to Ateljé Dantel today at ') . $b['time']
+                    : ($h === 24 ? 'Påminnelse: ditt besök hos Ateljé Dantel i morgon kl. ' : 'Påminnelse: ditt besök hos Ateljé Dantel i dag kl. ') . $b['time'];
+        $body = ($en ? "Hi {$b['name']},\n\nThis is a friendly reminder of your appointment" . ($h === 24 ? ' tomorrow' : ' today') . ":\n\n"
+                     : "Hej {$b['name']},\n\nVi vill påminna om din tid" . ($h === 24 ? ' i morgon' : ' i dag') . ":\n\n")
+            . "$tyName ({$b['min']} min)\n$when\n" . ($en ? 'Booking ref: ' : 'Bokningsnummer: ') . "{$b['ref']}\n\n"
+            . "Ateljé Dantel\n{$s['address']}, {$s['city']}\n{$s['phone']} · {$s['email']}\n\n"
+            . ($en ? "Can't make it? Just reply to this email or call us, and we will find a new time. Welcome!" : 'Kan du inte komma? Svara på detta mejl eller ring oss så hittar vi en ny tid. Varmt välkommen!');
+        ad_mail($b['email'], $subj, $body);
+    }
+    return count($due);
+}
+
+/** Phone number as international digits for wa.me (Swedish numbers starting with 0 get 46). */
+function wa_phone(string $p): string {
+    $d = preg_replace('/\D/', '', $p);
+    if (str_starts_with(trim($p), '+')) return $d;
+    if (str_starts_with($d, '00')) return substr($d, 2);
+    if (str_starts_with($d, '0')) return '46' . substr($d, 1);
+    return $d;
 }
 
 /* ---------- inline brand logo (colours follow the theme, the ribbon stays red) ---------- */

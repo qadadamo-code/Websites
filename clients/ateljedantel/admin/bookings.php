@@ -150,6 +150,12 @@ admin_head(L('Bokningar', 'Bookings'), 'bookings', ($tab !== 'settings' && $tab 
         <?php if ($b['note']): ?><br><small class="muted">“<?= e($b['note']) ?>”</small><?php endif; ?>
       </div>
       <?= badge($b['status'], BOOK_ST()) ?>
+      <?php $waN = $b['phone'] ? wa_phone($b['phone']) : ''; if ($waN && $b['date'] >= $today && !in_array($b['status'], ['cancelled', 'noshow', 'done'], true)):
+        $waEn = ($b['lang'] ?? 'sv') === 'en';
+        $waT = $waEn ? "Hello {$b['name']}! A reminder of your appointment at Ateljé Dantel ({$b['typeName']}, {$b['min']} min) on {$b['date']} at {$b['time']}. Ref {$b['ref']}. Welcome! /Ateljé Dantel"
+                     : "Hej {$b['name']}! Påminnelse om din tid hos Ateljé Dantel ({$b['typeName']}, {$b['min']} min) den {$b['date']} kl. {$b['time']}. Ref {$b['ref']}. Varmt välkommen! /Ateljé Dantel"; ?>
+      <a class="b b--sm b--ghost" target="_blank" rel="noopener" href="https://wa.me/<?= e($waN) ?>?text=<?= rawurlencode($waT) ?>" title="<?= L('Skicka påminnelse på WhatsApp', 'Send reminder on WhatsApp') ?>">WhatsApp <?= L('påminnelse', 'reminder') ?></a>
+      <?php endif; ?>
       <?php if (can('bookings.edit')): ?>
       <form method="post" class="row" style="gap:6px"><?= csrf_field() ?><input type="hidden" name="id" value="<?= e($b['id']) ?>">
         <?php if ($b['status'] === 'new'): ?><input type="hidden" name="notify" value="1"><button class="b b--sm" name="act" value="confirmed" title="<?= L('Bekräfta och mejla kunden', 'Confirm and email customer') ?>"><?= icon('check') ?> <?= L('Bekräfta', 'Confirm') ?></button><?php endif; ?>
