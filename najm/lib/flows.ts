@@ -20,7 +20,13 @@ export type Leaf =
   | { type: 'webhook'; url: string }
   | { type: 'telegram'; body: string }
   | { type: 'slack'; body: string }
-  | { type: 'record'; collection: string; fields: Record<string, string> };
+  | { type: 'record'; collection: string; fields: Record<string, string> }
+  /** Wait, then carry on with the next steps (top level only). */
+  | { type: 'wait'; minutes: number }
+  /** Repeat one step for each item of a list in the event (such as the order's items), at most "max" times. */
+  | { type: 'repeat'; field: string; max: number; step: SendLeaf };
+/** A step that does something once (no wait, no repeat). */
+export type SendLeaf = Exclude<Leaf, { type: 'wait' } | { type: 'repeat' }>;
 /** A fork: if the conditions hold, run "then", otherwise "else" (one level deep, no fork inside a fork). */
 export type Branch = { type: 'branch'; conditions: Cond[]; then: Leaf[]; else: Leaf[] };
 export type Action = Leaf | Branch;
@@ -33,6 +39,7 @@ type Targets = { project: Project; owner_email: string | null; owner_phone: stri
 const MAX_ACTIONS = 8; // top-level steps
 const MAX_LEAVES = 12; // all sending steps, inside forks included
 const MAX_BRANCHES = 3;
+const MAX_WAITS = 2, MAX_WAIT_MIN = 7 * 24 * 60, MAX_REPEAT = 20;
 const CUSTOMER_MAIL_TRIGGERS = new Set<TriggerType>(['order', 'booking', 'contact', 'review', 'payment', 'record']);
 const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i;
 const COLL_RE = /^[a-z0-9_]{1,40}$/;
@@ -58,7 +65,7 @@ export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
     if (!field || !OPS.includes(x.op as Cond['op'])) return null;
     return { field, op: x.op as Cond['op'], value: s(x.value, 200) };
   }).filter((c): c is Cond => !!c);
-  const leaf = (a: unknown): Leaf | null => {
+  const sendLeaf = (a: unknown): SendLeaf | null => {
     const x = (a || {}) as Record<string, unknown>;
     switch (x.type) {
       case 'notify': return { type: 'notify', title: s(x.title, 120) || 'تنبيه', body: s(x.body, 1000) };
@@ -82,6 +89,23 @@ export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
       default: return null;
     }
   };
+  let waits = 0;
+  const leaf = (a: unknown, top = false): Leaf | null => {
+    const x = (a || {}) as Record<string, unknown>;
+    if (x.type === 'wait') {
+      const m = Math.round(Number(x.minutes));
+      if (!top || waits >= MAX_WAITS || !isFinite(m) || m < 1) return null;
+      waits++;
+      return { type: 'wait', minutes: Math.min(m, MAX_WAIT_MIN) };
+    }
+    if (x.type === 'repeat') {
+      const field = s(x.field, 60).trim(), step = sendLeaf(x.step);
+      if (!field || !/^[A-Za-z0-9_.]+$/.test(field) || !step) return null;
+      const max = Math.round(Number(x.max));
+      return { type: 'repeat', field, max: isFinite(max) && max >= 1 ? Math.min(max, MAX_REPEAT) : 10, step };
+    }
+    return sendLeaf(a);
+  };
   const conds = (v: unknown) => (Array.isArray(v) ? v : []).slice(0, 6).map((c): Cond | null => {
     const x = (c || {}) as Record<string, unknown>;
     const field = s(x.field, 60).trim();
@@ -89,10 +113,10 @@ export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
     return { field, op: x.op as Cond['op'], value: s(x.value, 200) };
   }).filter((c): c is Cond => !!c);
   let leaves = 0, branches = 0;
-  const take = (v: unknown, max: number) => (Array.isArray(v) ? v : []).slice(0, max).map(leaf).filter((a): a is Leaf => !!a && leaves++ < MAX_LEAVES);
+  const take = (v: unknown, max: number) => (Array.isArray(v) ? v : []).slice(0, max).map((a) => leaf(a)).filter((a): a is Leaf => !!a && leaves++ < MAX_LEAVES);
   const actions = (Array.isArray(o.actions) ? o.actions : []).slice(0, MAX_ACTIONS).map((a): Action | null => {
     const x = (a || {}) as Record<string, unknown>;
-    if (x.type !== 'branch') { const l = leaf(a); return l && leaves++ < MAX_LEAVES ? l : null; }
+    if (x.type !== 'branch') { const l = leaf(a, true); return l && (l.type === 'wait' || leaves++ < MAX_LEAVES) ? l : null; }
     if (branches >= MAX_BRANCHES) return null;
     const cs = conds(x.conditions);
     if (!cs.length) return null;
@@ -102,6 +126,7 @@ export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
     return b;
   }).filter((a): a is Action => !!a);
   if (!actions.length || !leaves) return null;
+  while (actions.length && actions[actions.length - 1].type === 'wait') actions.pop(); // a wait at the end does nothing
   return { name: s(o.name, 80).trim() || 'أتمتة', trigger, conditions, actions };
 }
 
@@ -153,7 +178,7 @@ async function retry<T extends { ok: boolean }>(fn: () => Promise<T>, tries: num
 }
 
 /** Runs one flow on one event. In a test run nothing leaves Najm: each outside step says what it would have done. */
-export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: string | null; ownerPhone: string | null; data: Record<string, unknown>; key: string | null; test?: boolean }): Promise<{ status: string; steps: Step[]; runId: number | null }> {
+export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: string | null; ownerPhone: string | null; data: Record<string, unknown>; key: string | null; test?: boolean; from?: number; resumed?: boolean }): Promise<{ status: string; steps: Step[]; runId: number | null }> {
   const secret = process.env.NAJM_CRON_SECRET;
   if (!secret) return { status: 'off', steps: [], runId: null };
   const sb = sbAnon();
@@ -166,31 +191,31 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
     await sb.rpc('najm_flow_run_end', { p_secret: secret, p_run: runId, p_status: 'skipped', p_steps: [{ i: 0, type: 'conditions', ok: true, skipped: true, note: 'conditions not met' }], p_ms: Date.now() - t0 });
     return { status: 'skipped', steps, runId };
   }
-  const doLeaf = async (a: Leaf, i: number): Promise<void> => {
+  const doLeaf = async (a: SendLeaf, i: number, d: Record<string, unknown> = data): Promise<void> => {
     try {
       if (a.type === 'notify') {
-        const title = fill(a.title, data, 120), body = fill(a.body, data, 1000);
+        const title = fill(a.title, d, 120), body = fill(a.body, d, 1000);
         if (!ctx.test) await sb.rpc('najm_flow_notify', { p_secret: secret, p_project: ctx.project.id, p_title: title, p_body: body });
         steps.push({ i, type: a.type, ok: true, note: ctx.test ? 'test: ' + title : title });
       } else if (a.type === 'email') {
-        const to = a.to === 'customer' ? asText(getField(data, 'email')).trim() : ctx.ownerEmail || '';
+        const to = a.to === 'customer' ? asText(getField(d, 'email')).trim() : ctx.ownerEmail || '';
         if (!EMAIL_RE.test(to)) { steps.push({ i, type: a.type, ok: false, note: a.to === 'customer' ? 'no customer email in the event' : 'owner has no email' }); return; }
         if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: `test: would email the ${a.to}` }); return; }
         if (!mailReady()) { steps.push({ i, type: a.type, ok: false, note: 'email is not set up yet' }); return; }
         if (a.to === 'customer' && !(await allow('flowmail:' + ctx.project.id, 86400, 200))) { steps.push({ i, type: a.type, ok: false, note: 'daily customer email limit reached' }); return; }
-        const body = fill(a.body, data);
-        const r = await retry(() => sendMail(to, fill(a.subject, data, 150), mailHtml(body, ctx.project.name), body + `\n\n${ctx.project.name} · Najm`), 2);
+        const body = fill(a.body, d);
+        const r = await retry(() => sendMail(to, fill(a.subject, d, 150), mailHtml(body, ctx.project.name), body + `\n\n${ctx.project.name} · Najm`), 2);
         steps.push({ i, type: a.type, ok: r.ok, tries: r.tries, note: r.ok ? `sent to the ${a.to}` : 'error' in r ? String(r.error) : 'failed' });
       } else if (a.type === 'whatsapp') {
         if (!ctx.ownerPhone) { steps.push({ i, type: a.type, ok: false, note: 'owner has no phone' }); return; }
         if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would message the owner' }); return; }
         if (!waReady()) { steps.push({ i, type: a.type, ok: false, note: 'WhatsApp is not set up yet' }); return; }
-        const r = await retry(() => waNotify(ctx.ownerPhone!, fill(a.body, data, 1500)), 2);
+        const r = await retry(() => waNotify(ctx.ownerPhone!, fill(a.body, d, 1500)), 2);
         steps.push({ i, type: a.type, ok: r.ok, tries: r.tries });
       } else if (a.type === 'telegram' || a.type === 'slack') {
         if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would post to ' + a.type }); return; }
         const { connection, sendTelegram, sendSlack } = await import('@/lib/connections');
-        const text = fill(a.body, data, 3000);
+        const text = fill(a.body, d, 3000);
         let ok = false;
         if (a.type === 'telegram') { const k = await connection<{ token: string; chat: string }>(ctx.project.id, 'telegram'); if (!k) { steps.push({ i, type: a.type, ok: false, note: 'Telegram is not connected' }); return; } ok = (await retry(async () => ({ ok: await sendTelegram(k.token, k.chat, text) }), 2)).ok; }
         else { const k = await connection<{ url: string }>(ctx.project.id, 'slack'); if (!k) { steps.push({ i, type: a.type, ok: false, note: 'Slack is not connected' }); return; } ok = (await retry(async () => ({ ok: await sendSlack(k.url, text) }), 2)).ok; }
@@ -204,7 +229,7 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
         steps.push({ i, type: a.type, ok: r.ok, tries: r.tries, note: r.error || 'HTTP ' + r.status });
       } else if (a.type === 'record') {
         const row: Record<string, string> = {};
-        for (const [k, v] of Object.entries(a.fields)) row[k] = fill(v, data, 500);
+        for (const [k, v] of Object.entries(a.fields)) row[k] = fill(v, d, 500);
         if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would add a row to ' + a.collection }); return; }
         const { error } = await sb.rpc('najm_flow_add_record', { p_secret: secret, p_project: ctx.project.id, p_collection: a.collection, p_data: row });
         steps.push({ i, type: a.type, ok: !error, note: error ? (/NAJM_INVALID:([^:]+):(\w+)/.exec(error.message)?.slice(1).join(' ') || 'failed') : 'added to ' + a.collection });
@@ -212,12 +237,33 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
     } catch (e) { steps.push({ i, type: a.type, ok: false, note: String((e as Error).message || e).slice(0, 120) }); }
   };
   let n = 0;
-  for (const a of (flow.actions || []).slice(0, MAX_ACTIONS)) {
+  // one step, or one step per item of a list
+  const runLeaf = async (l: Leaf) => {
+    if (l.type === 'wait') return; // only at the top level, handled below
+    if (l.type !== 'repeat') return doLeaf(l, n++);
+    const list = getField(data, l.field);
+    const items = Array.isArray(list) ? list.slice(0, l.max) : [];
+    steps.push({ i: n++, type: 'repeat', ok: true, note: `${items.length} × ${l.step.type}` });
+    for (let k = 0; k < items.length; k++) await doLeaf(l.step, n++, { ...data, item: items[k], index: k + 1, count: items.length });
+  };
+  const acts = (flow.actions || []).slice(0, MAX_ACTIONS);
+  if (ctx.resumed) steps.push({ i: n++, type: 'wait', ok: true, note: 'resumed after the wait' });
+  for (let at = ctx.from || 0; at < acts.length; at++) {
+    const a = acts[at];
+    if (a.type === 'wait') {
+      if (ctx.test) { steps.push({ i: n++, type: 'wait', ok: true, skipped: true, note: `test: would wait ${a.minutes} min` }); continue; }
+      const { data: waitId, error } = await sb.rpc('najm_flow_wait_add', { p_secret: secret, p_flow: flow.id, p_kind: flow.trigger.type, p_key: ctx.key, p_data: data, p_from: at + 1, p_minutes: a.minutes });
+      if (error || !waitId) { steps.push({ i: n++, type: 'wait', ok: false, note: 'could not schedule the rest' }); break; }
+      steps.push({ i: n++, type: 'wait', ok: true, note: `continues in ${a.minutes} min` });
+      const st = steps.every((x) => x.ok) ? 'waiting' : 'partial';
+      await sb.rpc('najm_flow_run_end', { p_secret: secret, p_run: runId, p_status: st, p_steps: steps, p_ms: Date.now() - t0 });
+      return { status: st, steps, runId };
+    }
     if (a.type === 'branch') {
       const yes = matches(a.conditions || [], data);
       steps.push({ i: n++, type: 'branch', ok: true, note: yes ? 'yes path' : 'no path' });
-      for (const l of (yes ? a.then : a.else) || []) await doLeaf(l, n++);
-    } else await doLeaf(a, n++);
+      for (const l of (yes ? a.then : a.else) || []) await runLeaf(l);
+    } else await runLeaf(a);
   }
   const status = steps.every((x) => x.ok) ? (ctx.test ? 'test' : 'ok') : steps.some((x) => x.ok) ? 'partial' : 'failed';
   await sb.rpc('najm_flow_run_end', { p_secret: secret, p_run: runId, p_status: status, p_steps: steps, p_ms: Date.now() - t0 });
@@ -244,4 +290,28 @@ export async function fireFlows(target: { slug?: string; projectId?: string }, t
     out.push(await runFlow(f, { project: tg.project, ownerEmail: tg.owner_email, ownerPhone: tg.owner_phone, data: d, key: opts.key ? `${opts.key}:v${f.version || 1}` : null, test: opts.test }));
   }
   return out;
+}
+
+/** Carries on the automations whose wait is over (called every few minutes by the database's scheduler). */
+export async function resumeWaits(): Promise<number> {
+  const secret = process.env.NAJM_CRON_SECRET;
+  if (!secret) return 0;
+  const sb = sbAnon();
+  const { data: due, error } = await sb.rpc('najm_flow_waits_take', { p_secret: secret });
+  if (error || !Array.isArray(due)) return 0;
+  let n = 0;
+  for (const w of due as { id: number; flow_id: number; project_id: string; kind: TriggerType; run_key: string | null; data: Record<string, unknown>; from_index: number }[]) {
+    try {
+      const { data: t } = await sb.rpc('najm_flow_targets', { p_secret: secret, p_slug: null, p_project: w.project_id, p_kind: w.kind });
+      const tg = t as Targets;
+      const raw = tg?.flows?.find((f) => f.id === w.flow_id); // a flow switched off or deleted while waiting does not carry on
+      const c = raw ? cleanFlow(raw) : null;
+      if (tg && raw && c) {
+        await runFlow({ ...c, id: raw.id, version: raw.version }, { project: tg.project, ownerEmail: tg.owner_email, ownerPhone: tg.owner_phone, data: w.data || {}, key: (w.run_key || 'wait:' + w.id) + ':w' + w.from_index, from: w.from_index, resumed: true });
+        n++;
+      }
+    } catch (e) { console.error('najm flow resume', String((e as Error)?.message || e).slice(0, 200)); }
+    await sb.rpc('najm_flow_wait_done', { p_secret: secret, p_id: w.id });
+  }
+  return n;
 }

@@ -5,6 +5,7 @@ import { DataMap } from './DataMap';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { parseCsv, parseXlsx } from '@/lib/sheet';
+import { toXlsx, downloadBlob, type Cell } from '@/lib/xlsx';
 import './hub.css';
 
 // The project's data as tables: browse, search, sort, edit cells, add and delete rows (one or many),
@@ -182,8 +183,12 @@ export function DataBox({ projectId }: { projectId: string }) {
     } catch { say('', t('تعذّرت قراءة الملف. استخدم Excel ‏(xlsx) أو CSV.', 'Could not read the file. Use Excel (xlsx) or CSV.')); }
     setBusy(false);
   }
-  function exportAs(kind: 'csv' | 'json') {
+  function exportAs(kind: 'csv' | 'json' | 'xlsx') {
     const name = `${cur}-${new Date().toISOString().slice(0, 10)}.${kind}`;
+    if (kind === 'xlsx') {
+      const val = (v: unknown): Cell => (typeof v === 'number' || typeof v === 'boolean' ? v : cell(v));
+      return downloadBlob(toXlsx([['id', ...cols, 'created_at'], ...rows.map((r) => [String(r.id), ...cols.map((k) => val(r.data[k])), r.created_at])], { sheet: cur, rtl: lang === 'ar' }), name);
+    }
     const body = kind === 'json' ? JSON.stringify(rows.map((r) => ({ id: r.id, ...r.data, created_at: r.created_at })), null, 2)
       : '﻿' + [['id', ...cols, 'created_at'].map(csvEsc).join(','), ...rows.map((r) => [String(r.id), ...cols.map((k) => cell(r.data[k])), r.created_at].map(csvEsc).join(','))].join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], { type: kind === 'json' ? 'application/json' : 'text/csv;charset=utf-8' })); a.download = name; a.click();
@@ -233,6 +238,7 @@ export function DataBox({ projectId }: { projectId: string }) {
                 <select className="db-sel" value={qField} onChange={(e) => setQField(e.target.value)} aria-label={t('ابحث في حقل', 'Search in field')}><option value="">{t('كل الحقول', 'All fields')}</option>{cols.map((k) => <option key={k} value={k}>{fields.find((f) => f.key === k)?.label || k}</option>)}</select>
                 <button className="btn btn-ghost sm" onClick={() => setAdding(Object.fromEntries(cols.map((k) => [k, ''])))}><Plus size={14} />{t('سجل جديد', 'New row')}</button>
                 <label className="btn btn-ghost sm"><Upload size={14} />{t('استيراد', 'Import')}<input type="file" hidden accept=".csv,.xlsx,text/csv" onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
+                <button className="btn btn-ghost sm" onClick={() => exportAs('xlsx')} disabled={!rows.length}><Download size={14} />Excel</button>
                 <button className="btn btn-ghost sm" onClick={() => exportAs('csv')} disabled={!rows.length}><Download size={14} />CSV</button>
                 <button className="btn btn-ghost sm" onClick={() => exportAs('json')} disabled={!rows.length}><Download size={14} />JSON</button>
                 {sel.length > 0 && <button className="btn btn-ghost sm" onClick={() => setBulk(bulk ? null : { k: cols[0] || '', v: '' })}><PenLine size={14} />{t(`تعديل ${sel.length} معاً`, `Edit ${sel.length} at once`)}</button>}

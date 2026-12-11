@@ -10,7 +10,7 @@ import './hub.css';
 
 type Run = { id: number; flow_id: number; status: string; test: boolean; steps: { i: number; type: string; ok: boolean; skipped?: boolean; note?: string }[]; ms: number | null; at: string };
 
-const STATUS: Record<string, [string, string]> = { ok: ['تم', 'Done'], test: ['تجربة ناجحة', 'Test passed'], partial: ['تم جزئياً', 'Partly done'], failed: ['فشل', 'Failed'], skipped: ['لم تتحقق الشروط', 'Conditions not met'], running: ['يعمل', 'Running'] };
+const STATUS: Record<string, [string, string]> = { ok: ['تم', 'Done'], test: ['تجربة ناجحة', 'Test passed'], partial: ['تم جزئياً', 'Partly done'], failed: ['فشل', 'Failed'], skipped: ['لم تتحقق الشروط', 'Conditions not met'], running: ['يعمل', 'Running'], waiting: ['ينتظر ثم يكمل', 'Waiting, then continues'] };
 
 const TEMPLATES: { ar: string; en: string; flow: Flow }[] = [
   { ar: 'شكر العميل بالبريد بعد كل طلب', en: 'Thank the customer by email after each order', flow: { name: 'شكر بعد الطلب', trigger: { type: 'order' }, conditions: [{ field: 'email', op: 'exists' }], actions: [{ type: 'email', to: 'customer', subject: 'شكراً لطلبك من {{site}}', body: 'أهلاً {{name}}،\nاستلمنا طلبك: {{items}}\nالإجمالي: {{total}} جنيه.\nسنتواصل معك قريباً.' }] } },

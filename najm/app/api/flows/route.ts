@@ -101,7 +101,9 @@ actions (1 to 8, in order; use a branch only when the owner asks for different s
 - {"type":"telegram","body":"..."} or {"type":"slack","body":"..."} a message to the Telegram chat or Slack channel the owner connected
 - {"type":"webhook","url":"https://..."} only if the owner gave the address
 - {"type":"record","collection":"table","fields":{"field":"{{name}}"}} add a row to a table
-- {"type":"branch","conditions":[...same shape as above...],"then":[steps],"else":[steps]} a fork: "then" runs when the conditions hold, "else" otherwise. Its steps are any of the above except another branch. At most 3 forks and 12 sending steps in all.
+- {"type":"wait","minutes":60} wait, then carry on with the next steps (top level only, at most 2, up to 10080 minutes = 7 days). Use it for follow-ups like "a day after the order, email the customer".
+- {"type":"repeat","field":"items","max":10,"step":{one of the steps above}} run one step for each item of a list in the event (such as the order items); inside that step {{item.name}}, {{item.qty}}, {{index}} and {{count}} are available. At most 20 items.
+- {"type":"branch","conditions":[...same shape as above...],"then":[steps],"else":[steps]} a fork: "then" runs when the conditions hold, "else" otherwise. Its steps are any of the above except wait and another branch. At most 3 forks and 12 sending steps in all.
 Text may use {{field}} placeholders from the event: name, phone, email, items, total, service, date, time, rating, message, site, and any table field.
 Write texts in the owner's language. Never invent addresses, prices or promises. If the description cannot be done with these parts, return {"error":"one short sentence why, in the owner's language"}.`,
         prompt: `Project: ${p.name}\nTables: ${(colls || []).map((x) => x.name).join(', ') || '(none)'}\nOwner wants: """${description}"""`,
