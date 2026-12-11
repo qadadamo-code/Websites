@@ -6,7 +6,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 export function tplParts(x: Template): string[] {
   const body = x.prompt.slice(x.prompt.indexOf(':') + 1);
   const first = body.split(/[.\n]/)[0] || body;
-  return first.split('،').map((s) => s.trim().replace(/^و(?=\S)/, '').trim()).filter((s) => s.length > 2).slice(0, 8);
+  return first.split('،').map((s) => s.trim().replace(/^و(?=ال)/, '').trim()).filter((s) => s.length > 2).slice(0, 8);
 }
 
 /** A quick, self-contained look at a template in its own colours and layout: no scripts, no outside files, nothing
@@ -14,7 +14,7 @@ export function tplParts(x: Template): string[] {
 export function tplPreviewHtml(x: Template, accent?: string): string {
   const ac = accent || x.ac;
   const parts = tplParts(x);
-  const sections = parts.filter((p, i) => !(i === 0 && /^واجهة|^صفحة رئيسية/.test(p)));
+  const sections = parts.filter((p) => !/^(واجهة|صفحة رئيسية)/.test(p));
   const lines = (n: number) => Array.from({ length: n }, (_, i) => `<i class="ln" style="width:${[92, 76, 84, 60][i % 4]}%"></i>`).join('');
   const card = (k: number) => `<div class="cd"><div class="ph" style="--d:${k * 37}deg"></div><b class="ln h" style="width:${[70, 58, 64][k % 3]}%"></b>${lines(2)}</div>`;
   const sys = x.kind === 'system';
@@ -22,7 +22,7 @@ export function tplPreviewHtml(x: Template, accent?: string): string {
     ? `<div class="app"><aside>${[x.ar, ...sections].slice(0, 7).map((s, i) => `<span class="${i === 1 ? 'on' : ''}">${esc(s.slice(0, 26))}</span>`).join('')}</aside>
         <section class="dash"><h2>${esc(sections[0] || x.ar)}</h2><div class="kp">${[0, 1, 2, 3].map(() => `<div><i class="ln" style="width:50%"></i><b></b></div>`).join('')}</div>
         <div class="tb">${[0, 1, 2, 3, 4, 5].map(() => `<div class="tr"><i class="dot"></i>${lines(3)}<em></em></div>`).join('')}</div></section></div>`
-    : `<header class="hero hero-${x.layout}"><div class="tx"><span class="pill">${esc(x.ar)}</span><h1>${esc(x.dAr)}</h1><p>${esc(parts[0] || '')}</p>
+    : `<header class="hero hero-${x.layout}"><div class="tx"><span class="pill">${esc(x.ar)}</span><h1>${esc(x.dAr)}</h1>
          <div class="bt"><a>ابدأ الآن</a><a class="gh">تواصل معنا</a></div></div>${x.layout === 'split' || x.layout === 'hero' || x.layout === 'land' ? '<div class="art"><div class="ph big"></div></div>' : ''}</header>
        ${sections.map((s, i) => `<section class="sc ${i % 2 ? 'alt' : ''}"><h2>${esc(s)}</h2><div class="gr g${x.layout === 'menu' ? 'l' : ''}">${[0, 1, 2].map((k) => card(i + k)).join('')}</div></section>`).join('')}
        <section class="cta"><h2>جاهز تبدأ؟</h2><a>تواصل معنا الآن</a></section>`;
