@@ -5,6 +5,7 @@ import { useUI } from '@/components/providers';
 // Only things that are live on the site. Add newest first.
 const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
   { d: '2026-12-11', ar: [
+    ['GitLab بجانب GitHub', 'اربط مستودعك على GitLab، وارفع ملفات مشروعك إليه في التزام واحد أو اسحبها منه، من تبويب الملفات والكود.'],
     ['ربط Odoo', 'اربط حسابك في Odoo بمفتاح API، وأضف خطوة في الأتمتة تجعل كل عميل يراسلك من موقعك عميلاً محتملاً في Odoo CRM.'],
     ['طلبات تجريبية منفصلة', 'الطلبات المدفوعة بمفاتيح Paymob أو Stripe التجريبية تظهر بعلامة «تجريبي» في الطلبات، وتحذفها كلها بضغطة دون أن تمس الطلبات الحقيقية.'],
     ['مدة الاحتفاظ بالبيانات', 'من تبويب البيانات تختار كم يحتفظ موقعك برسائل الزوار والزيارات والحجوزات وخرائط النقر، ويُحذف الأقدم كل ليلة. الطلبات والتقييمات لا تُحذف.'],
@@ -33,6 +34,7 @@ const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
     ['البحث في مشاريعك', 'ابحث في لوحة التحكم باسم المشروع أو رابطه أو مجلده.'],
     ['فيديو إعلاني قصير', 'إعلان متحرك مدته 8 ثوانٍ بمقاس الستوري من صورك ونصك، يُسجَّل داخل متصفحك وتنزّله ملف فيديو مجاناً.'],
   ], en: [
+    ['GitLab next to GitHub', 'Connect your GitLab repository and push your project files to it in one commit, or pull them back, from the Files and code tab.'],
     ['Connect Odoo', 'Connect your Odoo account with an API key and add an automation step that turns every customer who contacts you from your site into a lead in Odoo CRM.'],
     ['Test orders kept apart', 'Orders paid with Paymob or Stripe test keys carry a Test label in Orders, and you can delete them all in one click without touching real orders.'],
     ['Data retention', 'In the Data tab, choose how long your site keeps visitor messages, visits, bookings and click maps; older ones are deleted nightly. Orders and reviews are kept.'],
