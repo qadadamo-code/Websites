@@ -21,6 +21,8 @@ export async function GET(req: Request) {
   let done = 0, mailed = 0, waSent = 0;
   const { data: targets } = wa ? await sb.rpc('najm_wa_report_targets', { p_secret: secret }) : { data: null };
   const { data: emails } = mail ? await sb.rpc('najm_cron_report_emails', { p_secret: secret }) : { data: null }; // null before schema v28: email is skipped
+  // the owners' chosen retention: older visitor messages, clicks, visits, bookings and click maps go (absent before schema v58)
+  await sb.rpc('najm_retention_sweep', { p_secret: secret });
   for (const period of weekly ? (['day', 'week'] as const) : (['day'] as const)) {
     const { data, error } = await sb.rpc('najm_cron_digest', { p_secret: secret, p_hours: period === 'week' ? 168 : 24 });
     if (error) return Response.json({ error: error.message }, { status: 500 });
