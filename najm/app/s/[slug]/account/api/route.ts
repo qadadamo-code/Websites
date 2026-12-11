@@ -49,8 +49,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     id ? rpc.rpc('najm_site_customer_get', { p_secret: SECRET(), p_slug: slug, p_id: id }) : Promise.resolve({ data: null }),
   ]);
   const ch = acctChannels();
-  const hasPw = id && me.data ? (await rpc.rpc('najm_site_customer_has_password', { p_secret: SECRET(), p_slug: slug, p_id: id })).data === true : false;
-  return json({ enabled: on === true, channels: on === true ? ch : { wa: false, email: false }, password: on === true, customer: me.data ? { ...(me.data as Customer), has_password: hasPw } : null });
+  const sec = id && me.data ? ((await rpc.rpc('najm_site_customer_security', { p_secret: SECRET(), p_slug: slug, p_id: id })).data as { password?: boolean; two_step?: boolean; google?: boolean } | null) : null;
+  const hasPw = sec ? sec.password === true : id && me.data ? (await rpc.rpc('najm_site_customer_has_password', { p_secret: SECRET(), p_slug: slug, p_id: id })).data === true : false;
+  return json({ enabled: on === true, channels: on === true ? ch : { wa: false, email: false, google: false }, password: on === true, customer: me.data ? { ...(me.data as Customer), has_password: hasPw, two_step: sec?.two_step === true, google: sec?.google === true } : null });
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -69,28 +70,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     if (!ch[channel]) return json({ error: 'channel' }, 503);
     const target = channel === 'wa' ? normPhone(String(b.target || '')) : cleanEmail(b.target);
     if (!target) return json({ error: channel === 'wa' ? 'phone' : 'email' }, 400);
-    const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
-    const code = newCode();
-    const { data, error } = await rpc.rpc('najm_site_otp_start', { p_secret: SECRET(), p_slug: slug, p_channel: channel, p_target: target, p_code_hash: siteCodeHash(slug, code), p_ip: ip });
-    const r = (data || {}) as { id?: string; name?: string; error?: string };
-    if (error || !r.id) return json({ error: r.error || 'fail' }, r.error === 'wait' || r.error === 'rate' ? 429 : r.error === 'off' ? 404 : 400);
-    let sent = false;
-    if (channel === 'wa') {
-      const w = await waOtp(target, code);
-      sent = w.ok;
-      if (!sent) console.error('site otp wa', JSON.stringify(w.j).slice(0, 300));
-    } else {
-      const site = (r.name || '').slice(0, 80);
-      const m = await sendMail(target, `رمز الدخول ${code}${site ? ' · ' + site : ''}`,
-        `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;color:#1A0B3D;font-size:15px;line-height:1.8"><p>رمز الدخول إلى حسابك${site ? ' في ' + esc(site) : ''}:</p><p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:8px 0" dir="ltr">${code}</p><p style="color:#6b6385">صالح لمدة عشر دقائق. إن لم تطلب هذا الرمز فتجاهل الرسالة.</p></div>`,
-        `رمز الدخول إلى حسابك${site ? ' في ' + site : ''}: ${code}\nصالح لمدة عشر دقائق. إن لم تطلب هذا الرمز فتجاهل الرسالة.`);
-      sent = m.ok;
-    }
-    if (!sent) {
-      await rpc.rpc('najm_site_otp_fail', { p_secret: SECRET(), p_id: r.id });
-      return json({ error: 'send_failed' }, 502);
-    }
-    return json({ ok: true, ticket: r.id, ttl: 600, to: maskTarget(target) });
+    return sendCode(req, slug, channel, target);
   }
 
   if (b.action === 'verify') {
@@ -110,7 +90,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const login = String(b.login || '').trim().slice(0, 200); const password = String(b.password || '').slice(0, 200);
     if (!login || !password) return json({ error: 'wrong' }, 400);
     const { data } = await rpc.rpc('najm_site_password_login', { p_secret: SECRET(), p_slug: slug, p_login: login, p_password: password });
-    const r = (data || {}) as { ok?: boolean; error?: string; customer?: Customer };
+    const r = (data || {}) as { ok?: boolean; error?: string; customer?: Customer; two_step?: boolean; phone?: string | null; email?: string | null };
+    // the customer asked for a second step: the password was right, now a code goes to their phone or email
+    if (r.two_step) {
+      const ch = acctChannels();
+      if (r.phone && ch.wa) return sendCode(req, slug, 'wa', r.phone, { two_step: true });
+      if (r.email && ch.email) return sendCode(req, slug, 'email', r.email, { two_step: true });
+      return json({ error: 'channel' }, 503);
+    }
     if (!r.ok || !r.customer) return json({ error: r.error || 'wrong' }, r.error === 'locked' ? 429 : 400);
     const res = json({ ok: true, customer: r.customer });
     res.cookies.set(ACCT_COOKIE, signSession(slug, r.customer.id), cookieOpts(slug, ACCT_DAYS * 86400));
@@ -123,6 +110,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     if (password.length < 8 || password.length > 200 || !/[A-Za-z\u0600-\u06FF]/.test(password) || !/\d/.test(password)) return json({ error: 'weak' }, 400);
     const { data } = await rpc.rpc('najm_site_customer_set_password', { p_secret: SECRET(), p_slug: slug, p_id: id, p_password: password });
     return json({ ok: data === true });
+  }
+
+  if (b.action === 'two_step') {
+    const id = readSession(slug, cookieFrom(req, ACCT_COOKIE));
+    if (!id) return json({ error: 'auth' }, 401);
+    const on = (b as { on?: boolean }).on === true;
+    if (on) { const ch = acctChannels(); if (!ch.wa && !ch.email) return json({ error: 'channel' }, 503); }
+    const { data } = await rpc.rpc('najm_site_customer_two_step', { p_secret: SECRET(), p_slug: slug, p_id: id, p_on: on });
+    return data === true ? json({ ok: true, on }) : json({ error: on ? 'password_first' : 'fail' }, 400);
   }
 
   if (b.action === 'signout') {
@@ -140,4 +136,31 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   }
 
   return json({ error: 'bad' }, 400);
+}
+
+/** Sends a one-time code to a phone (WhatsApp) or email and returns its ticket. */
+async function sendCode(req: Request, slug: string, channel: 'wa' | 'email', target: string, extra: Record<string, unknown> = {}) {
+  const rpc = sbAnon();
+  const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
+  const code = newCode();
+  const { data, error } = await rpc.rpc('najm_site_otp_start', { p_secret: SECRET(), p_slug: slug, p_channel: channel, p_target: target, p_code_hash: siteCodeHash(slug, code), p_ip: ip });
+  const r = (data || {}) as { id?: string; name?: string; error?: string };
+  if (error || !r.id) return json({ error: r.error || 'fail' }, r.error === 'wait' || r.error === 'rate' ? 429 : r.error === 'off' ? 404 : 400);
+  let sent = false;
+  if (channel === 'wa') {
+    const w = await waOtp(target, code);
+    sent = w.ok;
+    if (!sent) console.error('site otp wa', JSON.stringify(w.j).slice(0, 300));
+  } else {
+    const site = (r.name || '').slice(0, 80);
+    const m = await sendMail(target, `رمز الدخول ${code}${site ? ' · ' + site : ''}`,
+      `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;color:#1A0B3D;font-size:15px;line-height:1.8"><p>رمز الدخول إلى حسابك${site ? ' في ' + esc(site) : ''}:</p><p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:8px 0" dir="ltr">${code}</p><p style="color:#6b6385">صالح لمدة عشر دقائق. إن لم تطلب هذا الرمز فتجاهل الرسالة.</p></div>`,
+      `رمز الدخول إلى حسابك${site ? ' في ' + site : ''}: ${code}\nصالح لمدة عشر دقائق. إن لم تطلب هذا الرمز فتجاهل الرسالة.`);
+    sent = m.ok;
+  }
+  if (!sent) {
+    await rpc.rpc('najm_site_otp_fail', { p_secret: SECRET(), p_id: r.id });
+    return json({ error: 'send_failed' }, 502);
+  }
+  return json({ ok: true, ...extra, ticket: r.id, ttl: 600, to: maskTarget(target) });
 }

@@ -1,5 +1,6 @@
 import { sbAnon } from '@/lib/supabase/server';
-import { ACCT_COOKIE, SLUG_RE, readSession, cookieFrom } from '@/lib/siteAccount';
+import { ACCT_COOKIE, ACCT_DAYS, SLUG_RE, readSession, cookieFrom, cookieOpts, readToken, signSession, googleReady } from '@/lib/siteAccount';
+import { NextResponse } from 'next/server';
 
 // "My orders" page of a published site: the signed-in customer's orders, bookings and online payments.
 export const dynamic = 'force-dynamic';
@@ -55,11 +56,16 @@ ${acct ? `<script src="/najm-runtime.js?v=10" defer data-slug="${esc(slug)}" dat
 </body></html>`;
 
 /** Sign in with a password (for customers who set one after their first code sign-in). */
-const pwLogin = (slug: string) => `<form class="card" style="display:flex;flex-direction:column;gap:10px" onsubmit="event.preventDefault();var f=this,m=f.querySelector('.m');m.textContent='';fetch('/s/${esc(slug)}/account/api',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({action:'password_login',login:f.login.value,password:f.pw.value})}).then(function(r){return r.json()}).then(function(j){if(j.ok)location.reload();else m.textContent=j.error==='locked'?'محاولات كثيرة. حاول بعد 15 دقيقة.':'البيانات غير صحيحة.'})">
+const pwLogin = (slug: string) => `<form class="card" style="display:flex;flex-direction:column;gap:10px" onsubmit="event.preventDefault();var f=this,m=f.querySelector('.m');m.textContent='';fetch('/s/${esc(slug)}/account/api',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify(f.dataset.t?{action:'verify',ticket:f.dataset.t,code:f.code.value}:{action:'password_login',login:f.login.value,password:f.pw.value})}).then(function(r){return r.json()}).then(function(j){if(j.two_step&&j.ticket){f.dataset.t=j.ticket;f.querySelector('.c2').hidden=false;f.code.required=true;f.code.focus();m.style.color='#0B7A57';m.textContent='أرسلنا رمزاً إلى '+(j.to||'')+'. اكتبه لإكمال الدخول.';return}if(j.ok)location.reload();else{m.style.color='#B42318';m.textContent=j.error==='locked'?'محاولات كثيرة. حاول بعد 15 دقيقة.':j.error==='channel'||j.error==='send_failed'?'تعذّر إرسال رمز التحقق الآن.':f.dataset.t?'الرمز غير صحيح.':'البيانات غير صحيحة.'}})">
 <b>أو ادخل بكلمة المرور</b><small style="color:#6B6283">إن سبق أن أنشأت كلمة مرور لحسابك.</small>
 <input name="login" required autocomplete="username" placeholder="البريد أو رقم الهاتف" style="padding:11px;border:1px solid #E3DEF0;border-radius:12px;font:inherit" dir="auto">
 <input name="pw" type="password" required autocomplete="current-password" placeholder="كلمة المرور" style="padding:11px;border:1px solid #E3DEF0;border-radius:12px;font:inherit">
+<div class="c2" hidden><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" placeholder="رمز التحقق" style="width:100%;padding:11px;border:1px solid #E3DEF0;border-radius:12px;font:inherit;letter-spacing:.3em;text-align:center"></div>
 <button class="btn gh" type="submit">دخول</button><small class="m" style="color:#B42318"></small></form>`;
+/** The optional second step: a code at every password sign-in (only for customers who have a password). */
+const twoStep = (slug: string, sec: { password?: boolean; two_step?: boolean } | null) => !sec?.password ? '' : `<div class="card" style="display:flex;align-items:center;gap:12px;justify-content:space-between"><div><b style="display:block">التحقق بخطوتين</b><small style="color:#6B6283">${sec.two_step ? 'مفعّل: نرسل رمزاً إلى هاتفك أو بريدك بعد كلمة المرور في كل دخول.' : 'نرسل رمزاً إلى هاتفك أو بريدك بعد كلمة المرور في كل دخول.'}</small><small class="m2" style="display:block;color:#B42318"></small></div><button class="btn gh" type="button" onclick="var b=this,m=b.parentNode.querySelector('.m2');fetch('/s/${esc(slug)}/account/api',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({action:'two_step',on:${sec.two_step ? 'false' : 'true'}})}).then(function(r){return r.json()}).then(function(j){if(j.ok)location.reload();else m.textContent=j.error==='channel'?'إرسال الرموز غير متاح في هذا الموقع الآن.':'تعذّر الحفظ.'})">${sec.two_step ? 'إيقاف' : 'تفعيل'}</button></div>`;
+/** Continue with Google (shown once Najm's Google sign-in keys are set). */
+const googleBtn = (slug: string) => `<a class="card btn gh" style="display:flex;align-items:center;justify-content:center;gap:10px;text-align:center" href="/s/${esc(slug)}/account/google"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C1 16.5 0 20.1 0 24s1 7.5 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>المتابعة بحساب Google</a>`;
 /** Set or change the password of the signed-in customer. */
 const pwSet = (slug: string) => `<details class="card"><summary style="cursor:pointer;font-weight:700">كلمة المرور</summary><form style="display:flex;flex-direction:column;gap:10px;margin-top:10px" onsubmit="event.preventDefault();var f=this,m=f.querySelector('.m');fetch('/s/${esc(slug)}/account/api',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({action:'set_password',password:f.pw.value})}).then(function(r){return r.json()}).then(function(j){m.style.color=j.ok?'#0B7A57':'#B42318';m.textContent=j.ok?'حُفظت كلمة المرور. تستطيع الدخول بها في المرة القادمة.':(j.error==='weak'?'استخدم 8 أحرف أو أكثر فيها حروف وأرقام.':'تعذّر الحفظ.');if(j.ok)f.reset()})">
 <small style="color:#6B6283">أنشئ كلمة مرور لتدخل بها دون انتظار رمز في المرة القادمة.</small>
@@ -79,13 +85,22 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     return html(page(name || 'حسابي', `<div class="top"><div class="in"><a href="${back}">العودة إلى الموقع</a><h1>حسابي</h1></div></div><div class="wrap"><div class="card empty">حسابات العملاء غير مفعّلة في هذا الموقع.</div></div>`, slug, false), 404);
   }
   const SECRET = process.env.NAJM_CRON_SECRET || '';
+  // back from Google: the short hand-off token becomes this site's session cookie, then the address is cleaned
+  const gt = new URL(req.url).searchParams.get('gt');
+  if (gt) {
+    const h = readToken<{ s: string; i: number }>('g-hand', gt);
+    const res = NextResponse.redirect(new URL(`/s/${slug}/account`, req.url), 302);
+    if (h && h.s === slug && Number.isInteger(h.i)) res.cookies.set(ACCT_COOKIE, signSession(slug, h.i), cookieOpts(slug, ACCT_DAYS * 86400));
+    return res;
+  }
   const id = readSession(slug, cookieFrom(req, ACCT_COOKIE));
   const me = id ? ((await rpc.rpc('najm_site_customer_get', { p_secret: SECRET, p_slug: slug, p_id: id })).data as Customer | null) : null;
   const head = `<div class="top"><div class="in"><a href="${back}">العودة إلى ${esc(name || 'الموقع')}</a><h1>طلباتي</h1><p>طلباتك وحجوزاتك في ${esc(name)} وحالة كل منها.</p></div></div>`;
   if (!me) {
-    return html(page(`طلباتي · ${name}`, `${head}<div class="wrap"><div class="card empty"><p style="margin:0 0 14px">سجّل الدخول برقم هاتفك أو بريدك الإلكتروني لتتابع طلباتك وحجوزاتك.</p><button class="btn pri" type="button" onclick="window.najm&&najm.account&&najm.account.signIn().then(function(){location.reload()}).catch(function(){})">تسجيل الدخول</button></div><div class="by">مدعوم من نجم</div>${pwLogin(slug)}</div>`, slug, true));
+    return html(page(`طلباتي · ${name}`, `${head}<div class="wrap"><div class="card empty"><p style="margin:0 0 14px">سجّل الدخول برقم هاتفك أو بريدك الإلكتروني لتتابع طلباتك وحجوزاتك.</p><button class="btn pri" type="button" onclick="window.najm&&najm.account&&najm.account.signIn().then(function(){location.reload()}).catch(function(){})">تسجيل الدخول</button></div><div class="by">مدعوم من نجم</div>${googleReady() ? googleBtn(slug) : ''}${pwLogin(slug)}</div>`, slug, true));
   }
   const { data: o } = await rpc.rpc('najm_site_customer_orders', { p_secret: SECRET, p_slug: slug, p_id: me.id });
+  const sec = ((await rpc.rpc('najm_site_customer_security', { p_secret: SECRET, p_slug: slug, p_id: me.id })).data || null) as { password?: boolean; two_step?: boolean } | null;
   const list = (o || { events: [], payments: [] }) as { events: Ev[]; payments: Pay[] };
   const rows: { at: string; html: string }[] = [];
   for (const e of list.events || []) {
@@ -101,7 +116,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const who = me.name || me.phone && '+' + me.phone || me.email || '';
   const body = `${head}<div class="wrap">
 <div class="card me"><span class="av">${esc((me.name || '•').trim().charAt(0) || '•')}</span><div><b dir="auto">${esc(who)}</b><small dir="ltr">${esc(me.phone ? '+' + me.phone : me.email || '')}</small></div><button class="btn gh" type="button" onclick="window.najm&&najm.account&&najm.account.signOut().then(function(){location.reload()})">تسجيل الخروج</button></div>
-${pwSet(slug)}
+${pwSet(slug)}${twoStep(slug, sec)}
 <h2>السجل</h2>
 ${rows.length ? rows.map((r) => r.html).join('') : `<div class="card empty">لا توجد طلبات أو حجوزات مرتبطة بحسابك بعد. اطلب أو احجز من الموقع باستخدام ${me.phone ? 'رقم الهاتف نفسه' : 'البريد نفسه'} وستظهر هنا.<br><a class="btn pri" style="margin-top:12px" href="${back}">تصفّح الموقع</a></div>`}
 <div class="by">مدعوم من نجم</div></div>`;
