@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
 import { ArrowUp, ArrowDown, Copy, EyeOff, Eye, Trash2, Undo2, Redo2, Wand2, X, Layers, Palette, MousePointer2, Bookmark, Plus, GripVertical, ImagePlus, ListTree } from 'lucide-react';
-import { annotate, applyOps, colorVars, parseTree, sectionsOf, type Anim, type Op, type StyleMap } from '@/lib/visualEdit';
+import { annotate, applyOps, colorVars, parseTree, sectionsOf, type Anim, type Hover, type Op, type StyleMap } from '@/lib/visualEdit';
 import { READY_BLOCKS } from '@/lib/blocks';
 import { listAssets, saveBlock, type Asset } from '@/lib/library';
 import { LibraryPicker } from '@/components/LibraryPicker';
@@ -10,11 +10,12 @@ import { LibraryPicker } from '@/components/LibraryPicker';
 // reorder the page sections, and change the page colours. Nothing costs stars; saving replays the same
 // operations on the server and keeps a version.
 
-export type Picked = { nid: number; tag: string; text: string; html: string; chain: { nid: number; tag: string }[]; style: StyleMap; y?: number; anim?: string; src?: string };
+export type Picked = { nid: number; tag: string; text: string; html: string; chain: { nid: number; tag: string }[]; style: StyleMap; y?: number; anim?: string; hover?: string; src?: string };
 
 const FONTS: [string, string][] = [["'IBM Plex Sans Arabic', sans-serif", 'IBM Plex Arabic'], ["'Cairo', sans-serif", 'Cairo'], ["'Tajawal', sans-serif", 'Tajawal'], ["'Almarai', sans-serif", 'Almarai'], ["'Amiri', serif", 'Amiri'], ["'Reem Kufi', sans-serif", 'Reem Kufi'], ["'Inter', sans-serif", 'Inter'], ["'Playfair Display', serif", 'Playfair'], ['inherit', '—']];
 const SHADOWS: [string, string, string][] = [['none', 'بلا ظل', 'None'], ['0 2px 8px rgba(0,0,0,.08)', 'خفيف', 'Soft'], ['0 8px 24px rgba(0,0,0,.12)', 'متوسط', 'Medium'], ['0 20px 50px rgba(0,0,0,.18)', 'عميق', 'Deep']];
 const BORDERS: [string, string, string][] = [['none', 'بلا إطار', 'None'], ['1px solid rgba(127,127,127,.25)', 'رفيع', 'Thin'], ['2px solid currentColor', 'بلون النص', 'Text colour'], ['2px dashed rgba(127,127,127,.5)', 'متقطع', 'Dashed']];
+const HOVER_NAMES: [Hover, string, string][] = [['', 'بلا تأثير', 'None'], ['lift', 'يرتفع قليلاً', 'Lift'], ['grow', 'يكبر قليلاً', 'Grow'], ['glow', 'هالة مضيئة', 'Glow'], ['dim', 'يخفت قليلاً', 'Dim'], ['underline', 'خط تحت النص', 'Underline']];
 const ANIM_NAMES: [Anim, string, string][] = [['', 'بلا حركة', 'None'], ['fade-up', 'ظهور من الأسفل', 'Rise in'], ['fade', 'ظهور تدريجي', 'Fade in'], ['zoom', 'تكبير', 'Zoom in'], ['slide-start', 'انزلاق من البداية', 'Slide from start'], ['slide-end', 'انزلاق من النهاية', 'Slide from end']];
 
 const TAGS: Record<string, [string, string]> = {
@@ -127,6 +128,7 @@ export function StudioPanel({ studio, t, saving, note, onSave, onAsk }: {
             <label>{t('الإطار', 'Border')}<select value="" onChange={(e) => e.target.value && style({ border: e.target.value })}><option value="">—</option>{BORDERS.map(([v, ar, en]) => <option key={ar} value={v}>{t(ar, en)}</option>)}</select></label>
             <label>{t('خلفية متدرجة', 'Gradient')}<span className="stu-grad"><input type="color" value={grad[0]} onChange={(e) => setGrad([e.target.value, grad[1]])} aria-label="from" /><input type="color" value={grad[1]} onChange={(e) => setGrad([grad[0], e.target.value])} aria-label="to" /><button className="chip" onClick={() => style({ background: `linear-gradient(135deg, ${grad[0]}, ${grad[1]})` })}>{t('طبّق', 'Apply')}</button></span></label>
             <label>{t('حركة الظهور', 'Entrance animation')}<select value={sel.anim || ''} onChange={(e) => { const a = e.target.value as Anim; studio.setSel({ ...sel, anim: a }); push({ t: 'anim', nid: sel.nid, anim: a }); }}>{ANIM_NAMES.map(([k, ar, en]) => <option key={k} value={k}>{t(ar, en)}</option>)}</select></label>
+            <label>{t('عند مرور المؤشر', 'On hover')}<select value={sel.hover || ''} onChange={(e) => { const h = e.target.value as Hover; studio.setSel({ ...sel, hover: h }); push({ t: 'hover', nid: sel.nid, hover: h }); }}>{HOVER_NAMES.map(([k, ar, en]) => <option key={k} value={k}>{t(ar, en)}</option>)}</select></label>
             <label>{t('الشفافية', 'Opacity')}<input type="range" min={10} max={100} value={Math.round((parseFloat(sel.style.opacity) || 1) * 100)} onChange={(e) => { const v = String(Number(e.target.value) / 100); studio.setSel({ ...sel, style: { ...sel.style, opacity: v } }); style({ opacity: v }); }} /></label>
           </div>
           <div className="stu-acts">

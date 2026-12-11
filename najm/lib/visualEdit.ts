@@ -12,6 +12,7 @@ export type Op =
   | { t: 'var'; name: string; value: string }
   | { t: 'move'; nid: number; to: number; pos: 'before' | 'after' }
   | { t: 'anim'; nid: number; anim: Anim }
+  | { t: 'hover'; nid: number; hover: Hover }
   | { t: 'src'; nid: number; url: string }
   | { t: 'insert'; nid: number; html: string };
 
@@ -20,6 +21,19 @@ export const ANIMS = ['', 'fade-up', 'fade', 'zoom', 'slide-start', 'slide-end']
 export type Anim = (typeof ANIMS)[number];
 const ANIM_RUNTIME = `<style id="najm-anim">html.najm-anim-on [data-najm-anim]{opacity:0;transition:opacity .8s ease,transform .8s ease}html.najm-anim-on [data-najm-anim="fade-up"]{transform:translateY(32px)}html.najm-anim-on [data-najm-anim="zoom"]{transform:scale(.92)}html.najm-anim-on [data-najm-anim="slide-start"]{transform:translateX(-48px)}html.najm-anim-on [data-najm-anim="slide-end"]{transform:translateX(48px)}html[dir="rtl"].najm-anim-on [data-najm-anim="slide-start"]{transform:translateX(48px)}html[dir="rtl"].najm-anim-on [data-najm-anim="slide-end"]{transform:translateX(-48px)}html.najm-anim-on [data-najm-anim].najm-in{opacity:1;transform:none}@media (prefers-reduced-motion:reduce){html.najm-anim-on [data-najm-anim]{opacity:1;transform:none;transition:none}}</style>
 <script id="najm-anim-js">(function(){if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;document.documentElement.classList.add('najm-anim-on');function go(){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('najm-in');io.unobserve(e.target)}})},{threshold:0.12});document.querySelectorAll('[data-najm-anim]').forEach(function(el){io.observe(el)})}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go()})()</script>`;
+/** Ready hover effects: how an element reacts when the pointer is over it (or it gets keyboard focus). */
+export const HOVERS = ['', 'lift', 'grow', 'glow', 'dim', 'underline'] as const;
+export type Hover = (typeof HOVERS)[number];
+const HOVER_RUNTIME = `<style id="najm-hover">[data-najm-hover]{transition:transform .2s ease,box-shadow .2s ease,opacity .2s ease,filter .2s ease}[data-najm-hover="lift"]:hover,[data-najm-hover="lift"]:focus-visible{transform:translateY(-4px);box-shadow:0 12px 28px rgba(0,0,0,.14)}[data-najm-hover="grow"]:hover,[data-najm-hover="grow"]:focus-visible{transform:scale(1.04)}[data-najm-hover="glow"]:hover,[data-najm-hover="glow"]:focus-visible{box-shadow:0 0 0 4px rgba(252,187,0,.35),0 8px 24px rgba(0,0,0,.12)}[data-najm-hover="dim"]:hover,[data-najm-hover="dim"]:focus-visible{opacity:.8}[data-najm-hover="underline"]:hover,[data-najm-hover="underline"]:focus-visible{text-decoration:underline;text-underline-offset:4px}@media (prefers-reduced-motion:reduce){[data-najm-hover]{transition:none}[data-najm-hover]:hover{transform:none}}</style>`;
+function withHoverRuntime(html: string): string {
+  if (html.includes('id="najm-hover"')) return html;
+  const h = html.search(/<\/head>/i);
+  if (h >= 0) return html.slice(0, h) + HOVER_RUNTIME + '\n' + html.slice(h);
+  const b = html.search(/<body[^>]*>/i);
+  if (b < 0) return html;
+  const e = html.indexOf('>', b) + 1;
+  return html.slice(0, e) + HOVER_RUNTIME + html.slice(e);
+}
 function withAnimRuntime(html: string): string {
   if (html.includes('id="najm-anim"')) return html;
   const h = html.search(/<\/head>/i);
@@ -199,6 +213,10 @@ export function applyOp(html: string, op: Op): string {
       const out = html.slice(0, nd.start) + setAttr(tag, 'data-najm-anim', op.anim || null) + html.slice(nd.openEnd);
       return op.anim ? withAnimRuntime(out) : out;
     }
+    case 'hover': {
+      const out = html.slice(0, nd.start) + setAttr(tag, 'data-najm-hover', op.hover || null) + html.slice(nd.openEnd);
+      return op.hover ? withHoverRuntime(out) : out;
+    }
     case 'src': {
       if (nd.name !== 'img' || !SAFE_URL.test(op.url)) return html;
       return html.slice(0, nd.start) + setAttr(setAttr(tag, 'srcset', null), 'src', op.url) + html.slice(nd.openEnd);
@@ -279,6 +297,7 @@ export function cleanOps(ops: unknown): Op[] {
     else if (['delete', 'duplicate', 'up', 'down', 'hide', 'show'].includes(t)) out.push({ t: t as 'delete', nid });
     else if (t === 'move') { const to = Math.floor(Number(x.to)); if (Number.isFinite(to) && to >= 0 && to <= 100000) out.push({ t: 'move', nid, to, pos: x.pos === 'after' ? 'after' : 'before' }); }
     else if (t === 'anim') { const a = String(x.anim ?? ''); if ((ANIMS as readonly string[]).includes(a)) out.push({ t: 'anim', nid, anim: a as Anim }); }
+    else if (t === 'hover') { const a = String(x.hover ?? ''); if ((HOVERS as readonly string[]).includes(a)) out.push({ t: 'hover', nid, hover: a as Hover }); }
     else if (t === 'src') { const u = String(x.url || ''); if (SAFE_URL.test(u)) out.push({ t: 'src', nid, url: u }); }
   }
   return out;
@@ -289,7 +308,7 @@ export const PREVIEW_PICK = `<script>(function(){var on=false,box=null,hov=null;
 function place(el){if(!el){if(box)box.style.display='none';return}ensure();var r=el.getBoundingClientRect();box.style.display='block';box.style.left=r.left+'px';box.style.top=r.top+'px';box.style.width=r.width+'px';box.style.height=r.height+'px'}
 function target(e){var t=e.target;while(t&&t.nodeType===1&&!t.hasAttribute('data-nid'))t=t.parentElement;return t&&t.nodeType===1?t:null}
 function info(el){var cs=getComputedStyle(el),chain=[],p=el;while(p&&p.nodeType===1&&p.hasAttribute&&p.hasAttribute('data-nid')){chain.unshift({nid:+p.getAttribute('data-nid'),tag:p.tagName.toLowerCase()});p=p.parentElement}
-return{najmPick:1,y:window.scrollY||0,anim:el.getAttribute('data-najm-anim')||'',src:el.tagName==='IMG'?(el.getAttribute('src')||''):'',nid:+el.getAttribute('data-nid'),tag:el.tagName.toLowerCase(),text:(el.innerText||'').replace(/\\s+/g,' ').trim().slice(0,140),html:el.outerHTML.replace(/\\sdata-nid="\\d+"/g,'').slice(0,1800),chain:chain.slice(-6),style:{color:cs.color,'background-color':cs.backgroundColor,'font-size':cs.fontSize,'font-weight':cs.fontWeight,padding:cs.padding,margin:cs.margin,'border-radius':cs.borderRadius,'text-align':cs.textAlign,'line-height':cs.lineHeight,opacity:cs.opacity}}}
+return{najmPick:1,y:window.scrollY||0,anim:el.getAttribute('data-najm-anim')||'',hover:el.getAttribute('data-najm-hover')||'',src:el.tagName==='IMG'?(el.getAttribute('src')||''):'',nid:+el.getAttribute('data-nid'),tag:el.tagName.toLowerCase(),text:(el.innerText||'').replace(/\\s+/g,' ').trim().slice(0,140),html:el.outerHTML.replace(/\\sdata-nid="\\d+"/g,'').slice(0,1800),chain:chain.slice(-6),style:{color:cs.color,'background-color':cs.backgroundColor,'font-size':cs.fontSize,'font-weight':cs.fontWeight,padding:cs.padding,margin:cs.margin,'border-radius':cs.borderRadius,'text-align':cs.textAlign,'line-height':cs.lineHeight,opacity:cs.opacity}}}
 document.addEventListener('mouseover',function(e){if(!on)return;hov=target(e);place(hov)},true);
 document.addEventListener('click',function(e){if(!on)return;var el=target(e);if(!el)return;e.preventDefault();e.stopPropagation();parent.postMessage(info(el),'*')},true);
 window.addEventListener('scroll',function(){if(on&&hov)place(hov)},true);
