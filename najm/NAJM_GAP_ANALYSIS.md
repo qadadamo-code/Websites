@@ -1,6 +1,6 @@
 # Najm gap analysis
 
-Checked against the code on 11 Dec 2026 after batch 14 (commit 6144937), item by item for the 271-item development backlog. Batches 15 and 16 close part of the "partial" list below.
+Checked against the code on 11 Dec 2026 after batch 14 (commit 6144937), item by item for the 271-item development backlog. The table is that count; the list below is updated after batch 23.
 
 | Status | Items |
 | --- | --- |
@@ -10,19 +10,25 @@ Checked against the code on 11 Dec 2026 after batch 14 (commit 6144937), item by
 | Waits on the owner (keys, DNS, store accounts) | 6 |
 | Needs an engine decision | 20 |
 
-## Missing (after batch 14)
-- Databases: connect or import outside databases; separate test and live data; slow query monitoring.
-- Code and Git: type checking, formatting and linting; commit history, pull requests and conflicts; GitLab and Bitbucket.
-- Tests: payments in a sandbox.
-- Cloud: buying domains and business email automatically.
-- Integrations: business systems (Odoo, Zoho, HubSpot, Salesforce, QuickBooks, Xero, Shopify, WooCommerce, Salla, Zid).
-- Agents: a voice assistant inside built sites.
-- Marketing: editable presentations; ad campaigns through official integrations.
-- Agencies: resellers; dedicated environments.
-- Stars: a wider free trial.
-- Public site: a professional demo video.
-- Super admin: limited, logged support access to a customer account.
-- Docs: competitor matrix, shared benchmark, time, cost and quality against competitors.
+## Missing: status after batch 23 (11 Dec 2026)
+Closed since batch 14:
+- Databases: import from Google Sheets or a CSV link (batch 18); test orders kept apart from real ones (batch 20); owner-chosen data retention (batch 19).
+- Code and Git: formatting and checks in Files (batch 17); GitLab (batch 22) and Bitbucket (batch 23) next to GitHub.
+- Tests: payments in a sandbox, using the owner's Paymob or Stripe test keys, labelled and cleared apart (batch 20).
+- Integrations: HubSpot, Shopify and WooCommerce import (batch 16); Odoo (batch 21).
+- Agents: a voice assistant inside built sites (batch 17).
+- Marketing: editable presentations (batch 18).
+- Super admin: limited, logged support access (batch 17).
+- Docs: competitor matrix (NAJM_COMPETITORS.md, batch 17).
+
+Still open:
+- Integrations that need a registered developer app from Planet first (OAuth): Zoho, Salesforce, QuickBooks, Xero, Salla, Zid. Each needs Planet to register an app with that company and add its client ID and secret to Vercel; the code can follow the HubSpot and Odoo pattern.
+- Agencies: a reseller model (agency pricing, commission and white-label scope) is a business decision for the owner; teams with shared billing and the referral commission program already exist.
+- Databases: slow query monitoring (site data lives in JSON tables, so there is no query planner to watch).
+- Cloud: buying domains and business email automatically (spends money on the owner's behalf; kept as a request that the team completes).
+- Stars: a wider free trial (pricing decision, held for the owner).
+- Public site: a professional demo video (needs filming).
+- Docs: a shared benchmark of time, cost and quality against competitors (needs a fixed test set run on each product).
 
 ## Waits on the owner
 - SMTP or WhatsApp API keys so site customers receive codes (or each owner connects Resend or Twilio, batch 16).
