@@ -86,6 +86,15 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL('/', req.url));
   }
   if (!APP.test(path)) return NextResponse.next();
+  // Forged requests (CSRF): a call that changes something and carries the signed-in session must come from a Najm page
+  // on this same address. Webhooks and site APIs carry no session cookie, so they are not affected.
+  if (path.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.cookies.getAll().some((c) => c.name.startsWith('sb-'))) {
+    const site = req.headers.get('sec-fetch-site');
+    const origin = req.headers.get('origin');
+    let oh = '';
+    if (origin) { try { oh = new URL(origin).host.toLowerCase().replace(/:\d+$/, ''); } catch { oh = '?'; } }
+    if (site === 'cross-site' || (origin && oh !== host)) return Response.json({ error: 'BAD_ORIGIN' }, { status: 403 }) as unknown as NextResponse;
+  }
   let res = NextResponse.next({ request: req });
   const s = createServerClient(SUPABASE_URL, SUPABASE_KEY, {
     cookies: {

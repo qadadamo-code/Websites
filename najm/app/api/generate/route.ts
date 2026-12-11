@@ -2,7 +2,7 @@ import { streamText } from 'ai';
 import { qualityReview } from '@/lib/qa';
 import { serverChecks } from '@/lib/sitecheck';
 import { after } from 'next/server';
-import { sbServer } from '@/lib/supabase/server';
+import { sbServer, sbAnon } from '@/lib/supabase/server';
 import { siteLimit } from '@/lib/plans';
 import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC, playbookFor } from '@/lib/prompt';
 import { modelChain, gatewayErrorCode, creditsFor, MODELS, usageCost } from '@/lib/models';
@@ -11,7 +11,7 @@ import { extract, withSuggest, withPlan, parsePatches, applyPatches } from '@/li
 import { rewriteImages } from '@/lib/images';
 import { findImgRefs, genImage, hashKey, pool, signedUrl, IMG_CREDITS } from '@/lib/genimg';
 import { cleanAttachments, material, attachmentFooter, findLinks } from '@/lib/attach';
-import { cleanBrain, understand, ledgerBlock, lessonsBlock, pickModel, reviewerFor, mentionsLogo, type Lesson } from '@/lib/brain';
+import { cleanBrain, understand, ledgerBlock, lessonsBlock, pickModel, canUseModel, reviewerFor, mentionsLogo, type Lesson } from '@/lib/brain';
 
 export const maxDuration = 800;
 
@@ -50,7 +50,7 @@ function salvage(text: string): string {
 
 
 export async function POST(req: Request) {
-  const { projectId, message, attachments, issueId, brand, chatId, private: privRaw, draft: wantDraft } = (await req.json()) as { projectId: string; message?: string; attachments?: unknown; issueId?: number; brand?: unknown; chatId?: string; private?: boolean; draft?: boolean };
+  const { projectId, message, attachments, issueId, brand, chatId, private: privRaw, draft: wantDraft, model: wantModel } = (await req.json()) as { projectId: string; message?: string; attachments?: unknown; issueId?: number; brand?: unknown; chatId?: string; private?: boolean; draft?: boolean; model?: string };
   // a private chat changes the site but its text is never stored
   const priv = privRaw === true;
   const brandKit = (Array.isArray(brand) ? brand : []).slice(0, 2).map((b) => ({ name: String(b?.name || 'logo').slice(0, 80), url: String(b?.url || ''), colors: (Array.isArray(b?.colors) ? b.colors : []).filter((c: unknown) => typeof c === 'string' && /^#[0-9A-F]{6}$/i.test(c)).slice(0, 4) as string[] })).filter((b) => b.colors.length);
@@ -142,7 +142,9 @@ export async function POST(req: Request) {
   if (reread || mat.links.length) brain.tried = true;
   brain.reqs = und.reqs;
 
-  const chosenKey = pickModel({ kind: project.kind, isEdit, paid, plan: profile.plan, isAdmin: profile.is_admin, balance: profile.credits, u: und, hasFiles: atts.some((a) => a.type.startsWith('image/') || a.type === 'application/pdf'), text: userText });
+  // the owner's own pick wins when their plan and balance allow it; otherwise Najm chooses
+  const manual = typeof wantModel === 'string' && wantModel !== 'auto' && canUseModel(wantModel, { paid, plan: profile.plan, isAdmin: profile.is_admin, balance: profile.credits, isEdit }) ? wantModel : null;
+  const chosenKey = manual || pickModel({ kind: project.kind, isEdit, paid, plan: profile.plan, isAdmin: profile.is_admin, balance: profile.credits, u: und, hasFiles: atts.some((a) => a.type.startsWith('image/') || a.type === 'application/pdf'), text: userText });
   // A reported problem is fixed for free, once per reported build.
   const freeFix = !!(issueId && isEdit && (await s.rpc('najm_issue_claim', { p_issue: issueId, p_project: project.id })).data === true);
   // Minimum balance to start = half the model's listed price (the real charge is usage based), so a build never runs far past the balance.
@@ -365,6 +367,10 @@ export async function POST(req: Request) {
         else await s.rpc('najm_consume', { p_cost: Math.min(left, 3000), p_reason: (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m });
       }
       push(`\n<najm-cost>${charge}</najm-cost>`);
+      // A long build may finish after the owner left the page: tell them in Najm (and on their phone, when the app is installed).
+      if (Date.now() - (deadline - (maxDuration - 40) * 1000) > 40_000 && process.env.NAJM_CRON_SECRET) {
+        try { await sbAnon().rpc('najm_build_done', { p_secret: process.env.NAJM_CRON_SECRET, p_user: uid, p_project: project.id, p_title: isEdit ? 'انتهى نجم من تعديلك' : 'انتهى نجم من بناء مشروعك', p_body: (project.name || '') + (charge ? ` · ${charge} نجمة` : '') }); } catch { /* a missed notice is not worth failing the build */ }
+      }
       done();
       return;
     }

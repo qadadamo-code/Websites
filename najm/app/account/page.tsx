@@ -17,6 +17,7 @@ import { MfaBox } from '@/components/MfaBox';
 import { Team } from './Team';
 import { DevKeys } from './DevKeys';
 import { Partner } from './Partner';
+import { AccountData } from './AccountData';
 
 type Prof = { id: string; full_name: string | null; phone: string | null; company?: string | null; avatar_url?: string | null; credits: number; plan: string; plan_expires_at: string | null; created_at: string; ref_code?: string | null; paddle_customer_id?: string | null; paddle_status?: string | null };
 type Log = { id: number; delta: number; reason: string; created_at: string };
@@ -142,6 +143,7 @@ function AccountInner() {
             <PasskeyBox />
             <MfaBox />
             <WaBox phone={form.phone} />
+            {email && <AccountData email={email} />}
             {note && <p className="ab-msg">{note}</p>}
           </div>
         )}
