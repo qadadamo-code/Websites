@@ -7,7 +7,7 @@ import { GALLERY_CATS } from '@/components/GalleryList';
 import './hub.css';
 
 type Tr = { id: number; to_email: string; keep_access: boolean; status: string; created_at: string };
-type Gal = { id: number; title: string; status: string; uses: number; note: string | null };
+type Gal = { id: number; title: string; status: string; uses: number; note: string | null; price?: number; sales?: number; earned?: number };
 
 /** For agencies and designers: hand the project to a client's account, or offer the design to the community gallery. */
 export function HandoffBox({ projectId, owner }: { projectId: string; owner: boolean }) {
@@ -18,11 +18,13 @@ export function HandoffBox({ projectId, owner }: { projectId: string; owner: boo
   const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
   async function load() {
     const s = sb();
-    const [a, b] = await Promise.all([
+    const [a, b, c] = await Promise.all([
       s.from('najm_transfers').select('id,to_email,keep_access,status,created_at').eq('project_id', projectId).eq('status', 'pending').maybeSingle(),
-      s.from('najm_gallery').select('id,title,status,uses,note').eq('project_id', projectId).order('id', { ascending: false }),
+      s.from('najm_gallery').select('id,title,status,uses,note,price').eq('project_id', projectId).order('id', { ascending: false }),
+      s.rpc('najm_gallery_mine'),
     ]);
-    setTr((a.data as Tr) || null); setGal((b.data as Gal[]) || []);
+    const mine = (c.data as Gal[] | null) || [];
+    setTr((a.data as Tr) || null); setGal(((b.data as Gal[]) || []).map((x) => ({ ...x, ...(mine.find((m) => m.id === x.id) || {}) })));
   }
   useEffect(() => { if (owner) load(); }, [projectId, owner]); // eslint-disable-line
   if (!owner) return <div className="card db"><p className="muted">{t('التسليم والمعرض متاحان لصاحب المشروع فقط.', 'Handoff and the gallery are for the project owner only.')}</p></div>;
@@ -46,6 +48,13 @@ export function HandoffBox({ projectId, owner }: { projectId: string; owner: boo
     if (error) { setErr(e2(error.message || '')); return; }
     setMsg(t('أُرسل القالب للمراجعة. يصلك إشعار حين يُنشر.', 'Sent for review. You will be notified when it goes live.')); setG({ title: '', desc: '', cat: 'other' }); load();
   }
+  async function setPrice(x: Gal, v: string) {
+    const n = Math.max(0, Math.min(2000, Math.round(Number(v) || 0)));
+    if (n === (x.price || 0)) return;
+    const { error } = await sb().rpc('najm_gallery_set_price', { p_id: x.id, p_price: n });
+    if (error) { setErr(t('تعذّر حفظ السعر.', 'Could not save the price.')); return; }
+    setMsg(n ? t(`سعر القالب ${n} نجمة. تحصل على 70% من كل بيعة نجوماً في رصيدك.`, `Template price: ${n} stars. You get 70% of each sale as stars.`) : t('القالب مجاني الآن.', 'The template is free now.')); load();
+  }
   async function withdraw(x: Gal) { await sb().rpc('najm_gallery_withdraw', { p_id: x.id }); load(); }
   const GS: Record<string, [string, string]> = { pending: ['قيد المراجعة', 'In review'], live: ['منشور', 'Live'], hidden: ['مسحوب', 'Withdrawn'] };
 
@@ -66,7 +75,8 @@ export function HandoffBox({ projectId, owner }: { projectId: string; owner: boo
 
       <h3 style={{ marginTop: 22 }}><LayoutTemplate size={18} /> {t('شارك التصميم في معرض القوالب', 'Share the design in the template gallery')}</h3>
       <p className="muted">{t('تُرسل نسخة من الصفحة الحالية لتصبح قالباً يبدأ منه الآخرون. استبدل قبل الإرسال أي بيانات حقيقية مثل الهاتف والعنوان والأسعار، لأن القالب يُنسخ كما هو. يراجعه فريق نجم قبل النشر.', 'A copy of the current page becomes a template others can start from. Replace any real details such as phone, address and prices first, because the template is copied as is. The Najm team reviews it before it goes live.')}</p>
-      {gal.length > 0 && <ul className="ho-gal">{gal.map((x) => <li key={x.id}><b>{x.title}</b> <span className="muted">· {t(...(GS[x.status] || [x.status, x.status]))}{x.status === 'live' ? ` · ${x.uses} ${t('استخدام', 'uses')}` : ''}{x.note ? ` · ${x.note}` : ''}</span>{x.status !== 'hidden' && <button className="ab-link" onClick={() => withdraw(x)}>{t('اسحب', 'Withdraw')}</button>}</li>)}</ul>}
+      {gal.length > 0 && <ul className="ho-gal">{gal.map((x) => <li key={x.id}><b>{x.title}</b> <span className="muted">· {t(...(GS[x.status] || [x.status, x.status]))}{x.status === 'live' ? ` · ${x.uses} ${t('استخدام', 'uses')}` : ''}{x.note ? ` · ${x.note}` : ''}{x.sales ? ` · ${t(`${x.sales} بيعة، ربحت ${x.earned} نجمة`, `${x.sales} sales, ${x.earned} stars earned`)}` : ''}</span>
+            {x.status !== 'hidden' && <label className="ho-price">{t('السعر بالنجوم', 'Price in stars')}<input className="input" type="number" min={0} max={2000} defaultValue={x.price || 0} onBlur={(e) => setPrice(x, e.target.value)} aria-label={t('سعر القالب بالنجوم، 0 للمجاني', 'Template price in stars, 0 for free')} /></label>}{x.status !== 'hidden' && <button className="ab-link" onClick={() => withdraw(x)}>{t('اسحب', 'Withdraw')}</button>}</li>)}</ul>}
       <div className="ho-form">
         <input className="input" maxLength={80} placeholder={t('عنوان القالب، مثل: مطعم مشويات عصري', 'Template title, e.g. Modern grill restaurant')} value={g.title} onChange={(e) => setG({ ...g, title: e.target.value })} />
         <input className="input" maxLength={400} placeholder={t('وصف قصير (اختياري)', 'Short description (optional)')} value={g.desc} onChange={(e) => setG({ ...g, desc: e.target.value })} />

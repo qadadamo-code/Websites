@@ -13,7 +13,7 @@ export const TRIGGERS = ['order', 'booking', 'review', 'contact', 'payment', 're
 export type TriggerType = (typeof TRIGGERS)[number];
 export const OPS = ['eq', 'neq', 'gt', 'lt', 'contains', 'exists', 'empty'] as const;
 export type Cond = { field: string; op: (typeof OPS)[number]; value?: string };
-export type Action =
+export type Leaf =
   | { type: 'notify'; title: string; body: string }
   | { type: 'email'; to: 'owner' | 'customer'; subject: string; body: string }
   | { type: 'whatsapp'; body: string }
@@ -21,13 +21,18 @@ export type Action =
   | { type: 'telegram'; body: string }
   | { type: 'slack'; body: string }
   | { type: 'record'; collection: string; fields: Record<string, string> };
+/** A fork: if the conditions hold, run "then", otherwise "else" (one level deep, no fork inside a fork). */
+export type Branch = { type: 'branch'; conditions: Cond[]; then: Leaf[]; else: Leaf[] };
+export type Action = Leaf | Branch;
 export type Trigger = { type: TriggerType; collection?: string; ops?: ('add' | 'update')[]; weekday?: number | null };
 export type Flow = { id: number; name: string; trigger: Trigger; conditions: Cond[]; actions: Action[]; version?: number };
 export type Step = { i: number; type: string; ok: boolean; skipped?: boolean; note?: string; tries?: number };
 type Project = { id: string; name: string; slug: string | null; owner: string };
 type Targets = { project: Project; owner_email: string | null; owner_phone: string | null; flows: Flow[] } | null;
 
-const MAX_ACTIONS = 8;
+const MAX_ACTIONS = 8; // top-level steps
+const MAX_LEAVES = 12; // all sending steps, inside forks included
+const MAX_BRANCHES = 3;
 const CUSTOMER_MAIL_TRIGGERS = new Set<TriggerType>(['order', 'booking', 'contact', 'review', 'payment', 'record']);
 const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i;
 const COLL_RE = /^[a-z0-9_]{1,40}$/;
@@ -53,7 +58,7 @@ export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
     if (!field || !OPS.includes(x.op as Cond['op'])) return null;
     return { field, op: x.op as Cond['op'], value: s(x.value, 200) };
   }).filter((c): c is Cond => !!c);
-  const actions = (Array.isArray(o.actions) ? o.actions : []).slice(0, MAX_ACTIONS).map((a): Action | null => {
+  const leaf = (a: unknown): Leaf | null => {
     const x = (a || {}) as Record<string, unknown>;
     switch (x.type) {
       case 'notify': return { type: 'notify', title: s(x.title, 120) || 'تنبيه', body: s(x.body, 1000) };
@@ -76,8 +81,27 @@ export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
       }
       default: return null;
     }
+  };
+  const conds = (v: unknown) => (Array.isArray(v) ? v : []).slice(0, 6).map((c): Cond | null => {
+    const x = (c || {}) as Record<string, unknown>;
+    const field = s(x.field, 60).trim();
+    if (!field || !OPS.includes(x.op as Cond['op'])) return null;
+    return { field, op: x.op as Cond['op'], value: s(x.value, 200) };
+  }).filter((c): c is Cond => !!c);
+  let leaves = 0, branches = 0;
+  const take = (v: unknown, max: number) => (Array.isArray(v) ? v : []).slice(0, max).map(leaf).filter((a): a is Leaf => !!a && leaves++ < MAX_LEAVES);
+  const actions = (Array.isArray(o.actions) ? o.actions : []).slice(0, MAX_ACTIONS).map((a): Action | null => {
+    const x = (a || {}) as Record<string, unknown>;
+    if (x.type !== 'branch') { const l = leaf(a); return l && leaves++ < MAX_LEAVES ? l : null; }
+    if (branches >= MAX_BRANCHES) return null;
+    const cs = conds(x.conditions);
+    if (!cs.length) return null;
+    const b: Branch = { type: 'branch', conditions: cs, then: take(x.then, MAX_ACTIONS), else: take(x.else, MAX_ACTIONS) };
+    if (!b.then.length && !b.else.length) return null;
+    branches++;
+    return b;
   }).filter((a): a is Action => !!a);
-  if (!actions.length) return null;
+  if (!actions.length || !leaves) return null;
   return { name: s(o.name, 80).trim() || 'أتمتة', trigger, conditions, actions };
 }
 
@@ -142,7 +166,7 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
     await sb.rpc('najm_flow_run_end', { p_secret: secret, p_run: runId, p_status: 'skipped', p_steps: [{ i: 0, type: 'conditions', ok: true, skipped: true, note: 'conditions not met' }], p_ms: Date.now() - t0 });
     return { status: 'skipped', steps, runId };
   }
-  for (const [i, a] of (flow.actions || []).slice(0, MAX_ACTIONS).entries()) {
+  const doLeaf = async (a: Leaf, i: number): Promise<void> => {
     try {
       if (a.type === 'notify') {
         const title = fill(a.title, data, 120), body = fill(a.body, data, 1000);
@@ -150,29 +174,29 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
         steps.push({ i, type: a.type, ok: true, note: ctx.test ? 'test: ' + title : title });
       } else if (a.type === 'email') {
         const to = a.to === 'customer' ? asText(getField(data, 'email')).trim() : ctx.ownerEmail || '';
-        if (!EMAIL_RE.test(to)) { steps.push({ i, type: a.type, ok: false, note: a.to === 'customer' ? 'no customer email in the event' : 'owner has no email' }); continue; }
-        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: `test: would email the ${a.to}` }); continue; }
-        if (!mailReady()) { steps.push({ i, type: a.type, ok: false, note: 'email is not set up yet' }); continue; }
-        if (a.to === 'customer' && !(await allow('flowmail:' + ctx.project.id, 86400, 200))) { steps.push({ i, type: a.type, ok: false, note: 'daily customer email limit reached' }); continue; }
+        if (!EMAIL_RE.test(to)) { steps.push({ i, type: a.type, ok: false, note: a.to === 'customer' ? 'no customer email in the event' : 'owner has no email' }); return; }
+        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: `test: would email the ${a.to}` }); return; }
+        if (!mailReady()) { steps.push({ i, type: a.type, ok: false, note: 'email is not set up yet' }); return; }
+        if (a.to === 'customer' && !(await allow('flowmail:' + ctx.project.id, 86400, 200))) { steps.push({ i, type: a.type, ok: false, note: 'daily customer email limit reached' }); return; }
         const body = fill(a.body, data);
         const r = await retry(() => sendMail(to, fill(a.subject, data, 150), mailHtml(body, ctx.project.name), body + `\n\n${ctx.project.name} · Najm`), 2);
         steps.push({ i, type: a.type, ok: r.ok, tries: r.tries, note: r.ok ? `sent to the ${a.to}` : 'error' in r ? String(r.error) : 'failed' });
       } else if (a.type === 'whatsapp') {
-        if (!ctx.ownerPhone) { steps.push({ i, type: a.type, ok: false, note: 'owner has no phone' }); continue; }
-        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would message the owner' }); continue; }
-        if (!waReady()) { steps.push({ i, type: a.type, ok: false, note: 'WhatsApp is not set up yet' }); continue; }
+        if (!ctx.ownerPhone) { steps.push({ i, type: a.type, ok: false, note: 'owner has no phone' }); return; }
+        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would message the owner' }); return; }
+        if (!waReady()) { steps.push({ i, type: a.type, ok: false, note: 'WhatsApp is not set up yet' }); return; }
         const r = await retry(() => waNotify(ctx.ownerPhone!, fill(a.body, data, 1500)), 2);
         steps.push({ i, type: a.type, ok: r.ok, tries: r.tries });
       } else if (a.type === 'telegram' || a.type === 'slack') {
-        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would post to ' + a.type }); continue; }
+        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would post to ' + a.type }); return; }
         const { connection, sendTelegram, sendSlack } = await import('@/lib/connections');
         const text = fill(a.body, data, 3000);
         let ok = false;
-        if (a.type === 'telegram') { const k = await connection<{ token: string; chat: string }>(ctx.project.id, 'telegram'); if (!k) { steps.push({ i, type: a.type, ok: false, note: 'Telegram is not connected' }); continue; } ok = (await retry(async () => ({ ok: await sendTelegram(k.token, k.chat, text) }), 2)).ok; }
-        else { const k = await connection<{ url: string }>(ctx.project.id, 'slack'); if (!k) { steps.push({ i, type: a.type, ok: false, note: 'Slack is not connected' }); continue; } ok = (await retry(async () => ({ ok: await sendSlack(k.url, text) }), 2)).ok; }
+        if (a.type === 'telegram') { const k = await connection<{ token: string; chat: string }>(ctx.project.id, 'telegram'); if (!k) { steps.push({ i, type: a.type, ok: false, note: 'Telegram is not connected' }); return; } ok = (await retry(async () => ({ ok: await sendTelegram(k.token, k.chat, text) }), 2)).ok; }
+        else { const k = await connection<{ url: string }>(ctx.project.id, 'slack'); if (!k) { steps.push({ i, type: a.type, ok: false, note: 'Slack is not connected' }); return; } ok = (await retry(async () => ({ ok: await sendSlack(k.url, text) }), 2)).ok; }
         steps.push({ i, type: a.type, ok, note: ok ? 'sent' : 'sending failed' });
       } else if (a.type === 'webhook') {
-        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would send to ' + new URL(a.url).host }); continue; }
+        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would send to ' + new URL(a.url).host }); return; }
         const { data: tg } = await sb.rpc('najm_hook_targets', { p_secret: secret, p_slug: null, p_project: ctx.project.id });
         const hookSecret = (tg as { secret?: string } | null)?.secret || '';
         const body = JSON.stringify({ event: 'flow', flow: { id: flow.id, name: flow.name }, project: { id: ctx.project.id, name: ctx.project.name, slug: ctx.project.slug }, data: ctx.data, created_at: new Date().toISOString() });
@@ -181,11 +205,19 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
       } else if (a.type === 'record') {
         const row: Record<string, string> = {};
         for (const [k, v] of Object.entries(a.fields)) row[k] = fill(v, data, 500);
-        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would add a row to ' + a.collection }); continue; }
+        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would add a row to ' + a.collection }); return; }
         const { error } = await sb.rpc('najm_flow_add_record', { p_secret: secret, p_project: ctx.project.id, p_collection: a.collection, p_data: row });
         steps.push({ i, type: a.type, ok: !error, note: error ? (/NAJM_INVALID:([^:]+):(\w+)/.exec(error.message)?.slice(1).join(' ') || 'failed') : 'added to ' + a.collection });
       }
     } catch (e) { steps.push({ i, type: a.type, ok: false, note: String((e as Error).message || e).slice(0, 120) }); }
+  };
+  let n = 0;
+  for (const a of (flow.actions || []).slice(0, MAX_ACTIONS)) {
+    if (a.type === 'branch') {
+      const yes = matches(a.conditions || [], data);
+      steps.push({ i: n++, type: 'branch', ok: true, note: yes ? 'yes path' : 'no path' });
+      for (const l of (yes ? a.then : a.else) || []) await doLeaf(l, n++);
+    } else await doLeaf(a, n++);
   }
   const status = steps.every((x) => x.ok) ? (ctx.test ? 'test' : 'ok') : steps.some((x) => x.ok) ? 'partial' : 'failed';
   await sb.rpc('najm_flow_run_end', { p_secret: secret, p_run: runId, p_status: status, p_steps: steps, p_ms: Date.now() - t0 });

@@ -1457,3 +1457,13 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .ce-t{color:transparent;caret-color:#FCBB00;background:transparent;border:0;outline:0;resize:none}
 .ce-t::selection{background:rgba(124,77,255,.45);color:transparent}
 .ce-p i{font-style:normal}.ce-p .ck-t{color:#c792ea}.ce-p .ck-a{color:#82aaff}.ce-p .ck-s{color:#c3e88d}.ce-p .ck-c{color:#6f6590}.ce-p .ck-n{color:#f78c6c}
+/* people working on the same project right now */
+.lt{display:inline-flex;align-items:center;gap:4px;max-width:340px}
+.lt-f{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#3A0F8C;color:#FCBB00;font-weight:800;font-size:13px;border:2px solid var(--card,#fff);margin-inline-start:-8px;box-shadow:0 2px 6px rgba(26,11,61,.2)}
+.lt-f:first-child{margin-inline-start:0}.lt-f.more{background:#E9E4F5;color:#3A0F8C;font-size:11px}
+.lt-f.busy{animation:ltp 1.4s ease-in-out infinite;background:#FCBB00;color:#1A0B3D}
+@keyframes ltp{50%{box-shadow:0 0 0 5px rgba(252,187,0,.3)}}
+.lt-t{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-inline-start:4px}.lt-t.ok{color:#12B886;opacity:1}
+@media(max-width:700px){.lt-t{display:none}}
+.gal-price{display:inline-block;margin-inline-start:8px;padding:2px 8px;border-radius:99px;background:rgba(252,187,0,.2);font-size:12px;font-weight:700;vertical-align:middle}.gal-price.own{background:rgba(18,184,134,.15);color:#0d8a64}
+.ho-price{display:inline-flex;gap:6px;align-items:center;font-size:12px;margin-inline-start:8px}.ho-price .input{width:90px;height:32px;font-size:13px}

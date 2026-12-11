@@ -1,9 +1,10 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FileCode2, Plus, Save, Trash2, History, ExternalLink, Pencil, GitBranch, Upload, Download } from 'lucide-react';
 import { useUI } from '@/components/providers';
 import { CodeEditor } from '@/components/CodeEditor';
 import { siteUrl } from '@/lib/env';
+import { useLive } from '@/lib/useLive';
 import './hub.css';
 
 type F = { path: string; size: number; home?: boolean; updated_at?: string };
@@ -16,9 +17,11 @@ const START: Record<string, string> = {
 /** The project's files: the home page plus more pages, style sheets, scripts and data, each with its own code editor and earlier copies. */
 export function FilesBox({ projectId }: { projectId: string }) {
   const { t } = useUI();
+  const [stale, setStale] = useState('');
   const [files, setFiles] = useState<F[] | null>(null); const [state, setState] = useState<'ok' | 'off' | 'plan'>('ok');
   const [slug, setSlug] = useState<string | null>(null); const [pub, setPub] = useState(false);
   const [cur, setCur] = useState(''); const [code, setCode] = useState(''); const [orig, setOrig] = useState('');
+  const curRef = useRef(''); curRef.current = cur;
   const [hist, setHist] = useState<{ id: number; saved_at: string }[] | null>(null);
   const [newName, setNewName] = useState(''); const [rename, setRename] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [ask, setAsk] = useState('');
@@ -55,13 +58,15 @@ export function FilesBox({ projectId }: { projectId: string }) {
   }
   useEffect(() => { load(); }, [load]);
 
+  // someone else saved the file that is open here: say so, so their change is not overwritten by mistake
+  const live = useLive(projectId, 'files', (c) => { if (c.what === 'file' && c.path && c.path === curRef.current) setStale(c.by); });
   async function open(path: string) {
     if (code !== orig && !window.confirm(t('لديك تعديلات غير محفوظة. تتركها؟', 'You have unsaved changes. Leave them?'))) return;
     say(''); setHist(null); setRename(null);
     const r = await fetch(`/api/files?project=${projectId}&path=${encodeURIComponent(path)}`, { cache: 'no-store' });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return say('', t('تعذّر فتح الملف.', 'Could not open the file.'));
-    setCur(path); setCode(j.content || ''); setOrig(j.content || '');
+    setCur(path); setCode(j.content || ''); setOrig(j.content || ''); setStale('');
   }
   const E: Record<string, [string, string]> = {
     PATH: ['اسم الملف بحروف إنجليزية صغيرة وأرقام وشرطة، وينتهي بامتداد مثل .html أو .css أو .js.', 'Use lowercase Latin letters, digits and dashes, ending in .html, .css, .js and so on.'],
@@ -81,7 +86,7 @@ export function FilesBox({ projectId }: { projectId: string }) {
       if (j.error === 'CRITICAL') return say('', t('موقعك منشور، وهذا الكود فيه مشكلة تمنع نشره: ', 'Your site is live and this code has a problem that blocks it: ') + ((j.items || []) as { ar: string; en: string }[]).map((i) => t(i.ar, i.en)).join('، '));
       const e = E[j.error] || ['لم يُحفظ الملف.', 'Not saved.']; return say('', t(e[0], e[1]));
     }
-    setOrig(code); say(pub ? t('حُفظ، وصار على الموقع المنشور.', 'Saved, and live on the published site.') : t('حُفظ.', 'Saved.')); load();
+    setOrig(code); setStale(''); live.changed('file', cur); say(pub ? t('حُفظ، وصار على الموقع المنشور.', 'Saved, and live on the published site.') : t('حُفظ.', 'Saved.')); load();
   }
   async function create() {
     const name = newName.trim().toLowerCase();
@@ -153,6 +158,8 @@ export function FilesBox({ projectId }: { projectId: string }) {
               <button className="btn btn-primary sm" onClick={save} disabled={busy || code === orig}><Save size={14} />{busy ? t('جارٍ الحفظ…', 'Saving…') : t('حفظ', 'Save')}</button>
             </div>
             {hist && <div className="fx-h">{hist.length ? hist.map((h) => <button key={h.id} className="btn btn-ghost sm" onClick={() => loadOld(h.id)}>{new Date(h.saved_at).toLocaleString()}</button>) : <span className="muted sm">{t('لا نسخ سابقة بعد.', 'No earlier copies yet.')}</span>}</div>}
+            {stale && <div className="err" role="alert">{t(`${stale} حفظ نسخة أحدث من هذا الملف للتو. افتحها قبل أن تحفظ حتى لا تكتب فوق تغييره.`, `${stale} just saved a newer copy of this file. Open it before you save so you do not overwrite their change.`)} <button className="btn btn-ghost sm" onClick={() => { setOrig(code); open(cur); }}>{t('افتح الأحدث', 'Open the newer copy')}</button></div>}
+            {live.others.length > 0 && <small className="muted">{t('يعمل معك الآن: ', 'Working with you now: ')}{live.others.map((p) => p.name).join('، ')}</small>}
             <CodeEditor value={code} onChange={setCode} onSave={save} path={cur} height={520} />
             <small className="muted" dir="ltr">{Math.round(code.length / 1024)} KB{code !== orig ? ' · ' + t('غير محفوظ', 'unsaved') : ''} · Ctrl/⌘+S</small>
           </>}

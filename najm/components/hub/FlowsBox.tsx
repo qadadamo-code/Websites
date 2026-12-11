@@ -1,22 +1,15 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { Zap, Plus, Trash2, Play, Save, Sparkles, Copy, X, History } from 'lucide-react';
+import { FlowCanvas, TRIG, DAYS, type Flow, type Leaf } from './FlowCanvas';
 import { useUI } from '@/components/providers';
 import './hub.css';
 
 // Automation: "when this happens, if these conditions hold, do these steps". Ready-made templates, a builder,
 // "describe it and Najm writes it", a safe test run (nothing leaves Najm), on/off, and the log of every run.
 
-type TT = 'order' | 'booking' | 'review' | 'contact' | 'payment' | 'record' | 'schedule' | 'webhook';
-type Cond = { field: string; op: string; value?: string };
-type Act = { type: 'notify' | 'email' | 'whatsapp' | 'telegram' | 'slack' | 'webhook' | 'record'; title?: string; body?: string; to?: 'owner' | 'customer'; subject?: string; url?: string; collection?: string; fields?: Record<string, string> };
-type Flow = { id?: number; name: string; enabled?: boolean; trigger: { type: TT; collection?: string; ops?: ('add' | 'update')[]; weekday?: number | null }; conditions: Cond[]; actions: Act[]; hook_token?: string };
 type Run = { id: number; flow_id: number; status: string; test: boolean; steps: { i: number; type: string; ok: boolean; skipped?: boolean; note?: string }[]; ms: number | null; at: string };
 
-const TRIG: [TT, string, string][] = [['order', 'طلب جديد', 'New order'], ['booking', 'حجز جديد', 'New booking'], ['payment', 'دفعة مؤكدة', 'Confirmed payment'], ['contact', 'رسالة تواصل', 'Contact message'], ['review', 'تقييم جديد', 'New review'], ['record', 'سجل في جدول', 'Row in a table'], ['schedule', 'كل ليلة / أسبوع', 'Nightly / weekly'], ['webhook', 'استدعاء من نظام آخر', 'Call from another system']];
-const OPS: [string, string, string][] = [['eq', 'يساوي', 'equals'], ['neq', 'لا يساوي', 'is not'], ['gt', 'أكبر من', 'greater than'], ['lt', 'أصغر من', 'less than'], ['contains', 'يحتوي', 'contains'], ['exists', 'موجود', 'is filled'], ['empty', 'فارغ', 'is empty']];
-const ACTS: [Act['type'], string, string][] = [['notify', 'تنبيه داخل نجم', 'Najm notification'], ['email', 'بريد', 'Email'], ['whatsapp', 'واتساب لك', 'WhatsApp to you'], ['telegram', 'رسالة Telegram', 'Telegram message'], ['slack', 'رسالة Slack', 'Slack message'], ['webhook', 'إرسال لنظام آخر', 'Send to another system'], ['record', 'إضافة سجل لجدول', 'Add a table row']];
-const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const STATUS: Record<string, [string, string]> = { ok: ['تم', 'Done'], test: ['تجربة ناجحة', 'Test passed'], partial: ['تم جزئياً', 'Partly done'], failed: ['فشل', 'Failed'], skipped: ['لم تتحقق الشروط', 'Conditions not met'], running: ['يعمل', 'Running'] };
 
 const TEMPLATES: { ar: string; en: string; flow: Flow }[] = [
@@ -28,7 +21,7 @@ const TEMPLATES: { ar: string; en: string; flow: Flow }[] = [
   { ar: 'تذكير أسبوعي يوم الأحد', en: 'Weekly reminder on Sunday', flow: { name: 'تذكير الأسبوع', trigger: { type: 'schedule', weekday: 0 }, conditions: [], actions: [{ type: 'notify', title: 'بداية الأسبوع', body: 'راجع طلبات وحجوزات {{site}} لهذا الأسبوع.' }] } },
 ];
 
-const blank = (): Flow => ({ name: '', trigger: { type: 'order' }, conditions: [], actions: [{ type: 'notify', title: '', body: '' }] });
+const blank = (): Flow => ({ name: '', trigger: { type: 'order' }, conditions: [], actions: [{ type: 'notify', title: '', body: '' } as Leaf] });
 
 export function FlowsBox({ projectId }: { projectId: string }) {
   const { t } = useUI();
@@ -61,7 +54,7 @@ export function FlowsBox({ projectId }: { projectId: string }) {
     setBusy(true);
     const { ok, j } = await call({ action: 'save', id: ed.id, flow: ed });
     setBusy(false);
-    if (!ok) return say('', j.error === 'TOO_MANY' ? t('وصلت للحد: 30 أتمتة لكل مشروع.', 'Limit reached: 30 per project.') : t('راجع الخطوات: كل خطوة تحتاج بياناتها، والرابط يبدأ بـ https://', 'Check the steps: each needs its details, links must start with https://'));
+    if (!ok) return say('', j.error === 'TOO_MANY' ? t('وصلت للحد: 30 أتمتة لكل مشروع.', 'Limit reached: 30 per project.') : t('راجع الخطوات: كل خطوة تحتاج بياناتها، والرابط يبدأ بـ https://، وكل تفرّع يحتاج شرطاً وخطوة واحدة على الأقل.', 'Check the steps: each needs its details, links must start with https://, and each fork needs a condition and at least one step.'));
     setEd(null); say(t('حُفظت الأتمتة وهي تعمل الآن.', 'Saved and running.')); load();
   }
   async function aiDraft() {
@@ -83,9 +76,6 @@ export function FlowsBox({ projectId }: { projectId: string }) {
     setDelId(null); await call({ action: 'delete', id }); load();
   }
 
-  const setT = (patch: Partial<Flow['trigger']>) => ed && setEd({ ...ed, trigger: { ...ed.trigger, ...patch } });
-  const setA = (i: number, patch: Partial<Act>) => ed && setEd({ ...ed, actions: ed.actions.map((a, k) => (k === i ? { ...a, ...patch } : a)) });
-  const setC = (i: number, patch: Partial<Cond>) => ed && setEd({ ...ed, conditions: ed.conditions.map((c, k) => (k === i ? { ...c, ...patch } : c)) });
   const trigLabel = (f: Flow) => { const x = TRIG.find((z) => z[0] === f.trigger.type); const base = x ? t(x[1], x[2]) : f.trigger.type; return f.trigger.type === 'record' ? `${base}: ${f.trigger.collection}` : f.trigger.type === 'schedule' && f.trigger.weekday != null ? `${t('كل', 'Every')} ${DAYS[f.trigger.weekday]}` : base; };
 
   return (
@@ -116,7 +106,7 @@ export function FlowsBox({ projectId }: { projectId: string }) {
                 <div key={f.id} className={'fl-item' + (f.enabled ? '' : ' off')}>
                   <div className="fl-head">
                     <label className="fl-sw"><input type="checkbox" checked={!!f.enabled} onChange={() => toggle(f)} /> <b>{f.name}</b></label>
-                    <span className="muted">{trigLabel(f)} · {f.actions.length} {t('خطوات', 'steps')}{last ? ` · ${t(...(STATUS[last.status] || [last.status, last.status]))}` : ''}</span>
+                    <span className="muted">{trigLabel(f)} · {f.actions.reduce((n, a) => n + (a.type === 'branch' ? a.then.length + a.else.length : 1), 0)} {t('خطوات', 'steps')}{f.actions.some((a) => a.type === 'branch') ? t(' · فيها تفرّع', ' · with a fork') : ''}{last ? ` · ${t(...(STATUS[last.status] || [last.status, last.status]))}` : ''}</span>
                   </div>
                   {f.trigger.type === 'webhook' && f.hook_token && <div className="fl-hook"><code>{hookBase + f.hook_token}</code><button className="btn btn-ghost sm" onClick={() => { navigator.clipboard?.writeText(hookBase + f.hook_token); say(t('نُسخ الرابط.', 'Copied.')); }}><Copy size={13} /></button></div>}
                   <div className="db-tools">
@@ -143,52 +133,7 @@ export function FlowsBox({ projectId }: { projectId: string }) {
       {ed && (
         <div className="fl-ed">
           <label>{t('الاسم', 'Name')}<input className="input" value={ed.name} onChange={(e) => setEd({ ...ed, name: e.target.value })} /></label>
-          <div className="fl-sec"><b>{t('متى', 'When')}</b>
-            <select value={ed.trigger.type} onChange={(e) => setEd({ ...ed, trigger: { type: e.target.value as TT }, actions: ed.actions.map((a) => (a.type === 'email' && (e.target.value === 'schedule' || e.target.value === 'webhook') ? { ...a, to: 'owner' } : a)) })}>
-              {TRIG.map(([k, a, b]) => <option key={k} value={k}>{t(a, b)}</option>)}
-            </select>
-            {ed.trigger.type === 'record' && <>
-              <select value={ed.trigger.collection || ''} onChange={(e) => setT({ collection: e.target.value, ops: ed.trigger.ops || ['add'] })}><option value="">{t('اختر الجدول', 'Pick a table')}</option>{colls.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</select>
-              <select value={(ed.trigger.ops || ['add']).join(',')} onChange={(e) => setT({ ops: e.target.value.split(',') as ('add' | 'update')[] })}><option value="add">{t('سجل جديد', 'New row')}</option><option value="update">{t('تعديل سجل', 'Changed row')}</option><option value="add,update">{t('جديد أو معدّل', 'New or changed')}</option></select>
-            </>}
-            {ed.trigger.type === 'schedule' && <select value={ed.trigger.weekday == null ? '' : String(ed.trigger.weekday)} onChange={(e) => setT({ weekday: e.target.value === '' ? null : Number(e.target.value) })}><option value="">{t('كل ليلة (10 مساءً)', 'Every night (10 PM)')}</option>{DAYS.map((d, i) => <option key={i} value={i}>{t('كل ' + d, 'Every ' + d)}</option>)}</select>}
-            {ed.trigger.type === 'webhook' && <span className="muted">{t('بعد الحفظ يظهر رابط خاص ترسل إليه أي نظام بيانات JSON.', 'After saving you get a private address any system can POST JSON to.')}</span>}
-          </div>
-          <div className="fl-sec"><b>{t('إذا (اختياري)', 'If (optional)')}</b>
-            {ed.conditions.map((c, i) => (
-              <div key={i} className="fl-row">
-                <input className="input" value={c.field} placeholder={t('الحقل مثل total', 'Field, e.g. total')} onChange={(e) => setC(i, { field: e.target.value })} />
-                <select value={c.op} onChange={(e) => setC(i, { op: e.target.value })}>{OPS.map(([k, a, b]) => <option key={k} value={k}>{t(a, b)}</option>)}</select>
-                {c.op !== 'exists' && c.op !== 'empty' && <input className="input" value={c.value || ''} onChange={(e) => setC(i, { value: e.target.value })} />}
-                <button className="btn btn-ghost sm" onClick={() => setEd({ ...ed, conditions: ed.conditions.filter((_, k) => k !== i) })}><X size={13} /></button>
-              </div>
-            ))}
-            {ed.conditions.length < 6 && <button className="btn btn-ghost sm" onClick={() => setEd({ ...ed, conditions: [...ed.conditions, { field: '', op: 'eq', value: '' }] })}><Plus size={13} />{t('شرط', 'Condition')}</button>}
-          </div>
-          <div className="fl-sec"><b>{t('افعل', 'Do')}</b>
-            {ed.actions.map((a, i) => (
-              <div key={i} className="fl-act">
-                <div className="fl-row">
-                  <span className="fl-n">{i + 1}</span>
-                  <select value={a.type} onChange={(e) => setA(i, { type: e.target.value as Act['type'] })}>{ACTS.map(([k, x, y]) => <option key={k} value={k}>{t(x, y)}</option>)}</select>
-                  {a.type === 'email' && <select value={a.to || 'owner'} onChange={(e) => setA(i, { to: e.target.value as 'owner' | 'customer' })}><option value="owner">{t('إلى بريدك', 'To you')}</option>{ed.trigger.type !== 'schedule' && ed.trigger.type !== 'webhook' && <option value="customer">{t('إلى بريد العميل', 'To the customer')}</option>}</select>}
-                  <button className="btn btn-ghost sm" onClick={() => setEd({ ...ed, actions: ed.actions.filter((_, k) => k !== i) })} disabled={ed.actions.length < 2}><X size={13} /></button>
-                </div>
-                {a.type === 'notify' && <><input className="input" value={a.title || ''} placeholder={t('العنوان', 'Title')} onChange={(e) => setA(i, { title: e.target.value })} /><textarea className="input" rows={2} value={a.body || ''} onChange={(e) => setA(i, { body: e.target.value })} /></>}
-                {a.type === 'email' && <><input className="input" value={a.subject || ''} placeholder={t('الموضوع', 'Subject')} onChange={(e) => setA(i, { subject: e.target.value })} /><textarea className="input" rows={4} value={a.body || ''} onChange={(e) => setA(i, { body: e.target.value })} /></>}
-                {a.type === 'whatsapp' && <textarea className="input" rows={3} value={a.body || ''} onChange={(e) => setA(i, { body: e.target.value })} />}
-                {(a.type === 'telegram' || a.type === 'slack') && <><textarea className="input" rows={3} value={a.body || ''} onChange={(e) => setA(i, { body: e.target.value })} /><small className="muted">{t('يُرسل إلى الحساب الذي تربطه في تبويب «الربط».', 'Sent to the account you connect in the Integrations tab.')}</small></>}
-                {a.type === 'webhook' && <input className="input" dir="ltr" value={a.url || ''} placeholder="https://" onChange={(e) => setA(i, { url: e.target.value })} />}
-                {a.type === 'record' && <>
-                  <select value={a.collection || ''} onChange={(e) => setA(i, { collection: e.target.value })}><option value="">{t('اختر الجدول', 'Pick a table')}</option>{colls.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}{a.collection && !colls.some((c) => c.name === a.collection) && <option value={a.collection}>{a.collection}</option>}</select>
-                  <textarea className="input" dir="ltr" rows={3} value={Object.entries(a.fields || {}).map(([k, v]) => `${k}: ${v}`).join('\n')} placeholder={'name: {{name}}\nphone: {{phone}}'}
-                    onChange={(e) => setA(i, { fields: Object.fromEntries(e.target.value.split('\n').map((l) => { const m = l.indexOf(':'); return m > 0 ? [l.slice(0, m).trim(), l.slice(m + 1).trim()] : null; }).filter((x): x is [string, string] => !!x && !!x[0])) })} />
-                </>}
-              </div>
-            ))}
-            {ed.actions.length < 8 && <button className="btn btn-ghost sm" onClick={() => setEd({ ...ed, actions: [...ed.actions, { type: 'notify', title: '', body: '' }] })}><Plus size={13} />{t('خطوة', 'Step')}</button>}
-            <p className="muted sm">{t('تقدر تكتب {{name}} و{{phone}} و{{email}} و{{items}} و{{total}} و{{date}} و{{site}} أو أي حقل من الحدث.', 'Use {{name}}, {{phone}}, {{email}}, {{items}}, {{total}}, {{date}}, {{site}} or any event field.')}</p>
-          </div>
+          <FlowCanvas ed={ed} setEd={setEd} colls={colls} t={t} />
           <div className="db-tools">
             <button className="btn btn-primary sm" onClick={save} disabled={busy}><Save size={14} />{t('حفظ', 'Save')}</button>
             <button className="btn btn-ghost sm" onClick={() => setEd(null)}>{t('إلغاء', 'Cancel')}</button>
