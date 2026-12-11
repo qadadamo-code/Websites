@@ -278,7 +278,7 @@
   // najm.account.me() -> customer or null, najm.account.signIn() opens the built-in sheet, najm.account.signOut().
   // Elements with data-najm-account (hidden by default) become the account link; otherwise a small button is added.
   var AAPI = '/s/' + slug + '/account/api', APAGE = '/s/' + slug + '/account';
-  var chans = { wa: false, email: false }, mePromise = null;
+  var chans = { wa: false, email: false, google: false }, mePromise = null;
   function aget(a) { return fetch(AAPI + '?a=' + a, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'ERR'); return j; }); }); }
   function apost(b) { return fetch(AAPI, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error || 'ERR'); e.left = j.left; throw e; } return j; }); }); }
   function setWho(c) { who = c || null; paint(); try { window.dispatchEvent(new CustomEvent('najm-account', { detail: who })); } catch (e) {} return who; }
@@ -313,11 +313,12 @@
           none: T('انتهت صلاحية الرمز. اطلب رمزاً جديداً.', 'The code expired. Ask for a new one.'), off: T('تسجيل الدخول غير متاح في هذا الموقع الآن.', 'Sign in is not available on this site right now.') })[code] || T('حدث خطأ، حاول مرة أخرى.', 'Something went wrong. Please try again.');
       }
       function step1(val) {
-        if (!chans.wa && !chans.email) { f.innerHTML = head + '<p class="nj-sub">' + T('تسجيل الدخول غير متاح الآن. حاول لاحقاً.', 'Sign in is not available right now. Please try again later.') + '</p>' + cancel; wire(); return; }
+        var gbtn = chans.google ? '<a class="nj-go" style="display:block;text-align:center;text-decoration:none;background:#fff;border:1px solid #E3DDEF" href="/s/' + slug + '/account/google">' + T('المتابعة بحساب Google', 'Continue with Google') + '</a>' : '';
+        if (!chans.wa && !chans.email) { f.innerHTML = head + (gbtn ? gbtn : '<p class="nj-sub">' + T('تسجيل الدخول غير متاح الآن. حاول لاحقاً.', 'Sign in is not available right now. Please try again later.') + '</p>') + cancel; wire(); return; }
         var tabs = chans.wa && chans.email ? '<div class="nj-tabs" role="tablist"><button type="button" role="tab" data-c="wa" class="' + (ch === 'wa' ? 'on' : '') + '">' + T('واتساب', 'WhatsApp') + '</button><button type="button" role="tab" data-c="email" class="' + (ch === 'email' ? 'on' : '') + '">' + T('البريد الإلكتروني', 'Email') + '</button></div>' : '';
         f.innerHTML = head + '<p class="nj-sub">' + (bizName ? T('حسابك في ' + esc2(bizName) + ' لمتابعة طلباتك وحجوزاتك.', 'Your account at ' + esc2(bizName) + ' to follow your orders and bookings.') : T('سجّل الدخول لمتابعة طلباتك وحجوزاتك.', 'Sign in to follow your orders and bookings.')) + '</p>' + tabs +
           (ch === 'wa' ? '<input name="t" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="' + T('رقم الهاتف على واتساب', 'Your WhatsApp number') + '">' : '<input name="t" type="email" inputmode="email" autocomplete="email" dir="ltr" placeholder="' + T('البريد الإلكتروني', 'Email address') + '">') +
-          foot + '<button class="nj-go">' + T('أرسل رمز الدخول', 'Send the code') + '</button>' + cancel;
+          foot + '<button class="nj-go">' + T('أرسل رمز الدخول', 'Send the code') + '</button>' + gbtn + cancel;
         wire();
         var inp = f.querySelector('[name="t"]');
         if (val) inp.value = val;
