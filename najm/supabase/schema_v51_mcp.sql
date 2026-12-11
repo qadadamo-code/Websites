@@ -1,4 +1,4 @@
--- Najm v49: Claude connector (remote MCP server with OAuth 2.1).
+-- Najm v51: Claude connector (remote MCP server with OAuth 2.1). Applied live as migration najm_v49_mcp on 11 Dec 2026.
 -- Safe to run again.
 --
 -- Claude (or another AI assistant) connects to https://<app>/api/mcp. The owner approves the connection on a Najm page

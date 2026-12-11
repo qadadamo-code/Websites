@@ -1,7 +1,7 @@
 import { sbAnon } from '@/lib/supabase/server';
 
 // Database side of the Claude connector. Every function is a SECURITY DEFINER function gated by the server secret
-// (schema_v49_mcp.sql); the tables themselves are closed to every client.
+// (schema_v51_mcp.sql); the tables themselves are closed to every client.
 const SECRET = () => process.env.NAJM_CRON_SECRET || '';
 export const mcpConfigured = () => SECRET().length >= 16;
 
