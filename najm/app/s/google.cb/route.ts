@@ -27,7 +27,8 @@ export async function GET(req: Request) {
     return fail('تعذّر تأكيد حساب Google. حاول مرة أخرى.');
   }
   const { data } = await sbAnon().rpc('najm_site_google_login', { p_secret: cron, p_slug: st.s, p_sub: c.sub, p_email: c.email, p_name: c.name || '' });
-  const cu = (data as { ok?: boolean; customer?: { id: number } } | null)?.customer;
-  if (!cu) return fail('حسابات العملاء غير مفعّلة في هذا الموقع.');
+  const res = data as { ok?: boolean; error?: string; customer?: { id: number } } | null;
+  const cu = res?.customer;
+  if (!cu) return fail(res?.error === 'invite' ? 'الدخول في هذا الموقع بدعوة من صاحبه فقط. تواصل معه ليضيفك.' : res?.error === 'suspended' ? 'هذا الحساب موقوف. تواصل مع صاحب الموقع.' : 'حسابات العملاء غير مفعّلة في هذا الموقع.');
   return Response.redirect(back + '?gt=' + encodeURIComponent(signToken('g-hand', { s: st.s, i: cu.id }, 120)), 302);
 }

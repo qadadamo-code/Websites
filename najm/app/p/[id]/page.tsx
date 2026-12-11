@@ -21,6 +21,8 @@ import { HandoffBox } from '@/components/hub/HandoffBox';
 import { StoreBox } from '@/components/hub/StoreBox';
 import { HealthBox } from '@/components/hub/HealthBox';
 import { MembersBox } from '@/components/hub/MembersBox';
+import { CustomersBox } from '@/components/hub/CustomersBox';
+import { StatsBox } from '@/components/hub/StatsBox';
 import { IntegrationsBox } from '@/components/IntegrationsBox';
 import { ConnectionsBox } from '@/components/hub/ConnectionsBox';
 import { FilesBox } from '@/components/hub/FilesBox';
@@ -34,7 +36,6 @@ type DOwn = { domain: string; status: string; expires_at: string | null };
 type Rep = { id: number; period: string; body: string; created_at: string };
 type Item = { title: string; caption: string; hashtags: string[]; image: string; format: string };
 type Tab = 'orders' | 'pay' | 'stats' | 'seo' | 'domain' | 'members' | 'ask' | 'content' | 'memory' | 'reports' | 'team' | 'wa' | 'integrations' | 'data' | 'flows' | 'store' | 'agents' | 'handoff' | 'files';
-type Sv = { type: string; data: Record<string, unknown>; total: number | null; created_at: string };
 type Wa = { phone: string | null; verified: boolean; addon_until: string | null; msgs_left: number; designs_left: number; alerts: boolean };
 type Msg = { role: 'user' | 'assistant'; content: string };
 
@@ -49,7 +50,6 @@ const MEM_FIELDS: [string, string, string, string][] = [
   ['extra', 'معلومات إضافية', 'Anything else', 'العروض، الأسئلة الشائعة، مواعيد الحجز...'],
 ];
 
-function fmt(d: string) { const x = new Date(d); return x.toLocaleDateString('en-GB') + ' ' + x.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
 function phoneOf(d: Record<string, unknown>) { const v = (d.phone || d.mobile || d.tel || '') as string; const m = String(v || d.message || '').match(/01[0-9]{9}/); return m ? '2' + m[0] : ''; }
 
 async function streamTo(url: string, body: unknown, onChunk: (s: string) => void) {
@@ -61,7 +61,7 @@ async function streamTo(url: string, body: unknown, onChunk: (s: string) => void
 }
 
 export default function BusinessHub() {
-  const { t } = useUI();
+  const { t, day } = useUI();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [p, setP] = useState<Proj | null>(null);
@@ -79,7 +79,6 @@ export default function BusinessHub() {
     if (!r || !r.ok) { setDmsg(j.error === 'BAD_NAME' ? t('اكتب الاسم بحروف إنجليزية أو أرقام، حرفين على الأقل.', 'Use latin letters or digits, at least two.') : t('تعذّر البحث الآن. حاول مرة أخرى.', 'Search failed. Try again.')); return; }
     setDres(j.results as DRes[]);
   }
-  const [sv, setSv] = useState<Sv[] | null>(null);
   const [wa, setWa] = useState<Wa | null>(null);
   const [waPhone, setWaPhone] = useState('');
   const [waCode, setWaCode] = useState('');
@@ -136,10 +135,6 @@ export default function BusinessHub() {
   useEffect(() => { const q = new URLSearchParams(window.location.search).get('tab'); if (q === 'seo' || q === 'data' || q === 'flows' || q === 'store' || q === 'agents' || q === 'handoff') setTab(q); }, []);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [chat]);
 
-  useEffect(() => {
-    if (tab !== 'stats' || sv) return;
-    sb().from('najm_events').select('type,data,total,created_at').eq('project_id', id).gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString()).order('id', { ascending: false }).limit(8000).then(({ data }) => setSv((data as Sv[]) || []));
-  }, [tab, sv, id]);
   const real = events.filter((e) => e.type !== 'visit');
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const todays = events.filter((e) => new Date(e.created_at) >= today);
@@ -239,7 +234,7 @@ export default function BusinessHub() {
                   const d = e.data || {}; const ph = phoneOf(d);
                   return (<tr key={e.id}><td><span className={'badge' + (e.type === 'order' ? ' live' : '')}>{t(TYPE_AR[e.type] || e.type, e.type)}</span>{d.paid === true && <span className="badge live" style={{ marginInlineStart: 4 }}>{t('مدفوع', 'Paid')}</span>}</td>
                     <td style={{ maxWidth: 420, whiteSpace: 'pre-wrap', fontSize: 13 }}>{d.message ? String(d.message) : Object.entries(d).filter(([k]) => k !== 'auto').map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join('\n')}</td>
-                    <td>{e.total ? Number(e.total).toLocaleString('en-US') : '–'}</td><td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{fmt(e.created_at)}</td>
+                    <td>{e.total ? Number(e.total).toLocaleString('en-US') : '–'}</td><td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{day(e.created_at, true)}</td>
                     <td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {e.status !== 'done' ? <button className="btn btn-ghost sm" onClick={() => setStatus(e, 'done')}>{t('تم', 'Done')}</button> : <span className="ok">{t('مكتمل', 'Done')}</span>}
                       {e.type === 'order' && <a className="btn btn-ghost sm" target="_blank" rel="noopener" href={`/p/${id}/invoice/${e.id}`}>{t('فاتورة', 'Invoice')}</a>}
@@ -288,40 +283,7 @@ export default function BusinessHub() {
           </div>
         )}
 
-        {tab === 'stats' && (() => {
-          if (!sv) return <div className="card empty"><p className="muted">{t('جارٍ تحميل الإحصاءات…', 'Loading stats…')}</p></div>;
-          const days = Array.from({ length: 30 }).map((_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); return new Date(d.getTime() - (29 - i) * 86400000); });
-          const inDay = (iso: string, d: Date) => new Date(iso) >= d && new Date(iso) < new Date(d.getTime() + 86400000);
-          const visits = sv.filter((e) => e.type === 'visit'); const acts = sv.filter((e) => e.type !== 'visit');
-          const perDay = days.map((d) => visits.filter((e) => inDay(e.created_at, d)).length); const max = Math.max(1, ...perDay);
-          const host = (r: unknown) => { try { return r ? new URL(String(r)).hostname.replace(/^www\./, '') : ''; } catch { return ''; } };
-          const refs: Record<string, number> = {}; visits.forEach((e) => { const h = host(e.data?.ref) || t('مباشر', 'Direct'); refs[h] = (refs[h] || 0) + 1; });
-          const withW = visits.filter((e) => typeof e.data?.w === 'number'); const mob = withW.filter((e) => (e.data.w as number) < 768).length;
-          const cnt = (k: string) => acts.filter((e) => e.type === k).length;
-          const sales = acts.filter((e) => e.type === 'order').reduce((a, e) => a + (Number(e.total) || 0), 0);
-          const conv = visits.length ? Math.round(((cnt('order') + cnt('booking') + cnt('contact') + cnt('whatsapp')) / visits.length) * 100) : 0;
-          return (
-            <div className="sv">
-              <div className="stat s4">
-                <div className="card"><span className="muted">{t('الزيارات، 30 يوماً', 'Visits, 30 days')}</span><b>{visits.length.toLocaleString('en-US')}</b></div>
-                <div className="card"><span className="muted">{t('طلبات وحجوزات', 'Orders & bookings')}</span><b>{cnt('order') + cnt('booking')}</b></div>
-                <div className="card"><span className="muted">{t('مبيعات', 'Sales')}</span><b>{sales.toLocaleString('en-US')} <small className="muted" style={{ fontSize: 14 }}>{t('جنيه', 'EGP')}</small></b></div>
-                <div className="card"><span className="muted">{t('نسبة التفاعل', 'Engagement rate')}</span><b>{conv}%</b></div>
-              </div>
-              <div className="card">
-                <div className="sv-h"><b>{t('الزيارات اليومية', 'Daily visits')}</b><span className="muted">{days[0].toLocaleDateString('en-GB')} – {days[29].toLocaleDateString('en-GB')}</span></div>
-                <div className="sv-bars" dir="ltr">{perDay.map((v, i) => <i key={i} title={`${days[i].toLocaleDateString('en-GB')}: ${v}`} style={{ height: Math.max(3, (v / max) * 100) + '%' }} className={v ? '' : 'z'} />)}</div>
-                {!p?.published && <p className="muted" style={{ marginTop: 10 }}>{t('الموقع غير منشور بعد، فلا زيارات تُسجَّل.', 'The site is not published yet, so no visits are recorded.')}</p>}
-              </div>
-              <div className="sv-2">
-                <div className="card"><div className="sv-h"><b>{t('من أين يأتي الزوار', 'Where visitors come from')}</b></div>
-                  {Object.keys(refs).length === 0 ? <p className="muted">{t('لا توجد زيارات بعد.', 'No visits yet.')}</p> : Object.entries(refs).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => <div key={k} className="sv-row"><span dir="auto">{k}</span><i><em style={{ width: (v / visits.length) * 100 + '%' }} /></i><b>{v}</b></div>)}</div>
-                <div className="card"><div className="sv-h"><b>{t('ماذا فعل الزوار', 'What visitors did')}</b></div>
-                  {[['order', t('طلبات', 'Orders')], ['booking', t('حجوزات', 'Bookings')], ['contact', t('رسائل', 'Messages')], ['whatsapp', t('ضغطات واتساب', 'WhatsApp clicks')], ['review', t('تقييمات', 'Reviews')]].map(([k, l]) => <div key={k} className="sv-row"><span>{l}</span><i><em style={{ width: (visits.length ? Math.min(100, (cnt(k) / visits.length) * 100) : 0) + '%' }} /></i><b>{cnt(k)}</b></div>)}
-                  {withW.length > 0 && <p className="muted" style={{ marginTop: 12 }}>{t(`${Math.round((mob / withW.length) * 100)}% من الزيارات من الجوال`, `${Math.round((mob / withW.length) * 100)}% of visits are on mobile`)}</p>}</div>
-              </div>
-            </div>);
-        })()}
+        {tab === 'stats' && <StatsBox projectId={id} published={!!p?.published} />}
 
         {tab === 'stats' && <HealthBox projectId={id} />}
         {tab === 'stats' && <HeatmapBox projectId={id} />}
@@ -369,6 +331,7 @@ export default function BusinessHub() {
         )}
 
         {tab === 'members' && <MembersBox projectId={id} />}
+        {tab === 'members' && <CustomersBox projectId={id} />}
         {tab === 'data' && <DataBox projectId={id} />}
         {tab === 'flows' && <FlowsBox projectId={id} />}
         {tab === 'agents' && <AgentsBox projectId={id} />}
@@ -431,7 +394,7 @@ export default function BusinessHub() {
             {reports.length === 0 && <p className="muted">{t('يصدر أول تقرير الليلة الساعة 10، أو اضغط «تقرير اليوم الآن».', 'The first report arrives tonight at 10 PM, or tap the button.')}</p>}
             {reports.map((r) => (
               <div key={r.id} className="card" style={{ background: 'var(--card-2)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}><b>{r.period === 'week' ? t('تقرير أسبوعي', 'Weekly') : t('تقرير يومي', 'Daily')}</b><span className="muted" style={{ fontSize: 13 }}>{fmt(r.created_at)}</span></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}><b>{r.period === 'week' ? t('تقرير أسبوعي', 'Weekly') : t('تقرير يومي', 'Daily')}</b><span className="muted" style={{ fontSize: 13 }}>{day(r.created_at, true)}</span></div>
                 <p style={{ whiteSpace: 'pre-wrap', color: 'var(--text)' }}>{r.body}</p>
                 <a className="btn btn-ghost sm" style={{ marginTop: 10 }} target="_blank" href={toMe(r.body)}>{t('أرسله إلى واتساب', 'Send to my WhatsApp')}</a>
               </div>))}

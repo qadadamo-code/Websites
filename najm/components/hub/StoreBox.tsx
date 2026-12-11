@@ -26,7 +26,7 @@ const norm = (t: string) => t.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦�
 const fmt = (n: number) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 export function StoreBox({ projectId }: { projectId: string }) {
-  const { t, lang } = useUI();
+  const { t, lang, day } = useUI();
   const [view, setView] = useState<'orders' | 'returns' | 'report' | 'coupons' | 'stock' | 'digital' | 'settings'>('orders');
   const [rets, setRets] = useState<Ret[]>([]);
   const [digi, setDigi] = useState<Digital[]>([]);
@@ -322,6 +322,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
 
 const RST: Record<string, [string, string]> = { requested: ['جديد', 'New'], approved: ['مقبول', 'Approved'], rejected: ['مرفوض', 'Rejected'], refunded: ['تم الاسترداد', 'Refunded'] };
 function ReturnRow({ r, t, onDecide }: { r: Ret; t: (a: string, b: string) => string; onDecide: (r: Ret, s: 'approved' | 'rejected' | 'refunded', amount: string, restock: boolean, note: string) => void }) {
+  const { day } = useUI();
   const owed = r.items.reduce((a, i) => a + Number(i.price || 0) * Number(i.qty || 0), 0);
   const [amount, setAmount] = useState(String(r.amount ?? owed));
   const [restock, setRestock] = useState(!r.restocked);
@@ -330,7 +331,7 @@ function ReturnRow({ r, t, onDecide }: { r: Ret; t: (a: string, b: string) => st
   return (
     <div className={'st-o ' + r.status}>
       <div className="st-oh"><b>#{r.ref.slice(2, 10).toUpperCase()}</b><span>{r.items.map((i) => `${i.qty} × ${i.name}`).join('، ')}</span><em>{t(...(RST[r.status] || [r.status, r.status]))}</em></div>
-      <div className="muted sm">{r.reason} · {new Date(r.created_at).toLocaleString()}{r.amount != null ? ` · ${fmt(r.amount)}` : ''}{r.restocked ? ' · ' + t('أُعيد للمخزون', 'restocked') : ''}</div>
+      <div className="muted sm">{r.reason} · {day(r.created_at, true)}{r.amount != null ? ` · ${fmt(r.amount)}` : ''}{r.restocked ? ' · ' + t('أُعيد للمخزون', 'restocked') : ''}</div>
       {open && <div className="fl-row">
         <input className="input st-qty" type="number" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={t('المبلغ المسترد', 'Refund amount')} />
         <label className="st-ck"><input type="checkbox" checked={restock} disabled={r.restocked} onChange={(e) => setRestock(e.target.checked)} />{t('أعد للمخزون', 'Restock')}</label>
