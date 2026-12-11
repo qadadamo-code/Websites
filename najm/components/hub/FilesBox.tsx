@@ -28,7 +28,7 @@ export function FilesBox({ projectId }: { projectId: string }) {
   const [newName, setNewName] = useState(''); const [rename, setRename] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [ask, setAsk] = useState('');
   const say = (m: string, e = '') => { setMsg(m); setErr(e); };
-  const [gh, setGh] = useState<{ repo: string; branch: string } | null>(null); const [ghMsg, setGhMsg] = useState(''); const [ghBusy, setGhBusy] = useState('');
+  const [gh, setGh] = useState<{ prov: 'github' | 'gitlab'; repo: string; branch: string }[]>([]); const [ghMsg, setGhMsg] = useState(''); const [ghBusy, setGhBusy] = useState('');
 
   const load = useCallback(async () => {
     const r = await fetch('/api/files?project=' + projectId, { cache: 'no-store' });
@@ -37,8 +37,8 @@ export function FilesBox({ projectId }: { projectId: string }) {
     const j = await r.json().catch(() => ({}));
     setFiles(j.files || []); setSlug(j.slug || null); setPub(!!j.published);
     const c = await fetch('/api/connections?project=' + projectId, { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
-    const g = ((c?.connections || []) as { kind: string; info: { repo?: string; branch?: string } }[]).find((x) => x.kind === 'github');
-    setGh(g ? { repo: String(g.info.repo || ''), branch: String(g.info.branch || 'main') } : null);
+    const gs = ((c?.connections || []) as { kind: string; info: { repo?: string; branch?: string } }[]).filter((x) => x.kind === 'github' || x.kind === 'gitlab');
+    setGh(gs.map((g) => ({ prov: g.kind as 'github' | 'gitlab', repo: String(g.info.repo || ''), branch: String(g.info.branch || 'main') })));
   }, [projectId]);
   const GE: Record<string, [string, string]> = {
     GH_TOKEN: ['رمز GitHub لم يعد يعمل. أعد ربطه من تبويب «الربط».', 'The GitHub token no longer works. Reconnect it in Integrations.'],
@@ -47,15 +47,20 @@ export function FilesBox({ projectId }: { projectId: string }) {
     GH_EMPTY: ['الفرع غير موجود أو المستودع فارغ.', 'The branch does not exist or the repository is empty.'],
     LIMIT: ['المستودع فيه أكثر من 60 ملفاً يناسب نجم.', 'The repository has more than 60 files Najm can hold.'],
     RATE: ['محاولات كثيرة. انتظر عشر دقائق.', 'Too many tries. Wait ten minutes.'],
+    GL_TOKEN: ['رمز GitLab لم يعد يعمل. أعد ربطه من تبويب «الربط».', 'The GitLab token no longer works. Reconnect it in Integrations.'],
+    GL_PUSH: ['الرمز لا يملك صلاحية الكتابة في مستودع GitLab.', 'The token cannot write to the GitLab repository.'],
+    GL_CONFLICT: ['رفض GitLab الالتزام. تأكد أن الفرع غير محمي ثم حاول مرة أخرى.', 'GitLab refused the commit. Check the branch is not protected and try again.'],
+    GL_EMPTY: ['الفرع غير موجود أو المستودع فارغ على GitLab.', 'The branch does not exist or the GitLab repository is empty.'],
   };
-  async function ghRun(action: 'push' | 'pull') {
-    if (action === 'pull' && !window.confirm(t('سحب الملفات من GitHub يستبدل ملفات المشروع التي تحمل الأسماء نفسها، وتبقى نسخها السابقة في السجل. نتابع؟', 'Pulling replaces project files with the same names; their earlier copies stay in history. Continue?'))) return;
+  async function ghRun(action: 'push' | 'pull', prov: 'github' | 'gitlab' = 'github') {
+    const name = prov === 'gitlab' ? 'GitLab' : 'GitHub';
+    if (action === 'pull' && !window.confirm(t(`سحب الملفات من ${name} يستبدل ملفات المشروع التي تحمل الأسماء نفسها، وتبقى نسخها السابقة في السجل. نتابع؟`, 'Pulling replaces project files with the same names; their earlier copies stay in history. Continue?'))) return;
     if (code !== orig && !window.confirm(t('لديك تعديلات غير محفوظة لن تدخل. نتابع؟', 'Unsaved edits will not be included. Continue?'))) return;
     setGhBusy(action); setGhMsg(''); say('');
-    const r = await fetch('/api/github', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, action, message: action === 'push' ? 'Update from Najm' : undefined }) });
+    const r = await fetch('/api/github', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, action, provider: prov, message: action === 'push' ? 'Update from Najm' : undefined }) });
     const j = await r.json().catch(() => ({})); setGhBusy('');
-    if (!r.ok) { const e = GE[j.error] || ['تعذّر الاتصال بـ GitHub.', 'Could not reach GitHub.']; return say('', t(e[0], e[1])); }
-    if (action === 'push') setGhMsg(t(`رُفعت ${j.files} ملفات في التزام واحد.`, `${j.files} files pushed in one commit.`) + (/^https:\/\/github\.com\//.test(j.url || '') ? ' ' + j.url : ''));
+    if (!r.ok) { const e = GE[j.error] || [`تعذّر الاتصال بـ ${name}.`, `Could not reach ${name}.`]; return say('', t(e[0], e[1])); }
+    if (action === 'push') setGhMsg(t(`رُفعت ${j.files} ملفات في التزام واحد.`, `${j.files} files pushed in one commit.`) + (/^https:\/\/(github|gitlab)\.com\//.test(j.url || '') ? ' ' + j.url : ''));
     else { setGhMsg(t(`سُحب ${j.files} ملفاً${j.home ? ' والصفحة الرئيسية' : ''}.${j.skipped ? ` تُرك ${j.skipped} ملفاً لا يناسب نجم (صور أو أنواع أخرى).` : ''}${j.blocked?.length ? ' لم تُستبدل الصفحة الرئيسية لأن فيها مشكلة تمنع نشرها.' : ''}`, `${j.files} files pulled${j.home ? ' and the home page' : ''}.`)); setCur(''); setCode(''); setOrig(''); load(); }
   }
   useEffect(() => { load(); }, [load]);
@@ -134,8 +139,8 @@ export function FilesBox({ projectId }: { projectId: string }) {
       {msg && <div className="ok">{msg}</div>}{err && <div className="err">{err}</div>}
       <div className="fx-gh">
         <GitBranch size={15} />
-        {gh ? <><span dir="ltr">{gh.repo} · {gh.branch}</span><button className="btn btn-ghost sm" disabled={!!ghBusy} onClick={() => ghRun('push')}><Upload size={13} />{ghBusy === 'push' ? '…' : t('ارفع إلى GitHub', 'Push to GitHub')}</button><button className="btn btn-ghost sm" disabled={!!ghBusy} onClick={() => ghRun('pull')}><Download size={13} />{ghBusy === 'pull' ? '…' : t('اسحب من GitHub', 'Pull from GitHub')}</button></>
-          : <span className="muted sm">{t('اربط مستودعك على GitHub من تبويب «الربط» لترفع الملفات إليه أو تسحبها منه.', 'Connect your GitHub repository in Integrations to push and pull these files.')}</span>}
+        {gh.length ? gh.map((g) => { const nm = g.prov === 'gitlab' ? 'GitLab' : 'GitHub'; return <span key={g.prov} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><span dir="ltr">{nm}: {g.repo} · {g.branch}</span><button className="btn btn-ghost sm" disabled={!!ghBusy} onClick={() => ghRun('push', g.prov)}><Upload size={13} />{ghBusy === 'push' ? '…' : t('ارفع إلى ' + nm, 'Push to ' + nm)}</button><button className="btn btn-ghost sm" disabled={!!ghBusy} onClick={() => ghRun('pull', g.prov)}><Download size={13} />{ghBusy === 'pull' ? '…' : t('اسحب من ' + nm, 'Pull from ' + nm)}</button></span>; })
+          : <span className="muted sm">{t('اربط مستودعك على GitHub أو GitLab من تبويب «الربط» لترفع الملفات إليه أو تسحبها منه.', 'Connect your GitHub or GitLab repository in Integrations to push and pull these files.')}</span>}
       </div>
       {ghMsg && <div className="ok" dir="auto">{ghMsg}</div>}
       <div className="fx-g">
