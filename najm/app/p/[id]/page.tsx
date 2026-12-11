@@ -11,6 +11,7 @@ import { sb } from '@/lib/supabase/client';
 import { PayBox } from '@/components/PayBox';
 import { ContentCards } from '@/components/hub/ContentCards';
 import { SlidesDeck } from '@/components/hub/SlidesDeck';
+import { RetentionBox } from '@/components/hub/RetentionBox';
 import { BlogPanel } from '@/components/hub/BlogPanel';
 import { LogoMaker } from '@/components/hub/LogoMaker';
 import { PromoVideo } from '@/components/hub/PromoVideo';
@@ -339,6 +340,7 @@ export default function BusinessHub() {
         {tab === 'members' && <CustomersBox projectId={id} />}
         {tab === 'members' && <SupportAccessBox projectId={id} />}
         {tab === 'data' && <DataBox projectId={id} />}
+        {tab === 'data' && <RetentionBox projectId={id} />}
         {tab === 'flows' && <FlowsBox projectId={id} />}
         {tab === 'agents' && <AgentsBox projectId={id} />}
         {tab === 'handoff' && <HandoffBox projectId={id} owner />}
