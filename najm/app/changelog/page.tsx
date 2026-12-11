@@ -5,6 +5,7 @@ import { useUI } from '@/components/providers';
 // Only things that are live on the site. Add newest first.
 const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
   { d: '2026-12-11', ar: [
+    ['طلبات تجريبية منفصلة', 'الطلبات المدفوعة بمفاتيح Paymob أو Stripe التجريبية تظهر بعلامة «تجريبي» في الطلبات، وتحذفها كلها بضغطة دون أن تمس الطلبات الحقيقية.'],
     ['مدة الاحتفاظ بالبيانات', 'من تبويب البيانات تختار كم يحتفظ موقعك برسائل الزوار والزيارات والحجوزات وخرائط النقر، ويُحذف الأقدم كل ليلة. الطلبات والتقييمات لا تُحذف.'],
     ['عرض تقديمي قابل للتعديل', 'من أدوات المحتوى اطلب عرضاً تقديمياً عن نشاطك، ثم عدّل كل شريحة وأضف وأعد الترتيب، واعرضه بملء الشاشة أو احفظه PDF أو نزّله ملفاً واحداً.'],
     ['استيراد من Google Sheets', 'الصق رابط جدول Google Sheets مشارَك أو رابط ملف CSV، فينشئ نجم منه جدول بيانات في مشروعك.'],
@@ -31,6 +32,7 @@ const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
     ['البحث في مشاريعك', 'ابحث في لوحة التحكم باسم المشروع أو رابطه أو مجلده.'],
     ['فيديو إعلاني قصير', 'إعلان متحرك مدته 8 ثوانٍ بمقاس الستوري من صورك ونصك، يُسجَّل داخل متصفحك وتنزّله ملف فيديو مجاناً.'],
   ], en: [
+    ['Test orders kept apart', 'Orders paid with Paymob or Stripe test keys carry a Test label in Orders, and you can delete them all in one click without touching real orders.'],
     ['Data retention', 'In the Data tab, choose how long your site keeps visitor messages, visits, bookings and click maps; older ones are deleted nightly. Orders and reviews are kept.'],
     ['Editable presentations', 'Ask the content tools for a presentation about your business, edit every slide, add and reorder slides, then present full screen, save as PDF or download one file.'],
     ['Import from Google Sheets', 'Paste a shared Google Sheets link or a CSV link and Najm creates a data table in your project from it.'],

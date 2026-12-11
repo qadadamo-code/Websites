@@ -96,6 +96,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (method === 'stripe') {
     const st = await stripeCheckout({ projectId: site.project_id, ref, total: q.total, currency: site.currency || 'EGP', site: site.name, email, back });
     if (!st.ok) return Response.json({ error: st.error, message: ERR.PAYMOB }, { status: 502 });
+    // the owner's Stripe test key: the order is a test, labelled and kept apart from real sales (schema v59)
+    if (/\/cs_test_/.test(st.url || '')) await sb.rpc('najm_pay_mark_test', { p_secret: secret, p_ref: ref });
     return Response.json({ ok: true, ref, total: q.total, url: st.url, order: back });
   }
   const full = await sb.rpc('najm_pay_site', { p_secret: secret, p_slug: slug });
@@ -106,6 +108,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     notificationUrl: SITES_ORIGIN + '/api/pay/webhook', redirectionUrl: back,
   });
   if (!it.ok) return Response.json({ error: it.error, message: ERR.PAYMOB }, { status: 502 });
+  if (/_sk_test_/.test(keys.secret_key || '')) await sb.rpc('najm_pay_mark_test', { p_secret: secret, p_ref: ref });
   await sb.rpc('najm_pay_set_intention', { p_secret: secret, p_ref: ref, p_intention: it.id, ...(it.orderId ? { p_order: it.orderId } : {}) });
   return Response.json({ ok: true, ref, total: q.total, url: checkoutUrl(keys.public_key, it.clientSecret), order: back });
 }

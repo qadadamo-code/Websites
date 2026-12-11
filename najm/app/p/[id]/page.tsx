@@ -154,6 +154,13 @@ export default function BusinessHub() {
   const avg = reviews.length ? (reviews.reduce((a, e) => a + (Number((e.data as { rating?: number }).rating) || 0), 0) / reviews.length).toFixed(1) : '–';
   const shown = filter === 'all' ? real : real.filter((e) => e.type === filter);
 
+  const tests = events.filter((e) => e.type === 'order' && (e.data as Record<string, unknown> | null)?.test === true).length;
+  async function clearTests() {
+    if (!p || !window.confirm(t('حذف كل الطلبات التجريبية نهائياً؟ الطلبات الحقيقية لا تتأثر.', 'Delete all test orders for good? Real orders are not affected.'))) return;
+    const { error } = await sb().rpc('najm_clear_test_orders', { p_project: p.id });
+    if (error) return setErr(t('تعذّر حذف الطلبات التجريبية.', 'Could not delete the test orders.'));
+    setEvents((x) => x.filter((e) => !(e.type === 'order' && (e.data as Record<string, unknown> | null)?.test === true)));
+  }
   async function setStatus(e: Ev, status: string) { await sb().from('najm_events').update({ status }).eq('id', e.id); setEvents((x) => x.map((y) => (y.id === e.id ? { ...y, status } : y))); }
 
   const [upBusy, setUpBusy] = useState(''); const [upErr, setUpErr] = useState('');
@@ -233,12 +240,13 @@ export default function BusinessHub() {
 
         {tab === 'orders' && (
           <div className="card">
+            {tests > 0 && <div className="ok" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12 }}><span>{t(`لديك ${tests} طلب تجريبي من مفاتيح الدفع التجريبية.`, `You have ${tests} test orders from test payment keys.`)}</span><button className="btn btn-ghost sm" onClick={clearTests}>{t('احذف الطلبات التجريبية', 'Delete test orders')}</button></div>}
             <div className="kinds" style={{ marginBottom: 16 }}>{['all', 'order', 'booking', 'review', 'whatsapp', 'contact'].map((k) => <button key={k} className={'kind' + (filter === k ? ' on' : '')} onClick={() => setFilter(k)}>{k === 'all' ? t('الكل', 'All') : t(TYPE_AR[k], k)}</button>)}</div>
             {shown.length === 0 ? <p className="muted">{t('لا يوجد شيء بعد. سيظهر هنا أي طلب أو حجز يرسله عميل من موقعك.', 'Nothing yet. Orders and bookings from your site appear here.')}</p> : (
               <div style={{ overflowX: 'auto' }}><table className="table"><thead><tr><th>{t('النوع', 'Type')}</th><th>{t('التفاصيل', 'Details')}</th><th>{t('المبلغ', 'Total')}</th><th>{t('الوقت', 'Time')}</th><th>{t('الحالة', 'Status')}</th></tr></thead>
                 <tbody>{shown.map((e) => {
                   const d = e.data || {}; const ph = phoneOf(d);
-                  return (<tr key={e.id}><td><span className={'badge' + (e.type === 'order' ? ' live' : '')}>{t(TYPE_AR[e.type] || e.type, e.type)}</span>{d.paid === true && <span className="badge live" style={{ marginInlineStart: 4 }}>{t('مدفوع', 'Paid')}</span>}</td>
+                  return (<tr key={e.id}><td><span className={'badge' + (e.type === 'order' ? ' live' : '')}>{t(TYPE_AR[e.type] || e.type, e.type)}</span>{d.paid === true && <span className="badge live" style={{ marginInlineStart: 4 }}>{t('مدفوع', 'Paid')}</span>}{d.test === true && <span className="badge" style={{ marginInlineStart: 4 }}>{t('تجريبي', 'Test')}</span>}</td>
                     <td style={{ maxWidth: 420, whiteSpace: 'pre-wrap', fontSize: 13 }}>{d.message ? String(d.message) : Object.entries(d).filter(([k]) => k !== 'auto').map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join('\n')}</td>
                     <td>{e.total ? Number(e.total).toLocaleString('en-US') : '–'}</td><td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{day(e.created_at, true)}</td>
                     <td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
