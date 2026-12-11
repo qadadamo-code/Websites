@@ -16,6 +16,7 @@ import { PromoVideo } from '@/components/hub/PromoVideo';
 import { DataBox } from '@/components/hub/DataBox';
 import { FlowsBox } from '@/components/hub/FlowsBox';
 import { StoreBox } from '@/components/hub/StoreBox';
+import { HealthBox } from '@/components/hub/HealthBox';
 import { MembersBox } from '@/components/hub/MembersBox';
 import { IntegrationsBox } from '@/components/IntegrationsBox';
 import { WaPrice } from '@/components/PriceLabel';
@@ -315,6 +316,7 @@ export default function BusinessHub() {
             </div>);
         })()}
 
+        {tab === 'stats' && <HealthBox projectId={id} />}
         {tab === 'seo' && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <p className="muted">{t('هذه البيانات تظهر في نتائج البحث وعند مشاركة رابط موقعك. تُطبَّق على الموقع المنشور خلال دقيقة من الحفظ.', 'Shown in search results and when your link is shared. Applied to the live site within a minute of saving.')}</p>
@@ -333,6 +335,17 @@ export default function BusinessHub() {
               </div>
             </div>
             {upErr && <div className="err">{upErr}</div>}
+            <div className="seo-biz">
+              <b>{t('بيانات النشاط لمحركات البحث والذكاء الاصطناعي', 'Business details for search and AI answers')}</b>
+              <small className="muted">{t('تُضاف للموقع كبيانات منظمة (Schema) وفي ملف llms.txt، ولا تظهر كنص في الصفحة. لا نضمن ترتيباً في النتائج.', 'Added as structured data (Schema) and in llms.txt, not shown as text. No ranking is promised.')}</small>
+              <label className="field">{t('نوع النشاط', 'Business type')}<select className="input" value={mem.seo_type || ''} onChange={(e) => setMem({ ...mem, seo_type: e.target.value })}>
+                {[['', 'نشاط محلي', 'Local business'], ['Restaurant', 'مطعم أو كافيه', 'Restaurant or cafe'], ['Store', 'متجر', 'Store'], ['MedicalClinic', 'عيادة', 'Clinic'], ['BeautySalon', 'صالون تجميل', 'Beauty salon'], ['ProfessionalService', 'خدمات مهنية', 'Professional service'], ['EducationalOrganization', 'تعليم وتدريب', 'Education'], ['Organization', 'شركة', 'Company']].map(([v, a, b]) => <option key={v} value={v}>{t(a, b)}</option>)}
+              </select></label>
+              <label className="field">{t('الهاتف', 'Phone')}<input className="input" dir="ltr" value={mem.phone || ''} onChange={(e) => setMem({ ...mem, phone: e.target.value })} /></label>
+              <label className="field">{t('العنوان', 'Address')}<input className="input" dir="auto" value={mem.address || ''} onChange={(e) => setMem({ ...mem, address: e.target.value })} /></label>
+              <label className="field">{t('مواعيد العمل', 'Opening hours')}<input className="input" dir="ltr" placeholder="Sa-Th 10:00-22:00" value={mem.hours || ''} onChange={(e) => setMem({ ...mem, hours: e.target.value })} /></label>
+              <label className="seo-ck"><input type="checkbox" checked={mem.seo_noindex === '1'} onChange={(e) => setMem({ ...mem, seo_noindex: e.target.checked ? '1' : '' })} />{t('إخفاء الموقع من محركات البحث (مثلاً أثناء التجربة)', 'Hide the site from search engines (for example while testing)')}</label>
+            </div>
             <div className="seo-prev"><small className="muted">{t('المعاينة في نتائج البحث', 'Search preview')}</small><span dir="ltr">najm.theplanetco.com/s/{p?.slug || '…'}</span><b dir="auto">{mem.seo_title || p?.name}</b><p dir="auto">{mem.seo_desc || t('أضف وصفاً من جملة أو جملتين يشرح ما يقدمه نشاطك.', 'Add one or two sentences about what your business offers.')}</p></div>
             <button className="btn btn-mint" onClick={saveMemory}>{t('حفظ', 'Save')}</button>
             {saved && <div className="ok">{saved}</div>}

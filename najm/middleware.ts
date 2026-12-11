@@ -46,7 +46,7 @@ export async function middleware(req: NextRequest) {
     const slug = host.slice(0, -(SITES_WILDCARD.length + 1));
     if (!subdomainSlug(slug)) return new NextResponse('Site not found', { status: 404 });
     if (path === '/') return siteNext(req, new URL('/s/' + slug, req.url));
-    if (/^\/(blog(\/[^/]+)?\/?|sitemap\.xml)$/.test(path)) return siteNext(req, new URL('/s/' + slug + path.replace(/\/$/, ''), req.url), true);
+    if (/^\/(blog(\/[^/]+)?\/?|sitemap\.xml|robots\.txt|llms\.txt)$/.test(path)) return siteNext(req, new URL('/s/' + slug + path.replace(/\/$/, ''), req.url), true);
     if (path.startsWith('/s/')) {
       // Only this site's own pages; another site's pages and visitor accounts are never served from this origin.
       if (path === '/s/' + slug || path.startsWith('/s/' + slug + '/')) return siteNext(req);
@@ -73,7 +73,7 @@ export async function middleware(req: NextRequest) {
   }
   if (host && !OWN.test(host)) {
     // Customer domain: the home page is their site; site assets and APIs pass; every other Najm page goes back to their home.
-    const blogPath = /^\/(blog(\/[^/]+)?\/?|sitemap\.xml)$/.test(path);
+    const blogPath = /^\/(blog(\/[^/]+)?\/?|sitemap\.xml|robots\.txt|llms\.txt)$/.test(path);
     if (!blogPath && (SITE_PATH.test(path) || FILE.test(path))) return NextResponse.next();
     const slug = await siteFor(host);
     if (!slug) return new NextResponse('Site not found', { status: 404 });
