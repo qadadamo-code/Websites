@@ -26,6 +26,8 @@ export type Leaf =
   | { type: 'sms'; to: 'owner' | 'customer'; body: string }
   /** Adds or updates the customer as a contact in the owner's HubSpot. */
   | { type: 'hubspot' }
+  /** A lead in the owner's Odoo CRM (or a contact when CRM is not installed). */
+  | { type: 'odoo' }
   | { type: 'record'; collection: string; fields: Record<string, string> }
   /** Wait, then carry on with the next steps (top level only). */
   | { type: 'wait'; minutes: number }
@@ -90,6 +92,7 @@ export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
       case 'slack': return { type: 'slack', body: s(x.body, 3000) };
       case 'sms': return { type: 'sms', to: x.to === 'customer' && CUSTOMER_MAIL_TRIGGERS.has(trigger.type) ? 'customer' : 'owner', body: s(x.body, 600) };
       case 'hubspot': return { type: 'hubspot' };
+      case 'odoo': return { type: 'odoo' };
       case 'webhook': { const u = s(x.url, 500).trim(); return /^https:\/\/[^\s]+$/i.test(u) ? { type: 'webhook', url: u } : null; }
       case 'record': {
         const c = s(x.collection, 40).toLowerCase();
@@ -268,6 +271,13 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
         const k = await connection<{ token: string }>(ctx.project.id, 'hubspot');
         if (!k) { steps.push({ i, type: a.type, ok: false, note: 'HubSpot is not connected' }); return; }
         const r = await hubspotContact(k.token, { email: asText(getField(d, 'email')), phone: asText(getField(d, 'phone')), name: asText(getField(d, 'name')), note: asText(getField(d, 'message') || getField(d, 'notes')) });
+        steps.push({ i, type: a.type, ok: r.ok, note: r.note });
+      } else if (a.type === 'odoo') {
+        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would add a lead in Odoo' }); return; }
+        const { connection, odooLead } = await import('@/lib/connections');
+        const k = await connection<{ url: string; db: string; user: string; key: string }>(ctx.project.id, 'odoo');
+        if (!k) { steps.push({ i, type: a.type, ok: false, note: 'Odoo is not connected' }); return; }
+        const r = await odooLead(k, { email: asText(getField(d, 'email')), phone: asText(getField(d, 'phone')), name: asText(getField(d, 'name')), note: asText(getField(d, 'message') || getField(d, 'notes')), title: (ctx.project.name + ' · ' + asText(getField(d, 'name'))).trim() });
         steps.push({ i, type: a.type, ok: r.ok, note: r.note });
       } else if (a.type === 'webhook') {
         if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would send to ' + new URL(a.url).host }); return; }

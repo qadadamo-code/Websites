@@ -1,9 +1,9 @@
 import { sbAnon } from '@/lib/supabase/server';
 
 // Outside services connected with the owner's own credentials. Each is checked against the service before saving.
-// Only fixed official hosts are called (api.telegram.org, hooks.slack.com, api.stripe.com, api.github.com, api.resend.com, api.twilio.com, api.hubapi.com).
+// Only fixed official hosts are called (api.telegram.org, hooks.slack.com, api.stripe.com, api.github.com, api.resend.com, api.twilio.com, api.hubapi.com); Odoo is the owner's own address, called only through the public-address guard.
 
-export type Kind = 'telegram' | 'slack' | 'stripe' | 'github' | 'resend' | 'twilio' | 'hubspot';
+export type Kind = 'telegram' | 'slack' | 'stripe' | 'github' | 'resend' | 'twilio' | 'hubspot' | 'odoo';
 export const TG_TOKEN = /^\d{6,12}:[A-Za-z0-9_-]{30,50}$/;
 export const TG_CHAT = /^(-?\d{5,20}|@[A-Za-z0-9_]{5,32})$/;
 export const SLACK_URL = /^https:\/\/hooks\.slack\.com\/services\/[A-Z0-9]{8,12}\/[A-Z0-9]{8,12}\/[A-Za-z0-9]{20,30}$/;
@@ -165,6 +165,46 @@ export async function hubspotContact(token: string, p: { email?: string; phone?:
     }
     return { ok: r.ok, note: r.ok ? 'contact created' : 'HTTP ' + r.status };
   } catch { return { ok: false, note: 'unreachable' }; }
+}
+
+// ---- Odoo (leads in the owner's own Odoo: Odoo Online or self-hosted, through its JSON-RPC API with an API key) ----
+// The address is the owner's, so every call goes through the public-address guard (no private or internal hosts).
+export const ODOO_DB = /^[A-Za-z0-9_.-]{1,80}$/;
+async function odooCall(url: string, service: 'common' | 'object', method: string, args: unknown[]): Promise<{ ok: true; result: unknown } | { ok: false; error: string }> {
+  const { assertPublicUrl, pinnedFetch, readCapped } = await import('@/lib/safeFetch');
+  try {
+    const u = await assertPublicUrl(url.replace(/\/+$/, '') + '/jsonrpc');
+    if (u.protocol !== 'https:') return { ok: false, error: 'ODOO_URL' };
+    const r = await pinnedFetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: { service, method, args }, id: 1 }), signal: timeout(12000) });
+    if (!r.ok) return { ok: false, error: r.status === 404 ? 'ODOO_URL' : 'UNREACHABLE' };
+    const j = JSON.parse(await readCapped(r, 400_000)) as { result?: unknown; error?: { data?: { name?: string } } };
+    if (j.error) return { ok: false, error: /AccessDenied|AccessError/i.test(String(j.error.data?.name || '')) ? 'ODOO_LOGIN' : 'ODOO_ERROR' };
+    return { ok: true, result: j.result };
+  } catch (e) { return { ok: false, error: /BLOCKED/.test(String((e as Error).message)) ? 'ODOO_URL' : 'UNREACHABLE' }; }
+}
+export function odooUrl(raw: string): string | null {
+  try { const u = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw); return u.protocol === 'https:' && !u.username && !u.password ? u.origin : null; } catch { return null; }
+}
+export async function verifyOdoo(url: string, db: string, user: string, key: string): Promise<{ ok: true; info: Record<string, unknown> } | { ok: false; error: string }> {
+  if (!odooUrl(url)) return { ok: false, error: 'ODOO_URL' };
+  if (!ODOO_DB.test(db) || !user || user.length > 120 || key.length < 10 || key.length > 200) return { ok: false, error: 'ODOO_LOGIN' };
+  const a = await odooCall(url, 'common', 'authenticate', [db, user, key, {}]);
+  if (!a.ok) return a;
+  if (typeof a.result !== 'number' || a.result <= 0) return { ok: false, error: 'ODOO_LOGIN' };
+  const crm = await odooCall(url, 'object', 'execute_kw', [db, a.result, key, 'crm.lead', 'check_access_rights', ['create'], { raise_exception: false }]);
+  return { ok: true, info: { host: new URL(url).host, db, user, crm: crm.ok && crm.result === true } };
+}
+/** A lead in Odoo CRM, or a contact when the CRM app is not installed. */
+export async function odooLead(c: { url: string; db: string; user: string; key: string }, p: { name?: string; email?: string; phone?: string; note?: string; title?: string }): Promise<{ ok: boolean; note: string }> {
+  const a = await odooCall(c.url, 'common', 'authenticate', [c.db, c.user, c.key, {}]);
+  if (!a.ok || typeof a.result !== 'number' || a.result <= 0) return { ok: false, note: 'Odoo sign-in failed' };
+  const uid = a.result;
+  const name = String(p.name || '').slice(0, 120), email = String(p.email || '').slice(0, 160), phone = String(p.phone || '').slice(0, 40), note = String(p.note || '').slice(0, 2000);
+  if (!name && !email && !phone) return { ok: false, note: 'no customer details in the event' };
+  const lead = await odooCall(c.url, 'object', 'execute_kw', [c.db, uid, c.key, 'crm.lead', 'create', [{ name: (p.title || name || email || phone).slice(0, 160), contact_name: name || false, email_from: email || false, phone: phone || false, description: note || false }]]);
+  if (lead.ok) return { ok: true, note: 'lead created' };
+  const partner = await odooCall(c.url, 'object', 'execute_kw', [c.db, uid, c.key, 'res.partner', 'create', [{ name: name || email || phone, email: email || false, phone: phone || false, comment: note || false }]]);
+  return { ok: partner.ok, note: partner.ok ? 'contact created' : 'Odoo refused the record' };
 }
 
 /** The owner's connection for the published site with this address (used where only the site's slug is known). */
