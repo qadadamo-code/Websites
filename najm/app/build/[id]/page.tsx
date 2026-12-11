@@ -14,7 +14,7 @@ import { AccountBar } from '@/components/AccountBar';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
-import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2, Lock, MessagesSquare, ChevronDown, Trash2, UserRound, FlaskConical, Smartphone, Tablet, Monitor } from 'lucide-react';
+import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2, Lock, MessagesSquare, ChevronDown, Trash2, UserRound, FlaskConical, Smartphone, Tablet, Monitor, PenTool, Crosshair } from 'lucide-react';
 import { readTable, toCsv, type Table } from '@/lib/sheet';
 import QRCode from 'qrcode';
 import { seoCheck, type SeoItem } from '@/lib/seoCheck';
@@ -27,6 +27,8 @@ import { lowAt } from '@/lib/lowStars';
 import { RESERVED_SITE_LABELS, SITES_ORIGIN, siteUrl } from '@/lib/env';
 import { MinPlanPrice } from '@/components/PriceLabel';
 import { useSiteTest, TestReport, healPrompt, type TestResult } from '@/components/SiteTest';
+import { useStudio, StudioPanel, type Picked } from '@/components/Studio';
+import { PREVIEW_PICK } from '@/lib/visualEdit';
 import type { CheckItem } from '@/lib/sitecheck';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
@@ -102,6 +104,12 @@ export default function Builder() {
   const [editBusy, setEditBusy] = useState(false);
   const [editNote, setEditNote] = useState('');
   const frameRef = useRef<HTMLIFrameElement>(null);
+  // NAJM Studio (visual editing) and the element the owner picked to aim a request at
+  const studio = useStudio(project?.html || '', frameRef);
+  const [stuBusy, setStuBusy] = useState(false); const [stuNote, setStuNote] = useState('');
+  const [aim, setAim] = useState<Picked | null>(null);
+  // extra request modes beside Build and Plan: ask (no change), fix (root cause only), design (look only)
+  const [xmode, setXmode] = useState<'' | 'ask' | 'fix' | 'design'>('');
   const scrollRef = useRef(0);
   // Draft before applying: an AI edit waits beside the live site until the owner applies or discards it.
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -373,17 +381,17 @@ export default function Builder() {
   }, [plus]);
   const [talking, setTalking] = useState(false);
   const [planText, setPlanText] = useState('');
-  async function discuss(v: string, proj: Project | null = project) {
+  async function discuss(v: string, proj: Project | null = project, how: '' | 'ask' = '') {
     const project = proj;
     if (!project || talking) return;
     setTalking(true); setPlanText(''); setInput('');
     setMsgs((m) => [...m, { role: 'user', content: v }]);
-    const r = await fetch('/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: project.id, message: v, chatId: chatRef.current || undefined, private: privRef.current || undefined }) }).catch(() => null);
+    const r = await fetch('/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: project.id, message: v, mode: how || undefined, chatId: chatRef.current || undefined, private: privRef.current || undefined }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setTalking(false);
     if (r?.status === 402) { setMsgs((m) => m.slice(0, -1)); setInput(v); setPlanBlock(j?.error === 'PLAN_REQUIRED' ? 'PLAN_REQUIRED' : ''); setModal('credits'); return; }
     if (!r || !r.ok || !j.reply) { setMsgs((m) => [...m, { role: 'assistant', content: t('تعذّر الرد الآن. لم تُخصم أي نجوم. حاول مرة أخرى.', 'Could not answer now. No stars were charged. Try again.') }]); return; }
-    setMsgs((m) => [...m, { role: 'assistant', content: j.reply }]); setPlanText(j.reply);
+    setMsgs((m) => [...m, { role: 'assistant', content: j.reply }]); if (how !== 'ask') setPlanText(j.reply); else window.dispatchEvent(new Event('najm-credits'));
   }
   function runPlan() { const v = planText; setPlanText(''); setTalk(false); run((project?.html ? '' : (project?.prompt || '') + '\n\n') + t('نفّذ هذه الخطة كما هي:\n', 'Carry out this plan as written:\n') + v); }
   // Planning is open before the first build, and afterwards on paid plans.
@@ -397,10 +405,21 @@ export default function Builder() {
       setInput(''); setAtts([]); return;
     }
     if (talk && v && canTalk) { discuss(v); return; }
+    if (xmode === 'ask' && v) { discuss(v, project, 'ask'); return; }
     try { if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); } catch { /* not supported */ }
     setPlanText('');
     brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! }));
-    setInput(''); setAtts([]); run(v || (brandRef.current.length ? t('طبّق هوية الشعار المرفق على الموقع', 'Apply the attached logo’s brand to the site') : t('استخدم المرفقات', 'Use the attachments')), files);
+    const base = v || (brandRef.current.length ? t('طبّق هوية الشعار المرفق على الموقع', 'Apply the attached logo’s brand to the site') : t('استخدم المرفقات', 'Use the attachments'));
+    setInput(''); setAtts([]); const a = aim; setAim(null);
+    run(withMode(base, xmode, a), files);
+  }
+  /** Mode and picked element turn into clear instructions for the builder. */
+  function withMode(text: string, m: '' | 'ask' | 'fix' | 'design', a: Picked | null) {
+    let out = text;
+    if (m === 'fix') out = t('وضع الإصلاح: ابحث عن السبب الجذري لهذه المشكلة وأصلحه فقط، دون تغيير التصميم أو النصوص أو أي جزء آخر:\n', 'Fix mode: find the root cause of this problem and fix only that, without changing the design, the copy or anything else:\n') + out;
+    if (m === 'design') out = t('وضع التصميم: غيّر الشكل فقط (الألوان والخطوط والمسافات والتخطيط والحركة)، ولا تغيّر النصوص أو الروابط أو الوظائف أو البيانات:\n', 'Design mode: change the look only (colours, fonts, spacing, layout, motion); do not change copy, links, features or data:\n') + out;
+    if (a) out += t(`\n\nطبّق الطلب على هذا العنصر فقط (${a.tag}) ولا تغيّر أي جزء آخر من الصفحة:\n`, `\n\nApply the request to this element only (${a.tag}) and change nothing else on the page:\n`) + '```html\n' + a.html.slice(0, 1500) + '\n```';
+    return out;
   }
   function openChat(to: string) {
     if (busy || talking) return;
@@ -458,8 +477,13 @@ export default function Builder() {
     </div>);
   const modeSw = canTalk ? (
     <div className="md-sw" role="radiogroup" aria-label={t('طريقة العمل', 'Mode')}>
-      <button type="button" role="radio" aria-checked={!talk} className={!talk ? 'on' : ''} disabled={busy || talking} onClick={() => setTalk(false)} title={t('ينفّذ نجم طلبك مباشرة', 'Najm carries out your request right away')}>{t('بناء', 'Build')}</button>
-      <button type="button" role="radio" aria-checked={talk} className={talk ? 'on' : ''} disabled={busy || talking} onClick={() => setTalk(true)} title={t('يناقش نجم الفكرة ويكتب خطة، ولا يغيّر شيئاً حتى توافق', 'Najm discusses the idea and writes a plan. Nothing changes until you agree')}>{t('تخطيط', 'Plan')}</button>
+      <button type="button" role="radio" aria-checked={!talk && !xmode} className={!talk && !xmode ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode(''); }} title={t('ينفّذ نجم طلبك مباشرة', 'Najm carries out your request right away')}>{t('بناء', 'Build')}</button>
+      <button type="button" role="radio" aria-checked={talk} className={talk ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(true); setXmode(''); }} title={t('يناقش نجم الفكرة ويكتب خطة، ولا يغيّر شيئاً حتى توافق', 'Najm discusses the idea and writes a plan. Nothing changes until you agree')}>{t('تخطيط', 'Plan')}</button>
+      {!!project?.html && plan !== 'free' && (<>
+        <button type="button" role="radio" aria-checked={xmode === 'ask'} className={xmode === 'ask' ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode('ask'); }} title={t('اسأل عن موقعك أو كوده، ولا يتغيّر شيء', 'Ask about your site or its code; nothing changes')}>{t('اسأل', 'Ask')}</button>
+        <button type="button" role="radio" aria-checked={xmode === 'fix'} className={xmode === 'fix' ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode('fix'); }} title={t('يصلح نجم السبب الجذري فقط دون تغيير التصميم أو النصوص', 'Najm fixes the root cause only, without changing design or copy')}>{t('أصلح', 'Fix')}</button>
+        <button type="button" role="radio" aria-checked={xmode === 'design'} className={xmode === 'design' ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode('design'); }} title={t('يغيّر نجم الشكل فقط: الألوان والخطوط والمسافات، دون النصوص أو الوظائف', 'Najm changes the look only: colours, fonts, spacing, not copy or features')}>{t('صمّم', 'Design')}</button>
+      </>)}
     </div>) : null;
   function buildFirst() { const files = atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size })); brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! })); setAtts([]); run(undefined, files); }
 
@@ -477,6 +501,20 @@ export default function Builder() {
     window.addEventListener('message', on);
     return () => window.removeEventListener('message', on);
   }, []);
+  async function saveStudio() {
+    if (!project || stuBusy || !studio.ops.length) return;
+    setStuBusy(true); setStuNote('');
+    const r = await fetch('/api/visual', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: project.id, ops: studio.ops, base: (project.html || '').length }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setStuBusy(false);
+    if (!r || !r.ok) {
+      const e = j?.error;
+      setStuNote(e === 'CHANGED' ? t('تغيّر الموقع أثناء التعديل. ألغِ وأعد المحاولة.', 'The site changed while you edited. Cancel and try again.') : e === 'BUSY' ? t('المشروع قيد البناء الآن.', 'The project is building now.') : e === 'CRITICAL' ? t('هذا التعديل يسبب مشكلة تمنع النشر في موقعك المنشور.', 'This edit causes a problem that blocks publishing on your live site.') : e === 'EDITORS_ONLY' ? t('صلاحيتك في هذا المشروع لا تسمح بالتعديل.', 'Your role on this project cannot edit.') : t('تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Try again.'));
+      return;
+    }
+    studio.reset(); studio.setOn(false); await load(); testAfter.current = true;
+    setMsgs((x) => [...x, { role: 'assistant', content: t('حفظتُ تعديلاتك البصرية دون خصم أي نجوم، وهي في سجل النسخ.', 'Saved your visual edits for free. They are in the version history.') }]);
+  }
   async function saveEdit() {
     if (!edit || !project || editBusy) return;
     const v = editVal.replace(/\s+/g, ' ').trim();
@@ -727,7 +765,8 @@ export default function Builder() {
   const rtl = lang === 'ar';
   useEffect(() => { if (modal === 'tools' && acct === null && !acctOff) loadAcct(); }, [modal]); // eslint-disable-line
   const rawHtml = livePreview || project?.html || '';
-  const frameHtml = rawHtml ? withSafeHead(rewriteImages(rawHtml)).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV + PREVIEW_EDIT) : '';
+  const stuOn = studio.on && !livePreview && !!studio.doc;
+  const frameHtml = rawHtml ? withSafeHead(rewriteImages(stuOn ? studio.doc : rawHtml)).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV + (stuOn ? PREVIEW_PICK : PREVIEW_EDIT)) : '';
 
   return (
     <div>
@@ -868,6 +907,7 @@ export default function Builder() {
               </div>
             ) : (
               <div className="box">
+                {aim && <div className="aim-chip"><Crosshair size={14} /><span dir="auto">{t('الطلب على العنصر المحدد: ', 'Request aimed at: ')}<b>{aim.tag}</b>{aim.text ? ' · ' + aim.text.slice(0, 50) : ''}</span><button type="button" onClick={() => setAim(null)} aria-label="remove">×</button></div>}
                 <textarea ref={taRef} dir="auto" value={input} onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); addFiles(e.clipboardData.files); } }} onChange={(e) => setInput(e.target.value)} disabled={busy && !canQueue}
                   placeholder={canQueue ? t('اكتب طلبك التالي الآن. يُرسل تلقائياً فور انتهاء نجم من الطلب الحالي.', 'Write your next request now. It is sent as soon as Najm finishes the current one.') : project?.html ? t('ما التعديل المطلوب؟ اكتب، أو سجّل صوتك، أو الصق رابطاً، أو اسحب الصور والملفات هنا', 'What should change? e.g. make the main color green and add a reviews section') : t('صِف مشروعك…', 'Tell us about your business…')}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
@@ -897,6 +937,7 @@ export default function Builder() {
             </div>
             <div className="url">{publicUrl || 'najm · preview'}</div>
             {project?.published && <a className="chip" href={publicUrl} target="_blank" aria-label="open"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 3h7v7M10 14L21 3M21 14v7H3V3h7" /></svg></a>}
+            <button className={'chip te-chip' + (studio.on ? ' on' : '')} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setEditMode(false); setStuNote(''); if (studio.on) { studio.reset(); studio.setOn(false); } else studio.setOn(true); }} disabled={!project?.html || busy || !!draft} aria-pressed={studio.on} aria-label="visual editor" title={t('المحرر البصري: اختر عنصراً وغيّر شكله أو مكانه', 'Visual editor: pick an element and change its look or place')}><PenTool size={15} /><span className="hide-sm">{t('تصميم', 'Design')}</span></button>
             <button className={'chip te-chip' + (editMode ? ' on' : '')} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setEditMode((v) => !v); }} disabled={!project?.html || busy || !!draft} aria-pressed={editMode} aria-label="edit text" title={t('تعديل النصوص مباشرة', 'Edit text directly')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg><span className="hide-sm">{t('تعديل النص', 'Edit text')}</span></button>
             <button className="chip" onClick={openVersions} disabled={!project?.html || busy} aria-label="versions" title={t('سجل النسخ', 'Version history')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></svg></button>
             {plan !== 'free' && !member && <button className="chip" onClick={() => { setIssueNote(''); setModal('issue'); }} disabled={!project?.html || running} aria-label="report" title={t('الإبلاغ عن خطأ', 'Report a problem')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 22V4a1 1 0 0 1 1-1h11l-2 4 2 4H5" /></svg></button>}
@@ -952,7 +993,8 @@ export default function Builder() {
             </div>
           ) : frameHtml ? (
             <div className="pv-stage">
-              <iframe ref={frameRef} onLoad={() => syncFrame(editMode)} className={'pv-frame ' + device} srcDoc={frameHtml} sandbox="allow-scripts allow-popups allow-forms" title="preview" />
+              <iframe ref={frameRef} onLoad={() => { syncFrame(editMode); if (stuOn) studio.sync(); }} className={'pv-frame ' + device} srcDoc={frameHtml} sandbox="allow-scripts allow-popups allow-forms" title="preview" />
+              {stuOn && <StudioPanel studio={studio} t={t} saving={stuBusy} note={stuNote} onSave={saveStudio} onAsk={(p) => { setAim(p); studio.setSel(null); setTab('chat'); setTimeout(() => taRef.current?.focus(), 50); }} />}
               {editMode && (
                 <div className="te" role="dialog" aria-label={t('تعديل النص', 'Edit text')}>
                   {edit ? (<>
