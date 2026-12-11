@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
-import { SITES_ORIGIN } from '@/lib/env';
+import { siteUrl } from '@/lib/env';
 import './hub.css';
 
 type Art = { key: string; title: string; caption: string; image: string; at: string };
@@ -17,7 +17,7 @@ export function BlogPanel({ projectId, slug, published, refresh, domain }: { pro
   const [busy, setBusy] = useState('');
   const [open, setOpen] = useState('');
   const [err, setErr] = useState('');
-  const base = domain ? 'https://' + domain : slug ? `${SITES_ORIGIN}/s/${slug}` : '';
+  const base = domain ? 'https://' + domain : slug ? siteUrl(slug) : '';
 
   const load = useCallback(async () => {
     const s = sb();
