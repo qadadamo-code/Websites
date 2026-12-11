@@ -8,7 +8,7 @@ import { Bell, Mail, MessageCircle, Send, Hash, Globe, Table2, GitBranch, Filter
 
 export type TT = 'order' | 'booking' | 'review' | 'contact' | 'payment' | 'record' | 'schedule' | 'webhook';
 export type Cond = { field: string; op: string; value?: string };
-export type LeafType = 'notify' | 'email' | 'whatsapp' | 'telegram' | 'slack' | 'sms' | 'hubspot' | 'webhook' | 'record' | 'wait' | 'repeat' | 'ai' | 'approve';
+export type LeafType = 'notify' | 'email' | 'whatsapp' | 'telegram' | 'slack' | 'sms' | 'hubspot' | 'odoo' | 'webhook' | 'record' | 'wait' | 'repeat' | 'ai' | 'approve';
 export type Leaf = { type: LeafType; title?: string; body?: string; to?: 'owner' | 'customer'; subject?: string; url?: string; collection?: string; fields?: Record<string, string>; minutes?: number; field?: string; max?: number; step?: Leaf; prompt?: string; save?: string };
 export type Branch = { type: 'branch'; conditions: Cond[]; then: Leaf[]; else: Leaf[] };
 export type Act = Leaf | Branch;
@@ -20,14 +20,14 @@ export const OPS: [string, string, string][] = [['eq', 'يساوي', 'equals'], 
 export const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const ACTS: [LeafType | 'branch', string, string, typeof Bell][] = [
   ['notify', 'تنبيه داخل نجم', 'Najm notification', Bell], ['email', 'بريد', 'Email', Mail], ['whatsapp', 'واتساب لك', 'WhatsApp to you', MessageCircle],
-  ['telegram', 'رسالة Telegram', 'Telegram message', Send], ['slack', 'رسالة Slack', 'Slack message', Hash], ['sms', 'رسالة نصية SMS', 'Text message (SMS)', Smartphone], ['hubspot', 'عميل في HubSpot', 'Contact in HubSpot', Users], ['webhook', 'إرسال لنظام آخر', 'Send to another system', Globe],
+  ['telegram', 'رسالة Telegram', 'Telegram message', Send], ['slack', 'رسالة Slack', 'Slack message', Hash], ['sms', 'رسالة نصية SMS', 'Text message (SMS)', Smartphone], ['hubspot', 'عميل في HubSpot', 'Contact in HubSpot', Users], ['odoo', 'عميل محتمل في Odoo', 'Lead in Odoo', Users], ['webhook', 'إرسال لنظام آخر', 'Send to another system', Globe],
   ['record', 'إضافة سجل لجدول', 'Add a table row', Table2], ['wait', 'انتظر ثم أكمل', 'Wait, then continue', Clock], ['repeat', 'كرّر لكل عنصر', 'Repeat for each item', Repeat],
   ['ai', 'اكتب بالذكاء الاصطناعي', 'Write with AI', Sparkles], ['approve', 'انتظر موافقتك', 'Wait for your approval', UserCheck],
   ['branch', 'تفرّع: إذا / وإلا', 'Fork: if / else', GitBranch],
 ];
 const MAX_TOP = 8, MAX_LEAVES = 12, MAX_BRANCHES = 3, MAX_WAITS = 2, MAX_AI = 2, MAX_APPROVALS = 2;
 const TOP_ONLY = ['branch', 'wait', 'approve'];
-const ONCE: LeafType[] = ['notify', 'email', 'whatsapp', 'telegram', 'slack', 'sms', 'hubspot', 'webhook', 'record'];
+const ONCE: LeafType[] = ['notify', 'email', 'whatsapp', 'telegram', 'slack', 'sms', 'hubspot', 'odoo', 'webhook', 'record'];
 
 // A place in the steps: the top list, or the yes / no path of the fork at top index b.
 type Loc = { b?: number; arm?: 'then' | 'else' };
@@ -42,7 +42,7 @@ const count = (acts: Act[]) => acts.reduce((n, a) => n + (a.type === 'branch' ? 
 const countAi = (acts: Act[]) => acts.reduce((n, a) => n + (a.type === 'branch' ? [...a.then, ...a.else].filter((x) => x.type === 'ai').length : a.type === 'ai' ? 1 : 0), 0);
 const fresh = (type: LeafType | 'branch'): Act => (type === 'branch' ? { type: 'branch', conditions: [{ field: 'total', op: 'gt', value: '500' }], then: [], else: [] }
   : type === 'wait' ? { type, minutes: 60 } : type === 'ai' ? { type, prompt: '', save: 'ai' } : type === 'approve' ? { type, title: '' } : type === 'repeat' ? { type, field: 'items', max: 10, step: { type: 'notify', title: '{{item.name}}', body: '' } }
-  : type === 'hubspot' ? { type } : type === 'sms' ? { type, to: 'owner', body: '' } : type === 'notify' ? { type, title: '', body: '' } : type === 'email' ? { type, to: 'owner', subject: '', body: '' } : type === 'webhook' ? { type, url: '' } : type === 'record' ? { type, collection: '', fields: {} } : { type, body: '' });
+  : type === 'hubspot' || type === 'odoo' ? { type } : type === 'sms' ? { type, to: 'owner', body: '' } : type === 'notify' ? { type, title: '', body: '' } : type === 'email' ? { type, to: 'owner', subject: '', body: '' } : type === 'webhook' ? { type, url: '' } : type === 'record' ? { type, collection: '', fields: {} } : { type, body: '' });
 
 export function FlowCanvas({ ed, setEd, colls, t }: { ed: Flow; setEd: (f: Flow) => void; colls: { name: string }[]; t: T }) {
   const [sel, setSel] = useState<Sel>('trigger');
@@ -244,6 +244,7 @@ function LeafEd({ a, set, trig, colls, t }: { a: Leaf; set: (p: Partial<Leaf>) =
       {a.type === 'whatsapp' && <textarea className="input" rows={4} value={a.body || ''} onChange={(e) => set({ body: e.target.value })} />}
       {(a.type === 'telegram' || a.type === 'slack') && <><textarea className="input" rows={4} value={a.body || ''} onChange={(e) => set({ body: e.target.value })} /><small className="muted">{t('يُرسل إلى الحساب الذي تربطه في تبويب «الربط».', 'Sent to the account you connect in the Integrations tab.')}</small></>}
       {a.type === 'sms' && <><select value={a.to || 'owner'} onChange={(e) => set({ to: e.target.value as 'owner' | 'customer' })}><option value="owner">{t('إلى رقمك', 'To you')}</option>{trig !== 'schedule' && trig !== 'webhook' && <option value="customer">{t('إلى رقم العميل', 'To the customer')}</option>}</select><textarea className="input" rows={3} maxLength={600} value={a.body || ''} onChange={(e) => set({ body: e.target.value })} /><small className="muted">{t('يُرسل من حسابك في Twilio الذي تربطه في تبويب «الربط». الرقم يجب أن يكون بالصيغة الدولية.', 'Sent from your Twilio account connected in Integrations. The number must be in international format.')}</small></>}
+      {a.type === 'odoo' && <small className="muted">{t('يضيف العميل عميلاً محتملاً في Odoo CRM، أو جهة اتصال إن لم يكن تطبيق CRM مثبّتاً. اربط Odoo من تبويب «الربط».', 'Adds the customer as a lead in Odoo CRM, or a contact when CRM is not installed. Connect Odoo in Integrations.')}</small>}
       {a.type === 'hubspot' && <small className="muted">{t('يضيف العميل (الاسم والبريد والهاتف) إلى جهات الاتصال في HubSpot، أو يحدّثه إن كان موجوداً. اربط HubSpot من تبويب «الربط».', 'Adds the customer (name, email, phone) to your HubSpot contacts, or updates them. Connect HubSpot in Integrations.')}</small>}
       {a.type === 'webhook' && <input className="input" dir="ltr" value={a.url || ''} placeholder="https://" onChange={(e) => set({ url: e.target.value })} />}
       {a.type === 'record' && <>
