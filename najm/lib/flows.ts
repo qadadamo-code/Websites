@@ -1,0 +1,203 @@
+import { sbAnon } from '@/lib/supabase/server';
+import { waNotify, waReady } from '@/lib/wa';
+import { mailReady, sendMail } from '@/lib/mail';
+import { deliver } from '@/lib/hooks';
+import { allow } from '@/lib/rateLimit';
+
+// NAJM Workflows: when something happens on a site (an order, a booking, a payment, a new row in a table, a nightly
+// time, or a call to the flow's own address), check the flow's conditions and run its actions in order.
+// Every run is logged step by step; the same event runs a flow only once (run key); test runs are marked and send
+// nothing outside Najm. Actions only reach the site's owner, the customer who filled the form, or a URL the owner set.
+
+export const TRIGGERS = ['order', 'booking', 'review', 'contact', 'payment', 'record', 'schedule', 'webhook'] as const;
+export type TriggerType = (typeof TRIGGERS)[number];
+export const OPS = ['eq', 'neq', 'gt', 'lt', 'contains', 'exists', 'empty'] as const;
+export type Cond = { field: string; op: (typeof OPS)[number]; value?: string };
+export type Action =
+  | { type: 'notify'; title: string; body: string }
+  | { type: 'email'; to: 'owner' | 'customer'; subject: string; body: string }
+  | { type: 'whatsapp'; body: string }
+  | { type: 'webhook'; url: string }
+  | { type: 'record'; collection: string; fields: Record<string, string> };
+export type Trigger = { type: TriggerType; collection?: string; ops?: ('add' | 'update')[]; weekday?: number | null };
+export type Flow = { id: number; name: string; trigger: Trigger; conditions: Cond[]; actions: Action[]; version?: number };
+export type Step = { i: number; type: string; ok: boolean; skipped?: boolean; note?: string; tries?: number };
+type Project = { id: string; name: string; slug: string | null; owner: string };
+type Targets = { project: Project; owner_email: string | null; owner_phone: string | null; flows: Flow[] } | null;
+
+const MAX_ACTIONS = 8;
+const CUSTOMER_MAIL_TRIGGERS = new Set<TriggerType>(['order', 'booking', 'contact', 'review', 'payment', 'record']);
+const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i;
+const COLL_RE = /^[a-z0-9_]{1,40}$/;
+const s = (v: unknown, n: number) => String(v ?? '').slice(0, n);
+
+/** Cleans what the editor or the AI sends: unknown keys and types are dropped, sizes are capped. */
+export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
+  const o = (f && typeof f === 'object' ? f : {}) as Record<string, unknown>;
+  const t = (o.trigger && typeof o.trigger === 'object' ? o.trigger : {}) as Record<string, unknown>;
+  if (!TRIGGERS.includes(t.type as TriggerType)) return null;
+  const trigger: Trigger = { type: t.type as TriggerType };
+  if (trigger.type === 'record') {
+    const c = s(t.collection, 40).toLowerCase();
+    if (!COLL_RE.test(c) || c.startsWith('my_')) return null;
+    trigger.collection = c;
+    const ops = Array.isArray(t.ops) ? (t.ops as unknown[]).filter((x): x is 'add' | 'update' => x === 'add' || x === 'update') : ['add' as const];
+    trigger.ops = ops.length ? Array.from(new Set(ops)) : ['add'];
+  }
+  if (trigger.type === 'schedule') trigger.weekday = Number.isInteger(t.weekday) && (t.weekday as number) >= 0 && (t.weekday as number) <= 6 ? (t.weekday as number) : null;
+  const conditions = (Array.isArray(o.conditions) ? o.conditions : []).slice(0, 6).map((c): Cond | null => {
+    const x = (c || {}) as Record<string, unknown>;
+    const field = s(x.field, 60).trim();
+    if (!field || !OPS.includes(x.op as Cond['op'])) return null;
+    return { field, op: x.op as Cond['op'], value: s(x.value, 200) };
+  }).filter((c): c is Cond => !!c);
+  const actions = (Array.isArray(o.actions) ? o.actions : []).slice(0, MAX_ACTIONS).map((a): Action | null => {
+    const x = (a || {}) as Record<string, unknown>;
+    switch (x.type) {
+      case 'notify': return { type: 'notify', title: s(x.title, 120) || 'تنبيه', body: s(x.body, 1000) };
+      case 'email': {
+        const to = x.to === 'customer' && CUSTOMER_MAIL_TRIGGERS.has(trigger.type) ? 'customer' : 'owner';
+        return { type: 'email', to, subject: s(x.subject, 150) || 'نجم', body: s(x.body, 3000) };
+      }
+      case 'whatsapp': return { type: 'whatsapp', body: s(x.body, 1500) };
+      case 'webhook': { const u = s(x.url, 500).trim(); return /^https:\/\/[^\s]+$/i.test(u) ? { type: 'webhook', url: u } : null; }
+      case 'record': {
+        const c = s(x.collection, 40).toLowerCase();
+        if (!COLL_RE.test(c) || c.startsWith('my_')) return null;
+        const fields: Record<string, string> = {};
+        for (const [k, v] of Object.entries((x.fields && typeof x.fields === 'object' ? x.fields : {}) as Record<string, unknown>).slice(0, 20)) {
+          if (/^[A-Za-z_][A-Za-z0-9_]{0,39}$/.test(k)) fields[k] = s(v, 500);
+        }
+        return { type: 'record', collection: c, fields };
+      }
+      default: return null;
+    }
+  }).filter((a): a is Action => !!a);
+  if (!actions.length) return null;
+  return { name: s(o.name, 80).trim() || 'أتمتة', trigger, conditions, actions };
+}
+
+/** Reads "a.b.c" from the event data. */
+export function getField(data: Record<string, unknown>, path: string): unknown {
+  let cur: unknown = data;
+  for (const k of path.split('.')) { if (cur && typeof cur === 'object' && k in (cur as object)) cur = (cur as Record<string, unknown>)[k]; else return undefined; }
+  return cur;
+}
+
+const asText = (v: unknown) => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+
+export function matches(conds: Cond[], data: Record<string, unknown>): boolean {
+  return conds.every((c) => {
+    const v = getField(data, c.field), t = asText(v).trim(), want = (c.value ?? '').trim();
+    switch (c.op) {
+      case 'exists': return t !== '';
+      case 'empty': return t === '';
+      case 'eq': return t.toLowerCase() === want.toLowerCase();
+      case 'neq': return t.toLowerCase() !== want.toLowerCase();
+      case 'contains': return t.toLowerCase().includes(want.toLowerCase());
+      case 'gt': case 'lt': {
+        const a = Number(t), b = Number(want);
+        if (!isFinite(a) || !isFinite(b) || t === '' || want === '') return false;
+        return c.op === 'gt' ? a > b : a < b;
+      }
+    }
+  });
+}
+
+/** {{name}}, {{items}}, {{total}}, {{site}}, {{date}} ... filled from the event. Unknown names become empty. */
+export function fill(tpl: string, data: Record<string, unknown>, max = 3000): string {
+  return tpl.replace(/\{\{\s*([A-Za-z0-9_.]{1,60})\s*\}\}/g, (_, k: string) => {
+    const v = getField(data, k);
+    if (Array.isArray(v)) return v.map((x) => (x && typeof x === 'object' && 'name' in x ? `${(x as { qty?: number }).qty ?? 1} × ${(x as { name: string }).name}` : asText(x))).join('، ').slice(0, 600);
+    return asText(v).slice(0, 600);
+  }).slice(0, max);
+}
+
+const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+function mailHtml(body: string, site: string) {
+  return `<div dir="auto" style="font-family:Tahoma,Arial,sans-serif;font-size:15px;line-height:1.7;color:#1A0B3D;white-space:pre-wrap">${esc(body)}</div><p style="margin-top:22px;font:12px Tahoma,Arial;color:#8a84a3">${esc(site)} · Najm</p>`;
+}
+
+async function retry<T extends { ok: boolean }>(fn: () => Promise<T>, tries: number): Promise<T & { tries: number }> {
+  let r = await fn(), n = 1;
+  while (!r.ok && n < tries) { await new Promise((ok) => setTimeout(ok, 800 * n * n)); r = await fn(); n++; }
+  return { ...r, tries: n };
+}
+
+/** Runs one flow on one event. In a test run nothing leaves Najm: each outside step says what it would have done. */
+export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: string | null; ownerPhone: string | null; data: Record<string, unknown>; key: string | null; test?: boolean }): Promise<{ status: string; steps: Step[]; runId: number | null }> {
+  const secret = process.env.NAJM_CRON_SECRET;
+  if (!secret) return { status: 'off', steps: [], runId: null };
+  const sb = sbAnon();
+  const t0 = Date.now();
+  const data = { site: ctx.project.name, date: new Date().toISOString().slice(0, 10), ...ctx.data };
+  const { data: runId } = await sb.rpc('najm_flow_run_start', { p_secret: secret, p_flow: flow.id, p_key: ctx.key, p_test: !!ctx.test, p_input: data });
+  if (!runId) return { status: 'duplicate', steps: [], runId: null }; // this event already ran this flow, or the daily cap is reached
+  const steps: Step[] = [];
+  if (!matches(flow.conditions || [], data)) {
+    await sb.rpc('najm_flow_run_end', { p_secret: secret, p_run: runId, p_status: 'skipped', p_steps: [{ i: 0, type: 'conditions', ok: true, skipped: true, note: 'conditions not met' }], p_ms: Date.now() - t0 });
+    return { status: 'skipped', steps, runId };
+  }
+  for (const [i, a] of (flow.actions || []).slice(0, MAX_ACTIONS).entries()) {
+    try {
+      if (a.type === 'notify') {
+        const title = fill(a.title, data, 120), body = fill(a.body, data, 1000);
+        if (!ctx.test) await sb.rpc('najm_flow_notify', { p_secret: secret, p_project: ctx.project.id, p_title: title, p_body: body });
+        steps.push({ i, type: a.type, ok: true, note: ctx.test ? 'test: ' + title : title });
+      } else if (a.type === 'email') {
+        const to = a.to === 'customer' ? asText(getField(data, 'email')).trim() : ctx.ownerEmail || '';
+        if (!EMAIL_RE.test(to)) { steps.push({ i, type: a.type, ok: false, note: a.to === 'customer' ? 'no customer email in the event' : 'owner has no email' }); continue; }
+        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: `test: would email the ${a.to}` }); continue; }
+        if (!mailReady()) { steps.push({ i, type: a.type, ok: false, note: 'email is not set up yet' }); continue; }
+        if (a.to === 'customer' && !(await allow('flowmail:' + ctx.project.id, 86400, 200))) { steps.push({ i, type: a.type, ok: false, note: 'daily customer email limit reached' }); continue; }
+        const body = fill(a.body, data);
+        const r = await retry(() => sendMail(to, fill(a.subject, data, 150), mailHtml(body, ctx.project.name), body + `\n\n${ctx.project.name} · Najm`), 2);
+        steps.push({ i, type: a.type, ok: r.ok, tries: r.tries, note: r.ok ? `sent to the ${a.to}` : 'error' in r ? String(r.error) : 'failed' });
+      } else if (a.type === 'whatsapp') {
+        if (!ctx.ownerPhone) { steps.push({ i, type: a.type, ok: false, note: 'owner has no phone' }); continue; }
+        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would message the owner' }); continue; }
+        if (!waReady()) { steps.push({ i, type: a.type, ok: false, note: 'WhatsApp is not set up yet' }); continue; }
+        const r = await retry(() => waNotify(ctx.ownerPhone!, fill(a.body, data, 1500)), 2);
+        steps.push({ i, type: a.type, ok: r.ok, tries: r.tries });
+      } else if (a.type === 'webhook') {
+        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would send to ' + new URL(a.url).host }); continue; }
+        const { data: tg } = await sb.rpc('najm_hook_targets', { p_secret: secret, p_slug: null, p_project: ctx.project.id });
+        const hookSecret = (tg as { secret?: string } | null)?.secret || '';
+        const body = JSON.stringify({ event: 'flow', flow: { id: flow.id, name: flow.name }, project: { id: ctx.project.id, name: ctx.project.name, slug: ctx.project.slug }, data: ctx.data, created_at: new Date().toISOString() });
+        const r = await retry(async () => { const d = await deliver(a.url, body, hookSecret, 'flow'); return { ok: !d.error, ...d }; }, 3);
+        steps.push({ i, type: a.type, ok: r.ok, tries: r.tries, note: r.error || 'HTTP ' + r.status });
+      } else if (a.type === 'record') {
+        const row: Record<string, string> = {};
+        for (const [k, v] of Object.entries(a.fields)) row[k] = fill(v, data, 500);
+        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would add a row to ' + a.collection }); continue; }
+        const { error } = await sb.rpc('najm_flow_add_record', { p_secret: secret, p_project: ctx.project.id, p_collection: a.collection, p_data: row });
+        steps.push({ i, type: a.type, ok: !error, note: error ? (/NAJM_INVALID:([^:]+):(\w+)/.exec(error.message)?.slice(1).join(' ') || 'failed') : 'added to ' + a.collection });
+      }
+    } catch (e) { steps.push({ i, type: a.type, ok: false, note: String((e as Error).message || e).slice(0, 120) }); }
+  }
+  const status = steps.every((x) => x.ok) ? (ctx.test ? 'test' : 'ok') : steps.some((x) => x.ok) ? 'partial' : 'failed';
+  await sb.rpc('najm_flow_run_end', { p_secret: secret, p_run: runId, p_status: status, p_steps: steps, p_ms: Date.now() - t0 });
+  return { status, steps, runId };
+}
+
+/** Finds the site's enabled flows for this event and runs each (called after the response). */
+export async function fireFlows(target: { slug?: string; projectId?: string }, type: TriggerType, data: Record<string, unknown>, opts: { key?: string | null; collection?: string; op?: 'add' | 'update'; total?: number | null; onlyId?: number; test?: boolean } = {}) {
+  const secret = process.env.NAJM_CRON_SECRET;
+  if (!secret) return [];
+  const { data: t, error } = await sbAnon().rpc('najm_flow_targets', { p_secret: secret, p_slug: target.slug || null, p_project: target.projectId || null, p_kind: type });
+  if (error) return []; // before schema v34
+  const tg = t as Targets;
+  if (!tg?.flows?.length) return [];
+  const d = { event: type, ...(opts.total != null ? { total: opts.total } : {}), ...(opts.collection ? { collection: opts.collection } : {}), ...data };
+  const out = [];
+  for (const raw of tg.flows) {
+    if (opts.onlyId && raw.id !== opts.onlyId) continue;
+    const c = cleanFlow(raw); // flows are cleaned again here, so a row written around the editor can't widen what a flow does
+    if (!c) continue;
+    const f: Flow = { ...c, id: raw.id, version: raw.version };
+    if (type === 'schedule' && f.trigger.weekday != null && f.trigger.weekday !== Number(data.weekday)) continue;
+    if (type === 'record' && (f.trigger.collection !== opts.collection || !(f.trigger.ops || ['add']).includes(opts.op || 'add'))) continue;
+    out.push(await runFlow(f, { project: tg.project, ownerEmail: tg.owner_email, ownerPhone: tg.owner_phone, data: d, key: opts.key ? `${opts.key}:v${f.version || 1}` : null, test: opts.test }));
+  }
+  return out;
+}

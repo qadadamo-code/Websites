@@ -16,6 +16,8 @@ export async function settle(ref: string, success: boolean, amountCents: number,
       const { data: ev } = await sb.rpc('najm_pay_event', { p_secret: secret, p_ref: ref });
       const e = ev as { data: Record<string, unknown>; total: number } | null;
       await sendHooks({ slug: h.slug }, 'order', e?.data || { paid: true, ref, items, name: o?.name || null }, Number(e?.total ?? o?.total ?? 0));
+      const { fireFlows } = await import('@/lib/flows');
+      await fireFlows({ slug: h.slug }, 'payment', { ...(e?.data || {}), paid: true, ref, items, name: o?.name || null, method }, { key: 'pay:' + ref, total: Number(e?.total ?? o?.total ?? 0) });
     });
     if (waReady()) {
       const { data: ev0 } = await sb.rpc('najm_pay_event', { p_secret: secret, p_ref: ref });
