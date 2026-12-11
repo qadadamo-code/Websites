@@ -73,7 +73,7 @@
     var fab = document.createElement('button'); fab.className = 'nj-fab'; fab.setAttribute('aria-label', T('اسأل المساعد', 'Ask the assistant'));
     fab.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
     var p = document.createElement('div'); p.className = 'nj-panel';
-    p.innerHTML = '<div class="nj-hd"><div class="nj-av">' + T('س', 'S') + '</div><div><b>' + T('سهيل', 'Suhail') + '</b><small>' + T('مساعد ', 'Assistant · ') + bizName + '</small></div><button class="nj-x" aria-label="close">×</button></div><div class="nj-ms"></div><form class="nj-in"><input dir="auto" placeholder="' + T('اسأل عن الأسعار، المواعيد، التوصيل…', 'Ask about prices, hours, delivery…') + '"><button>' + T('إرسال', 'Send') + '</button></form>';
+    p.innerHTML = '<div class="nj-hd"><div class="nj-av">' + T('س', 'S') + '</div><div><b>' + T('سهيل', 'Suhail') + '</b><small>' + T('مساعد ', 'Assistant · ') + esc2(bizName) + '</small></div><button class="nj-x" aria-label="close">×</button></div><div class="nj-ms"></div><form class="nj-in"><input dir="auto" placeholder="' + T('اسأل عن الأسعار، المواعيد، التوصيل…', 'Ask about prices, hours, delivery…') + '"><button>' + T('إرسال', 'Send') + '</button></form>';
     document.body.appendChild(fab); document.body.appendChild(p);
     var ms = p.querySelector('.nj-ms'), inp = p.querySelector('input');
     function add(role, text) { var d = document.createElement('div'); d.className = 'nj-m ' + (role === 'user' ? 'u' : 'a'); d.textContent = text; ms.appendChild(d); ms.scrollTop = ms.scrollHeight; return d; }
@@ -123,7 +123,8 @@
       if (customer && customer.name && customer.phone) return startPay(items, customer);
       return new Promise(function (resolve, reject) {
         var total = items.reduce(function (a, i) { return a + i.price * i.qty; }, 0);
-        var saved = {}; try { saved = JSON.parse(localStorage.getItem('najm-buyer') || '{}'); } catch (e) {}
+        try { localStorage.removeItem('najm-buyer'); } catch (e) {}
+        var saved = {}; // shopper details are not kept: every published site shares this origin and could read them
         var o = document.createElement('div'); o.className = 'nj-pay';
         o.innerHTML = '<form novalidate><h3>' + T('إتمام الطلب', 'Checkout') + ' <span class="nj-lock">🔒 ' + T('دفع آمن', 'Secure') + '</span></h3>' +
           '<div class="nj-li">' + items.map(function (i) { return '<div class="nj-row"><span>' + esc2(i.name) + ' <small>× ' + i.qty + '</small></span><b dir="ltr">' + money(i.price * i.qty) + '</b></div>'; }).join('') +
@@ -145,7 +146,6 @@
           e.preventDefault();
           var c = { name: fn.value.trim(), phone: fp.value.trim(), address: fa.value.trim(), notes: fo.value.trim() };
           if (c.name.length < 2 || c.phone.replace(/\D/g, '').length < 9) { er.textContent = T('اكتب الاسم ورقم الهاتف.', 'Enter your name and phone.'); return; }
-          try { localStorage.setItem('najm-buyer', JSON.stringify({ name: c.name, phone: c.phone, address: c.address })); } catch (x) {}
           go.disabled = true; go.textContent = T('جارٍ فتح صفحة الدفع…', 'Opening secure checkout…'); er.textContent = '';
           startPay(items, c).then(resolve, function (x) { go.disabled = false; go.innerHTML = T('ادفع ', 'Pay ') + '<span dir="ltr">' + money(total) + ' EGP</span>'; er.textContent = x.message && x.message !== 'PAY' ? x.message : T('تعذّر بدء الدفع، حاول مرة أخرى.', 'Could not start the payment.'); });
         };
@@ -213,7 +213,7 @@
           foot + '<button class="nj-go">' + T('أرسل رمز الدخول', 'Send the code') + '</button>' + cancel;
         wire();
         var inp = f.querySelector('[name="t"]');
-        if (val) inp.value = val; else if (ch === 'wa') { try { inp.value = (JSON.parse(localStorage.getItem('najm-buyer') || '{}').phone) || ''; } catch (x) {} }
+        if (val) inp.value = val;
         inp.focus();
         Array.prototype.forEach.call(f.querySelectorAll('.nj-tabs button'), function (b) { b.onclick = function () { ch = b.getAttribute('data-c'); step1(); }; });
         f.onsubmit = function (e) {
@@ -246,7 +246,6 @@
         f.innerHTML = '<h3>' + T('أهلاً بك', 'Welcome') + '</h3><p class="nj-sub">' + T('ما الاسم الذي تحب أن نناديك به؟ (اختياري)', 'What name should we call you? (optional)') + '</p>' +
           '<input name="n" autocomplete="name" dir="auto" maxlength="80" placeholder="' + T('الاسم', 'Name') + '">' + foot + '<button class="nj-go">' + T('حفظ', 'Save') + '</button><button type="button" class="nj-x2">' + T('تخطَّ', 'Skip') + '</button>';
         var n = f.querySelector('[name="n"]'); n.focus();
-        try { n.value = (JSON.parse(localStorage.getItem('najm-buyer') || '{}').name) || ''; } catch (x) {}
         f.querySelector('.nj-x2').onclick = function () { done(cu); };
         f.onsubmit = function (e) { e.preventDefault(); var v = n.value.trim(); if (!v) { done(cu); return; } apost({ action: 'name', name: v }).then(function (j) { cu.name = j.name || v; setWho(cu); done(cu); }, function () { done(cu); }); };
       }
@@ -316,7 +315,7 @@
     function lock() {
       if (document.querySelector('.nj-pin')) return;
       var o = document.createElement('div'); o.className = 'nj-pin';
-      o.innerHTML = '<form><div style="font-size:30px">★</div><b style="font-size:20px">' + (bizName || T('السستم', 'System')) + '</b><span style="color:#6b6380;font-size:14px">' + T('اكتب رمز الدخول', 'Enter your PIN') + '</span><input type="password" inputmode="numeric" autocomplete="current-password" maxlength="12"><div class="e"></div><button>' + T('دخول', 'Unlock') + '</button></form>';
+      o.innerHTML = '<form><div style="font-size:30px">★</div><b style="font-size:20px">' + esc2(bizName || T('السستم', 'System')) + '</b><span style="color:#6b6380;font-size:14px">' + T('اكتب رمز الدخول', 'Enter your PIN') + '</span><input type="password" inputmode="numeric" autocomplete="current-password" maxlength="12"><div class="e"></div><button>' + T('دخول', 'Unlock') + '</button></form>';
       document.body.appendChild(o);
       var f = o.querySelector('form'), i = o.querySelector('input'), er = o.querySelector('.e'); i.focus();
       f.onsubmit = function (e) {

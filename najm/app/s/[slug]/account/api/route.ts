@@ -13,6 +13,19 @@ const json = (b: unknown, status = 200) => NextResponse.json(b, { status, header
 type Customer = { id: number; phone: string | null; email: string | null; name: string | null };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 
+// Every published site shares the sites origin, so a cookie limited to /s/{slug} is still sent when another site's
+// script calls this route. Until each site has its own origin, calls on the shared host must come from a page of
+// this same site. (This stops ordinary cross-site reads; a separate origin per site is the full fix.)
+const SITES_HOST = (process.env.NEXT_PUBLIC_SITES_HOST || 'najm-six.vercel.app').toLowerCase();
+function fromThisSite(req: Request, slug: string) {
+  const host = (req.headers.get('host') || '').toLowerCase().replace(/:\d+$/, '');
+  if (host !== SITES_HOST) return true; // a customer's own domain is its own origin
+  try {
+    const r = new URL(req.headers.get('referer') || '');
+    return r.host.toLowerCase() === SITES_HOST && (r.pathname === '/s/' + slug || r.pathname.startsWith('/s/' + slug + '/'));
+  } catch { return false; }
+}
+
 async function slugOf(params: Promise<{ slug: string }>) {
   const slug = (await params).slug.toLowerCase();
   return SLUG_RE.test(slug) ? slug : null;
@@ -21,6 +34,7 @@ async function slugOf(params: Promise<{ slug: string }>) {
 export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const slug = await slugOf(params);
   if (!slug) return json({ error: 'bad' }, 400);
+  if (!fromThisSite(req, slug)) return json({ error: 'origin' }, 403);
   const a = new URL(req.url).searchParams.get('a') || 'me';
   const rpc = sbAnon();
   const id = readSession(slug, cookieFrom(req, ACCT_COOKIE));
@@ -43,6 +57,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (!slug) return json({ error: 'bad' }, 400);
   // JSON only: a cross-site form cannot send it without a preflight that this route never allows.
   if (!/^application\/json/i.test(req.headers.get('content-type') || '')) return json({ error: 'bad' }, 415);
+  if (!fromThisSite(req, slug)) return json({ error: 'origin' }, 403);
   let b: { action?: string; channel?: string; target?: string; ticket?: string; code?: string; name?: string } = {};
   try { b = await req.json(); } catch { return json({ error: 'bad' }, 400); }
   const rpc = sbAnon();

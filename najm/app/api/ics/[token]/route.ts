@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 type Ev = { id: number; data: Record<string, unknown>; status: string | null; created_at: string };
 
-const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n');
 const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 const dateOnly = (ymd: string) => ymd.replace(/-/g, '');
 const str = (v: unknown) => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)).trim().slice(0, 500);

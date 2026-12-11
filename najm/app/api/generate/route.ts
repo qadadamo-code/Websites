@@ -150,6 +150,16 @@ export async function POST(req: Request) {
     ? (profile.credits < cost ? Response.json({ error: 'NO_CREDITS', credits: profile.credits ?? 0 }, { status: 402 }) : null)
     : await creditGuard(s, uid, cost);
   if (blocked) return blocked;
+  // One build at a time per project, and at most two at once per paying account: the balance check above covers
+  // one build, so parallel requests could otherwise run several premium builds for the price of one.
+  const fresh = (t: string | null | undefined) => !!t && Date.now() - new Date(t).getTime() < 10 * 60_000;
+  if (fresh(project.building_since)) return Response.json({ error: 'BUSY', message: 'Najm is still working on this project. Wait for it to finish, or stop it first.' }, { status: 409 });
+  if (!freeFix) {
+    const { data: running } = await s.from('najm_projects').select('id,building_since').eq('owner', project.owner).not('building_since', 'is', null);
+    const live = (running || []).filter((r) => r.id !== project.id && fresh(r.building_since)).length;
+    if (live >= 2) return Response.json({ error: 'BUSY', message: 'Two builds are already running on this account. Wait for one to finish.' }, { status: 429 });
+    if (live >= 1 && profile.credits < cost * 2) return Response.json({ error: 'NO_CREDITS', credits: profile.credits ?? 0 }, { status: 402 });
+  }
 
   const chosen = chosenKey;
   await s.from('najm_projects').update({ building_since: new Date().toISOString(), model: chosen, brain }).eq('id', project.id);

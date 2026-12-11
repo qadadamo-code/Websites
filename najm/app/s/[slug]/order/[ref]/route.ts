@@ -15,7 +15,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     const k = await hmacFor(ref);
     if (k?.hmac && k.status === 'pending' && verifyRedirect(q, hmac, k.hmac)) {
       const ok = q.get('success') === 'true' && q.get('pending') !== 'true';
-      await settle(ref, ok, Number(q.get('amount_cents') || 0), q.get('id') || '', q.get('source_data.type') || '');
+      await settle(ref, ok, Number(q.get('amount_cents') || 0), q.get('id') || '', q.get('source_data.type') || '', q.get('order_id') ?? q.get('order') ?? '');
     }
   }
   const { data: o } = await sbAnon().rpc('najm_pay_status', { p_ref: ref });

@@ -1,5 +1,9 @@
 import { lookup } from 'node:dns/promises';
+import dns from 'node:dns';
+import http from 'node:http';
+import https from 'node:https';
 import { isIP } from 'node:net';
+import { Readable } from 'node:stream';
 
 // Server-side fetch for URLs that came from a user (links in the chat, files found on their page).
 // Blocks internal and cloud-metadata addresses, checks every redirect hop, limits size and time.
@@ -36,12 +40,44 @@ export async function assertPublicUrl(raw: string): Promise<URL> {
   return u;
 }
 
+/**
+ * The connection itself re-checks every address it is about to use, so a host that answered with a public address
+ * for the check above cannot switch to an internal one for the real request (DNS rebinding).
+ */
+function guardedLookup(hostname: string, options: dns.LookupOptions, cb: (err: NodeJS.ErrnoException | null, address?: string | dns.LookupAddress[], family?: number) => void) {
+  dns.lookup(hostname, { ...options, all: true }, (err, list) => {
+    if (err) return cb(err);
+    const addrs = list as unknown as dns.LookupAddress[];
+    if (!addrs.length || addrs.some((a) => privateIp(a.address))) return cb(Object.assign(new Error('BLOCKED_IP'), { code: 'EBLOCKED' }));
+    if (options && (options as { all?: boolean }).all) return cb(null, addrs);
+    cb(null, addrs[0].address, addrs[0].family);
+  });
+}
+
+/** A fetch whose connection only goes to public addresses. Redirects are never followed here. */
+export function pinnedFetch(u: URL, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal } = {}): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const mod = u.protocol === 'https:' ? https : http;
+    const req = mod.request(u, { method: init.method || 'GET', headers: init.headers, signal: init.signal, lookup: guardedLookup as unknown as typeof dns.lookup }, (res) => {
+      const h = new Headers();
+      for (const [k, v] of Object.entries(res.headers)) { if (Array.isArray(v)) v.forEach((x) => h.append(k, x)); else if (v != null) h.set(k, String(v)); }
+      const status = res.statusCode || 502;
+      const empty = status === 204 || status === 304 || (init.method || 'GET') === 'HEAD';
+      if (empty) res.resume();
+      resolve(new Response(empty ? null : (Readable.toWeb(res) as unknown as ReadableStream), { status: status >= 200 && status <= 599 ? status : 502, headers: h }));
+    });
+    req.on('error', (e) => reject(/BLOCKED/.test(String((e as Error).message)) ? new Error('BLOCKED_IP') : e));
+    if (init.body) req.write(init.body);
+    req.end();
+  });
+}
+
 export async function safeFetch(raw: string, init: { timeout?: number; headers?: Record<string, string>; maxRedirects?: number } = {}): Promise<Response> {
   let url = raw;
   const signal = AbortSignal.timeout(init.timeout ?? 12000);
   for (let hop = 0; hop <= (init.maxRedirects ?? 4); hop++) {
     const u = await assertPublicUrl(url);
-    const r = await fetch(u, { redirect: 'manual', signal, headers: init.headers, cache: 'no-store' });
+    const r = await pinnedFetch(u, { signal, headers: init.headers });
     if (r.status >= 300 && r.status < 400 && r.headers.get('location')) {
       try { await r.body?.cancel(); } catch { /* ignore */ }
       url = new URL(r.headers.get('location')!, u).href;

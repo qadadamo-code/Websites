@@ -17,6 +17,6 @@ export async function POST(req: Request) {
   if (!k?.hmac || !verifyCallback(obj, hmac, k.hmac)) return Response.json({ ok: false }, { status: 401 });
   const ok = obj.success === true && obj.pending !== true && obj.is_voided !== true && obj.is_refunded !== true;
   const src = (obj.source_data || {}) as Record<string, unknown>;
-  await settle(ref, ok, Number(obj.amount_cents || 0), String(obj.id || ''), String(src.type || src.sub_type || ''));
+  await settle(ref, ok, Number(obj.amount_cents || 0), String(obj.id || ''), String(src.type || src.sub_type || ''), String(order.id ?? ''));
   return Response.json({ ok: true });
 }
