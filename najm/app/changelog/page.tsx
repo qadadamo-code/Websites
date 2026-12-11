@@ -5,6 +5,10 @@ import { useUI } from '@/components/providers';
 // Only things that are live on the site. Add newest first.
 const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
   { d: '2026-12-11', ar: [
+    ['اسأل موقعك بصوتك', 'زر الميكروفون في مساعد موقعك: يسأل الزائر بصوته فيسمع الرد مقروءاً، في المتصفحات التي تدعم ذلك.'],
+    ['شجرة الطبقات في المحرر البصري', 'كل عناصر الصفحة في شجرة واحدة، تضغط أي عنصر فيُحدَّد في المعاينة لتعدّله.'],
+    ['تنسيق الكود وفحصه', 'في الملفات زران: «تنسيق الكود» يرتّبه، و«افحص الكود» يكشف الأخطاء والوسوم غير المغلقة والمعرّفات المكررة والصور بلا وصف.'],
+    ['السماح لفريق الدعم بالاطلاع', 'من تبويب الأعضاء تسمح لفريق نجم بالاطلاع على مشروعك للقراءة فقط لساعات محددة، وترى كل اطلاع وتُنهي السماح متى شئت.'],
     ['بريد ورسائل من حساباتك', 'اربط Resend ليخرج بريد عملائك وأكواد الدخول من نطاقك، وTwilio لرسائل SMS، وHubSpot لإضافة عملائك إلى جهات الاتصال تلقائياً من الأتمتة.'],
     ['منتجات من متجرك الحالي', 'الصق رابط متجرك على Shopify أو WooCommerce، فينشئ نجم جدول منتجات بالأسماء والأسعار والصور.'],
     ['أوضاع جديدة في المحادثة', '«راجع» يفحص موقعك ويعدّد المشاكل بالأولوية دون تغيير شيء، و«حسّن» يرفع السرعة والظهور في البحث وسهولة الوصول دون تغيير الشكل، و«وكيل» ينفّذ الطلب الكبير من أوله لآخره ويتحقق من كل خطوة.'],
@@ -23,6 +27,10 @@ const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
     ['البحث في مشاريعك', 'ابحث في لوحة التحكم باسم المشروع أو رابطه أو مجلده.'],
     ['فيديو إعلاني قصير', 'إعلان متحرك مدته 8 ثوانٍ بمقاس الستوري من صورك ونصك، يُسجَّل داخل متصفحك وتنزّله ملف فيديو مجاناً.'],
   ], en: [
+    ['Ask your site by voice', 'A microphone in your site assistant: visitors ask by voice and hear the answer read aloud, in browsers that support it.'],
+    ['Layers tree in the visual editor', 'Every element of the page in one tree; click any element to select it in the preview and edit it.'],
+    ['Format and check code', 'Two buttons in Files: Format tidies the code, and Check finds errors, unclosed tags, duplicate ids and images without a description.'],
+    ['Let Najm support look', 'From the Members tab, let the Najm team view your project read-only for a set number of hours, see every look, and end it anytime.'],
     ['Email and texts from your own accounts', 'Connect Resend so customer emails and sign-in codes come from your domain, Twilio for SMS, and HubSpot to add customers to your contacts from automations.'],
     ['Products from your current store', 'Paste your Shopify or WooCommerce store link and Najm creates a products table with names, prices and images.'],
     ['New chat modes', 'Review checks your site and lists problems by priority without changing anything; Optimize improves speed, search and accessibility without changing the look; Agent carries out a large request end to end and checks each step.'],
