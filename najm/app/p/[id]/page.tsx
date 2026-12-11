@@ -15,6 +15,7 @@ import { LogoMaker } from '@/components/hub/LogoMaker';
 import { PromoVideo } from '@/components/hub/PromoVideo';
 import { DataBox } from '@/components/hub/DataBox';
 import { FlowsBox } from '@/components/hub/FlowsBox';
+import { AgentsBox } from '@/components/hub/AgentsBox';
 import { StoreBox } from '@/components/hub/StoreBox';
 import { HealthBox } from '@/components/hub/HealthBox';
 import { MembersBox } from '@/components/hub/MembersBox';
@@ -27,7 +28,7 @@ type DRes = { domain: string; tld: string; price: number | null; state: 'free' |
 type DOwn = { domain: string; status: string; expires_at: string | null };
 type Rep = { id: number; period: string; body: string; created_at: string };
 type Item = { title: string; caption: string; hashtags: string[]; image: string; format: string };
-type Tab = 'orders' | 'pay' | 'stats' | 'seo' | 'domain' | 'members' | 'ask' | 'content' | 'memory' | 'reports' | 'team' | 'wa' | 'integrations' | 'data' | 'flows' | 'store';
+type Tab = 'orders' | 'pay' | 'stats' | 'seo' | 'domain' | 'members' | 'ask' | 'content' | 'memory' | 'reports' | 'team' | 'wa' | 'integrations' | 'data' | 'flows' | 'store' | 'agents';
 type Sv = { type: string; data: Record<string, unknown>; total: number | null; created_at: string };
 type Wa = { phone: string | null; verified: boolean; addon_until: string | null; msgs_left: number; designs_left: number; alerts: boolean };
 type Msg = { role: 'user' | 'assistant'; content: string };
@@ -127,7 +128,7 @@ export default function BusinessHub() {
     const m: Record<string, string> = {}; Object.entries(proj.memory || {}).forEach(([k, v]) => { m[k] = String(v ?? ''); }); setMem(m);
   }, [id, router]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { const q = new URLSearchParams(window.location.search).get('tab'); if (q === 'seo' || q === 'data' || q === 'flows' || q === 'store') setTab(q); }, []);
+  useEffect(() => { const q = new URLSearchParams(window.location.search).get('tab'); if (q === 'seo' || q === 'data' || q === 'flows' || q === 'store' || q === 'agents') setTab(q); }, []);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [chat]);
 
   useEffect(() => {
@@ -201,7 +202,7 @@ export default function BusinessHub() {
   async function toggleReports() { if (!p) return; await sb().from('najm_projects').update({ report_enabled: !p.report_enabled }).eq('id', p.id); load(); }
   const toMe = (text: string) => `https://wa.me/${phone ? '2' + phone.replace(/^\+?2?/, '') : ''}?text=${encodeURIComponent(text)}`;
 
-  const TABS: [Tab, string, string][] = [['orders', 'الطلبات', 'Orders'], ['store', 'المتجر', 'Store'], ['data', 'البيانات', 'Data'], ['flows', 'الأتمتة', 'Automation'], ['pay', 'الدفع الإلكتروني', 'Payments'], ['stats', 'الزوار', 'Visitors'], ['seo', 'الظهور في البحث', 'SEO'], ['domain', 'النطاق', 'Domain'], ['members', 'الأعضاء', 'Members'], ['ask', 'اسأل بياناتك', 'Ask'], ['content', 'المحتوى', 'Content'], ['memory', 'الذاكرة', 'Memory'], ['reports', 'التقارير', 'Reports'], ['team', 'نجم معك', 'Najm'], ['wa', 'واتساب', 'WhatsApp'], ['integrations', 'الربط', 'Integrations']];
+  const TABS: [Tab, string, string][] = [['orders', 'الطلبات', 'Orders'], ['store', 'المتجر', 'Store'], ['data', 'البيانات', 'Data'], ['flows', 'الأتمتة', 'Automation'], ['agents', 'الوكلاء', 'Agents'], ['pay', 'الدفع الإلكتروني', 'Payments'], ['stats', 'الزوار', 'Visitors'], ['seo', 'الظهور في البحث', 'SEO'], ['domain', 'النطاق', 'Domain'], ['members', 'الأعضاء', 'Members'], ['ask', 'اسأل بياناتك', 'Ask'], ['content', 'المحتوى', 'Content'], ['memory', 'الذاكرة', 'Memory'], ['reports', 'التقارير', 'Reports'], ['team', 'نجم معك', 'Najm'], ['wa', 'واتساب', 'WhatsApp'], ['integrations', 'الربط', 'Integrations']];
 
   return (
     <>
@@ -355,6 +356,7 @@ export default function BusinessHub() {
         {tab === 'members' && <MembersBox projectId={id} />}
         {tab === 'data' && <DataBox projectId={id} />}
         {tab === 'flows' && <FlowsBox projectId={id} />}
+        {tab === 'agents' && <AgentsBox projectId={id} />}
         {tab === 'store' && <StoreBox projectId={id} />}
 
         {tab === 'domain' && (
