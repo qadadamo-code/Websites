@@ -103,7 +103,7 @@
   css.textContent =
     '.nj-fab{position:fixed;bottom:88px;' + (isAr ? 'left' : 'right') + ':18px;z-index:2147483645;width:56px;height:56px;border-radius:50%;border:0;cursor:pointer;background:linear-gradient(140deg,#3A0F8C,#1A0B3D);color:#FCBB00;box-shadow:0 12px 30px rgba(26,11,61,.45);display:grid;place-items:center}' +
     '.nj-panel{position:fixed;bottom:156px;' + (isAr ? 'left' : 'right') + ':18px;z-index:2147483645;width:min(360px,calc(100vw - 36px));height:min(520px,calc(100vh - 190px));background:#fff;color:#1A0B3D;border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.3);display:none;flex-direction:column;overflow:hidden;font-family:"IBM Plex Sans Arabic","Inter Tight",system-ui,sans-serif;direction:' + (isAr ? 'rtl' : 'ltr') + '}' +
-    '.nj-panel.on{display:flex}.nj-hd{padding:14px 16px;background:linear-gradient(140deg,#3A0F8C,#1A0B3D);color:#fff;display:flex;align-items:center;gap:10px}.nj-hd b{font-size:15px}.nj-hd small{display:block;opacity:.7;font-size:12px}' +
+    '.nj-mic{border:0;background:#F1EDFA;color:#3A0F8C;border-radius:12px;width:40px;display:grid;place-items:center;cursor:pointer}.nj-mic.on{background:#E5484D;color:#fff}.nj-panel.on{display:flex}.nj-hd{padding:14px 16px;background:linear-gradient(140deg,#3A0F8C,#1A0B3D);color:#fff;display:flex;align-items:center;gap:10px}.nj-hd b{font-size:15px}.nj-hd small{display:block;opacity:.7;font-size:12px}' +
     '.nj-av{width:34px;height:34px;border-radius:50%;background:#FCBB00;color:#1A0B3D;display:grid;place-items:center;font-weight:800}.nj-x{margin-inline-start:auto;background:none;border:0;color:#fff;font-size:22px;cursor:pointer}' +
     '.nj-ms{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:8px;background:#f6f4fb}.nj-m{max-width:85%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.6;white-space:pre-wrap}' +
     '.nj-m.u{align-self:flex-end;background:#3A0F8C;color:#fff}.nj-m.a{align-self:flex-start;background:#fff;border:1px solid #ebe6f5}' +
@@ -118,19 +118,36 @@
     var fab = document.createElement('button'); fab.className = 'nj-fab'; fab.setAttribute('aria-label', T('اسأل المساعد', 'Ask the assistant'));
     fab.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
     var p = document.createElement('div'); p.className = 'nj-panel';
-    p.innerHTML = '<div class="nj-hd"><div class="nj-av">' + T('س', 'S') + '</div><div><b>' + T('سهيل', 'Suhail') + '</b><small>' + T('مساعد ', 'Assistant · ') + esc2(bizName) + '</small></div><button class="nj-x" aria-label="close">×</button></div><div class="nj-ms"></div><form class="nj-in"><input dir="auto" placeholder="' + T('اسأل عن الأسعار، المواعيد، التوصيل…', 'Ask about prices, hours, delivery…') + '"><button>' + T('إرسال', 'Send') + '</button></form>';
+    p.innerHTML = '<div class="nj-hd"><div class="nj-av">' + T('س', 'S') + '</div><div><b>' + T('سهيل', 'Suhail') + '</b><small>' + T('مساعد ', 'Assistant · ') + esc2(bizName) + '</small></div><button class="nj-x" aria-label="close">×</button></div><div class="nj-ms"></div><form class="nj-in"><input dir="auto" placeholder="' + T('اسأل عن الأسعار، المواعيد، التوصيل…', 'Ask about prices, hours, delivery…') + '"><button type="button" class="nj-mic" aria-label="' + T('تحدّث', 'Speak') + '" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button>' + T('إرسال', 'Send') + '</button></form>';
     document.body.appendChild(fab); document.body.appendChild(p);
     var ms = p.querySelector('.nj-ms'), inp = p.querySelector('input');
     function add(role, text) { var d = document.createElement('div'); d.className = 'nj-m ' + (role === 'user' ? 'u' : 'a'); d.textContent = text; ms.appendChild(d); ms.scrollTop = ms.scrollHeight; return d; }
     fab.onclick = function () { p.classList.toggle('on'); if (!hist.length && !ms.children.length) add('assistant', T('أهلاً! أنا سهيل، بقدر أساعدك بأي سؤال عن ' + bizName + '.', 'Hi! I am Suhail. Ask me anything about ' + bizName + '.')); inp.focus(); };
     p.querySelector('.nj-x').onclick = function () { p.classList.remove('on'); };
+    // voice: the visitor speaks the question and hears the answer (browsers with speech recognition only)
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = p.querySelector('.nj-mic'), spoke = false;
+    var vlang = isAr ? 'ar-EG' : 'en-US';
+    function say(text) { try { if (!window.speechSynthesis || !text) return; var u = new SpeechSynthesisUtterance(text.slice(0, 600)); u.lang = vlang; var vs = speechSynthesis.getVoices().filter(function (v) { return v.lang && v.lang.slice(0, 2) === vlang.slice(0, 2); }); if (vs[0]) u.voice = vs[0]; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (er) { /* no voice */ } }
+    if (SR && mic) {
+      mic.hidden = false;
+      mic.onclick = function () {
+        try {
+          var rec = new SR(); rec.lang = vlang; rec.interimResults = false; rec.maxAlternatives = 1;
+          mic.classList.add('on');
+          rec.onresult = function (ev) { var tx = ev.results[0][0].transcript; inp.value = tx; spoke = true; p.querySelector('form').requestSubmit ? p.querySelector('form').requestSubmit() : p.querySelector('form').onsubmit({ preventDefault: function () {} }); };
+          rec.onend = function () { mic.classList.remove('on'); }; rec.onerror = function () { mic.classList.remove('on'); };
+          rec.start();
+        } catch (er) { mic.classList.remove('on'); }
+      };
+    }
     p.querySelector('form').onsubmit = function (e) {
       e.preventDefault(); var q = inp.value.trim(); if (!q) return; inp.value = '';
+      var viaVoice = spoke; spoke = false;
       add('user', q); hist.push({ role: 'user', content: q });
       var d = add('assistant', '…');
       fetch('/api/agent/' + slug, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: hist }) }).then(function (r) {
         if (!r.ok || !r.body) throw 0; var rd = r.body.getReader(), dec = new TextDecoder(), acc = '';
-        function pump() { return rd.read().then(function (x) { if (x.done) { hist.push({ role: 'assistant', content: acc }); return; } acc += dec.decode(x.value, { stream: true }); d.textContent = acc; ms.scrollTop = ms.scrollHeight; return pump(); }); }
+        function pump() { return rd.read().then(function (x) { if (x.done) { hist.push({ role: 'assistant', content: acc }); if (viaVoice) say(acc); return; } acc += dec.decode(x.value, { stream: true }); d.textContent = acc; ms.scrollTop = ms.scrollHeight; return pump(); }); }
         return pump();
       }).catch(function () { d.textContent = T('معلش، صار خطأ. جرّب كمان مرة أو كلّمنا على الواتساب.', 'Sorry, something went wrong. Try again or message us on WhatsApp.'); });
     };

@@ -26,6 +26,7 @@ import { StatsBox } from '@/components/hub/StatsBox';
 import { IntegrationsBox } from '@/components/IntegrationsBox';
 import { ConnectionsBox } from '@/components/hub/ConnectionsBox';
 import { ReqsBox } from '@/components/hub/ReqsBox';
+import { SupportAccessBox } from '@/components/hub/SupportAccessBox';
 import { FilesBox } from '@/components/hub/FilesBox';
 import { HeatmapBox } from '@/components/hub/HeatmapBox';
 import { WaPrice } from '@/components/PriceLabel';
@@ -334,6 +335,7 @@ export default function BusinessHub() {
 
         {tab === 'members' && <MembersBox projectId={id} />}
         {tab === 'members' && <CustomersBox projectId={id} />}
+        {tab === 'members' && <SupportAccessBox projectId={id} />}
         {tab === 'data' && <DataBox projectId={id} />}
         {tab === 'flows' && <FlowsBox projectId={id} />}
         {tab === 'agents' && <AgentsBox projectId={id} />}

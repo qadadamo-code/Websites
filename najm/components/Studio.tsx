@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
-import { ArrowUp, ArrowDown, Copy, EyeOff, Eye, Trash2, Undo2, Redo2, Wand2, X, Layers, Palette, MousePointer2, Bookmark, Plus, GripVertical, ImagePlus } from 'lucide-react';
+import { ArrowUp, ArrowDown, Copy, EyeOff, Eye, Trash2, Undo2, Redo2, Wand2, X, Layers, Palette, MousePointer2, Bookmark, Plus, GripVertical, ImagePlus, ListTree } from 'lucide-react';
 import { annotate, applyOps, colorVars, parseTree, sectionsOf, type Anim, type Op, type StyleMap } from '@/lib/visualEdit';
 import { READY_BLOCKS } from '@/lib/blocks';
 import { listAssets, saveBlock, type Asset } from '@/lib/library';
@@ -57,9 +57,24 @@ export function StudioPanel({ studio, t, saving, note, onSave, onAsk }: {
   onSave: () => void; onAsk: (p: Picked) => void;
 }) {
   const { sel, push, working } = studio;
-  const [tab, setTab] = useState<'el' | 'sections' | 'colors'>('el');
+  const [tab, setTab] = useState<'el' | 'sections' | 'colors' | 'layers'>('el');
   const sections = useMemo(() => (tab === 'sections' ? sectionsOf(working) : []), [tab, working]);
   const vars = useMemo(() => (tab === 'colors' ? colorVars(working) : []), [tab, working]);
+  // layers: the page's element tree (scripts and styles left out), indented, so any element can be picked by name
+  const layers = useMemo(() => {
+    if (tab !== 'layers') return [];
+    const nodes = parseTree(working); const depth = new Map<number, number>(); const out: { nid: number; d: number; tag: string; hint: string }[] = [];
+    for (const n of nodes) {
+      if (['script', 'style', 'noscript', 'template', 'br', 'meta', 'link'].includes(n.name)) continue;
+      const d = n.parent >= 0 ? (depth.get(n.parent) ?? 0) + 1 : 0; depth.set(n.nid, d);
+      if (d > 7 || out.length >= 400) continue;
+      const tag = working.slice(n.start, n.openEnd);
+      const id = /\sid\s*=\s*["']([^"']+)/i.exec(tag)?.[1]; const cls = /\sclass\s*=\s*["']([^"' ]+)/i.exec(tag)?.[1];
+      const txt = n.children.length ? '' : working.slice(n.openEnd, n.end).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+      out.push({ nid: n.nid, d, tag: n.name, hint: txt || (id ? '#' + id : cls ? '.' + cls : '') });
+    }
+    return out;
+  }, [tab, working]);
   const style = (st: StyleMap) => sel && push({ t: 'style', nid: sel.nid, style: st });
   const label = (tag: string) => { const x = TAGS[tag]; return x ? t(x[0], x[1]) : tag; };
   // sections: drag to reorder, save one to the library, add a ready or saved one
@@ -87,6 +102,7 @@ export function StudioPanel({ studio, t, saving, note, onSave, onAsk }: {
       <div className="stu-tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'el'} className={tab === 'el' ? 'on' : ''} onClick={() => setTab('el')}><MousePointer2 size={14} />{t('العنصر', 'Element')}</button>
         <button role="tab" aria-selected={tab === 'sections'} className={tab === 'sections' ? 'on' : ''} onClick={() => setTab('sections')}><Layers size={14} />{t('الأقسام', 'Sections')}</button>
+        <button role="tab" aria-selected={tab === 'layers'} className={tab === 'layers' ? 'on' : ''} onClick={() => setTab('layers')}><ListTree size={14} />{t('الطبقات', 'Layers')}</button>
         <button role="tab" aria-selected={tab === 'colors'} className={tab === 'colors' ? 'on' : ''} onClick={() => setTab('colors')}><Palette size={14} />{t('الألوان', 'Colours')}</button>
         <span className="stu-sp" />
         <button className="chip" onClick={studio.undo} disabled={!studio.ops.length} title={t('تراجع', 'Undo')} aria-label="undo"><Undo2 size={14} /></button>
@@ -147,6 +163,10 @@ export function StudioPanel({ studio, t, saving, note, onSave, onAsk }: {
         </>)}
       </div>)}
       {libImg && sel && <LibraryPicker kinds={['image', 'logo']} t={t} onClose={() => setLibImg(false)} onPick={(a) => { setLibImg(false); if (a.url) push({ t: 'src', nid: sel.nid, url: a.url }); }} />}
+      {tab === 'layers' && (<ul className="stu-layers">{layers.map((l) => (
+        <li key={l.nid} style={{ paddingInlineStart: 6 + l.d * 12 }} className={sel?.nid === l.nid ? 'on' : ''}>
+          <button onClick={() => { studio.select(l.nid); setTab('el'); }}><b>{label(l.tag)}</b>{l.hint && <span dir="auto"> · {l.hint}</span>}</button>
+        </li>))}</ul>)}
       {tab === 'colors' && (<div className="stu-vars">{vars.length === 0 ? <p className="muted">{t('هذه الصفحة لا تعرّف ألوانها كمتغيرات. غيّر لون أي عنصر من تبويب «العنصر»، أو اطلب من نجم توحيد الألوان.', 'This page does not define its colours as variables. Change any element from the Element tab, or ask Najm to unify the colours.')}</p>
         : vars.map((v) => <label key={v.name}><span dir="ltr">--{v.name}</span><input type="color" defaultValue={toHex(v.value.startsWith('#') && v.value.length === 4 ? '#' + v.value.slice(1).split('').map((c) => c + c).join('') : v.value)} onChange={(e) => push({ t: 'var', name: v.name, value: e.target.value })} /></label>)}</div>)}
       <div className="stu-foot">

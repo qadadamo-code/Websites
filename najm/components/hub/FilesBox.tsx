@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FileCode2, Plus, Save, Trash2, History, ExternalLink, Pencil, GitBranch, Upload, Download } from 'lucide-react';
 import { useUI } from '@/components/providers';
-import { CodeEditor } from '@/components/CodeEditor';
+import { CodeEditor, langOf } from '@/components/CodeEditor';
+import { checkCode, formatCode, type Issue } from '@/lib/codeTools';
 import { siteUrl } from '@/lib/env';
 import { useLive } from '@/lib/useLive';
 import './hub.css';
@@ -21,6 +22,7 @@ export function FilesBox({ projectId }: { projectId: string }) {
   const [files, setFiles] = useState<F[] | null>(null); const [state, setState] = useState<'ok' | 'off' | 'plan'>('ok');
   const [slug, setSlug] = useState<string | null>(null); const [pub, setPub] = useState(false);
   const [cur, setCur] = useState(''); const [code, setCode] = useState(''); const [orig, setOrig] = useState('');
+  const [issues, setIssues] = useState<Issue[] | null>(null);
   const curRef = useRef(''); curRef.current = cur;
   const [hist, setHist] = useState<{ id: number; saved_at: string }[] | null>(null);
   const [newName, setNewName] = useState(''); const [rename, setRename] = useState<string | null>(null);
@@ -160,6 +162,12 @@ export function FilesBox({ projectId }: { projectId: string }) {
             {hist && <div className="fx-h">{hist.length ? hist.map((h) => <button key={h.id} className="btn btn-ghost sm" onClick={() => loadOld(h.id)}>{new Date(h.saved_at).toLocaleString()}</button>) : <span className="muted sm">{t('لا نسخ سابقة بعد.', 'No earlier copies yet.')}</span>}</div>}
             {stale && <div className="err" role="alert">{t(`${stale} حفظ نسخة أحدث من هذا الملف للتو. افتحها قبل أن تحفظ حتى لا تكتب فوق تغييره.`, `${stale} just saved a newer copy of this file. Open it before you save so you do not overwrite their change.`)} <button className="btn btn-ghost sm" onClick={() => { setOrig(code); open(cur); }}>{t('افتح الأحدث', 'Open the newer copy')}</button></div>}
             {live.others.length > 0 && <small className="muted">{t('يعمل معك الآن: ', 'Working with you now: ')}{live.others.map((p) => p.name).join('، ')}</small>}
+            <div className="fx-tools">
+              <button className="btn btn-ghost sm" onClick={() => { try { setCode(formatCode(code, langOf(cur))); setIssues(null); } catch { setIssues([{ line: 1, level: 'error', ar: 'تعذّر التنسيق: في الكود خطأ يمنع قراءته.', en: 'Could not format: the code has an error.' }]); } }}>{t('تنسيق الكود', 'Format code')}</button>
+              <button className="btn btn-ghost sm" onClick={() => setIssues(checkCode(code, langOf(cur)))}>{t('افحص الكود', 'Check code')}</button>
+            </div>
+            {issues && (issues.length === 0 ? <div className="ok">{t('لم أجد مشاكل في هذا الملف.', 'No problems found in this file.')}</div>
+              : <ul className="fx-issues">{issues.map((x, k) => <li key={k} className={x.level}><b dir="ltr">{t('سطر', 'Line')} {x.line}</b> <span dir="auto">{t(x.ar, x.en)}</span></li>)}</ul>)}
             <CodeEditor value={code} onChange={setCode} onSave={save} path={cur} height={520} />
             <small className="muted" dir="ltr">{Math.round(code.length / 1024)} KB{code !== orig ? ' · ' + t('غير محفوظ', 'unsaved') : ''} · Ctrl/⌘+S</small>
           </>}

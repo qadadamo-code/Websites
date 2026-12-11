@@ -1,6 +1,7 @@
 'use client';
 import { AdminLessons } from '@/components/AdminLessons';
 import { AdminSurvey } from '@/components/AdminSurvey';
+import { AdminSupportAccess } from '@/components/AdminSupportAccess';
 import { payAmount, PADDLE_USD } from '@/lib/paddle';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -429,6 +430,7 @@ export default function Admin() {
           )}
 
           {tab === 'support' && <IncidentsBox />}
+          {tab === 'support' && <AdminSupportAccess />}
           {tab === 'support' && (
             sup === null ? <div className="card empty"><h3>{t('تعمل دردشة الدعم بعد تحديث قاعدة البيانات', 'Support chat goes live after the database update')}</h3></div> : (
               <div className="card ad-inbox">
