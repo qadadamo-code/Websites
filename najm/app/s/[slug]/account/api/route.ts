@@ -49,7 +49,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     id ? rpc.rpc('najm_site_customer_get', { p_secret: SECRET(), p_slug: slug, p_id: id }) : Promise.resolve({ data: null }),
   ]);
   const ch = acctChannels();
-  return json({ enabled: on === true, channels: on === true ? ch : { wa: false, email: false }, customer: (me.data as Customer | null) || null });
+  const hasPw = id && me.data ? (await rpc.rpc('najm_site_customer_has_password', { p_secret: SECRET(), p_slug: slug, p_id: id })).data === true : false;
+  return json({ enabled: on === true, channels: on === true ? ch : { wa: false, email: false }, password: on === true, customer: me.data ? { ...(me.data as Customer), has_password: hasPw } : null });
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -58,7 +59,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // JSON only: a cross-site form cannot send it without a preflight that this route never allows.
   if (!/^application\/json/i.test(req.headers.get('content-type') || '')) return json({ error: 'bad' }, 415);
   if (!fromThisSite(req, slug)) return json({ error: 'origin' }, 403);
-  let b: { action?: string; channel?: string; target?: string; ticket?: string; code?: string; name?: string } = {};
+  let b: { action?: string; channel?: string; target?: string; ticket?: string; code?: string; name?: string; login?: string; password?: string } = {};
   try { b = await req.json(); } catch { return json({ error: 'bad' }, 400); }
   const rpc = sbAnon();
 
@@ -102,6 +103,26 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const res = json({ ok: true, new: !!r.new, customer: r.customer });
     res.cookies.set(ACCT_COOKIE, signSession(slug, r.customer.id), cookieOpts(slug, ACCT_DAYS * 86400));
     return res;
+  }
+
+  // Password sign-in for customers who verified once with a code and then set a password.
+  if (b.action === 'password_login') {
+    const login = String(b.login || '').trim().slice(0, 200); const password = String(b.password || '').slice(0, 200);
+    if (!login || !password) return json({ error: 'wrong' }, 400);
+    const { data } = await rpc.rpc('najm_site_password_login', { p_secret: SECRET(), p_slug: slug, p_login: login, p_password: password });
+    const r = (data || {}) as { ok?: boolean; error?: string; customer?: Customer };
+    if (!r.ok || !r.customer) return json({ error: r.error || 'wrong' }, r.error === 'locked' ? 429 : 400);
+    const res = json({ ok: true, customer: r.customer });
+    res.cookies.set(ACCT_COOKIE, signSession(slug, r.customer.id), cookieOpts(slug, ACCT_DAYS * 86400));
+    return res;
+  }
+  if (b.action === 'set_password') {
+    const id = readSession(slug, cookieFrom(req, ACCT_COOKIE));
+    if (!id) return json({ error: 'auth' }, 401);
+    const password = String(b.password || '');
+    if (password.length < 8 || password.length > 200 || !/[A-Za-z\u0600-\u06FF]/.test(password) || !/\d/.test(password)) return json({ error: 'weak' }, 400);
+    const { data } = await rpc.rpc('najm_site_customer_set_password', { p_secret: SECRET(), p_slug: slug, p_id: id, p_password: password });
+    return json({ ok: data === true });
   }
 
   if (b.action === 'signout') {

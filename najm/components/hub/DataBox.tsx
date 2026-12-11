@@ -1,0 +1,257 @@
+'use client';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Database, Plus, Trash2, Download, Upload, Search, ArrowUpDown, Save, History, ShieldCheck, Table2, Link2, RotateCcw } from 'lucide-react';
+import { useUI } from '@/components/providers';
+import { sb } from '@/lib/supabase/client';
+import { parseCsv, parseXlsx } from '@/lib/sheet';
+import './hub.css';
+
+// The project's data as tables: browse, search, sort, edit cells, add and delete rows (one or many),
+// import from Excel/CSV, export CSV/JSON, define each table's fields (type, required, unique, options,
+// links to other tables) which the database then enforces, see who changed what, and take or restore backups.
+
+type Field = { key: string; label?: string; type: 'text' | 'number' | 'date' | 'bool' | 'email' | 'phone' | 'url' | 'select' | 'ref'; required?: boolean; unique?: boolean; options?: string[]; ref?: string };
+type Coll = { name: string; count: number; updated?: string };
+type Row = { id: number; data: Record<string, unknown>; created_at: string; scope: string | null };
+type Log = { id: number; actor: string; op: string; collection: string; record_id: number | null; summary: string | null; at: string };
+type Backup = { id: number; kind: string; rows: number; bytes: number; created_at: string };
+const TYPES: [Field['type'], string, string][] = [['text', 'نص', 'Text'], ['number', 'رقم', 'Number'], ['date', 'تاريخ', 'Date'], ['bool', 'نعم/لا', 'Yes/No'], ['email', 'بريد', 'Email'], ['phone', 'هاتف', 'Phone'], ['url', 'رابط', 'Link'], ['select', 'اختيار من قائمة', 'Choice'], ['ref', 'ربط بجدول آخر', 'Link to table']];
+const REASONS: Record<string, [string, string]> = {
+  required: ['حقل مطلوب ولم يُملأ', 'is required'], number: ['يجب أن يكون رقماً', 'must be a number'], date: ['يجب أن يكون تاريخاً مثل 2026-12-31', 'must be a date like 2026-12-31'],
+  bool: ['يجب أن يكون نعم أو لا', 'must be yes or no'], email: ['بريد غير صحيح', 'is not a valid email'], phone: ['رقم هاتف غير صحيح', 'is not a valid phone'], url: ['يجب أن يبدأ بـ https://', 'must start with https://'],
+  option: ['قيمة ليست من الخيارات المسموحة', 'is not one of the allowed choices'], ref: ['يشير إلى سجل غير موجود', 'points to a missing record'], unique: ['القيمة مكرّرة، وهذا الحقل لا يقبل التكرار', 'is a duplicate and must be unique'],
+};
+const cell = (v: unknown) => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+const csvEsc = (s: string) => (/[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s);
+
+export function invalidText(msg: string, t: (a: string, b: string) => string) {
+  const m = /NAJM_INVALID:([^:]+):(\w+)/.exec(msg || '');
+  if (!m) return '';
+  const r = REASONS[m[2]] || [m[2], m[2]];
+  return t(`«${m[1]}»: ${r[0]}`, `"${m[1]}" ${r[1]}`);
+}
+
+export function DataBox({ projectId }: { projectId: string }) {
+  const { t, lang } = useUI();
+  const [colls, setColls] = useState<Coll[] | null>(null);
+  const [cur, setCur] = useState('');
+  const [rows, setRows] = useState<Row[]>([]);
+  const [fields, setFields] = useState<Field[]>([]);
+  const [view, setView] = useState<'rows' | 'schema' | 'log' | 'backups'>('rows');
+  const [q, setQ] = useState(''); const [sort, setSort] = useState<{ k: string; dir: 1 | -1 } | null>(null);
+  const [sel, setSel] = useState<number[]>([]);
+  const [edit, setEdit] = useState<{ id: number; k: string; v: string } | null>(null);
+  const [adding, setAdding] = useState<Record<string, string> | null>(null);
+  const [newName, setNewName] = useState('');
+  const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [logs, setLogs] = useState<Log[]>([]); const [backups, setBackups] = useState<Backup[]>([]);
+  const [ask, setAsk] = useState<{ id: number; what: 'data' | 'site' | 'all' } | null>(null);
+  const [delAsk, setDelAsk] = useState(false);
+  const say = (m: string, e = '') => { setMsg(m); setErr(e); };
+
+  const loadColls = useCallback(async () => {
+    const { data, error } = await sb().rpc('najm_collections_stats', { p_project: projectId });
+    if (error) { setColls([]); return; }
+    const list = (data as Coll[]) || []; setColls(list);
+    setCur((c) => c || list[0]?.name || '');
+  }, [projectId]);
+  const loadRows = useCallback(async () => {
+    if (!cur) { setRows([]); setFields([]); return; }
+    const [{ data: r }, { data: c }] = await Promise.all([
+      sb().from('najm_records').select('id,data,created_at,scope').eq('project_id', projectId).eq('collection', cur).order('id', { ascending: false }).limit(2000),
+      sb().from('najm_collections').select('fields').eq('project_id', projectId).eq('name', cur).maybeSingle(),
+    ]);
+    setRows((r as Row[]) || []); setFields(((c?.fields as Field[]) || []).filter((f) => f && f.key)); setSel([]);
+  }, [projectId, cur]);
+  useEffect(() => { loadColls(); }, [loadColls]);
+  useEffect(() => { loadRows(); }, [loadRows]);
+  useEffect(() => {
+    if (view === 'log') sb().from('najm_db_log').select('*').eq('project_id', projectId).order('id', { ascending: false }).limit(150).then(({ data }) => setLogs((data as Log[]) || []));
+    if (view === 'backups') sb().from('najm_backups').select('id,kind,rows,bytes,created_at').eq('project_id', projectId).order('id', { ascending: false }).then(({ data }) => setBackups((data as Backup[]) || []));
+  }, [view, projectId]);
+
+  const cols = useMemo(() => {
+    const keys = fields.map((f) => f.key);
+    for (const r of rows.slice(0, 300)) for (const k of Object.keys(r.data || {})) if (!keys.includes(k) && keys.length < 14) keys.push(k);
+    return keys;
+  }, [rows, fields]);
+  const shown = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    let out = s ? rows.filter((r) => JSON.stringify(r.data).toLowerCase().includes(s)) : rows;
+    if (sort) out = [...out].sort((a, b) => { const x = cell(a.data[sort.k]), y = cell(b.data[sort.k]); const nx = Number(x), ny = Number(y); return (x !== '' && y !== '' && !isNaN(nx) && !isNaN(ny) ? nx - ny : x.localeCompare(y, 'ar')) * sort.dir; });
+    return out;
+  }, [rows, q, sort]);
+
+  async function saveCell() {
+    if (!edit) return;
+    const r = rows.find((x) => x.id === edit.id); if (!r) return;
+    const data = { ...r.data, [edit.k]: edit.v };
+    const { error } = await sb().from('najm_records').update({ data, updated_at: new Date().toISOString() }).eq('id', edit.id);
+    if (error) { say('', invalidText(error.message, t) || t('تعذّر الحفظ.', 'Could not save.')); return; }
+    setRows((x) => x.map((y) => (y.id === edit.id ? { ...y, data } : y))); setEdit(null); say(t('حُفظ.', 'Saved.'));
+  }
+  async function addRow() {
+    if (!adding || !cur) return;
+    const data = Object.fromEntries(Object.entries(adding).filter(([, v]) => v.trim() !== ''));
+    const { error } = await sb().from('najm_records').insert({ project_id: projectId, collection: cur, data });
+    if (error) { say('', invalidText(error.message, t) || t('تعذّرت الإضافة.', 'Could not add.')); return; }
+    setAdding(null); say(t('أُضيف السجل.', 'Row added.')); loadRows(); loadColls();
+  }
+  async function removeSel() {
+    if (!sel.length) return;
+    if (!delAsk) { setDelAsk(true); return; }
+    setDelAsk(false); setBusy(true);
+    const { error } = await sb().from('najm_records').delete().in('id', sel).eq('project_id', projectId);
+    setBusy(false);
+    if (error) { say('', t('تعذّر الحذف.', 'Could not delete.')); return; }
+    say(t(`حُذف ${sel.length} سجل. تستطيع استرجاعها من النسخ الاحتياطية.`, `${sel.length} row(s) deleted. You can get them back from a backup.`)); loadRows(); loadColls();
+  }
+  async function createTable() {
+    const name = newName.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+    if (!name) { say('', t('اكتب اسماً بأحرف إنجليزية، مثل products.', 'Use latin letters, e.g. products.')); return; }
+    const { error } = await sb().from('najm_collections').upsert({ project_id: projectId, name, fields: [] });
+    if (error) { say('', t('تعذّر إنشاء الجدول.', 'Could not create the table.')); return; }
+    setNewName(''); setCur(name); setView('schema'); loadColls();
+  }
+  async function saveSchema() {
+    const clean = fields.map((f) => ({ ...f, key: f.key.trim().slice(0, 40), options: f.type === 'select' ? (f.options || []).map((o) => o.trim()).filter(Boolean).slice(0, 40) : undefined, ref: f.type === 'ref' ? f.ref : undefined })).filter((f) => f.key);
+    const { error } = await sb().from('najm_collections').upsert({ project_id: projectId, name: cur, fields: clean, updated_at: new Date().toISOString() });
+    if (error) { say('', t('تعذّر حفظ الحقول.', 'Could not save the fields.')); return; }
+    say(t('حُفظت الحقول. من الآن يتحقق نجم من كل سجل جديد أو معدّل في هذا الجدول.', 'Fields saved. Every new or changed row in this table is now checked.')); loadRows();
+  }
+  async function importFile(f?: File) {
+    if (!f || !cur) return;
+    setBusy(true); say('');
+    try {
+      const raw = /\.xlsx$/i.test(f.name) ? await parseXlsx(await f.arrayBuffer()) : parseCsv(await f.text());
+      const body = raw.filter((r) => r.some((c) => String(c || '').trim()));
+      const head = (body[0] || []).map((h, i) => String(h || '').trim() || 'col' + (i + 1));
+      const items = body.slice(1, 5001).map((r) => Object.fromEntries(head.map((h, i) => [h, String(r[i] ?? '').trim()]).filter(([, v]) => v !== '')));
+      let ok = 0; const bad: string[] = [];
+      for (let i = 0; i < items.length; i += 200) {
+        const chunk = items.slice(i, i + 200).map((data) => ({ project_id: projectId, collection: cur, data }));
+        const { error } = await sb().from('najm_records').insert(chunk);
+        if (!error) { ok += chunk.length; continue; }
+        // one bad row stops a whole chunk: insert that chunk row by row to keep the good ones
+        for (let j = 0; j < chunk.length; j++) { const { error: e1 } = await sb().from('najm_records').insert(chunk[j]); if (e1) { if (bad.length < 5) bad.push(t(`الصف ${i + j + 2}: `, `Row ${i + j + 2}: `) + (invalidText(e1.message, t) || e1.message.slice(0, 80))); } else ok++; }
+      }
+      say(t(`استوردتُ ${ok} صفاً من ${items.length}.`, `Imported ${ok} of ${items.length} rows.`), bad.join(' · '));
+      loadRows(); loadColls();
+    } catch { say('', t('تعذّرت قراءة الملف. استخدم Excel ‏(xlsx) أو CSV.', 'Could not read the file. Use Excel (xlsx) or CSV.')); }
+    setBusy(false);
+  }
+  function exportAs(kind: 'csv' | 'json') {
+    const name = `${cur}-${new Date().toISOString().slice(0, 10)}.${kind}`;
+    const body = kind === 'json' ? JSON.stringify(rows.map((r) => ({ id: r.id, ...r.data, created_at: r.created_at })), null, 2)
+      : '﻿' + [['id', ...cols, 'created_at'].map(csvEsc).join(','), ...rows.map((r) => [String(r.id), ...cols.map((k) => cell(r.data[k])), r.created_at].map(csvEsc).join(','))].join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], { type: kind === 'json' ? 'application/json' : 'text/csv;charset=utf-8' })); a.download = name; a.click();
+  }
+  async function backupNow() {
+    setBusy(true);
+    const { error } = await sb().rpc('najm_backup_now', { p_project: projectId });
+    setBusy(false);
+    if (error) { say('', /too_many/.test(error.message) ? t('أخذت 5 نسخ خلال ساعة. انتظر قليلاً.', 'You took 5 backups this hour. Wait a little.') : t('تعذّر أخذ النسخة.', 'Could not take the backup.')); return; }
+    say(t('أخذتُ نسخة احتياطية من الصفحة والبيانات.', 'Backed up the page and the data.'));
+    const { data } = await sb().from('najm_backups').select('id,kind,rows,bytes,created_at').eq('project_id', projectId).order('id', { ascending: false }); setBackups((data as Backup[]) || []);
+  }
+  async function restore() {
+    if (!ask) return;
+    setBusy(true);
+    const { data, error } = await sb().rpc('najm_backup_restore', { p_backup: ask.id, p_what: ask.what });
+    setBusy(false); setAsk(null);
+    if (error) { say('', t('تعذّرت الاستعادة.', 'Could not restore.')); return; }
+    say(t(`تمت الاستعادة${(data as { rows?: number })?.rows ? ` (${(data as { rows: number }).rows} سجل)` : ''}. أخذتُ قبلها نسخة من الحالة السابقة فتستطيع التراجع.`, 'Restored. A copy of the previous state was saved first, so you can undo.'));
+    loadColls(); loadRows();
+  }
+  const who = (a: string) => a === 'site:admin' ? t('صاحب النظام (رمز الدخول)', 'System owner (PIN)') : a.startsWith('site:member:') ? t('عضو #', 'Member #') + a.split(':')[2] : a.startsWith('user:') ? t('من لوحة نجم', 'From the Najm dashboard') : a === 'restore' ? t('استعادة نسخة', 'Backup restore') : a;
+  const when = (s: string) => new Date(s).toLocaleString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const refs = fields.filter((f) => f.type === 'ref' && f.ref);
+
+  return (
+    <div className="card db">
+      <div className="db-top">
+        <h3><Database size={18} /> {t('البيانات', 'Data')}</h3>
+        <div className="db-views" role="tablist">
+          {([['rows', Table2, t('السجلات', 'Rows')], ['schema', ShieldCheck, t('الحقول والقواعد', 'Fields and rules')], ['log', History, t('سجل النشاط', 'Activity')], ['backups', RotateCcw, t('النسخ الاحتياطية', 'Backups')]] as const).map(([k, I, l]) => (
+            <button key={k} role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => setView(k)}><I size={14} />{l}</button>))}
+        </div>
+      </div>
+      {msg && <div className="ok">{msg}</div>}{err && <div className="err">{err}</div>}
+      {(view === 'rows' || view === 'schema') && (
+        <div className="db-body">
+          <aside className="db-colls">
+            {colls === null ? <p className="muted">…</p> : colls.length === 0 ? <p className="muted">{t('لا توجد جداول بعد. الأنظمة تنشئها تلقائياً عند أول حفظ، أو أنشئ جدولاً هنا.', 'No tables yet. Systems create them on first save, or create one here.')}</p>
+              : colls.map((c) => <button key={c.name} className={cur === c.name ? 'on' : ''} onClick={() => { setCur(c.name); setQ(''); setSort(null); }}><span dir="ltr">{c.name}</span><em dir="ltr">{c.count}</em></button>)}
+            <div className="db-new"><input className="input" dir="ltr" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="products" /><button className="chip" onClick={createTable} aria-label={t('جدول جديد', 'New table')}><Plus size={14} /></button></div>
+          </aside>
+          {!cur ? <div className="muted db-empty">{t('اختر جدولاً أو أنشئ واحداً.', 'Pick or create a table.')}</div> : view === 'rows' ? (
+            <section className="db-main">
+              <div className="db-tools">
+                <label className="db-q"><Search size={14} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ابحث في السجلات…', 'Search rows…')} /></label>
+                <button className="btn btn-ghost sm" onClick={() => setAdding(Object.fromEntries(cols.map((k) => [k, ''])))}><Plus size={14} />{t('سجل جديد', 'New row')}</button>
+                <label className="btn btn-ghost sm"><Upload size={14} />{t('استيراد', 'Import')}<input type="file" hidden accept=".csv,.xlsx,text/csv" onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
+                <button className="btn btn-ghost sm" onClick={() => exportAs('csv')} disabled={!rows.length}><Download size={14} />CSV</button>
+                <button className="btn btn-ghost sm" onClick={() => exportAs('json')} disabled={!rows.length}><Download size={14} />JSON</button>
+                {sel.length > 0 && <button className="btn btn-ghost sm db-del" onClick={removeSel} disabled={busy}><Trash2 size={14} />{delAsk ? t(`اضغط مجدداً لحذف ${sel.length}`, `Press again to delete ${sel.length}`) : t(`حذف ${sel.length}`, `Delete ${sel.length}`)}</button>}
+              </div>
+              {adding && (<div className="db-add">{cols.length === 0 && <small className="muted">{t('عرّف الحقول أولاً من «الحقول والقواعد».', 'Define the fields first in Fields and rules.')}</small>}
+                {cols.map((k) => { const f = fields.find((x) => x.key === k); return (
+                  <label key={k}><span dir="auto">{f?.label || k}{f?.required ? ' *' : ''}</span>
+                    {f?.type === 'select' ? <select value={adding[k] || ''} onChange={(e) => setAdding({ ...adding, [k]: e.target.value })}><option value="">—</option>{(f.options || []).map((o) => <option key={o}>{o}</option>)}</select>
+                      : <input className="input" dir="auto" type={f?.type === 'number' ? 'number' : f?.type === 'date' ? 'date' : 'text'} value={adding[k] || ''} onChange={(e) => setAdding({ ...adding, [k]: e.target.value })} />}</label>); })}
+                <div style={{ display: 'flex', gap: 6 }}><button className="btn btn-dark sm" onClick={addRow}><Save size={14} />{t('أضف', 'Add')}</button><button className="btn btn-ghost sm" onClick={() => setAdding(null)}>{t('إلغاء', 'Cancel')}</button></div></div>)}
+              <div className="db-tb"><table><thead><tr>
+                <th><input type="checkbox" aria-label="all" checked={!!shown.length && sel.length === shown.length} onChange={(e) => setSel(e.target.checked ? shown.map((r) => r.id) : [])} /></th>
+                <th dir="ltr">id</th>
+                {cols.map((k) => <th key={k}><button onClick={() => setSort((s) => (s?.k === k ? { k, dir: s.dir === 1 ? -1 : 1 } : { k, dir: 1 }))}><span dir="auto">{fields.find((f) => f.key === k)?.label || k}</span><ArrowUpDown size={11} /></button></th>)}
+                {rows.some((r) => r.scope) && <th>{t('العضو', 'Member')}</th>}
+              </tr></thead><tbody>{shown.slice(0, 500).map((r) => (
+                <tr key={r.id} className={sel.includes(r.id) ? 'on' : ''}>
+                  <td><input type="checkbox" aria-label={'row ' + r.id} checked={sel.includes(r.id)} onChange={(e) => setSel((x) => (e.target.checked ? [...x, r.id] : x.filter((y) => y !== r.id)))} /></td>
+                  <td dir="ltr" className="muted">{r.id}</td>
+                  {cols.map((k) => <td key={k} onDoubleClick={() => setEdit({ id: r.id, k, v: cell(r.data[k]) })}>{edit && edit.id === r.id && edit.k === k
+                    ? <input className="input" dir="auto" autoFocus value={edit.v} onChange={(e) => setEdit({ ...edit, v: e.target.value })} onBlur={saveCell} onKeyDown={(e) => { if (e.key === 'Enter') saveCell(); if (e.key === 'Escape') setEdit(null); }} />
+                    : <span dir="auto">{cell(r.data[k]).slice(0, 80)}</span>}</td>)}
+                  {rows.some((x) => x.scope) && <td dir="ltr" className="muted">{r.scope || ''}</td>}
+                </tr>))}</tbody></table>
+                {shown.length === 0 && <p className="muted db-empty">{q ? t('لا نتائج لهذا البحث.', 'No rows match.') : t('الجدول فارغ.', 'The table is empty.')}</p>}
+              </div>
+              <small className="muted">{t(`${shown.length} سجل. انقر مرتين على أي خانة لتعديلها.`, `${shown.length} row(s). Double-click a cell to edit it.`)}{rows.length >= 2000 ? t(' تُعرض أحدث 2000 سجل.', ' Showing the newest 2,000.') : ''}</small>
+            </section>
+          ) : (
+            <section className="db-main">
+              <p className="muted">{t('عرّف حقول الجدول وقواعدها. قاعدة البيانات نفسها ترفض أي سجل يخالفها، سواء جاء من موقعك أو من هنا.', 'Define the table fields and rules. The database itself refuses any row that breaks them, from your site or from here.')}</p>
+              <div className="db-fields">{fields.map((f, i) => (
+                <div key={i} className="db-f">
+                  <input className="input" dir="ltr" value={f.key} onChange={(e) => setFields((x) => x.map((y, j) => (j === i ? { ...y, key: e.target.value.replace(/\s+/g, '_') } : y)))} placeholder="price" aria-label={t('اسم الحقل', 'Field key')} />
+                  <input className="input" dir="auto" value={f.label || ''} onChange={(e) => setFields((x) => x.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))} placeholder={t('الاسم الظاهر', 'Label')} />
+                  <select value={f.type} onChange={(e) => setFields((x) => x.map((y, j) => (j === i ? { ...y, type: e.target.value as Field['type'] } : y)))}>{TYPES.map(([k, ar, en]) => <option key={k} value={k}>{t(ar, en)}</option>)}</select>
+                  {f.type === 'select' && <input className="input" dir="auto" value={(f.options || []).join('، ')} onChange={(e) => setFields((x) => x.map((y, j) => (j === i ? { ...y, options: e.target.value.split(/[,،]/) } : y)))} placeholder={t('الخيارات مفصولة بفاصلة', 'Choices, comma separated')} />}
+                  {f.type === 'ref' && <select value={f.ref || ''} onChange={(e) => setFields((x) => x.map((y, j) => (j === i ? { ...y, ref: e.target.value } : y)))}><option value="">{t('اختر الجدول', 'Pick table')}</option>{(colls || []).filter((c) => c.name !== cur).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</select>}
+                  <label className="db-ck"><input type="checkbox" checked={!!f.required} onChange={(e) => setFields((x) => x.map((y, j) => (j === i ? { ...y, required: e.target.checked } : y)))} />{t('مطلوب', 'Required')}</label>
+                  <label className="db-ck"><input type="checkbox" checked={!!f.unique} onChange={(e) => setFields((x) => x.map((y, j) => (j === i ? { ...y, unique: e.target.checked } : y)))} />{t('بلا تكرار', 'Unique')}</label>
+                  <button className="chip" onClick={() => setFields((x) => x.filter((_, j) => j !== i))} aria-label="remove"><Trash2 size={13} /></button>
+                </div>))}</div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button className="btn btn-ghost sm" onClick={() => setFields((x) => [...x, { key: '', type: 'text' }])}><Plus size={14} />{t('حقل', 'Field')}</button>
+                {fields.length === 0 && cols.length > 0 && <button className="btn btn-ghost sm" onClick={() => setFields(cols.map((k) => ({ key: k, type: rows.every((r) => r.data[k] == null || !isNaN(Number(r.data[k]))) ? 'number' : 'text' })))}>{t('استنتج الحقول من السجلات', 'Infer fields from rows')}</button>}
+                <button className="btn btn-dark sm" onClick={saveSchema}><Save size={14} />{t('احفظ الحقول', 'Save fields')}</button>
+              </div>
+              {refs.length > 0 && <div className="db-rel"><b><Link2 size={14} /> {t('العلاقات', 'Relations')}</b>{refs.map((f) => <span key={f.key} dir="ltr">{cur}.{f.key} → {f.ref}.id</span>)}</div>}
+            </section>
+          )}
+        </div>
+      )}
+      {view === 'log' && (<div className="db-log">{logs.length === 0 ? <p className="muted">{t('لا نشاط بعد. يُسجَّل هنا كل إضافة وتعديل وحذف في البيانات.', 'No activity yet. Every add, change and delete is recorded here.')}</p> : (
+        <table><tbody>{logs.map((l) => <tr key={l.id}><td className="muted" dir="ltr">{when(l.at)}</td><td>{who(l.actor)}</td><td>{({ insert: t('أضاف', 'added'), update: t('عدّل', 'changed'), delete: t('حذف', 'deleted') } as Record<string, string>)[l.op] || l.op}</td><td dir="ltr">{l.collection}#{l.record_id}</td><td className="muted" dir="auto">{l.summary}</td></tr>)}</tbody></table>)}</div>)}
+      {view === 'backups' && (<div className="db-bk">
+        <p className="muted">{t('يأخذ نجم كل ليلة نسخة من صفحتك وبياناتك إن تغيّرت، ويحتفظ بآخر 14 نسخة. قبل أي استعادة يأخذ نسخة من الحالة الحالية.', 'Every night Najm backs up your page and data if they changed and keeps the last 14. Before any restore it saves the current state.')}</p>
+        <div><button className="btn btn-dark sm" onClick={backupNow} disabled={busy}><Save size={14} />{t('خذ نسخة الآن', 'Back up now')}</button></div>
+        <ul>{backups.map((b) => <li key={b.id}><span><b>{({ manual: t('يدوية', 'Manual'), auto: t('تلقائية', 'Nightly'), before_restore: t('قبل استعادة', 'Before a restore') } as Record<string, string>)[b.kind] || b.kind}</b> · <span dir="ltr">{when(b.created_at)}</span> · {t(`${b.rows} سجل`, `${b.rows} rows`)} · <span dir="ltr">{Math.max(1, Math.round(b.bytes / 1024))} KB</span></span>
+          <span className="db-bk-a">{ask?.id === b.id ? (<><small>{t('سيُستبدل الحالي. متأكد؟', 'The current one is replaced. Sure?')}</small><button className="btn btn-dark sm" onClick={restore} disabled={busy}>{t('نعم، استعد', 'Yes, restore')}</button><button className="btn btn-ghost sm" onClick={() => setAsk(null)}>{t('إلغاء', 'Cancel')}</button></>)
+            : (<><button className="btn btn-ghost sm" onClick={() => setAsk({ id: b.id, what: 'data' })}>{t('البيانات', 'Data')}</button><button className="btn btn-ghost sm" onClick={() => setAsk({ id: b.id, what: 'site' })}>{t('الصفحة', 'Page')}</button><button className="btn btn-ghost sm" onClick={() => setAsk({ id: b.id, what: 'all' })}>{t('الكل', 'All')}</button></>)}</span></li>)}</ul>
+        {backups.length === 0 && <p className="muted">{t('لا نسخ بعد.', 'No backups yet.')}</p>}
+      </div>)}
+    </div>
+  );
+}
