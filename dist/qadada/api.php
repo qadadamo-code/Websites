@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 97;
+const DATA_VERSION = 98;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1643,6 +1643,15 @@ function migrate(array &$t): void {
     if ($v < 97) {
         // 2026-12-10: بهاء بن خليل بن غطاس → بهاء الدين (طلب محمد)
         foreach ($M as $i => $x) if (($x['parent'] ?? '') === 'g5' && trim((string)$x['name']) === 'بهاء') { $M[$i]['name'] = 'بهاء الدين'; break; }
+    }
+    if ($v < 98) {
+        // 2026-12-11 (طلب الوالد): أبناء وأحفاد «عبدالسلام» (y52_1 → محمود y52_2) ينقلون تحت محمود بن مصطفى فرع غزة (k95_d)،
+        // وتحذف عقدتا عبدالسلام ومحمود المكرّرتان. وكلمة «المرحوم» لأحمد ومحمود ابنَي غطاس.
+        foreach ($M as $i => $x) {
+            if (($x['parent'] ?? '') === 'y52_2') $M[$i]['parent'] = 'k95_d';
+            if (in_array($x['id'] ?? '', ['g1', 'g2'], true) && empty($x['title'])) $M[$i]['title'] = 'المرحوم';
+        }
+        $M = array_values(array_filter($M, fn($x) => !in_array($x['id'] ?? '', ['y52_1', 'y52_2'], true)));
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
