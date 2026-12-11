@@ -40,7 +40,8 @@ export async function GET(req: Request) {
   const { data: archived } = await sb.rpc('najm_cron_archive', { p_secret: secret });
   const { data: expiry } = await sb.rpc('najm_cron_expiry', { p_secret: secret }); // in-site reminder 3 days before a plan ends
   const alerts = mail ? await accountMails(secret) : 0;
-  return Response.json({ ok: true, reports: done, whatsapp: waSent, emails: mailed, archived, expiry, alerts, backups: backedUp });
+  const flows = await scheduledFlows(secret);
+  return Response.json({ ok: true, reports: done, whatsapp: waSent, emails: mailed, archived, expiry, alerts, backups: backedUp, flows });
 }
 
 /** Low-balance and plan-expiry emails, each once per occasion (claimed before sending, released if sending fails). */
@@ -55,6 +56,23 @@ async function accountMails(secret: string) {
     const m = u.kind === 'low' ? lowStarsMail(u.credits, u.full_name) : expiryMail(u.plan, u.plan_expires_at, u.full_name);
     const r = await sendMail(u.email, m.subject, m.html, m.text);
     if (r.ok) n++; else await sb.rpc('najm_mail_release', { p_secret: secret, p_user: u.user_id, p_kind: u.kind, p_key: u.key });
+  }
+  return n;
+}
+
+/** Nightly workflows ("every night" or "every week on a day"); each runs once per Cairo date. */
+async function scheduledFlows(secret: string) {
+  const { data, error } = await sbAnon().rpc('najm_cron_flows', { p_secret: secret });
+  if (error || !Array.isArray(data)) return 0; // before schema v34
+  const { fireFlows } = await import('@/lib/flows');
+  const { cairoNow, weekday } = await import('@/lib/cairo');
+  const today = cairoNow().ymd, wd = weekday(today);
+  const projects = Array.from(new Set((data as { project_id: string }[]).map((x) => x.project_id)));
+  let n = 0;
+  for (const pid of projects) {
+    // fireFlows runs every schedule flow of the project; flows set to another weekday are passed over by the condition below
+    const runs = await fireFlows({ projectId: pid }, 'schedule', { weekday: wd, today }, { key: 'day:' + today });
+    n += runs.filter((r) => r.status === 'ok' || r.status === 'partial').length;
   }
   return n;
 }

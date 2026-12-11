@@ -15,7 +15,7 @@ export const signBody = (secret: string, body: string) => 'sha256=' + createHmac
 type Targets = { project: { id: string; name: string; slug: string | null }; secret: string; hooks: { id: number; url: string }[] } | null;
 export type HookResult = { id: number; status: number; error: string | null };
 
-async function deliver(url: string, body: string, secret: string, event: string): Promise<{ status: number; error: string | null }> {
+export async function deliver(url: string, body: string, secret: string, event: string): Promise<{ status: number; error: string | null }> {
   try {
     const u = await assertPublicUrl(url);
     if (u.protocol !== 'https:') return { status: 0, error: 'HTTPS_ONLY' };
