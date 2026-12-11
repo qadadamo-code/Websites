@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { useUI } from '@/components/providers';
@@ -7,12 +7,24 @@ import { TEMPLATES, TPL_CATS, type Template, type TplCat } from '@/lib/templates
 import { ACCENTS, normAr } from '@/lib/categories';
 import { GalleryList } from '@/components/GalleryList';
 import { TplArt } from '@/components/TplArt';
+import { tplParts, tplPreviewHtml } from '@/lib/tplPreview';
+import { Monitor, Smartphone, X } from 'lucide-react';
 
 export default function Templates() {
   const { t } = useUI(); const router = useRouter();
   const [cat, setCat] = useState<TplCat | 'all'>('all');
   const [q, setQ] = useState('');
   const [ac, setAc] = useState('');
+  // Pressing a template only opens its preview; work starts when the owner presses «Start with this template».
+  const [pv, setPv] = useState<Template | null>(null);
+  const [dev, setDev] = useState<'pc' | 'phone'>('pc');
+  const pvHtml = useMemo(() => (pv ? tplPreviewHtml(pv, ac || undefined) : ''), [pv, ac]);
+  useEffect(() => {
+    if (!pv) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setPv(null); };
+    window.addEventListener('keydown', k); document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', k); document.body.style.overflow = ''; };
+  }, [pv]);
   const list = useMemo(() => {
     const words = normAr(q).split(/\s+/).filter(Boolean);
     return TEMPLATES.filter((x) => (cat === 'all' || x.cat === cat) && words.every((w) => normAr(`${x.ar} ${x.en} ${x.dAr} ${x.dEn} ${x.tags}`).includes(w)));
@@ -28,7 +40,7 @@ export default function Templates() {
       <main className="wrap">
         <header className="tpl-top">
           <h1>{t('ابدأ من قالب', 'Start from a template')}</h1>
-          <p className="muted">{t(`${TEMPLATES.length} قالباً جاهزاً. اختر واحداً فيبنيه نجم لك، ثم عدّل الاسم والمحتوى والألوان بالمحادثة.`, `${TEMPLATES.length} ready templates. Pick one and Najm builds it, then change the name, content and colours by chat.`)}</p>
+          <p className="muted">{t(`${TEMPLATES.length} قالباً جاهزاً. عاين أي قالب، وحين تقرر ابدأ به فيبنيه نجم لك، ثم عدّل الاسم والمحتوى والألوان بالمحادثة.`, `${TEMPLATES.length} ready templates. Preview one, then start with it and Najm builds it; change the name, content and colours by chat.`)}</p>
         </header>
         <div className="tpl-tools">
           <input className="input tpl-search" type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ابحث: مطعم، عيادة، متجر، حجز…', 'Search: restaurant, clinic, store, booking…')} aria-label={t('بحث في القوالب', 'Search templates')} />
@@ -44,7 +56,7 @@ export default function Templates() {
         {list.length === 0 ? <p className="tpl-empty">{t('لا يوجد قالب بهذا الاسم. صِف مشروعك من الصفحة الرئيسية وسيبنيه نجم من الصفر.', 'No template matches. Describe your project on the home page and Najm builds it from scratch.')}</p> : (
           <div className="tpl-grid">
             {list.map((x) => (
-              <button key={x.id} className="tpl" onClick={() => use(x)}>
+              <button key={x.id} className="tpl" onClick={() => { setDev(typeof window !== 'undefined' && window.innerWidth < 720 ? 'phone' : 'pc'); setPv(x); }} aria-haspopup="dialog">
                 <TplArt x={x} label={t(x.ar, x.en)} ac={ac || undefined} />
                 <div className="tpl-b"><b>{t(x.ar, x.en)}</b><small>{t(x.dAr, x.dEn)}</small><em>{x.kind === 'system' ? t('نظام', 'System') : x.kind === 'landing' ? t('صفحة هبوط', 'Landing page') : t('موقع', 'Website')}</em></div>
               </button>
@@ -52,6 +64,30 @@ export default function Templates() {
           </div>
         )}
         <GalleryList />
+        {pv && (
+          <div className="modal-bg tpv-bg" onClick={() => setPv(null)}>
+            <div className="card modal wide tpv" role="dialog" aria-modal="true" aria-label={t(pv.ar, pv.en)} onClick={(e) => e.stopPropagation()}>
+              <div className="tpv-h">
+                <div><h3>{t(pv.ar, pv.en)}</h3><small className="muted">{t(pv.dAr, pv.dEn)}</small></div>
+                <div className="tpv-dev" role="radiogroup" aria-label={t('حجم المعاينة', 'Preview size')}>
+                  <button type="button" role="radio" aria-checked={dev === 'pc'} className={dev === 'pc' ? 'on' : ''} onClick={() => setDev('pc')} title={t('حاسوب', 'Desktop')}><Monitor size={16} /></button>
+                  <button type="button" role="radio" aria-checked={dev === 'phone'} className={dev === 'phone' ? 'on' : ''} onClick={() => setDev('phone')} title={t('هاتف', 'Phone')}><Smartphone size={16} /></button>
+                </div>
+                <button type="button" className="tpv-x" onClick={() => setPv(null)} aria-label={t('إغلاق', 'Close')}><X size={18} /></button>
+              </div>
+              <div className={'tpv-frame ' + dev}><iframe srcDoc={pvHtml} sandbox="" title={t('معاينة القالب', 'Template preview')} /></div>
+              <div className="tpv-info">
+                <b>{t('ماذا يتضمن', 'What it includes')}</b>
+                <ul>{tplParts(pv).map((p) => <li key={p}>{p}</li>)}</ul>
+                <small className="muted">{t('هذه معاينة لشكل القالب وترتيبه وألوانه. حين تبدأ به يكتب نجم المحتوى ويضيف الصور والمزايا الحقيقية باسم مشروعك.', 'This shows the template’s layout and colours. When you start, Najm writes the content and adds real photos and features for your business.')}</small>
+              </div>
+              <div className="tpv-act">
+                <button type="button" className="btn btn-dark" onClick={() => use(pv)}>{t('ابدأ بهذا القالب', 'Start with this template')}</button>
+                <button type="button" className="btn btn-ghost" onClick={() => setPv(null)}>{t('رجوع للقوالب', 'Back to templates')}</button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     </>
   );
