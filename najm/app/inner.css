@@ -377,3 +377,16 @@ html[lang=ar] .pg-h h2{letter-spacing:0;line-height:1.35}
 .tlp section.sx{min-width:0}
 .tl-nav{max-width:100%;min-width:0}
 @media screen{.tlp .np{display:contents}}
+/* status history and incidents */
+.st-row2{flex-direction:column;align-items:stretch}
+.st-rh{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.st-rh>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.st-bars30{display:flex;align-items:center;gap:2px;margin-top:10px;flex-wrap:wrap}
+.st-bars30 i{width:8px;height:22px;border-radius:3px;background:#d9d5e3}
+.st-bars30 i.ok{background:#22a06b}.st-bars30 i.mid{background:#f5a524}.st-bars30 i.bad{background:#e5484d}
+.st-bars30 span{margin-inline-start:10px;font-size:12.5px}
+.st-inc{margin-top:14px;padding:16px 20px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.st-inc.open{border-color:#f5a524}.st-inc.open.major{border-color:#e5484d}
+.st-ih{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.st-inc ul{margin:10px 0 0;padding-inline-start:18px;display:grid;gap:6px;font-size:14px}
+.st-past{margin-top:26px}.st-past h3{font-size:17px;margin:0 0 4px}
