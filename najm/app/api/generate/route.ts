@@ -151,7 +151,8 @@ export async function POST(req: Request) {
   if (!isEdit && directionById(direction)) brain.dir = String(direction);
 
   // the owner's own pick wins when their plan and balance allow it; otherwise Najm chooses
-  const manual = typeof wantModel === 'string' && wantModel !== 'auto' && canUseModel(wantModel, { paid, plan: profile.plan, isAdmin: profile.is_admin, balance: profile.credits, isEdit }) ? wantModel : null;
+  // Customers never pick a model: Najm always chooses. Only Najm's admins may force one.
+  const manual = !!profile.is_admin && typeof wantModel === 'string' && wantModel !== 'auto' && canUseModel(wantModel, { paid, plan: profile.plan, isAdmin: profile.is_admin, balance: profile.credits, isEdit }) ? wantModel : null;
   const chosenKey = manual || pickModel({ kind: project.kind, isEdit, paid, plan: profile.plan, isAdmin: profile.is_admin, balance: profile.credits, u: und, hasFiles: atts.some((a) => a.type.startsWith('image/') || a.type === 'application/pdf'), text: userText });
   // A reported problem is fixed for free, once per reported build.
   const freeFix = !!(issueId && isEdit && (await s.rpc('najm_issue_claim', { p_issue: issueId, p_project: project.id })).data === true);

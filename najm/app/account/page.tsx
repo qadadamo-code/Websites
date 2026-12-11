@@ -10,7 +10,6 @@ import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { LOW_CHOICES, lowAt, setLowAt } from '@/lib/lowStars';
 import { usePlans } from '@/components/usePlans';
-import { MODELS } from '@/lib/models';
 import { PasskeyBox } from '@/components/PasskeyBox';
 import { WaBox } from '@/components/WaBox';
 import { MfaBox } from '@/components/MfaBox';
@@ -29,10 +28,10 @@ const TABS = ['profile', 'plan', 'usage', 'team', 'referral', 'developers'] as c
 type Tab = (typeof TABS)[number];
 
 function reasonLabel(r: string, t: (a: string, b: string) => string) {
-  const [kind, , model] = r.split(' ');
-  const m = Object.values(MODELS).find((x) => x.id === model);
+  const [kind] = r.split(' ');
   const map: Record<string, string> = { build: t('بناء مشروع', 'Site build'), edit: t('تعديل', 'Edit'), payment: t('تفعيل باقة', 'Plan activated'), reward: t('مكافأة', 'Reward'), referral: t('دعوة صديق', 'Referral'), admin: t('من الإدارة', 'From admin'), signup: t('رصيد ترحيبي', 'Welcome stars') };
-  return (map[kind] || r) + (m ? ' · ' + m.en : '');
+  // the model behind a charge is Najm's choice and is not shown to customers
+  return map[kind] || r.replace(/\s+[\w.-]+\/[\w.:-]+/g, '');
 }
 
 function AccountInner() {
