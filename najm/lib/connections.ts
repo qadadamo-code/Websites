@@ -39,7 +39,12 @@ export async function verifyStripe(key: string): Promise<{ ok: true; info: Recor
   if (!STRIPE_KEY.test(key)) return { ok: false, error: 'STRIPE_KEY' };
   try {
     const r = await fetch('https://api.stripe.com/v1/account', { headers: { authorization: 'Bearer ' + key }, signal: timeout(8000), cache: 'no-store' });
-    if (!r.ok) return { ok: false, error: 'STRIPE_KEY' };
+    if (!r.ok) {
+      // a restricted key limited to Checkout Sessions cannot read the account: check that it can read sessions instead
+      if (r.status !== 403 || !key.startsWith('rk_')) return { ok: false, error: 'STRIPE_KEY' };
+      const s = await fetch('https://api.stripe.com/v1/checkout/sessions?limit=1', { headers: { authorization: 'Bearer ' + key }, signal: timeout(8000), cache: 'no-store' });
+      return s.ok ? { ok: true, info: { account: '', name: '', country: '', currency: '', live: key.includes('_live_'), charges: true, restricted: true } } : { ok: false, error: 'STRIPE_KEY' };
+    }
     const a = await r.json() as { id?: string; country?: string; default_currency?: string; charges_enabled?: boolean; settings?: { dashboard?: { display_name?: string } }; business_profile?: { name?: string } };
     return { ok: true, info: { account: a.id, name: a.business_profile?.name || a.settings?.dashboard?.display_name || '', country: a.country, currency: a.default_currency, live: key.includes('_live_'), charges: a.charges_enabled !== false } };
   } catch { return { ok: false, error: 'UNREACHABLE' }; }

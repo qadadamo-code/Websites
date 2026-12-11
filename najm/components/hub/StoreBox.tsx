@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ShoppingBag, Plus, Trash2, Save, Truck, Ticket, Boxes, BarChart3, Settings2, Download } from 'lucide-react';
+import { ShoppingBag, Plus, Trash2, Save, Truck, Ticket, Boxes, BarChart3, Settings2, Download, Undo2, FileDown } from 'lucide-react';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import './hub.css';
@@ -9,20 +9,28 @@ import './hub.css';
 // stock per product (filled from the page in one step), cash on delivery, delivery areas, tax and a sales report.
 
 type Zone = { name: string; fee: number | string; free_over?: number | string | null };
-type Store = { cod: boolean; tax_rate: number; tax_included: boolean; min_order: number; zones: Zone[]; low_stock: number };
+type Carrier = { name: string; url: string };
+type Store = { cod: boolean; tax_rate: number; tax_included: boolean; min_order: number; zones: Zone[]; low_stock: number; currency: string; carriers: Carrier[]; returns_days: number; cart_reminder: boolean };
+type Ret = { id: number; ref: string; items: { name: string; qty: number; price: number }[]; reason: string; status: string; amount: number | null; restocked: boolean; note: string | null; created_at: string };
+type Digital = { key: string; name: string; url: string; note: string | null };
+const CURS = ['EGP', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'QAR', 'MAD', 'TRY', 'CAD', 'AUD'];
 type Coupon = { id?: number; code: string; kind: 'percent' | 'fixed' | 'shipping'; value: number; min_total: number; max_uses: number | null; used?: number; once_per_phone: boolean; ends_at: string | null; enabled: boolean };
 type Stock = { key: string; name: string; qty: number; track: boolean; sku?: string | null };
-type Order = { ref: string; status: string; total: number; items: { name: string; qty: number; price: number }[]; customer: { name?: string; phone?: string; address?: string; notes?: string }; created_at: string; fulfillment: string; tracking: string | null; carrier: string | null; zone: string | null; coupon: string | null; discount: number; shipping: number };
+type Order = { ref: string; status: string; total: number; currency?: string; method?: string | null; items: { name: string; qty: number; price: number; variant?: string }[]; customer: { name?: string; phone?: string; address?: string; notes?: string }; created_at: string; fulfillment: string; tracking: string | null; carrier: string | null; zone: string | null; coupon: string | null; discount: number; shipping: number };
 type Report = { orders: number; revenue: number; discounts: number; shipping: number; tax: number; cod: number; card: number; open: number; by_day: { day: string; orders: number; revenue: number }[]; top: { name: string; qty: number; revenue: number }[]; coupons: { code: string; uses: number; discount: number }[]; low: { name: string; qty: number }[] };
 
 const FUL: [string, string, string][] = [['new', 'جديد', 'New'], ['preparing', 'قيد التجهيز', 'Preparing'], ['shipped', 'خرج للتوصيل', 'Shipped'], ['delivered', 'تم التسليم', 'Delivered'], ['cancelled', 'ملغي', 'Cancelled']];
-const blankStore: Store = { cod: false, tax_rate: 0, tax_included: true, min_order: 0, zones: [], low_stock: 3 };
+const blankStore: Store = { cod: false, tax_rate: 0, tax_included: true, min_order: 0, zones: [], low_stock: 3, currency: 'EGP', carriers: [], returns_days: 14, cart_reminder: false };
 const norm = (t: string) => t.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/ـ/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 const fmt = (n: number) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 export function StoreBox({ projectId }: { projectId: string }) {
   const { t } = useUI();
-  const [view, setView] = useState<'orders' | 'report' | 'coupons' | 'stock' | 'settings'>('orders');
+  const [view, setView] = useState<'orders' | 'returns' | 'report' | 'coupons' | 'stock' | 'digital' | 'settings'>('orders');
+  const [rets, setRets] = useState<Ret[]>([]);
+  const [digi, setDigi] = useState<Digital[]>([]);
+  const [newD, setNewD] = useState({ name: '', url: '', note: '' });
+  const [hasMore, setHasMore] = useState(true);
   const [ready, setReady] = useState<boolean | null>(null);
   const [store, setStore] = useState<Store>(blankStore);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
@@ -38,12 +46,16 @@ export function StoreBox({ projectId }: { projectId: string }) {
 
   const load = useCallback(async () => {
     const c = sb();
-    const [st, cp, sk, od] = await Promise.all([
-      c.from('najm_store').select('cod,tax_rate,tax_included,min_order,zones,low_stock').eq('project_id', projectId).maybeSingle(),
+    const [st, cp, sk, od, rt, dg] = await Promise.all([
+      c.from('najm_store').select('*').eq('project_id', projectId).maybeSingle(),
       c.from('najm_site_coupons').select('id,code,kind,value,min_total,max_uses,used,once_per_phone,ends_at,enabled').eq('project_id', projectId).order('id'),
       c.from('najm_stock').select('key,name,qty,track,sku').eq('project_id', projectId).order('name'),
-      c.from('najm_pay_orders').select('ref,status,total,items,customer,created_at,fulfillment,tracking,carrier,zone,coupon,discount,shipping').eq('project_id', projectId).in('status', ['paid', 'cod']).order('id', { ascending: false }).limit(100),
+      c.from('najm_pay_orders').select('ref,status,total,currency,method,items,customer,created_at,fulfillment,tracking,carrier,zone,coupon,discount,shipping').eq('project_id', projectId).in('status', ['paid', 'cod']).order('id', { ascending: false }).limit(100),
+      c.from('najm_returns').select('id,ref,items,reason,status,amount,restocked,note,created_at').eq('project_id', projectId).order('id', { ascending: false }).limit(100),
+      c.from('najm_digital').select('key,name,url,note').eq('project_id', projectId).order('name'),
     ]);
+    setHasMore(!rt.error); // before schema v44 there are no returns or digital products
+    setRets((rt.data as Ret[]) || []); setDigi((dg.data as Digital[]) || []);
     if (st.error && /najm_store/.test(st.error.message)) { setReady(false); return; }
     setReady(true);
     if (st.data) setStore({ ...blankStore, ...(st.data as Store) });
@@ -57,7 +69,9 @@ export function StoreBox({ projectId }: { projectId: string }) {
 
   async function saveStore() {
     const zones = store.zones.map((z) => ({ name: String(z.name).trim(), fee: Number(z.fee) || 0, free_over: z.free_over === '' || z.free_over == null ? null : Number(z.free_over) })).filter((z) => z.name);
-    const { error } = await sb().from('najm_store').upsert({ project_id: projectId, cod: store.cod, tax_rate: Number(store.tax_rate) || 0, tax_included: store.tax_included, min_order: Number(store.min_order) || 0, zones, low_stock: Number(store.low_stock) || 0, updated_at: new Date().toISOString() });
+    const carriers = (store.carriers || []).map((c) => ({ name: String(c.name).trim().slice(0, 40), url: String(c.url).trim().slice(0, 300) })).filter((c) => c.name && /^https:\/\/[^\s<>"]+\{n\}/.test(c.url));
+    const more = hasMore ? { currency: store.currency, carriers, returns_days: Math.max(0, Math.min(90, Math.floor(Number(store.returns_days) || 0))), cart_reminder: store.cart_reminder } : {};
+    const { error } = await sb().from('najm_store').upsert({ project_id: projectId, cod: store.cod, tax_rate: Number(store.tax_rate) || 0, tax_included: store.tax_included, min_order: Number(store.min_order) || 0, zones, low_stock: Number(store.low_stock) || 0, ...more, updated_at: new Date().toISOString() });
     if (error) say('', t('لم يُحفظ: راجع الأرقام (الضريبة حتى 30%).', 'Not saved: check the numbers (tax up to 30%).')); else say(t('حُفظت إعدادات المتجر.', 'Store settings saved.'));
   }
   async function saveCoupon() {
@@ -102,16 +116,32 @@ export function StoreBox({ projectId }: { projectId: string }) {
     setOrders((l) => l.map((x) => (x.ref === o.ref ? { ...x, fulfillment: status, tracking: tracking || null, carrier: carrier || null } : x)));
     if (status === 'cancelled') load();
   }
+  async function decideReturn(r: Ret, status: 'approved' | 'rejected' | 'refunded', amount: string, restock: boolean, note: string) {
+    const { data, error } = await sb().rpc('najm_return_decide', { p_id: r.id, p_status: status, p_amount: amount === '' ? null : Number(amount), p_restock: restock, p_note: note });
+    if (error || (data as { error?: string } | null)?.error) return say('', (data as { error?: string } | null)?.error === 'amount' ? t('المبلغ أكبر من قيمة الطلب.', 'The amount is more than the order.') : t('لم يُحفظ القرار.', 'Not saved.'));
+    say(t('حُفظ القرار، ويراه العميل في صفحة طلبه.', 'Saved. The customer sees it on their order page.')); load();
+  }
+  async function addDigital() {
+    const name = newD.name.trim(), url = newD.url.trim();
+    if (!name || !/^https:\/\/\S{4,}$/.test(url)) return say('', t('اكتب اسم المنتج كما في الصفحة ورابطاً يبدأ بـ https://', 'Enter the product name as on the page and an https:// link.'));
+    const { error } = await sb().from('najm_digital').upsert({ project_id: projectId, key: norm(name), name, url, note: newD.note.trim() || null, updated_at: new Date().toISOString() });
+    if (error) return say('', t('لم يُحفظ.', 'Not saved.'));
+    setNewD({ name: '', url: '', note: '' }); say(t('حُفظ. يظهر الرابط للعميل في صفحة طلبه بعد الدفع فقط.', 'Saved. The customer sees the link on their order page once paid.')); load();
+  }
+  async function delDigital(key: string) {
+    if (delAsk !== 'd' + key) { setDelAsk('d' + key); return; }
+    setDelAsk(null); await sb().from('najm_digital').delete().eq('project_id', projectId).eq('key', key); load();
+  }
   function exportOrders() {
     const head = ['ref', 'date', 'status', 'fulfillment', 'name', 'phone', 'address', 'zone', 'coupon', 'discount', 'shipping', 'total', 'items', 'tracking'];
     const esc = (v: unknown) => { const x = String(v ?? ''); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
-    const lines = orders.map((o) => [o.ref, o.created_at, o.status, o.fulfillment, o.customer?.name, o.customer?.phone, o.customer?.address, o.zone, o.coupon, o.discount, o.shipping, o.total, o.items.map((i) => `${i.qty}x ${i.name}`).join('; '), o.tracking].map(esc).join(','));
+    const lines = orders.map((o) => [o.ref, o.created_at, o.status, o.fulfillment, o.customer?.name, o.customer?.phone, o.customer?.address, o.zone, o.coupon, o.discount, o.shipping, o.total, o.items.map((i) => `${i.qty}x ${i.name}${i.variant ? ' (' + i.variant + ')' : ''}`).join('; '), o.tracking].map(esc).join(','));
     const blob = new Blob(['﻿' + [head.join(','), ...lines].join('\n')], { type: 'text/csv' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'orders.csv'; a.click();
   }
 
   if (ready === false) return <div className="card db"><h3><ShoppingBag size={18} /> {t('المتجر', 'Store')}</h3><p className="muted">{t('المتجر غير مفعّل بعد على هذا الخادم.', 'The store is not switched on yet.')}</p></div>;
-  const V: [typeof view, string, string, ReactNode][] = [['orders', 'الطلبات', 'Orders', <Truck key="o" size={14} />], ['report', 'المبيعات', 'Sales', <BarChart3 key="r" size={14} />], ['coupons', 'الكوبونات', 'Coupons', <Ticket key="c" size={14} />], ['stock', 'المخزون', 'Stock', <Boxes key="s" size={14} />], ['settings', 'الإعدادات', 'Settings', <Settings2 key="g" size={14} />]];
+  const V: [typeof view, string, string, ReactNode][] = [['orders', 'الطلبات', 'Orders', <Truck key="o" size={14} />], ['report', 'المبيعات', 'Sales', <BarChart3 key="r" size={14} />], ['coupons', 'الكوبونات', 'Coupons', <Ticket key="c" size={14} />], ['returns', 'المرتجعات', 'Returns', <Undo2 key="rt" size={14} />], ['stock', 'المخزون', 'Stock', <Boxes key="s" size={14} />], ['digital', 'منتجات رقمية', 'Digital', <FileDown key="dg" size={14} />], ['settings', 'الإعدادات', 'Settings', <Settings2 key="g" size={14} />]];
   return (
     <div className="card db st">
       <div className="db-top">
@@ -126,14 +156,39 @@ export function StoreBox({ projectId }: { projectId: string }) {
             <button className="btn btn-ghost sm" onClick={exportOrders} disabled={!orders.length}><Download size={14} />CSV</button></div>
           {orders.length === 0 ? <p className="muted db-empty">{t('لا طلبات بعد.', 'No orders yet.')}</p> : orders.map((o) => (
             <div key={o.ref} className={'st-o ' + o.fulfillment}>
-              <div className="st-oh"><b>#{o.ref.slice(2, 10).toUpperCase()}</b><span>{o.customer?.name} · <span dir="ltr">{o.customer?.phone}</span></span><b dir="ltr">{fmt(o.total)} EGP</b><em>{o.status === 'cod' ? t('عند الاستلام', 'COD') : t('مدفوع', 'Paid')}</em></div>
-              <div className="muted sm">{o.items.map((i) => `${i.qty} × ${i.name}`).join('، ')}{o.zone ? ` · ${o.zone}` : ''}{o.coupon ? ` · ${o.coupon}` : ''}{o.customer?.address ? ` · ${o.customer.address}` : ''} · {new Date(o.created_at).toLocaleString()}</div>
+              <div className="st-oh"><b>#{o.ref.slice(2, 10).toUpperCase()}</b><span>{o.customer?.name} · <span dir="ltr">{o.customer?.phone}</span></span><b dir="ltr">{fmt(o.total)} {o.currency || 'EGP'}</b><em>{o.status === 'cod' ? t('عند الاستلام', 'COD') : o.method === 'stripe' ? t('مدفوع · Stripe', 'Paid · Stripe') : t('مدفوع', 'Paid')}</em></div>
+              <div className="muted sm">{o.items.map((i) => `${i.qty} × ${i.name}${i.variant ? ' (' + i.variant + ')' : ''}`).join('، ')}{o.zone ? ` · ${o.zone}` : ''}{o.coupon ? ` · ${o.coupon}` : ''}{o.customer?.address ? ` · ${o.customer.address}` : ''} · {new Date(o.created_at).toLocaleString()}</div>
               <div className="fl-row">
                 <select value={o.fulfillment} onChange={(e) => fulfill(o, e.target.value)}>{FUL.map(([k, a, b]) => <option key={k} value={k}>{t(a, b)}</option>)}</select>
                 <input className="input" placeholder={t('رقم الشحنة', 'Tracking number')} defaultValue={o.tracking || ''} onBlur={(e) => e.target.value !== (o.tracking || '') && fulfill(o, o.fulfillment === 'new' || o.fulfillment === 'preparing' ? 'shipped' : o.fulfillment, e.target.value)} />
-                <input className="input" placeholder={t('شركة الشحن', 'Carrier')} defaultValue={o.carrier || ''} onBlur={(e) => e.target.value !== (o.carrier || '') && fulfill(o, o.fulfillment, o.tracking || '', e.target.value)} />
+                <input className="input" list={'carriers-' + projectId} placeholder={t('شركة الشحن', 'Carrier')} defaultValue={o.carrier || ''} onBlur={(e) => e.target.value !== (o.carrier || '') && fulfill(o, o.fulfillment, o.tracking || '', e.target.value)} />
               </div>
             </div>
+          ))}
+        </div>
+      )}
+
+      <datalist id={'carriers-' + projectId}>{(store.carriers || []).map((c) => <option key={c.name} value={c.name} />)}</datalist>
+
+      {view === 'returns' && (
+        <div className="db-main">
+          <p className="muted sm">{t('يطلب العميل الإرجاع من صفحة طلبه بعد التسليم، خلال المدة التي تحددها في الإعدادات، وبرقم الهاتف المسجّل في الطلب. نفّذ الاسترداد من لوحة Paymob أو Stripe، ثم سجّله هنا ليراه العميل.', 'Customers ask from their order page after delivery, within the window you set, with the phone on the order. Make the refund in Paymob or Stripe, then record it here so the customer sees it.')}</p>
+          {!hasMore ? <p className="muted db-empty">{t('المرتجعات غير مفعّلة بعد على هذا الخادم.', 'Returns are not switched on yet.')}</p> : rets.length === 0 ? <p className="muted db-empty">{t('لا طلبات إرجاع.', 'No return requests.')}</p> : rets.map((r) => <ReturnRow key={r.id} r={r} t={t} onDecide={decideReturn} />)}
+        </div>
+      )}
+
+      {view === 'digital' && (
+        <div className="db-main">
+          <p className="muted sm">{t('للكتب والدورات والملفات: اربط المنتج برابط التحميل (مثل Google Drive أو Dropbox). يظهر الرابط للعميل في صفحة طلبه بعد نجاح الدفع فقط، ولا يظهر في طلبات الدفع عند الاستلام. للمنتج بخيارات، اكتب الاسم «المنتج / الخيار».', 'For books, courses and files: link the product to its download. The customer sees it on their order page only after payment succeeds, never for cash on delivery. For an option, write "Product / Option".')}</p>
+          {hasMore && <div className="db-tools">
+            <input className="input st-in" placeholder={t('اسم المنتج كما في الصفحة', 'Product name as on the page')} value={newD.name} onChange={(e) => setNewD({ ...newD, name: e.target.value })} />
+            <input className="input st-in" dir="ltr" placeholder="https://…" value={newD.url} onChange={(e) => setNewD({ ...newD, url: e.target.value })} />
+            <input className="input st-in" placeholder={t('ملاحظة للعميل (اختياري)', 'Note for the customer (optional)')} value={newD.note} onChange={(e) => setNewD({ ...newD, note: e.target.value })} />
+            <button className="btn btn-ghost sm" onClick={addDigital}><Plus size={14} /></button>
+          </div>}
+          {!hasMore ? <p className="muted db-empty">{t('المنتجات الرقمية غير مفعّلة بعد على هذا الخادم.', 'Digital products are not switched on yet.')}</p> : digi.length === 0 ? <p className="muted db-empty">{t('لا منتجات رقمية بعد.', 'No digital products yet.')}</p> : digi.map((d) => (
+            <div key={d.key} className="fl-item"><div className="fl-head"><b>{d.name}</b><span className="muted" dir="ltr">{d.url.replace(/^https:\/\//, '').slice(0, 60)}</span></div>
+              <div className="db-tools"><button className="btn btn-ghost sm db-del" onClick={() => delDigital(d.key)}><Trash2 size={13} />{delAsk === 'd' + d.key ? t('اضغط مجدداً', 'Press again') : t('حذف', 'Delete')}</button></div></div>
           ))}
         </div>
       )}
@@ -192,6 +247,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
             <input className="input st-qty" type="number" min={0} placeholder={t('الكمية', 'Qty')} value={newS.qty} onChange={(e) => setNewS({ ...newS, qty: e.target.value })} />
             <button className="btn btn-ghost sm" onClick={addStock}><Plus size={14} /></button>
           </div>
+          <p className="muted sm">{t('للمقاسات والألوان: أضف سطراً لكل خيار باسم «المنتج / الخيار» كما يختاره العميل، مثل «تيشيرت / أحمر / L».', 'For sizes and colours: add one row per option named "Product / Option" as the customer picks it, e.g. "T-shirt / Red / L".')}</p>
           <p className="muted sm">{t('المنتج المتتبَّع ينقص تلقائياً مع كل طلب مدفوع أو عند الاستلام، ويُرفض الطلب إذا نفد، ويعود المخزون عند إلغاء الطلب.', 'Tracked products go down with each paid or COD order, orders are refused when sold out, and cancelling returns the stock.')}</p>
           {stock.length === 0 ? <p className="muted db-empty">{t('لا منتجات في المخزون بعد.', 'No stock yet.')}</p> : (
             <div className="db-tb"><table><thead><tr><th>{t('المنتج', 'Product')}</th><th>{t('تتبّع', 'Track')}</th><th>{t('الكمية', 'Qty')}</th><th /></tr></thead><tbody>
@@ -231,9 +287,55 @@ export function StoreBox({ projectId }: { projectId: string }) {
             </div>
             <label className="st-ck"><input type="checkbox" checked={store.tax_included} onChange={(e) => setStore({ ...store, tax_included: e.target.checked })} />{t('الأسعار في الصفحة شاملة الضريبة', 'Page prices include tax')}</label>
           </div>
+          {hasMore && <>
+            <div className="fl-sec"><b>{t('العملة', 'Currency')}</b>
+              <select value={store.currency} onChange={(e) => setStore({ ...store, currency: e.target.value })}>{CURS.map((c) => <option key={c}>{c}</option>)}</select>
+              <p className="muted sm">{t('اكتب الأسعار في الصفحة بهذه العملة. Paymob يقبل الجنيه المصري فقط، وبعملة أخرى يعمل الدفع عبر Stripe (من تبويب «الربط») أو الدفع عند الاستلام.', 'Write page prices in this currency. Paymob takes Egyptian pounds only; with another currency, use Stripe (Integrations tab) or cash on delivery.')}</p>
+            </div>
+            <div className="fl-sec"><b>{t('شركات الشحن وروابط التتبع', 'Carriers and tracking links')}</b>
+              {(store.carriers || []).map((c, i) => (
+                <div key={i} className="fl-row">
+                  <input className="input" placeholder={t('اسم الشركة', 'Carrier name')} value={c.name} onChange={(e) => setStore({ ...store, carriers: store.carriers.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)) })} />
+                  <input className="input" dir="ltr" placeholder="https://carrier.com/track?n={n}" value={c.url} onChange={(e) => setStore({ ...store, carriers: store.carriers.map((x, k) => (k === i ? { ...x, url: e.target.value } : x)) })} />
+                  <button className="btn btn-ghost sm" onClick={() => setStore({ ...store, carriers: store.carriers.filter((_, k) => k !== i) })}><Trash2 size={13} /></button>
+                </div>
+              ))}
+              <button className="btn btn-ghost sm" onClick={() => setStore({ ...store, carriers: [...(store.carriers || []), { name: '', url: '' }] })}><Plus size={13} />{t('شركة', 'Carrier')}</button>
+              <p className="muted sm">{t('ضع {n} مكان رقم الشحنة في الرابط. عندما تكتب رقم الشحنة واسم الشركة في الطلب، يظهر للعميل زر «تتبّع الشحنة».', 'Put {n} where the tracking number goes. When an order has that carrier and a number, the customer gets a Track button.')}</p>
+            </div>
+            <div className="fl-sec"><b>{t('المرتجعات وتذكير السلة', 'Returns and cart reminders')}</b>
+              <label>{t('مدة الإرجاع بالأيام بعد التسليم (0 = لا إرجاع)', 'Return window in days after delivery (0 = no returns)')}<input className="input" type="number" min={0} max={90} value={store.returns_days} onChange={(e) => setStore({ ...store, returns_days: Number(e.target.value) })} /></label>
+              <label className="st-ck"><input type="checkbox" checked={store.cart_reminder} onChange={(e) => setStore({ ...store, cart_reminder: e.target.checked })} />{t('اعرض على العميل خيار «ذكّرني مرة واحدة بالبريد إن لم أكمل الدفع». يصل تذكير واحد فقط لمن اختاره، بعد ساعتين على الأقل.', 'Offer customers "email me once if I do not finish paying". Only those who tick it get one reminder, at least two hours later.')}</label>
+            </div>
+          </>}
           <div className="db-tools"><button className="btn btn-primary sm" onClick={saveStore}><Save size={14} />{t('حفظ', 'Save')}</button></div>
         </div>
       )}
+    </div>
+  );
+}
+
+const RST: Record<string, [string, string]> = { requested: ['جديد', 'New'], approved: ['مقبول', 'Approved'], rejected: ['مرفوض', 'Rejected'], refunded: ['تم الاسترداد', 'Refunded'] };
+function ReturnRow({ r, t, onDecide }: { r: Ret; t: (a: string, b: string) => string; onDecide: (r: Ret, s: 'approved' | 'rejected' | 'refunded', amount: string, restock: boolean, note: string) => void }) {
+  const owed = r.items.reduce((a, i) => a + Number(i.price || 0) * Number(i.qty || 0), 0);
+  const [amount, setAmount] = useState(String(r.amount ?? owed));
+  const [restock, setRestock] = useState(!r.restocked);
+  const [note, setNote] = useState(r.note || '');
+  const open = r.status === 'requested' || r.status === 'approved';
+  return (
+    <div className={'st-o ' + r.status}>
+      <div className="st-oh"><b>#{r.ref.slice(2, 10).toUpperCase()}</b><span>{r.items.map((i) => `${i.qty} × ${i.name}`).join('، ')}</span><em>{t(...(RST[r.status] || [r.status, r.status]))}</em></div>
+      <div className="muted sm">{r.reason} · {new Date(r.created_at).toLocaleString()}{r.amount != null ? ` · ${fmt(r.amount)}` : ''}{r.restocked ? ' · ' + t('أُعيد للمخزون', 'restocked') : ''}</div>
+      {open && <div className="fl-row">
+        <input className="input st-qty" type="number" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={t('المبلغ المسترد', 'Refund amount')} />
+        <label className="st-ck"><input type="checkbox" checked={restock} disabled={r.restocked} onChange={(e) => setRestock(e.target.checked)} />{t('أعد للمخزون', 'Restock')}</label>
+        <input className="input" placeholder={t('ملاحظة للعميل', 'Note for the customer')} value={note} onChange={(e) => setNote(e.target.value)} />
+      </div>}
+      {open && <div className="db-tools">
+        {r.status === 'requested' && <button className="btn btn-ghost sm" onClick={() => onDecide(r, 'approved', amount, restock, note)}>{t('اقبل', 'Approve')}</button>}
+        <button className="btn btn-primary sm" onClick={() => onDecide(r, 'refunded', amount, restock, note)}>{t('سجّل الاسترداد', 'Record refund')}</button>
+        <button className="btn btn-ghost sm db-del" onClick={() => onDecide(r, 'rejected', '', false, note)}>{t('ارفض', 'Reject')}</button>
+      </div>}
     </div>
   );
 }

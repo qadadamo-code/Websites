@@ -51,7 +51,7 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
           <div className="cn-info">
             {k === 'telegram' && <span dir="auto">@{String(i.bot)} → {String(i.chat)}</span>}
             {k === 'slack' && <span dir="ltr">{String(i.hint)}</span>}
-            {k === 'stripe' && <span dir="auto">{String(i.name || i.account)} · {String(i.country || '').toUpperCase()} · {String(i.currency || '').toUpperCase()} · {i.live ? t('حساب حقيقي', 'Live') : t('وضع التجربة', 'Test mode')}</span>}
+            {k === 'stripe' && <span dir="auto">{[String(i.name || i.account || '') || t('مفتاح مقيّد', 'Restricted key'), String(i.country || '').toUpperCase(), String(i.currency || '').toUpperCase(), i.live ? t('حساب حقيقي', 'Live') : t('وضع التجربة', 'Test mode')].filter(Boolean).join(' · ')}</span>}
             <div className="cn-act">{k !== 'stripe' && <button className="btn btn-ghost sm" disabled={!!busy} onClick={() => test(k)}>{t('أرسل رسالة اختبار', 'Send a test')}</button>}<button className="btn btn-ghost sm" onClick={() => remove(k)}>{t('إلغاء الربط', 'Disconnect')}</button></div>
           </div>
         ) : children}
