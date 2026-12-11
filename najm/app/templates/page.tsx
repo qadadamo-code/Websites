@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { useUI } from '@/components/providers';
 import { TEMPLATES, TPL_CATS, type Template } from '@/lib/templates';
+import { GalleryList } from '@/components/GalleryList';
 
 export default function Templates() {
   const { t } = useUI(); const router = useRouter();
@@ -35,6 +36,7 @@ export default function Templates() {
             </button>
           ))}
         </div>
+        <GalleryList />
       </main>
     </>
   );

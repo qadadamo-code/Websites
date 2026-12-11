@@ -137,3 +137,9 @@
 .ag-log{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:320px;overflow:auto}
 .ag-log li{border-top:1px solid var(--line-2,var(--line));padding-top:8px;font-size:13.5px}.ag-log p{margin:4px 0 0;white-space:pre-wrap}
 .ag-st{font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px;background:var(--line-2,rgba(0,0,0,.06))}.ag-st.ok{color:#1c8a5b}.ag-st.error{color:#e5484d}
+/* handoff */
+.ho h3{display:flex;gap:8px;align-items:center}
+.ho-form{display:grid;gap:8px;max-width:440px;margin-top:8px}
+.ho-ck{display:flex;gap:8px;align-items:center;font-size:14px}
+.ho-pend{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:rgba(252,187,0,.1);margin-top:8px}
+.ho-gal{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px;font-size:14px}.ho-gal .ab-link{margin-inline-start:8px}
