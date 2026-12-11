@@ -13,6 +13,7 @@ import { rewriteImages } from '@/lib/images';
 import { findImgRefs, genImage, hashKey, pool, signedUrl, IMG_CREDITS } from '@/lib/genimg';
 import { cleanAttachments, material, attachmentFooter, findLinks } from '@/lib/attach';
 import { directionById } from '@/lib/directions';
+import { keepHistory } from '@/lib/brain';
 import { cleanBrain, understand, ledgerBlock, lessonsBlock, pickModel, canUseModel, reviewerFor, mentionsLogo, type Lesson } from '@/lib/brain';
 
 export const maxDuration = 800;
@@ -142,7 +143,9 @@ export async function POST(req: Request) {
   if (mat.logos.length) brain.logos = mat.logos;
   if (brandKit.length) brain.logos = [...new Set([...brandKit.map((b) => b.url).filter((x) => /^https:\/\//.test(x)), ...(brain.logos || [])])].slice(0, 6);
   if (reread || mat.links.length) brain.tried = true;
+  const prevReqs = brain.reqs;
   brain.reqs = und.reqs;
+  keepHistory(brain, prevReqs, 'najm');
   // the design direction the owner picked before the first build stays with the project
   if (!isEdit && directionById(direction)) brain.dir = String(direction);
 

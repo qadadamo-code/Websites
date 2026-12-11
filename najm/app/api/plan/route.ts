@@ -13,7 +13,9 @@ const outline = (html: string) => html.replace(/<(script|style|svg|noscript|temp
 export async function POST(req: Request) {
   const b = (await req.json().catch(() => ({}))) as { projectId?: string; message?: string; chatId?: string; private?: boolean; mode?: string };
   // Ask mode: questions about the site and its code are answered from the page itself; nothing changes.
-  const ask = b.mode === 'ask';
+  // Review mode: the same read-only look at the page, written as a prioritised audit.
+  const review = b.mode === 'review';
+  const ask = b.mode === 'ask' || review;
   const priv = b.private === true;
   const message = String(b.message || '').trim().slice(0, 4000);
   if (!b.projectId || !message) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
@@ -37,7 +39,9 @@ export async function POST(req: Request) {
   try {
     const { text } = await generateText({
       model: FAST_MODEL,
-      system: ask ? `You are Najm, an AI website and system builder, in ASK MODE. The owner asks a question about their site, its content, its code or how something works. Answer from the page code and context below only. You do not change anything: never output a full page, never claim that something was changed, and never invent facts that are not in the page or context.
+      system: review ? `You are Najm, an AI website and system builder, in REVIEW MODE. Audit the owner's current page code below like a senior reviewer and change nothing: never output a full page and never claim that something was changed.
+Look for: broken or empty links and buttons, forms that do not submit anywhere, JavaScript errors, missing mobile behaviour, text contrast and accessibility problems (alt text, labels, focus), slow loading (huge images, blocking scripts), SEO gaps (title, description, headings), security issues (secrets or keys in the page, unsafe inline handlers fed by user input), wrong or inconsistent prices, currencies, names or contact details, and anything that breaks what the owner asked for in their message.
+Reply in the same language and dialect the owner writes in. Western digits 0-9. Plain text, no markdown tables. Give at most 8 findings, most serious first, each as one numbered line: what is wrong, where on the page, and why it matters. Then one final line the owner can send in Fix mode to fix the top findings. If nothing serious is wrong, say so in one line. Never invent problems that the code does not show. Keep it under 260 words.` : ask ? `You are Najm, an AI website and system builder, in ASK MODE. The owner asks a question about their site, its content, its code or how something works. Answer from the page code and context below only. You do not change anything: never output a full page, never claim that something was changed, and never invent facts that are not in the page or context.
 Reply in the same language and dialect the owner writes in (Arabic, Egyptian, Gulf, English or Franco). Western digits 0-9. Plain text, short paragraphs; a short code snippet is allowed only when the owner asks about code. If the answer suggests a change, end with one line the owner can send in Build mode to make it. Keep it under 220 words.` : `You are Najm, an AI website and system builder. The owner wants to DISCUSS before anything is built. You do not change the site in this reply and you must not output HTML, code, or claim that anything was changed.
 Reply in the same language and dialect the owner writes in (Arabic, Egyptian, Gulf, English or Franco). Western digits 0-9. Plain text only: no markdown symbols, no tables.
 Answer the question or request directly, then give a short numbered plan of at most 6 steps describing exactly what you would change or build and where on the page. If something essential is unknown, ask at most 2 short questions at the end. Never mention prices, stars or cost. Never invent facts about the business that are not in the context. Keep it under 170 words.`,
@@ -53,7 +57,7 @@ Owner now says: """${message}"""`,
     });
     const reply = text.replace(/<[^>]+>/g, '').trim().slice(0, 3000);
     if (!reply) return Response.json({ error: 'EMPTY' }, { status: 502 });
-    await charge(s, p.id, cost, (ask ? 'ask ' : 'plan ') + p.id + (p.owner === uid ? '' : ' member'), chargeKey('plan'));
+    await charge(s, p.id, cost, (review ? 'review ' : ask ? 'ask ' : 'plan ') + p.id + (p.owner === uid ? '' : ' member'), chargeKey('plan'));
     if (!priv) {
       let inChat: { chat_id?: string } = {};
       if (typeof b.chatId === 'string' && /^[0-9a-f-]{36}$/i.test(b.chatId)) {

@@ -10,6 +10,10 @@ const CRC = (() => {
 })();
 function crc32(b: Uint8Array) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
 
+/** A plain (stored) zip of text files. */
+export function zipFiles(files: { name: string; data: string }[], type = 'application/zip'): Blob {
+  const b = zip(files); return new Blob([b], { type });
+}
 function zip(files: { name: string; data: string }[]): Blob {
   const enc = new TextEncoder(); const parts: Uint8Array[] = []; const dir: Uint8Array[] = []; let off = 0;
   for (const f of files) {

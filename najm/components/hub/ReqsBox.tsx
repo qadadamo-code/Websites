@@ -13,12 +13,13 @@ export function ReqsBox({ projectId }: { projectId: string }) {
   const [reqs, setReqs] = useState<string[] | null>(null); const [orig, setOrig] = useState('');
   const [dir, setDir] = useState<string | null>(null); const [origDir, setOrigDir] = useState<string | null>(null);
   const [canEdit, setCanEdit] = useState(false); const [busy, setBusy] = useState(false);
+  const [hist, setHist] = useState<{ at: string; by: 'owner' | 'najm'; reqs: string[] }[]>([]); const [showHist, setShowHist] = useState(false);
   const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [add, setAdd] = useState('');
   const load = useCallback(async () => {
     const r = await fetch('/api/reqs?project=' + projectId, { cache: 'no-store' });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { setErr(t('تعذّر تحميل المتطلبات.', 'Could not load the requirements.')); setReqs([]); return; }
-    setReqs(j.reqs || []); setOrig(JSON.stringify(j.reqs || [])); setDir(j.dir || null); setOrigDir(j.dir || null); setCanEdit(!!j.canEdit);
+    setReqs(j.reqs || []); setOrig(JSON.stringify(j.reqs || [])); setDir(j.dir || null); setOrigDir(j.dir || null); setCanEdit(!!j.canEdit); setHist(j.hist || []);
   }, [projectId, t]);
   useEffect(() => { load(); }, [load]);
   const list = reqs || [];
@@ -31,7 +32,7 @@ export function ReqsBox({ projectId }: { projectId: string }) {
     const r = await fetch('/api/reqs', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, reqs: list.map((x) => x.trim()).filter(Boolean), dir }) });
     const j = await r.json().catch(() => ({})); setBusy(false);
     if (!r.ok) return setErr(j.error === 'BUSY' ? t('نجم يبني المشروع الآن. احفظ بعد انتهائه.', 'Najm is building now. Save after it finishes.') : j.error === 'EDITORS_ONLY' ? t('تعديل المتطلبات لصاحب المشروع والمحرّرين فقط.', 'Only the owner and editors can change requirements.') : t('تعذّر الحفظ.', 'Could not save.'));
-    setReqs(j.reqs || []); setOrig(JSON.stringify(j.reqs || [])); setDir(j.dir || null); setOrigDir(j.dir || null);
+    setReqs(j.reqs || []); setOrig(JSON.stringify(j.reqs || [])); setDir(j.dir || null); setOrigDir(j.dir || null); setHist(j.hist || []);
     setMsg(t('حُفظت. يلتزم بها نجم من البناء أو التعديل التالي.', 'Saved. Najm follows them from the next build or edit.'));
   }
   if (!reqs) return <div className="card dm"><p className="muted">{t('جارٍ التحميل…', 'Loading…')}</p></div>;
@@ -55,6 +56,13 @@ export function ReqsBox({ projectId }: { projectId: string }) {
           <input className="input" dir="auto" maxLength={220} value={add} onChange={(e) => setAdd(e.target.value)} placeholder={t('مثال: الأسعار بالجنيه المصري دائماً، والموظف لا يرى أرباح المحل', 'e.g. Prices always in EGP; staff never see the shop profit')} />
           <button className="btn btn-ghost" disabled={!add.trim()}><Plus size={14} />{t('أضف', 'Add')}</button>
         </form>)}
+      {hist.length > 0 && (<div className="rq-hist">
+        <button className="btn btn-ghost sm" onClick={() => setShowHist((x) => !x)}>{showHist ? t('إخفاء النسخ السابقة', 'Hide earlier versions') : t(`النسخ السابقة (${hist.length})`, `Earlier versions (${hist.length})`)}</button>
+        {showHist && <ul>{hist.map((h, i) => (
+          <li key={h.at + i}><span className="muted">{new Date(h.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} · {h.by === 'owner' ? t('قبل تعديلك', 'before your edit') : t('قبل تحديث نجم', 'before a Najm update')} · {t(`${h.reqs.length} بنداً`, `${h.reqs.length} items`)}</span>
+            <small dir="auto">{h.reqs.slice(0, 3).join(' · ')}{h.reqs.length > 3 ? ' …' : ''}</small>
+            {canEdit && <button className="chip" onClick={() => { setReqs([...h.reqs]); setMsg(t('استُرجعت هذه النسخة. اضغط «احفظ» لاعتمادها.', 'Version restored. Press Save to keep it.')); }}>{t('استرجاع', 'Restore')}</button>}</li>))}</ul>}
+      </div>)}
       <h3 style={{ marginTop: 18 }}>{t('اتجاه التصميم', 'Design direction')}</h3>
       <p className="muted">{t('الشكل العام الذي يحافظ عليه نجم في كل تعديل. تغييره يظهر في التعديل التالي، ولإعادة التصميم كاملاً بالاتجاه الجديد اطلب ذلك من نجم في المحادثة.', 'The overall look Najm keeps on every edit. A change shows from the next edit; to redesign the whole site in the new direction, ask Najm in the chat.')}</p>
       {canEdit ? <DirectionCards list={DIRECTIONS} value={dir} onPick={setDir} t={t} compact /> : <p>{dir ? t(DIRECTIONS.find((d) => d.id === dir)?.ar || '', DIRECTIONS.find((d) => d.id === dir)?.en || '') : t('نجم يختار', 'Najm chooses')}</p>}

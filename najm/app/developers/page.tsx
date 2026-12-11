@@ -47,6 +47,7 @@ export default function Developers() {
             <p>{t('3. الواجهة للقراءة فقط، ومتاحة في باقتي «احترافي» و«أعمال». الحد 120 طلباً في الدقيقة لكل مفتاح.', '3. The API is read only and available on Pro and Business. The limit is 120 requests a minute per key.')}</p>
             <Code>{`Authorization: Bearer najm_sk_YOUR_KEY`}</Code>
             <p style={{ marginTop: 12 }}>{t('العنوان الأساسي:', 'Base address:')} <code dir="ltr">{BASE}</code></p>
+            <p>{t('وصف الواجهة الكامل بصيغة OpenAPI 3.1 لاستخدامه في Postman أو Swagger أو مولّدات الكود:', 'The full API description in OpenAPI 3.1, for Postman, Swagger or code generators:')} <a href="/api/v1/openapi.json" dir="ltr">{BASE}/openapi.json</a></p>
             <div style={{ marginTop: 14 }}><Link href="/account?tab=developers" className="btn btn-mint sm">{t('إنشاء مفتاح من حسابك', 'Create a key in your account')}</Link></div>
           </div>
 

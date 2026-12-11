@@ -1408,6 +1408,7 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .stu-secs li.drag{opacity:.45}
 .stu-secs li.drop{box-shadow:inset 0 3px 0 #FCBB00}
 .stu-grip{flex:none;opacity:.5}
+.stu-grad{display:flex;gap:4px;align-items:center}.stu-grad input[type=color]{width:30px;height:24px;padding:0;border:0}
 .stu-add{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .stu-add>b{font-size:12.5px}
 .stu-blocks{display:flex;flex-wrap:wrap;gap:6px}
