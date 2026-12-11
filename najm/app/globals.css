@@ -1581,3 +1581,11 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
   .composer .box .row>div{flex-basis:100%;margin-inline-start:0;min-width:0}
   .composer .box .row>div>[data-voice-send]{margin-inline-start:auto}
 }
+/* Phones: the preview toolbar keeps every button on screen. The device switcher and the address are left out,
+   since a phone already shows the phone view; the rest scrolls sideways if it ever needs to. */
+@media (max-width:720px){
+  .pv-bar{gap:6px;padding:8px 12px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .pv-bar::-webkit-scrollbar{display:none}
+  .pv-bar>*{flex:none}
+  .pv-bar .dev-sw,.pv-bar .url{display:none}
+}
