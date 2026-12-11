@@ -9,6 +9,7 @@ import { sb } from '@/lib/supabase/client';
 import { siteLimit } from '@/lib/plans';
 import '@/components/hub/hub.css';
 import { IncomingHandoffs } from '@/components/IncomingHandoffs';
+import { memberHome } from '@/lib/memberHome';
 /** Search text: case and common Arabic letter variants do not matter. */
 const norm = (v: string) => v.toLowerCase().normalize('NFKC').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u0652\u0640]/g, '').trim();
 type P = { id: string; name: string; slug: string | null; published: boolean; html: string | null; updated_at: string; folder?: string | null };
@@ -52,8 +53,8 @@ export default function Dashboard() {
   const hit = (p: P) => !nq || [p.name, p.slug || '', p.folder || ''].some((v) => norm(v).includes(nq));
   const shown = (projects || []).filter((p) => (!folder || p.folder === folder) && hit(p));
   const sharedShown = shared.filter(hit);
-  const memberHref = (pid: string) => (roles[pid] === 'orders' ? '/p/' + pid + '/orders' : roles[pid] === 'viewer' ? '/p/' + pid + '/view' : '/build/' + pid);
-  const roleText = (pid: string) => (roles[pid] === 'orders' ? t('الطلبات', 'Orders') : roles[pid] === 'viewer' ? t('مشاهد', 'Viewer') : t('محرّر', 'Editor'));
+  const memberHref = (pid: string) => memberHome(pid, roles[pid]);
+  const roleText = (pid: string) => (roles[pid] === 'orders' ? t('الطلبات', 'Orders') : roles[pid] === 'viewer' ? t('مشاهد', 'Viewer') : roles[pid] === 'data' ? t('البيانات', 'Data') : roles[pid] === 'analyst' ? t('التحليلات', 'Analytics') : t('محرّر', 'Editor'));
   async function duplicate(p: P) {
     if (busy) return; setBusy(p.id); setMsg('');
     const s = sb();

@@ -1,10 +1,10 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Database, Plus, Trash2, Download, Upload, Search, ArrowUpDown, Save, History, ShieldCheck, Table2, Link2, RotateCcw, Network, PenLine, AlertTriangle } from 'lucide-react';
+import { Database, Plus, Trash2, Download, Upload, Search, ArrowUpDown, Save, History, ShieldCheck, Table2, Link2, RotateCcw, Network, PenLine, AlertTriangle, FileSpreadsheet, X } from 'lucide-react';
 import { DataMap } from './DataMap';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
-import { parseCsv, parseXlsx } from '@/lib/sheet';
+import { parseCsv, parseXlsxBook, inferType, toValue, type ColType, type Sheet } from '@/lib/sheet';
 import { toXlsx, downloadBlob, type Cell } from '@/lib/xlsx';
 import './hub.css';
 
@@ -25,6 +25,17 @@ const REASONS: Record<string, [string, string]> = {
   bool: ['يجب أن يكون نعم أو لا', 'must be yes or no'], email: ['بريد غير صحيح', 'is not a valid email'], phone: ['رقم هاتف غير صحيح', 'is not a valid phone'], url: ['يجب أن يبدأ بـ https://', 'must start with https://'],
   option: ['قيمة ليست من الخيارات المسموحة', 'is not one of the allowed choices'], ref: ['يشير إلى سجل غير موجود', 'points to a missing record'], unique: ['القيمة مكرّرة، وهذا الحقل لا يقبل التكرار', 'is a duplicate and must be unique'],
 };
+const IMPORT_ROWS = 5000, IMPORT_COLS = 60;
+type NewCol = { head: string; key: string; type: ColType; options?: string[]; on: boolean };
+type FromFile = { file: string; sheets: Sheet[]; pick: number; name: string; cols: NewCol[]; body: string[][] };
+const slug = (v: string) => v.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+/** Reads an Excel (every sheet) or CSV file in the browser, up to 5,000 rows and 60 columns. */
+async function readBook(f: File): Promise<Sheet[]> {
+  if (f.size > 5 * 1024 * 1024) throw new Error('SIZE');
+  if (/\.xlsx$/i.test(f.name)) return parseXlsxBook(await f.arrayBuffer(), { maxRows: IMPORT_ROWS + 1, maxCols: IMPORT_COLS });
+  if (/\.(csv|tsv|txt)$/i.test(f.name)) return [{ name: f.name.replace(/\.\w+$/, ''), rows: parseCsv(await f.text(), IMPORT_ROWS + 1) }];
+  throw new Error('TYPE');
+}
 const cell = (v: unknown) => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 const csvEsc = (s: string) => (/[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s);
 
@@ -35,7 +46,7 @@ export function invalidText(msg: string, t: (a: string, b: string) => string) {
   return t(`«${m[1]}»: ${r[0]}`, `"${m[1]}" ${r[1]}`);
 }
 
-export function DataBox({ projectId }: { projectId: string }) {
+export function DataBox({ projectId, member = false }: { projectId: string; member?: boolean }) {
   const { t, lang, day } = useUI();
   const [colls, setColls] = useState<Coll[] | null>(null);
   const [cur, setCur] = useState('');
@@ -57,6 +68,7 @@ export function DataBox({ projectId }: { projectId: string }) {
   const [logs, setLogs] = useState<Log[]>([]); const [backups, setBackups] = useState<Backup[]>([]);
   const [ask, setAsk] = useState<{ id: number; what: 'data' | 'site' | 'all' } | null>(null);
   const [delAsk, setDelAsk] = useState(false);
+  const [fromFile, setFromFile] = useState<FromFile | null>(null);
   const say = (m: string, e = '') => { setMsg(m); setErr(e); };
 
   const loadColls = useCallback(async () => {
@@ -166,22 +178,80 @@ export function DataBox({ projectId }: { projectId: string }) {
     if (!f || !cur) return;
     setBusy(true); say('');
     try {
-      const raw = /\.xlsx$/i.test(f.name) ? await parseXlsx(await f.arrayBuffer()) : parseCsv(await f.text());
+      const raw = (await readBook(f))[0].rows;
       const body = raw.filter((r) => r.some((c) => String(c || '').trim()));
-      const head = (body[0] || []).map((h, i) => String(h || '').trim() || 'col' + (i + 1));
-      const items = body.slice(1, 5001).map((r) => Object.fromEntries(head.map((h, i) => [h, String(r[i] ?? '').trim()]).filter(([, v]) => v !== '')));
-      let ok = 0; const bad: string[] = [];
-      for (let i = 0; i < items.length; i += 200) {
-        const chunk = items.slice(i, i + 200).map((data) => ({ project_id: projectId, collection: cur, data }));
-        const { error } = await sb().from('najm_records').insert(chunk);
-        if (!error) { ok += chunk.length; continue; }
-        // one bad row stops a whole chunk: insert that chunk row by row to keep the good ones
-        for (let j = 0; j < chunk.length; j++) { const { error: e1 } = await sb().from('najm_records').insert(chunk[j]); if (e1) { if (bad.length < 5) bad.push(t(`الصف ${i + j + 2}: `, `Row ${i + j + 2}: `) + (invalidText(e1.message, t) || e1.message.slice(0, 80))); } else ok++; }
-      }
+      // a header that matches a field's name or label fills that field; each value is read the way its field expects
+      const byName = new Map<string, Field>();
+      fields.forEach((x) => { byName.set(x.key.toLowerCase(), x); if (x.label) byName.set(x.label.toLowerCase(), x); });
+      const head = (body[0] || []).map((h, i) => { const n = String(h || '').trim() || 'col' + (i + 1); return byName.get(n.toLowerCase())?.key || n; });
+      const typeOf = (k: string) => { const x = fields.find((y) => y.key === k); return x && x.type !== 'ref' ? (x.type as ColType) : null; };
+      const items = body.slice(1, IMPORT_ROWS + 1).map((r) => Object.fromEntries(head.map((h, i) => { const v = String(r[i] ?? '').trim(); const ty = typeOf(h); return [h, ty ? toValue(v, ty) ?? '' : v]; }).filter(([, v]) => v !== '')));
+      const { ok, bad } = await insertRows(cur, items);
       say(t(`استوردتُ ${ok} صفاً من ${items.length}.`, `Imported ${ok} of ${items.length} rows.`), bad.join(' · '));
       loadRows(); loadColls();
-    } catch { say('', t('تعذّرت قراءة الملف. استخدم Excel ‏(xlsx) أو CSV.', 'Could not read the file. Use Excel (xlsx) or CSV.')); }
+    } catch (e) { say('', (e as Error).message === 'SIZE' ? t('الملف أكبر من 5 ميجابايت.', 'The file is over 5 MB.') : t('تعذّرت قراءة الملف. استخدم Excel ‏(xlsx) أو CSV.', 'Could not read the file. Use Excel (xlsx) or CSV.')); }
     setBusy(false);
+  }
+  async function insertRows(table: string, items: Record<string, string>[]) {
+    let ok = 0; const bad: string[] = [];
+    for (let i = 0; i < items.length; i += 200) {
+      const chunk = items.slice(i, i + 200).map((data) => ({ project_id: projectId, collection: table, data }));
+      const { error } = await sb().from('najm_records').insert(chunk);
+      if (!error) { ok += chunk.length; continue; }
+      // one bad row stops a whole chunk: insert that chunk row by row to keep the good ones
+      for (let j = 0; j < chunk.length; j++) { const { error: e1 } = await sb().from('najm_records').insert(chunk[j]); if (e1) { if (bad.length < 5) bad.push(t(`الصف ${i + j + 2}: `, `Row ${i + j + 2}: `) + (invalidText(e1.message, t) || e1.message.slice(0, 80))); } else ok++; }
+    }
+    return { ok, bad };
+  }
+  // A new table from a file: each column becomes a field with the type guessed from its cells, which you can change.
+  function shapeSheet(ff: Omit<FromFile, 'cols' | 'body' | 'name'> & { name?: string }, pick: number): FromFile {
+    const rows = (ff.sheets[pick]?.rows || []).filter((r) => r.some((c) => String(c || '').trim()));
+    const width = Math.min(IMPORT_COLS, Math.max(0, ...rows.map((r) => r.length)));
+    const keep = Array.from({ length: width }, (_, i) => i).filter((i) => rows.some((r) => String(r[i] || '').trim() !== ''));
+    const head = keep.map((i, n) => String(rows[0]?.[i] || '').trim() || t('عمود ', 'Column ') + (n + 1));
+    const body = rows.slice(1, IMPORT_ROWS + 1).map((r) => keep.map((i) => String(r[i] ?? '').trim()));
+    const seen = new Set<string>();
+    const cols: NewCol[] = head.map((h, k) => {
+      let key = h.slice(0, 40); let n = 2; while (seen.has(key.toLowerCase())) key = h.slice(0, 36) + '_' + n++; seen.add(key.toLowerCase());
+      const g = inferType(body.map((r) => r[k]));
+      return { head: h, key, type: g.type, options: g.options, on: true };
+    });
+    const taken = new Set((colls || []).map((c) => c.name));
+    let name = slug(ff.sheets.length > 1 ? ff.sheets[pick].name : ff.file) || 'imported'; if (/^\d/.test(name)) name = 't_' + name;
+    for (let n = 2; taken.has(name); n++) name = name.replace(/_\d+$/, '') + '_' + n;
+    return { file: ff.file, sheets: ff.sheets, pick, name: name.slice(0, 40), cols, body };
+  }
+  async function openFromFile(f?: File) {
+    if (!f) return;
+    setBusy(true); say('');
+    try {
+      const sheets = (await readBook(f)).filter((x) => x.rows.length > 1);
+      if (!sheets.length) throw new Error('EMPTY');
+      setFromFile(shapeSheet({ file: f.name.replace(/\.\w+$/, ''), sheets, pick: 0 }, 0));
+    } catch (e) {
+      const m = (e as Error).message;
+      say('', m === 'SIZE' ? t('الملف أكبر من 5 ميجابايت.', 'The file is over 5 MB.') : m === 'EMPTY' ? t('الملف لا يحتوي صفوفاً تحت العناوين.', 'The file has no rows under its headers.') : t('تعذّرت قراءة الملف. استخدم Excel ‏(xlsx) أو CSV.', 'Could not read the file. Use Excel (xlsx) or CSV.'));
+    }
+    setBusy(false);
+  }
+  async function createFromFile() {
+    const ff = fromFile; if (!ff) return;
+    const name = slug(ff.name);
+    if (!name || /^\d/.test(name)) { say('', t('اكتب اسم الجدول بأحرف إنجليزية، مثل customers.', 'Name the table in latin letters, e.g. customers.')); return; }
+    if ((colls || []).some((c) => c.name === name)) { say('', t('يوجد جدول بهذا الاسم. اختر اسماً آخر.', 'A table with this name exists. Pick another name.')); return; }
+    const on = ff.cols.map((c, i) => ({ ...c, i })).filter((c) => c.on && c.key.trim());
+    if (!on.length) { say('', t('اختر عموداً واحداً على الأقل.', 'Pick at least one column.')); return; }
+    const keys = on.map((c) => c.key.trim().toLowerCase());
+    if (new Set(keys).size !== keys.length) { say('', t('اسمان متشابهان لحقلين. غيّر أحدهما.', 'Two fields have the same name. Change one.')); return; }
+    setBusy(true); say('');
+    const flds: Field[] = on.map((c) => ({ key: c.key.trim().slice(0, 40), ...(c.head !== c.key.trim() ? { label: c.head.slice(0, 60) } : {}), type: c.type, ...(c.type === 'select' && c.options?.length ? { options: c.options } : {}) }));
+    const { error } = await sb().from('najm_collections').insert({ project_id: projectId, name, fields: flds });
+    if (error) { setBusy(false); say('', t('تعذّر إنشاء الجدول.', 'Could not create the table.')); return; }
+    const items = ff.body.map((r) => Object.fromEntries(on.map((c) => [c.key.trim().slice(0, 40), toValue(r[c.i], c.type)]).filter((x): x is [string, string] => x[1] != null)));
+    const { ok, bad } = await insertRows(name, items.filter((x) => Object.keys(x).length));
+    setBusy(false); setFromFile(null); setCur(name); setView('rows');
+    say(t(`أنشأتُ الجدول ${name} بـ ${flds.length} حقلاً، واستوردتُ ${ok} صفاً من ${ff.body.length}.`, `Created ${name} with ${flds.length} fields and imported ${ok} of ${ff.body.length} rows.`), bad.length ? t('صفوف لم تُضف لأنها لا تطابق نوع الحقل: ', 'Rows left out because they do not fit the field type: ') + bad.join(' · ') : '');
+    loadColls();
   }
   function exportAs(kind: 'csv' | 'json' | 'xlsx') {
     const name = `${cur}-${new Date().toISOString().slice(0, 10)}.${kind}`;
@@ -219,17 +289,44 @@ export function DataBox({ projectId }: { projectId: string }) {
       <div className="db-top">
         <h3><Database size={18} /> {t('البيانات', 'Data')}</h3>
         <div className="db-views" role="tablist">
-          {([['rows', Table2, t('السجلات', 'Rows')], ['schema', ShieldCheck, t('الحقول والقواعد', 'Fields and rules')], ['map', Network, t('مخطط الجداول', 'Data map')], ['log', History, t('سجل النشاط', 'Activity')], ['backups', RotateCcw, t('النسخ الاحتياطية', 'Backups')]] as const).map(([k, I, l]) => (
+          {([['rows', Table2, t('السجلات', 'Rows')], ['schema', ShieldCheck, t('الحقول والقواعد', 'Fields and rules')], ['map', Network, t('مخطط الجداول', 'Data map')], ['log', History, t('سجل النشاط', 'Activity')], ['backups', RotateCcw, t('النسخ الاحتياطية', 'Backups')]] as const).filter(([k]) => !member || (k !== 'log' && k !== 'backups')).map(([k, I, l]) => (
             <button key={k} role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => setView(k)}><I size={14} />{l}</button>))}
         </div>
       </div>
       {msg && <div className="ok">{msg}</div>}{err && <div className="err">{err}</div>}
+      {fromFile && (
+        <div className="db-imp">
+          <div className="db-imp-hd"><b><FileSpreadsheet size={16} /> {t('جدول جديد من ', 'New table from ')}<span dir="ltr">{fromFile.file}</span></b>
+            <button className="btn btn-ghost sm" onClick={() => setFromFile(null)} aria-label={t('إلغاء', 'Cancel')}><X size={14} /></button></div>
+          <p className="muted sm">{t(`قرأتُ ${fromFile.body.length} صفاً. خمّنتُ نوع كل عمود من محتواه، وتستطيع تغييره أو استبعاد أي عمود. بعد الإنشاء يتحقق نجم من كل سجل جديد بهذه الأنواع.`, `I read ${fromFile.body.length} rows and guessed each column's type from its cells; change any type or leave a column out. After it is created, Najm checks every new row against these types.`)}</p>
+          <div className="db-imp-top">
+            {fromFile.sheets.length > 1 && <label>{t('الورقة', 'Sheet')}<select value={fromFile.pick} onChange={(e) => setFromFile(shapeSheet(fromFile, Number(e.target.value)))}>{fromFile.sheets.map((x, i) => <option key={i} value={i}>{x.name} ({Math.max(0, x.rows.length - 1)})</option>)}</select></label>}
+            <label>{t('اسم الجدول', 'Table name')}<input className="input" dir="ltr" value={fromFile.name} onChange={(e) => setFromFile({ ...fromFile, name: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 40) })} /></label>
+          </div>
+          <div className="db-imp-cols">
+            <table><thead><tr><th>{t('يُضاف', 'Use')}</th><th>{t('اسم الحقل', 'Field')}</th><th>{t('النوع', 'Type')}</th><th>{t('أمثلة', 'Examples')}</th></tr></thead>
+              <tbody>{fromFile.cols.map((c, i) => {
+                const upd = (p: Partial<NewCol>) => setFromFile({ ...fromFile, cols: fromFile.cols.map((x, k) => (k === i ? { ...x, ...p } : x)) });
+                return (
+                  <tr key={i} className={c.on ? '' : 'off'}>
+                    <td><input type="checkbox" checked={c.on} onChange={(e) => upd({ on: e.target.checked })} aria-label={t('استخدم العمود', 'Use column')} /></td>
+                    <td><input className="input" dir="auto" value={c.key} onChange={(e) => upd({ key: e.target.value.slice(0, 40) })} aria-label={t('اسم الحقل', 'Field name')} /></td>
+                    <td><select value={c.type} onChange={(e) => upd({ type: e.target.value as ColType, options: e.target.value === 'select' ? Array.from(new Set(fromFile.body.map((r) => r[i]).filter(Boolean))).slice(0, 40) : c.options })}>
+                      {TYPES.filter(([k]) => k !== 'ref').map(([k, ar, en]) => <option key={k} value={k}>{t(ar, en)}</option>)}</select></td>
+                    <td className="muted" dir="auto">{fromFile.body.slice(0, 3).map((r) => r[i]).filter(Boolean).join(' · ').slice(0, 80)}</td>
+                  </tr>);
+              })}</tbody></table>
+          </div>
+          <div className="db-imp-ft"><button className="btn btn-primary sm" onClick={createFromFile} disabled={busy}>{busy ? t('جارٍ الإنشاء…', 'Creating…') : t(`أنشئ الجدول واستورد ${fromFile.body.length} صفاً`, `Create the table and import ${fromFile.body.length} rows`)}</button></div>
+        </div>
+      )}
       {(view === 'rows' || view === 'schema') && (
         <div className="db-body">
           <aside className="db-colls">
             {colls === null ? <p className="muted">…</p> : colls.length === 0 ? <p className="muted">{t('لا توجد جداول بعد. الأنظمة تنشئها تلقائياً عند أول حفظ، أو أنشئ جدولاً هنا.', 'No tables yet. Systems create them on first save, or create one here.')}</p>
               : colls.map((c) => <button key={c.name} className={cur === c.name ? 'on' : ''} onClick={() => { setCur(c.name); setQ(''); setSort(null); }}><span dir="ltr">{c.name}</span><em dir="ltr">{c.count}</em></button>)}
             <div className="db-new"><input className="input" dir="ltr" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="products" /><button className="chip" onClick={() => createTable()} aria-label={t('جدول جديد', 'New table')}><Plus size={14} /></button></div>
+            <label className="btn btn-ghost sm db-fromfile"><FileSpreadsheet size={14} />{t('جدول من ملف Excel', 'Table from Excel')}<input type="file" hidden accept=".xlsx,.csv,text/csv" onChange={(e) => { openFromFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
           </aside>
           {!cur ? <div className="muted db-empty">{t('اختر جدولاً أو أنشئ واحداً.', 'Pick or create a table.')}</div> : view === 'rows' ? (
             <section className="db-main">

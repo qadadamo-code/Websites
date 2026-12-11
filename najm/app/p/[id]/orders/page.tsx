@@ -6,6 +6,7 @@ import { Header } from '@/components/Header';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import '@/components/hub/hub.css';
+import { memberHome } from '@/lib/memberHome';
 
 type Ev = { id: number; type: string; data: Record<string, unknown>; total: number | null; status: string; created_at: string };
 const TYPE_AR: Record<string, string> = { order: 'طلب', booking: 'حجز', review: 'تقييم', contact: 'رسالة', whatsapp: 'واتساب' };
@@ -27,7 +28,7 @@ export default function MemberOrders() {
     if (!proj) { router.replace('/dashboard'); return; }
     if (proj.owner === u.user.id) { router.replace('/p/' + id); return; }
     const { data: role } = await s.rpc('najm_member_role', { p_project: id });
-    if (role !== 'orders') { router.replace(role === 'viewer' ? '/p/' + id + '/view' : '/build/' + id); return; }
+    if (role !== 'orders') { router.replace(memberHome(id, role as string | null)); return; }
     setName(proj.name);
     const { data: ev } = await s.from('najm_events').select('id,type,data,total,status,created_at').eq('project_id', id).neq('type', 'visit').order('id', { ascending: false }).limit(500);
     setEvents((ev as Ev[]) || []);

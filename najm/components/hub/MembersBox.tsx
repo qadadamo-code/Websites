@@ -4,11 +4,13 @@ import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import './hub.css';
 
-type Role = 'editor' | 'orders' | 'viewer';
+type Role = 'editor' | 'orders' | 'viewer' | 'data' | 'analyst';
 type M = { id: number; email: string; role: Role; created_at: string };
 export const ROLES: [Role, string, string, string, string][] = [
   ['editor', 'محرّر', 'Editor', 'يعدّل الموقع في المنشئ بالمحادثة أو مباشرة، وتُخصم النجوم من رصيدك.', 'Edits the site in the builder; stars come from your balance.'],
   ['orders', 'الطلبات', 'Orders', 'يرى الطلبات والحجوزات والرسائل فقط، ويعلّمها كمكتملة. لا يعدّل الموقع.', 'Sees orders, bookings and messages only, and marks them done. Cannot edit the site.'],
+  ['data', 'البيانات', 'Data', 'يدير جداول البيانات: يضيف ويعدّل ويستورد ويصدّر السجلات والحقول. لا يعدّل الموقع ولا يرى النسخ الاحتياطية.', 'Manages the data tables: adds, edits, imports and exports rows and fields. Cannot edit the site or see backups.'],
+  ['analyst', 'التحليلات', 'Analytics', 'يطّلع على التحليلات ومقارنة الفترات ويصدّرها إلى Excel، دون أي تعديل.', 'Sees the analytics and period comparisons and exports them to Excel, with no changes.'],
   ['viewer', 'مشاهد', 'Viewer', 'يطّلع على الموقع فقط دون أي تعديل.', 'Can only look at the site, no changes.'],
 ];
 

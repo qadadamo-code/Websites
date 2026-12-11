@@ -28,6 +28,7 @@ import { ConnectionsBox } from '@/components/hub/ConnectionsBox';
 import { FilesBox } from '@/components/hub/FilesBox';
 import { HeatmapBox } from '@/components/hub/HeatmapBox';
 import { WaPrice } from '@/components/PriceLabel';
+import { memberHome } from '@/lib/memberHome';
 
 type Ev = { id: number; type: string; data: Record<string, unknown>; total: number | null; status: string; created_at: string };
 type Proj = { id: string; name: string; slug: string | null; published: boolean; kind: string; memory: Record<string, unknown>; report_enabled: boolean; system_pin_hash?: string | null; domain?: string | null };
@@ -126,13 +127,13 @@ export default function BusinessHub() {
     if (!proj) { router.replace('/dashboard'); return; }
     if ((proj as { owner?: string }).owner !== u.user.id) { // invited members: editors work in the builder, orders members see orders only, viewers only look
       const { data: role } = await s.rpc('najm_member_role', { p_project: id });
-      router.replace(role === 'orders' ? '/p/' + id + '/orders' : role === 'viewer' ? '/p/' + id + '/view' : '/build/' + id); return;
+      router.replace(memberHome(id, role as string | null)); return;
     }
     setP(proj); setEvents(ev || []); setReports(rep || []); setPhone(prof?.phone || '');
     const m: Record<string, string> = {}; Object.entries(proj.memory || {}).forEach(([k, v]) => { m[k] = String(v ?? ''); }); setMem(m);
   }, [id, router]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { const q = new URLSearchParams(window.location.search).get('tab'); if (q === 'seo' || q === 'data' || q === 'flows' || q === 'store' || q === 'agents' || q === 'handoff') setTab(q); }, []);
+  useEffect(() => { const q = new URLSearchParams(window.location.search).get('tab'); if (q === 'seo' || q === 'stats' || q === 'members' || q === 'data' || q === 'flows' || q === 'store' || q === 'agents' || q === 'handoff') setTab(q); }, []);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [chat]);
 
   const real = events.filter((e) => e.type !== 'visit');

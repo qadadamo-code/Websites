@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { sbServer } from '@/lib/supabase/server';
 import { FAST_MODEL, gatewayErrorCode, ACTION_CREDITS } from '@/lib/models';
 import { creditGuard } from '@/lib/credits';
+import { charge, chargeKey } from '@/lib/charge';
 import { sanitizeSvg } from '@/lib/svgSafe';
 
 export const maxDuration = 90;
@@ -63,7 +64,7 @@ SVG rules (strict):
       .filter((l): l is { title: string; idea: string; svg: string } => !!l.svg)
       .slice(0, 6);
     if (logos.length < 2) return Response.json({ error: 'FAILED' }, { status: 502 });
-    await s.rpc('najm_consume', { p_cost: cost, p_reason: 'logo ' + p.id });
+    await charge(s, p.id, cost, 'logo ' + p.id, chargeKey('logo'));
     await s.from('najm_content').insert({ project_id: p.id, owner: auth.user.id, kind: 'logo', content: { name, field, colors, style: b.style || 'modern', logos } });
     return Response.json({ logos, cost });
   } catch (e) {

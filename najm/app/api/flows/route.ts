@@ -2,6 +2,7 @@ import { generateText } from 'ai';
 import { sbServer } from '@/lib/supabase/server';
 import { cleanFlow, runFlow, type Flow } from '@/lib/flows';
 import { FAST_MODEL, ACTION_CREDITS } from '@/lib/models';
+import { charge, chargeKey } from '@/lib/charge';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -102,6 +103,8 @@ actions (1 to 8, in order; use a branch only when the owner asks for different s
 - {"type":"webhook","url":"https://..."} only if the owner gave the address
 - {"type":"record","collection":"table","fields":{"field":"{{name}}"}} add a row to a table
 - {"type":"wait","minutes":60} wait, then carry on with the next steps (top level only, at most 2, up to 10080 minutes = 7 days). Use it for follow-ups like "a day after the order, email the customer".
+- {"type":"ai","prompt":"...","save":"ai"} ask AI to write a short text from the event (for example a thank-you or a reply to a review); later steps use it as {{ai}}. Costs the owner 20 stars per run. At most 2.
+- {"type":"approve","title":"..."} stop until the owner approves inside Najm (top level only, at most 2). Use it when the owner wants to check before something is sent.
 - {"type":"repeat","field":"items","max":10,"step":{one of the steps above}} run one step for each item of a list in the event (such as the order items); inside that step {{item.name}}, {{item.qty}}, {{index}} and {{count}} are available. At most 20 items.
 - {"type":"branch","conditions":[...same shape as above...],"then":[steps],"else":[steps]} a fork: "then" runs when the conditions hold, "else" otherwise. Its steps are any of the above except wait and another branch. At most 3 forks and 12 sending steps in all.
 Text may use {{field}} placeholders from the event: name, phone, email, items, total, service, date, time, rating, message, site, and any table field.
@@ -113,8 +116,7 @@ Write texts in the owner's language. Never invent addresses, prices or promises.
       if (j?.error) return Response.json({ error: 'AI_CANNOT', reason: String(j.error).slice(0, 300) }, { status: 422 });
       const f = cleanFlow(j);
       if (!f) return Response.json({ error: 'AI_FAILED' }, { status: 502 });
-      if (p.owner === c.uid) await s.rpc('najm_consume', { p_cost: cost, p_reason: 'flow ai ' + p.id });
-      else await s.rpc('najm_consume_for', { p_project: p.id, p_cost: cost, p_reason: 'flow ai ' + p.id + ' member' });
+      await charge(s, p.id, cost, 'flow ai ' + p.id + (p.owner === c.uid ? '' : ' member'), chargeKey('flowai'));
       return Response.json({ flow: f }); // a draft for the editor; it is saved only when the owner presses Save
     } catch (e) {
       console.error('flow ai', String((e as Error)?.message || e).slice(0, 200));

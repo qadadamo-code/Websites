@@ -7,6 +7,7 @@ import { siteLimit } from '@/lib/plans';
 import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC, playbookFor } from '@/lib/prompt';
 import { modelChain, gatewayErrorCode, creditsFor, MODELS, usageCost } from '@/lib/models';
 import { creditGuard } from '@/lib/credits';
+import { charge as chargeStars, chargeKey } from '@/lib/charge';
 import { extract, withSuggest, withPlan, parsePatches, applyPatches } from '@/lib/extract';
 import { rewriteImages } from '@/lib/images';
 import { findImgRefs, genImage, hashKey, pool, signedUrl, IMG_CREDITS } from '@/lib/genimg';
@@ -192,6 +193,7 @@ export async function POST(req: Request) {
 
   // The owner can stop a running request: /api/generate/cancel clears building_since and this watcher sees it.
   let cancelled = false;
+  const payKey = chargeKey('gen'); // one charge per request, whether it finishes or is stopped
   let curAc: AbortController | null = null;
   const watch = setInterval(async () => {
     try {
@@ -209,10 +211,7 @@ export async function POST(req: Request) {
     const charge = freeFix || !text ? 0 : Math.min(usageCost(modelKey, inTok, outTok) + imgCount * IMG_CREDITS, Math.max(0, bal?.credits ?? 0));
     if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: false });
     if (!priv) await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', ...inChat, content: 'أُوقف الطلب بناءً على رغبتك، ولم يتغيّر موقعك.' + (charge ? `\n\nكلفة ما أُنجز قبل الإيقاف: ${charge.toLocaleString('en-US')} نجمة` : '\n\nلم تُخصم أي نجوم.') });
-    for (let left = charge; left > 0; left -= 3000) {
-      if (guest) await s.rpc('najm_consume_for', { p_project: project.id, p_cost: Math.min(left, 3000), p_reason: 'stopped ' + project.id + ' ' + m + ' member' });
-      else await s.rpc('najm_consume', { p_cost: Math.min(left, 3000), p_reason: 'stopped ' + project.id + ' ' + m });
-    }
+    if (charge) await chargeStars(s, project.id, charge, 'stopped ' + project.id + ' ' + m + (guest ? ' member' : ''), payKey);
     console.log('najm stopped by owner', project.id, m, text.length, charge);
     push('\n<najm-stop/>');
     push(`\n<najm-cost>${charge}</najm-cost>`);
@@ -336,7 +335,17 @@ export async function POST(req: Request) {
           draftLine = '\n\nحفظتُ هذا التعديل مسودةً، وموقعك الحالي لم يتغيّر. قارن قبل وبعد في المعاينة، ثم اعتمده أو تجاهله.';
         }
       } else {
-      await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id);
+      const { error: saveErr } = await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id);
+      if (saveErr) {
+        // the result could not be saved: nothing is charged and the site stays as it was
+        console.error('najm save failed', project.id, saveErr.message.slice(0, 200));
+        await s.from('najm_projects').update({ building_since: null }).eq('id', project.id);
+        if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: false });
+        if (userMsg?.id) await s.from('najm_messages').delete().eq('id', userMsg.id);
+        push('\n<najm-error>SAVE</najm-error>');
+        done();
+        return;
+      }
       // Version history: keep every saved state so the owner can go back in one click.
       try {
         const { count } = await s.from('najm_versions').select('id', { count: 'exact', head: true }).eq('project_id', project.id);
@@ -361,11 +370,8 @@ export async function POST(req: Request) {
       const replyText = withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + (gateLine || draftLine) + costLine, plan), suggest);
       if (!priv) await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', ...inChat, content: replyText });
       else push(`\n<najm-reply>${encodeURIComponent(replyText)}</najm-reply>`); // shown once on this screen, never stored
-      // najm_consume caps one call at 3,000 credits: split bigger charges (premium models) into parts
-      for (let left = charge; left > 0; left -= 3000) {
-        if (guest) await s.rpc('najm_consume_for', { p_project: project.id, p_cost: Math.min(left, 3000), p_reason: (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m + ' member' });
-        else await s.rpc('najm_consume', { p_cost: Math.min(left, 3000), p_reason: (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m });
-      }
+      // the whole cost in one charge, once for this request (never split, never twice)
+      if (charge) await chargeStars(s, project.id, charge, (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m + (guest ? ' member' : ''), payKey);
       push(`\n<najm-cost>${charge}</najm-cost>`);
       // A long build may finish after the owner left the page: tell them in Najm (and on their phone, when the app is installed).
       if (Date.now() - (deadline - (maxDuration - 40) * 1000) > 40_000 && process.env.NAJM_CRON_SECRET) {
