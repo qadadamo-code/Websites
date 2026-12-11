@@ -1565,3 +1565,19 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .tour-x{position:absolute;inset-inline-end:8px;top:8px;background:none;border:0;color:var(--muted);cursor:pointer;padding:4px}
 .tour-act{display:flex;gap:6px;align-items:center;margin-top:6px}
 @media (prefers-reduced-motion:reduce){.tour-ring{transition:none}}
+
+/* Work mode as one compact menu beside the send button (build page composer) */
+.mode-sel{position:relative;display:inline-flex;align-items:center;flex:none;height:34px;border-radius:999px;background:var(--card-2);border:1px solid var(--line-2);color:var(--text);transition:border-color .15s}
+.mode-sel:hover{border-color:var(--line)}
+.mode-sel:focus-within{outline:2px solid #B794FF;outline-offset:2px}
+.mode-sel select{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;height:100%;padding-inline:14px 30px;cursor:pointer;outline:0}
+.mode-sel select:disabled{opacity:.55;cursor:default}
+.mode-sel svg{position:absolute;inset-inline-end:11px;pointer-events:none;color:var(--muted)}
+/* Phones: the draft switch or the cost line sits on its own line, then one tidy line of controls that never runs off screen */
+@media (max-width:720px){
+  .composer .box .row{flex-wrap:wrap;row-gap:8px}
+  .composer .box .row>.dr-tg,.composer .box .row>.muted{flex-basis:100%;margin-inline-end:0;justify-content:flex-start}
+  .composer .box .row>.dr-tg{width:fit-content;flex-basis:auto}
+  .composer .box .row>div{flex-basis:100%;margin-inline-start:0;min-width:0}
+  .composer .box .row>div>[data-voice-send]{margin-inline-start:auto}
+}
