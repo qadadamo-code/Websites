@@ -62,6 +62,22 @@ function parseMsg(content: string) {
   const pl = text.indexOf('[[plan]]'); if (pl >= 0) { try { plan = JSON.parse(text.slice(pl + 8)); } catch { /* ignore */ } text = text.slice(0, pl); }
   return { text: text.trim(), atts, sug, plan };
 }
+// Najm's replies as short paragraphs and bullet lists: lines starting "- ", "• " or "* " become a list, other lines paragraphs.
+function NoteText({ text }: { text: string }) {
+  const blocks: { list: boolean; lines: string[] }[] = [];
+  for (const raw of text.split(/\n+/)) {
+    const line = raw.trim(); if (!line) continue;
+    const m = /^(?:[-•*]|\d+[.)])\s+(.*)$/.exec(line);
+    const list = !!m && !/^\d/.test(line);
+    const body = (m && list ? m[1] : line).replace(/\*\*(.+?)\*\*/g, '$1');
+    const last = blocks[blocks.length - 1];
+    if (list && last?.list) last.lines.push(body); else blocks.push({ list, lines: [body] });
+  }
+  if (blocks.length <= 1 && !blocks[0]?.list) return <>{text}</>;
+  return <div className="note-tx">{blocks.map((b, i) => b.list
+    ? <ul key={i}>{b.lines.map((l, j) => <li key={j}>{l}</li>)}</ul>
+    : <p key={i}>{b.lines[0]}</p>)}</div>;
+}
 const fmtSize = (n: number) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 // The first-visit tour of the build screen (shown once the project has a site to work on).
 const TOUR: TourStep[] = [
@@ -930,7 +946,7 @@ export default function Builder() {
                       </details>
                     )}
                     {p.plan && <b className="sum-h">{t('الملخص', 'Summary')}</b>}
-                    {p.text}
+                    {m.role === 'assistant' && p.text ? <NoteText text={String(p.text)} /> : p.text}
                     {p.atts.length > 0 && <div className="msg-atts">{p.atts.map((a) => a.type.startsWith('image/')
                       ? <a key={a.url} href={a.url} target="_blank"><img src={a.url} alt={a.name} /></a>
                       : <a key={a.url} className="att-file" href={a.url} target="_blank">{a.name}</a>)}</div>}
@@ -1370,7 +1386,7 @@ function LivePlan({ stream, resuming, t, cost }: { stream: string; resuming: boo
           {cost > 0 && <span className="lp-cost">{t('الكلفة حتى الآن', 'Cost so far')}: <b>{cost.toLocaleString('en-US')}</b> {t('نجمة', 'stars')}</span>}
           {started && b.phase !== 'done' && (b.phase !== 'write' || idle >= 7) && <span className="lp-now"><i /><span><b>{now.title}</b><small>{now.sub}</small></span></span>}
           {qa && qa !== 'start' && <span className="lp-cost">{t('مراجعة الجودة', 'Quality review')}: <b>{qa.split('|')[0]}</b> {t('فحصاً', 'checks')}{Number(qa.split('|')[1]) ? t(`، أُصلحت ${qa.split('|')[1]} ملاحظة`, `, ${qa.split('|')[1]} fixed`) : t('، بلا ملاحظات', ', all clear')}</span>}
-          {finished && <p className="lp-sum"><b>{t('الملخص', 'Summary')}</b>{summary || t('جارٍ إعداد الملخص…', 'Preparing the summary…')}</p>}
+          {finished && <div className="lp-sum"><b>{t('الملخص', 'Summary')}</b>{summary ? <NoteText text={summary} /> : t('جارٍ إعداد الملخص…', 'Preparing the summary…')}</div>}
         </>
       )}
     </div>
