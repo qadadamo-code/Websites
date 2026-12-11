@@ -2,14 +2,14 @@ import { generateText, generateObject, tool, stepCountIs } from 'ai';
 import { z } from 'zod';
 import { after } from 'next/server';
 import { sbAnon } from '@/lib/supabase/server';
-import { FAST_MODEL, VOICE_MODEL, MODELS } from '@/lib/models';
-import { SYSTEM, memoryBlock, FRANCO, SYSTEM_DB_DOC } from '@/lib/prompt';
-import { extract } from '@/lib/extract';
+import { FAST_MODEL, VOICE_MODEL } from '@/lib/models';
+import { memoryBlock, FRANCO } from '@/lib/prompt';
 import { stats } from '@/lib/report';
 import { waText, waImage, waMarkRead, waMedia, waButtons, verifySignature } from '@/lib/wa';
 import { TOKEN_RE, deviceLabel } from '@/lib/otp';
+import { waEdit } from '@/lib/waEdit';
 
-export const maxDuration = 300;
+export const maxDuration = 800;
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://najm.theplanetco.com';
 const SECRET = () => process.env.NAJM_CRON_SECRET || '';
 
@@ -34,6 +34,8 @@ export async function POST(req: Request) {
 }
 
 async function handle(m: WaMsg) {
+  const started = Date.now();
+  let editJob: Promise<void> | null = null;
   const sb = sbAnon();
   const phone = m.from;
   await waMarkRead(m.id);
@@ -127,21 +129,18 @@ async function handle(m: WaMsg) {
       },
     }),
     edit_site: tool({
-      description: 'Change the owner\'s website (prices, text, sections, colors). Costs 18 credits. Use only when the owner clearly asks for a change.',
-      inputSchema: z.object({ change: z.string().describe('the requested change, in the owner\'s words') }),
+      description: 'Change the owner\'s website (texts, prices, sections, colours, layout, features), exactly like the site-building chat in Najm. Runs in the background and the result is sent on WhatsApp when ready (usually 1 to 3 minutes). Use only when the owner clearly asks for a change. Charged in stars by real usage, like the chat.',
+      inputSchema: z.object({ change: z.string().describe('the requested change, in the owner\'s own words, complete') }),
       execute: async ({ change }) => {
-        if (!p || !p.html_len) return { ok: false, reason: 'no website built yet' };
-        const cost = MODELS.fast.credits;
-        if (c.credits < cost) return { ok: false, reason: `not enough credits (needs ${cost})` };
-        const { data: html } = await sb.rpc('najm_wa_html', { p_secret: SECRET(), p_project: p.id });
-        const { text: out } = await generateText({ model: FAST_MODEL, system: SYSTEM, maxOutputTokens: 48000,
-          messages: [{ role: 'user', content: `Current website HTML:\n${html}\n${memoryBlock(p.memory)}${p.kind === 'system' ? SYSTEM_DB_DOC : ''}\nRequested change from the owner:\n"""${change}"""` }] });
-        const r = extract(out);
-        if (!r.html) return { ok: false, reason: 'edit failed, no credits used' };
-        const { data: ok } = await sb.rpc('najm_wa_spend', { p_secret: SECRET(), p_user: c.user_id, p_kind: `credits:${cost}` });
-        if (!ok) return { ok: false, reason: `not enough credits (needs ${cost})` };
-        await sb.rpc('najm_wa_save_html', { p_secret: SECRET(), p_project: p.id, p_html: r.html, p_note: r.note });
-        return { ok: true, note: r.note, url: siteUrl };
+        if (!p || !p.html_len) return { ok: false, reason: 'no website built yet in this project' };
+        if (editJob) return { ok: false, reason: 'one edit per message; an edit is already starting' };
+        const deadline = started + (maxDuration - 30) * 1000;
+        editJob = waEdit(phone, p.id, change, deadline).then(async (r) => {
+          const msg = r.ok ? r.reply : `ما قدرت أكمّل التعديل: ${waReason(r.reason)}`;
+          await waText(phone, msg);
+          await sb.rpc('najm_wa_log_add', { p_secret: SECRET(), p_user: c.user_id, p_phone: phone, p_dir: 'out', p_agent: 'edit', p_body: msg });
+        });
+        return { ok: true, started: true, note: 'The edit is running now. Tell the owner you started and that the result comes in a separate message in a minute or two. Do not claim it is done.' };
       },
     }),
   };
@@ -157,7 +156,7 @@ You are a single assistant named Najm (masculine). Never mention any other assis
 Answer directly in one voice, without a name prefix. Keep it short (max ~8 lines), warm Egyptian/Levantine colloquial unless the owner writes English or Franco. Western digits 0-9. No emojis.
 ${FRANCO}
 Use ONLY the data below for facts; if something is missing, say so and suggest what to add in the business memory. Never invent numbers.
-After an edit, share the site link. If credits or designs are not enough, tell them to top up at ${SITE}/billing.
+When you start an edit with edit_site, say in one short line that you started and the result will come in a separate message; never say it is done. If edit_site refuses, say why plainly. If stars or designs are not enough, tell them to top up at ${SITE}/billing.
 Project switch: owner's projects: ${c.projects.map((x) => x.name).join('، ') || 'none'}.
 ${memoryBlock(p?.memory || null)}
 Site: ${siteUrl || 'not published'} | credits left: ${c.credits} | WhatsApp messages left: ${c.msgs_left} | designs left: ${c.designs_left}
@@ -169,6 +168,20 @@ Now (Cairo): ${new Date().toLocaleString('en-GB', { timeZone: 'Africa/Cairo' })}
   const out = reply.trim() || '*نجم:* وصلت رسالتك، بس ما قدرت أفهمها منيح. فيك تعيدها بطريقة تانية؟';
   await waText(phone, out);
   await sb.rpc('najm_wa_log_add', { p_secret: SECRET(), p_user: c.user_id, p_phone: phone, p_dir: 'out', p_agent: 'team', p_body: out });
+  // the edit keeps running after the first reply; its result is its own message
+  if (editJob) await (editJob as Promise<void>).catch((e) => console.error('wa edit job', String(e).slice(0, 200)));
+}
+
+const REASON_AR: [RegExp, string][] = [
+  [/paid Najm plan/, `التعديلات بتحتاج باقة مدفوعة في نجم: ${SITE}/billing`],
+  [/stars/, `رصيد النجوم ما بيكفي. اشحن من ${SITE}/billing`],
+  [/already working/, 'نجم شغال على تعديل تاني لهاد الموقع. استنى يخلص وابعت طلبك.'],
+  [/no website/, `ما في موقع مبني بهاد المشروع لسا. ابنيه من ${SITE}/dashboard`],
+  [/suspended/, 'الحساب موقوف. تواصل مع دعم نجم.'],
+];
+function waReason(r: string) {
+  for (const [re, ar] of REASON_AR) if (re.test(r)) return ar;
+  return 'صار خلل وما تغيّر شي بموقعك وما انخصمت نجوم. جرّب كمان مرة.';
 }
 
 type Ctx = {
