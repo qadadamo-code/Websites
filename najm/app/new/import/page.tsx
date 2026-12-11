@@ -7,14 +7,25 @@ import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { KINDS } from '@/lib/personas';
 import '@/components/hub/hub.css';
+import { LogoMotionPicker } from '@/components/LogoMotionPicker';
+import { motionBrief } from '@/lib/logoMotion';
+import { CATEGORIES } from '@/lib/categories';
 
 type Sum = { url: string; title: string; desc: string; pages: number; colors: string[]; logo: string; images: number; menu: string[] };
 type Ref = { url: string; name: string; type: string; size: number };
+type SProfile = { platform: string; url: string; status: 'ok' | 'partial' | 'needs_key' | 'unsupported' | 'blocked' | 'failed'; name: string; bio: string; avatar: boolean; followers: number; posts: number };
+type SRes = { brief: string; logo: string; cover: string; photos: string[]; kind: string; keys: { meta: boolean; instagram: boolean; youtube: boolean };
+  brand: { name: string; tagline: string; summary: string; category: string; colors: string[]; accent: string; style: string; motions: string[]; why: string }; profiles: SProfile[] };
+const PNAME: Record<string, [string, string]> = { instagram: ['إنستغرام', 'Instagram'], facebook: ['فيسبوك', 'Facebook'], tiktok: ['تيك توك', 'TikTok'], youtube: ['يوتيوب', 'YouTube'], x: ['إكس', 'X'], linkedin: ['لينكدإن', 'LinkedIn'], telegram: ['تيليجرام', 'Telegram'], snapchat: ['سناب شات', 'Snapchat'], threads: ['ثريدز', 'Threads'], pinterest: ['بنترست', 'Pinterest'], behance: ['بيهانس', 'Behance'], linktree: ['لينكتري', 'Linktree'], whatsapp: ['واتساب', 'WhatsApp'], website: ['موقع', 'Website'] };
 
 /** Start a project from the owner's current site (a link) or from a design reference (a screenshot or a PDF). */
 export default function ImportStart() {
   const { t } = useUI(); const router = useRouter();
-  const [mode, setMode] = useState<'link' | 'design' | 'figma'>('link');
+  const [mode, setMode] = useState<'link' | 'social' | 'design' | 'figma'>('link');
+  const [links, setLinks] = useState<string[]>(['', '']);
+  const [sres, setSres] = useState<SRes | null>(null);
+  const [motion, setMotion] = useState('');
+  const [accent, setAccent] = useState('');
   const [fig, setFig] = useState({ url: '', token: '' });
   const [figRes, setFigRes] = useState<{ brief: string; image: string; summary: { file: string; frame: string; size: string; colors: string[]; fonts: string[]; sections: number; texts: number } } | null>(null);
   const [url, setUrl] = useState('');
@@ -28,7 +39,7 @@ export default function ImportStart() {
 
   useEffect(() => {
     sb().auth.getUser().then(({ data }) => { if (!data.user) router.replace('/signup?next=/new/import'); });
-    const q = new URLSearchParams(location.search).get('mode'); if (q === 'design') setMode('design'); if (q === 'figma') setMode('figma');
+    const q = new URLSearchParams(location.search).get('mode'); if (q === 'design') setMode('design'); if (q === 'figma') setMode('figma'); if (q === 'social') setMode('social');
   }, [router]);
 
   async function read() {
@@ -61,6 +72,48 @@ export default function ImportStart() {
       setRefs((x) => [...x, { url: j.publicUrl, name: f.name.slice(0, 100), type: f.type, size: f.size }]);
     } catch { setErr(t('تعذّر رفع الملف. حاول مرة أخرى.', 'Could not upload the file. Try again.')); }
     setUp(false);
+  }
+
+  async function readSocial(logo?: string) {
+    const list = links.map((x) => x.trim()).filter(Boolean);
+    if ((!list.length && !logo) || busy) return;
+    setBusy(true); setErr('');
+    const r = await fetch('/api/import/social', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ links: list, logo }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy(false);
+    if (!r || !r.ok) {
+      setErr(j.error === 'BAD_URL' ? t('اكتب رابط حساب صحيحاً، مثل instagram.com/اسم_الحساب', 'Enter a valid account link, like instagram.com/yourname')
+        : j.error === 'RATE' ? t('قراءات كثيرة خلال ساعة. حاول بعد قليل.', 'Too many reads this hour. Try again shortly.')
+        : j.error === 'AUTH' ? t('سجّل الدخول أولاً.', 'Sign in first.')
+        : t('تعذّرت قراءة الحسابات الآن. حاول مرة أخرى.', 'Could not read the accounts now. Try again.'));
+      return;
+    }
+    const res = j as SRes;
+    setSres(res); setKind(res.kind || 'website'); setAccent(res.brand.accent || res.brand.colors[0] || '');
+    setMotion(res.logo ? (res.brand.motions[0] || 'rise') : '');
+  }
+  async function uploadLogo(f?: File) {
+    if (!f || up) return; setErr('');
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { setErr(t('اختر صورة الشعار بصيغة PNG أو JPG أو WebP.', 'Choose the logo as PNG, JPG or WebP.')); return; }
+    if (f.size > 6 * 1024 * 1024) { setErr(t('الصورة أكبر من 6 ميغابايت.', 'The image is larger than 6 MB.')); return; }
+    setUp(true);
+    try {
+      const r = await fetch('/api/upload-url', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: f.name }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error);
+      const { error } = await sb().storage.from('najm-uploads').uploadToSignedUrl(j.path, j.token, f, { contentType: f.type });
+      if (error) throw new Error(error.message);
+      setUp(false); await readSocial(j.publicUrl); return;
+    } catch { setErr(t('تعذّر رفع الشعار. حاول مرة أخرى.', 'Could not upload the logo. Try again.')); }
+    setUp(false);
+  }
+  function startFromSocial() {
+    if (!sres) return;
+    const b = sres.brand;
+    const parts = [sres.brief];
+    if (accent) parts.push(`اللون المميز للهوية: ${accent}`);
+    if (motion && sres.logo) parts.push(motionBrief(motion, sres.logo, b.name || 'logo', accent || b.accent));
+    if (desc.trim()) parts.push(`ملاحظات صاحب النشاط: ${desc.trim()}`);
+    start(parts.join('\n\n'), (b.name || '').slice(0, 40), sres.logo ? [{ url: sres.logo, name: 'logo', type: 'image/png', size: 0 }] : []);
   }
 
   async function readFigma() {
@@ -110,6 +163,7 @@ export default function ImportStart() {
           <p className="muted" style={{ marginTop: 6 }}>{t('يقرأ نجم موقعك أو تصميمك، ثم يبني نسخة جديدة أفضل منه داخل نجم تستطيع تعديلها بالمحادثة.', 'Najm reads your site or design, then builds a new, better version inside Najm that you can edit by chat.')}</p></div></div>
         <div className="kinds" style={{ marginBottom: 16 }}>
           <button className={'kind' + (mode === 'link' ? ' on' : '')} onClick={() => setMode('link')}>{t('رابط موقعي', 'My site link')}</button>
+          <button className={'kind' + (mode === 'social' ? ' on' : '')} onClick={() => setMode('social')}>{t('حساباتي على السوشيال ميديا', 'My social accounts')}</button>
           <button className={'kind' + (mode === 'design' ? ' on' : '')} onClick={() => setMode('design')}>{t('صورة أو PDF لتصميم', 'Design image or PDF')}</button>
           <button className={'kind' + (mode === 'figma' ? ' on' : '')} onClick={() => setMode('figma')}>{t('من Figma مباشرة', 'Straight from Figma')}</button>
         </div>
@@ -134,6 +188,61 @@ export default function ImportStart() {
                 <div className="kinds">{KINDS.filter((k) => k.id !== 'system' && k.id !== 'app').map((k) => <button key={k.id} className={'kind' + (kind === k.id ? ' on' : '')} onClick={() => setKind(k.id)}>{t(k.ar, k.en)}</button>)}</div>
                 <textarea className="input" dir="auto" style={{ height: 'auto', minHeight: 80, padding: 12 }} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={t('اختياري: ما الذي تريد تغييره أو إضافته؟ مثال: أضف قسماً للحجز، وغيّر الألوان إلى الأزرق', 'Optional: what should change or be added? e.g. add a booking section, switch to blue')} />
                 <button className="btn btn-mint" onClick={startFromLink}>{t('ابنِ النسخة الجديدة', 'Build the new version')}</button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {mode === 'social' && (
+          <div className="card im-card">
+            <p className="muted" style={{ margin: 0 }}>{t('أضف روابط حساباتك (إنستغرام، فيسبوك، تيك توك، يوتيوب، تيليجرام، لينكتري…). يقرأ نجم الشعار والاسم والنبذة وبيانات التواصل وبعض الصور، ثم يحلل الذكاء الاصطناعي الشعار ويقترح الألوان وحركة للشعار تختار منها.', 'Add your account links (Instagram, Facebook, TikTok, YouTube, Telegram, Linktree…). Najm reads the logo, name, bio, contact details and some photos, then AI reads the logo and suggests colours and a logo animation for you to pick.')}</p>
+            <div className="sc-list">
+              {links.map((v, i) => (
+                <div key={i} className="sc-row">
+                  <input className="input" dir="ltr" value={v} onChange={(e) => setLinks((x) => x.map((y, k) => (k === i ? e.target.value : y)))} placeholder={['instagram.com/…', 'facebook.com/…', 'tiktok.com/@…', 'youtube.com/@…', 't.me/…', 'linktr.ee/…'][i] || 'https://…'} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+                  {links.length > 1 && <button className="btn btn-ghost sm" onClick={() => setLinks((x) => x.filter((_, k) => k !== i))} aria-label={t('حذف الرابط', 'Remove link')}>×</button>}
+                </div>
+              ))}
+              <div className="sc-row">
+                {links.length < 6 && <button className="btn btn-ghost sm" onClick={() => setLinks((x) => [...x, ''])}>{t('+ رابط آخر', '+ Another link')}</button>}
+                <button className="btn btn-dark" disabled={busy || up || !links.some((x) => x.trim())} onClick={() => readSocial()}>{busy ? t('جارٍ القراءة والتحليل…', 'Reading and analysing…') : t('اقرأ حساباتي', 'Read my accounts')}</button>
+              </div>
+            </div>
+            <small className="muted">{t('يقرأ نجم الصفحات العامة فقط وبالطريقة التي تسمح بها كل منصة. إنستغرام وفيسبوك تُقرأ عبر واجهة Meta الرسمية للحسابات التجارية، وإكس ولينكدإن لا تسمحان بالقراءة الآلية، فارفع الشعار واكتب النبذة بنفسك.', 'Najm reads public pages only, in the way each platform allows. Instagram and Facebook are read through Meta’s official API for business accounts; X and LinkedIn do not allow automated reading, so upload the logo and write the bio yourself.')}</small>
+            {sres && (
+              <div className="im-sum">
+                <ul className="sc-res">{sres.profiles.map((p) => (
+                  <li key={p.url}>
+                    <b>{PNAME[p.platform] ? t(PNAME[p.platform][0], PNAME[p.platform][1]) : p.platform}</b>
+                    <span className={'sc-badge ' + (p.status === 'ok' ? 'ok' : p.status === 'partial' ? 'warn' : 'bad')}>
+                      {p.status === 'ok' ? t('تمت القراءة', 'Read') : p.status === 'partial' ? t('قراءة جزئية', 'Partly read') : p.status === 'needs_key' ? t('غير متاح الآن', 'Not available yet') : p.status === 'unsupported' ? t('المنصة لا تسمح بالقراءة', 'Platform does not allow reading') : p.status === 'blocked' ? t('الصفحة تمنع القراءة الآلية', 'Page blocks automated reading') : t('تعذّرت القراءة', 'Could not read')}
+                    </span>
+                    {p.name && <span dir="auto">{p.name}</span>}
+                    {p.followers > 0 && <small className="muted">{p.followers.toLocaleString()} {t('متابع', 'followers')}</small>}
+                  </li>))}
+                </ul>
+                <div className="sc-brand">
+                  {sres.logo ? <img src={sres.logo} alt="" className="sc-logo" /> : null}
+                  <div style={{ flex: 1, minWidth: 200 }}>
+                    <b dir="auto">{sres.brand.name || t('نشاطك', 'Your business')}</b>
+                    {sres.brand.tagline && <p className="muted" dir="auto" style={{ margin: '2px 0 0' }}>{sres.brand.tagline}</p>}
+                    {sres.brand.summary && <p dir="auto" style={{ margin: '6px 0 0', fontSize: 14 }}>{sres.brand.summary}</p>}
+                    {(() => { const c = CATEGORIES.find((x) => x.id === sres.brand.category); return c ? <small className="muted">{t('المجال', 'Field')}: {t(c.ar, c.en)}</small> : null; })()}
+                  </div>
+                  <label className="btn btn-ghost sm">{up ? t('جارٍ الرفع…', 'Uploading…') : sres.logo ? t('استبدل الشعار', 'Replace logo') : t('ارفع الشعار', 'Upload logo')}<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { uploadLogo(e.target.files?.[0]); e.target.value = ''; }} /></label>
+                </div>
+                {!sres.logo && <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{t('لم أجد شعاراً في الحسابات. ارفع ملف الشعار ليحلله نجم ويقترح الألوان والحركة.', 'No logo found in the accounts. Upload the logo file so Najm can read it and suggest colours and an animation.')}</p>}
+                {sres.photos.length > 0 && <div className="sc-photos">{sres.photos.map((u) => <img key={u} src={u} alt="" />)}</div>}
+                <div className="tpl-acc" role="radiogroup" aria-label={t('اللون المميز', 'Accent colour')}>
+                  <span>{t('اللون المميز:', 'Accent:')}</span>
+                  {[...new Set([...sres.brand.colors, ...(sres.brand.accent ? [sres.brand.accent] : [])])].map((c) => <button key={c} className={'acc-dot' + (accent.toLowerCase() === c.toLowerCase() ? ' on' : '')} role="radio" aria-checked={accent === c} style={{ background: c }} title={c} onClick={() => setAccent(c)} />)}
+                  <input className="acc-pick" type="color" value={/^#[0-9a-f]{6}$/i.test(accent) ? accent : '#5B2EFF'} onChange={(e) => setAccent(e.target.value)} aria-label={t('لون آخر', 'Another colour')} />
+                  {sres.brand.style && <small className="muted" dir="auto">· {sres.brand.style}</small>}
+                </div>
+                {sres.logo && <LogoMotionPicker src={sres.logo} alt={sres.brand.name || 'logo'} accent={accent} value={motion} onChange={setMotion} suggested={sres.brand.motions} why={sres.brand.why} />}
+                <div className="kinds">{KINDS.filter((k) => k.id !== 'system' && k.id !== 'app').map((k) => <button key={k.id} className={'kind' + (kind === k.id ? ' on' : '')} onClick={() => setKind(k.id)}>{t(k.ar, k.en)}</button>)}</div>
+                <textarea className="input" dir="auto" style={{ height: 'auto', minHeight: 80, padding: 12 }} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={t('اختياري: أضف ما لم تذكره حساباتك، مثل الأسعار أو العنوان أو رقم واتساب', 'Optional: add what your accounts do not say, like prices, address or WhatsApp number')} />
+                <button className="btn btn-mint" onClick={startFromSocial}>{t('ابنِ موقعي من حساباتي', 'Build my site from my accounts')}</button>
               </div>
             )}
           </div>

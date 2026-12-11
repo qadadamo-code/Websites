@@ -3,7 +3,7 @@ import { NajmChar } from '@/components/NajmChar';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowUp, Sparkles, CodeXml, Megaphone, Gem, Building2, ArrowLeft, ArrowRight, Check, ExternalLink } from 'lucide-react';
+import { ArrowUp, Sparkles, CodeXml, Megaphone, Gem, Building2, ArrowLeft, ArrowRight, Check, ExternalLink, AtSign, LayoutGrid } from 'lucide-react';
 import { Star } from '@/components/Logo';
 import { VoiceButton } from '@/components/VoiceButton';
 import { SiteHeader, SiteFooter } from '@/components/SiteChrome';
@@ -12,6 +12,8 @@ import { sb } from '@/lib/supabase/client';
 import { WORKS, WORK_URL } from '@/lib/showcase';
 import { PERSONAS, KINDS, SURPRISE } from '@/lib/personas';
 import Splash from '@/components/Splash';
+import { CategoryPicker, lookLine, type Look } from '@/components/CategoryPicker';
+import type { Category } from '@/lib/categories';
 
 const ICONS = { dev: CodeXml, marketer: Megaphone, brand: Gem, business: Building2 } as const;
 
@@ -24,6 +26,7 @@ export default function Home() {
   const [persona, setPersona] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
   const [ready, setReady] = useState(false);
+  const [look, setLook] = useState<Look>({ cat: '', ac: '', theme: '' });
   const box = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const auto = useRef('');
@@ -65,6 +68,12 @@ export default function Home() {
     if (k && (!prompt.trim() || prompt === auto.current || timer.current)) typeIn(lang === 'ar' ? k.exAr : k.exEn);
   }
 
+  // choosing a field sets the usual project type and, unless the visitor wrote their own text, types a ready request
+  function pickCategory(c: Category) {
+    if (KINDS.some((k) => k.id === c.kind)) setKind(c.kind);
+    if (!prompt.trim() || prompt === auto.current || timer.current) typeIn(lang === 'ar' ? c.exAr : c.exEn);
+  }
+
   function surprise() {
     const pool = SURPRISE.filter((s) => (lang === 'ar' ? s.ar : s.en) !== prompt);
     const pick = pool[Math.floor(Math.random() * pool.length)];
@@ -77,8 +86,10 @@ export default function Home() {
   }
 
   async function go() {
-    const p = prompt.trim();
-    if (p.length < 8 || typing) return;
+    const typed = prompt.trim();
+    if (typed.length < 8 || typing) return;
+    const extra = lookLine(look, lang);
+    const p = extra ? `${typed}\n\n${extra}` : typed;
     localStorage.setItem('najm-pending', JSON.stringify({ prompt: p, kind, mode }));
     const { data } = await sb().auth.getUser();
     router.push(data.user ? '/new' : '/signup?next=/new');
@@ -122,10 +133,14 @@ export default function Home() {
               </div>
             </div>
 
+            <CategoryPicker look={look} onLook={setLook} onPick={pickCategory} />
+
             <div className={'ideas a4' + (prompt && !typing ? ' hide' : '')}>
               <button className="idea surprise" onClick={surprise}><Sparkles size={15} />{t('فاجئني', 'Surprise me')}</button>
               {ideas.map((x) => <button key={x.ar} className="idea" onClick={() => { setKind(x.kind); typeIn(lang === 'ar' ? x.ar : x.en); }}>{t(x.short, x.shortEn)}</button>)}
               <Link className="idea" href="/new/import" style={{ textDecoration: 'none' }}><ExternalLink size={15} />{t('ابدأ من موقعك الحالي', 'Start from my current site')}</Link>
+              <Link className="idea" href="/new/import?mode=social" style={{ textDecoration: 'none' }}><AtSign size={15} />{t('ابدأ من حساباتك على السوشيال ميديا', 'Start from my social accounts')}</Link>
+              <Link className="idea" href="/templates" style={{ textDecoration: 'none' }}><LayoutGrid size={15} />{t('تصفح القوالب', 'Browse templates')}</Link>
             </div>
             <p className="stage-meta a4"><span><Check size={14} />{t('معاينة مجانية لشكل موقعك', 'Free preview of your site')}</span><span><Check size={14} />{t('بلا بطاقة دفع', 'No card required')}</span><span><Check size={14} />{t('العربية والإنجليزية', 'Arabic and English')}</span></p>
           </div>
