@@ -1234,6 +1234,10 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .rvn li{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;border:1px solid var(--line-2);border-radius:12px;padding:10px 12px}
 .rvn li>div{min-width:0}.rvn li em{font-style:normal;font-size:12.5px;color:var(--muted)}.rvn li p{font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 .rvn li.done{opacity:.6}.rvn li .btn{flex:none}
+.rvn li>div:first-child{flex:1}.rv-act{display:flex;flex-direction:column;gap:6px;flex:none}
+.rv-dec{margin:0;padding:8px 12px;border-radius:10px;font-size:14px;font-weight:600}.rv-dec.approve{background:rgba(34,160,107,.12);color:#1c8a5b}.rv-dec.changes{background:rgba(229,72,77,.1);color:#c0392b}
+.rv-rep{background:var(--line-2);border-radius:10px;padding:6px 10px;font-size:13.5px!important;margin-top:6px}
+.rv-rf{display:flex;gap:6px;margin-top:6px}.rv-rf input{flex:1;min-width:0;border:1px solid var(--line-2);border-radius:10px;padding:7px 10px;background:transparent;color:inherit;font:inherit}
 .tl{display:flex;flex-direction:column;gap:6px}
 .tl>button,.tl>a{display:flex;align-items:center;gap:12px;width:100%;text-align:start;border:1px solid var(--line-2);background:none;color:inherit;font:inherit;border-radius:14px;padding:12px 14px;cursor:pointer;text-decoration:none}
 .tl>button:disabled{opacity:.45;cursor:default}.tl>button:not(:disabled):hover,.tl>a:hover{background:var(--card-2)}
