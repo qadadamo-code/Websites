@@ -1,10 +1,12 @@
 import { createHmac, randomUUID } from 'crypto';
 import { sbAnon } from '@/lib/supabase/server';
-import { assertPublicUrl } from '@/lib/safeFetch';
+import { assertPublicUrl, pinnedFetch } from '@/lib/safeFetch';
 
 // Outgoing webhooks: every new order, booking, review and contact message is POSTed as JSON to the owner's URLs
 // (Zapier, Make, n8n, Google Sheets, shipping or invoicing tools). Each body is signed with the project's secret:
 // header X-Najm-Signature = "sha256=" + hex(HMAC-SHA256(secret, raw body)).
+// X-Najm-Signature-V2 also covers the time: "sha256=" + hex(HMAC-SHA256(secret, X-Najm-Timestamp + "." + raw body)),
+// so a receiver can refuse old or replayed deliveries.
 export const HOOK_EVENTS = new Set(['order', 'booking', 'review', 'contact']);
 const TIMEOUT = 5000;
 
@@ -17,9 +19,11 @@ async function deliver(url: string, body: string, secret: string, event: string)
   try {
     const u = await assertPublicUrl(url);
     if (u.protocol !== 'https:') return { status: 0, error: 'HTTPS_ONLY' };
-    const r = await fetch(u, {
-      method: 'POST', redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT), body,
-      headers: { 'content-type': 'application/json', 'user-agent': 'Najm-Webhooks/1.0', 'x-najm-event': event, 'x-najm-delivery': randomUUID(), 'x-najm-signature': signBody(secret, body) },
+    const ts = String(Math.floor(Date.now() / 1000));
+    const r = await pinnedFetch(u, {
+      method: 'POST', signal: AbortSignal.timeout(TIMEOUT), body,
+      headers: { 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(body)), 'user-agent': 'Najm-Webhooks/1.0', 'x-najm-event': event, 'x-najm-delivery': randomUUID(),
+        'x-najm-timestamp': ts, 'x-najm-signature': signBody(secret, body), 'x-najm-signature-v2': signBody(secret, ts + '.' + body) },
     });
     try { await r.body?.cancel(); } catch { /* ignore */ }
     return { status: r.status, error: r.status >= 200 && r.status < 300 ? null : r.status >= 300 && r.status < 400 ? 'REDIRECT_NOT_FOLLOWED' : 'HTTP_' + r.status };

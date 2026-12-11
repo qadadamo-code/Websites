@@ -17,7 +17,7 @@ export function checkoutUrl(publicKey: string, clientSecret: string) {
 export async function createIntention(o: {
   secretKey: string; integrationIds: number[]; ref: string; items: PayItem[]; total: number; customer: PayCustomer;
   notificationUrl: string; redirectionUrl: string;
-}): Promise<{ ok: true; clientSecret: string; id: string } | { ok: false; error: string }> {
+}): Promise<{ ok: true; clientSecret: string; id: string; orderId: string | null } | { ok: false; error: string }> {
   const [first, ...rest] = (o.customer.name || 'Customer').trim().split(/\s+/);
   const NA = 'NA';
   const body = {
@@ -41,7 +41,9 @@ export async function createIntention(o: {
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.client_secret) return { ok: false, error: r.status === 401 || r.status === 403 ? 'KEYS' : r.status === 404 ? 'INTEGRATION' : 'PAYMOB' };
-    return { ok: true, clientSecret: String(j.client_secret), id: String(j.id || '') };
+    // Paymob's own order id for this intention: every signed result for this order carries it, so a result can't be reused on another order.
+    const oid = j.intention_order_id ?? j.order_id ?? (j.order && typeof j.order === 'object' ? j.order.id : null);
+    return { ok: true, clientSecret: String(j.client_secret), id: String(j.id || ''), orderId: oid ? String(oid) : null };
   } catch { return { ok: false, error: 'PAYMOB' }; }
 }
 

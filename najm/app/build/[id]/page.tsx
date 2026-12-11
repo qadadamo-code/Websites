@@ -191,6 +191,14 @@ export default function Builder() {
         else { setPlanBlock(['PLAN_REQUIRED', 'PLAN_MODEL', 'SITE_LIMIT'].includes(j?.error) ? j.error : ''); setModal('credits'); }
         setBusy(false); load(); return;
       }
+      if (res.status === 409 || res.status === 429) {
+        const j = await res.json().catch(() => ({}));
+        setMsgs((x) => [...x, { role: 'assistant', content: j?.error === 'BUSY'
+          ? (res.status === 409 ? t('نجم ما زال يعمل على هذا المشروع. انتظر حتى ينتهي أو أوقفه أولاً.', 'Najm is still working on this project. Wait for it to finish, or stop it first.')
+            : t('هناك عمليتا بناء جاريتان في حسابك. انتظر حتى تنتهي إحداهما.', 'Two builds are already running on your account. Wait for one to finish.'))
+          : t('طلبات كثيرة في وقت قصير، حاول بعد قليل.', 'Too many requests, try again shortly.') }]);
+        setBusy(false); load(); return;
+      }
       if (!res.ok || !res.body) throw new Error(await res.text());
       const mk = res.headers.get('x-najm-model') || model; setModel(mk); // Najm chose the model for this request
       const reader = res.body.getReader(); const dec = new TextDecoder(); let acc = ''; let last = 0;

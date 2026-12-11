@@ -31,7 +31,9 @@ export async function middleware(req: NextRequest) {
   if (host === SITES_HOST) {
     // The sites origin serves published sites and their public APIs only. Everything else belongs to the app origin.
     if (!SITE_PATH.test(path) && !FILE.test(path)) return NextResponse.redirect(new URL(path + req.nextUrl.search, 'https://' + APP_HOST), 308);
-    const out = NextResponse.next();
+    // x-najm-domain is set by this middleware for customer domains only; a visitor's own copy is dropped.
+    const clean = new Headers(req.headers); clean.delete('x-najm-domain');
+    const out = NextResponse.next({ request: { headers: clean } });
     // An old app session on this origin must not stay readable by site code.
     for (const c of req.cookies.getAll()) if (c.name.startsWith('sb-')) out.cookies.set(c.name, '', { maxAge: 0, path: '/' });
     return out;
@@ -67,10 +69,12 @@ export async function middleware(req: NextRequest) {
   });
   const { data: { user } } = await s.auth.getUser();
   // Two-step verification: an account with a verified authenticator whose session has not passed the code step
-  // (aal1) is not signed in yet for app pages. API routes keep their own checks and are left alone here.
-  if (user && !path.startsWith('/api/') && (user.factors || []).some((f) => f.status === 'verified')) {
+  // (aal1) is not signed in yet, for app pages and for the app's APIs alike. /api/otp serves the sign-in screen
+  // itself and checks the code step on its own for linking a phone.
+  if (user && path !== '/api/otp' && (user.factors || []).some((f) => f.status === 'verified')) {
     const { data: { session } } = await s.auth.getSession();
     if (jwtAal(session?.access_token) !== 'aal2') {
+      if (path.startsWith('/api/')) return Response.json({ error: 'MFA_REQUIRED' }, { status: 401 }) as unknown as NextResponse;
       const to = new URL('/login', req.url);
       to.searchParams.set('mfa', '1'); to.searchParams.set('next', path + req.nextUrl.search);
       const out = NextResponse.redirect(to);

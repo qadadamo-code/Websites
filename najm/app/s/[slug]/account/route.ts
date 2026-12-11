@@ -56,7 +56,7 @@ ${acct ? `<script src="/najm-runtime.js?v=4" defer data-slug="${esc(slug)}" data
 
 export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const slug = (await params).slug.toLowerCase();
-  const html = (b: string, status = 200) => new Response(b, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  const html = (b: string, status = 200) => new Response(b, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', 'x-frame-options': 'DENY', 'content-security-policy': "frame-ancestors 'none'", 'referrer-policy': 'same-origin' } });
   if (!SLUG_RE.test(slug)) return html('Not found', 404);
   const rpc = sbAnon();
   const { data: site } = await rpc.rpc('najm_site_account_site', { p_slug: slug });

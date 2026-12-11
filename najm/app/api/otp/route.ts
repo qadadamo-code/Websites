@@ -26,7 +26,13 @@ export async function POST(req: Request) {
   const store = await cookies();
   const s = await sbServer();
   const { data: u } = await s.auth.getUser();
-  const uid = u.user?.id || null;
+  // An account with two-step verification counts as signed in here only after the code step,
+  // so a password alone can't link a new WhatsApp number to it.
+  let uid = u.user?.id || null;
+  if (uid) {
+    const { data: lvl } = await s.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (lvl?.nextLevel === 'aal2' && lvl.currentLevel !== 'aal2') uid = null;
+  }
   const rpc = sbAnon();
 
   if (b.action === 'start') {

@@ -1,5 +1,6 @@
 import { sbAnon } from '@/lib/supabase/server';
 import { SITES_ORIGIN } from '@/lib/env';
+import { allow, visitorKey } from '@/lib/rateLimit';
 import { checkoutUrl, cleanItems, createIntention, matchesPage, newRef, phoneOk, type PayCustomer } from '@/lib/paymob';
 
 export const maxDuration = 30;
@@ -27,6 +28,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c.email || '')) ? String(c.email).slice(0, 120) : undefined;
   const customer: PayCustomer = { name, phone, email, address: c.address ? String(c.address).slice(0, 300) : undefined, notes: c.notes ? String(c.notes).slice(0, 500) : undefined };
 
+  // One visitor can start 8 checkouts in 10 minutes, so nobody can use up a site's order limit.
+  if (!(await allow('pay:' + visitorKey(req), 600, 8))) return Response.json({ error: 'RATE', message: ERR.RATE }, { status: 429 });
   const sb = sbAnon();
   const { data: site } = await sb.rpc('najm_pay_site', { p_secret: secret, p_slug: slug });
   if (!site) return Response.json({ error: 'OFF', message: ERR.OFF }, { status: 404 });
@@ -44,7 +47,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     notificationUrl: SITES_ORIGIN + '/api/pay/webhook', redirectionUrl: back,
   });
   if (!it.ok) return Response.json({ error: it.error, message: ERR.PAYMOB }, { status: 502 });
-  await sb.rpc('najm_pay_set_intention', { p_secret: secret, p_ref: ref, p_intention: it.id });
+  await sb.rpc('najm_pay_set_intention', { p_secret: secret, p_ref: ref, p_intention: it.id, ...(it.orderId ? { p_order: it.orderId } : {}) });
   return Response.json({ ok: true, ref, total, url: checkoutUrl(site.public_key, it.clientSecret), order: back });
 }
 

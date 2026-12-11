@@ -1,3 +1,5 @@
+-- Note (11 Dec 2026): drafts are written and applied only by the owner and editor members (najm_member_edits, defined in v29),
+-- matching the live database. Run v29 before re-running this file on a fresh database.
 -- v25: (1) drafts: an AI edit can wait as a draft before it replaces the live site,
 --      (2) customer accounts for published sites (phone or email + one-time code, per site, not Supabase Auth users).
 -- Run once in the SQL editor. Safe to run again.
@@ -20,16 +22,16 @@ drop policy if exists najm_drafts_ins on najm_drafts;
 drop policy if exists najm_drafts_upd on najm_drafts;
 drop policy if exists najm_drafts_del on najm_drafts;
 create policy najm_drafts_sel on najm_drafts for select using (najm_owns(project_id) or najm_member_of(project_id));
-create policy najm_drafts_ins on najm_drafts for insert with check ((najm_owns(project_id) or najm_member_of(project_id)) and created_by = auth.uid());
-create policy najm_drafts_upd on najm_drafts for update using (najm_owns(project_id) or najm_member_of(project_id)) with check ((najm_owns(project_id) or najm_member_of(project_id)) and created_by = auth.uid());
-create policy najm_drafts_del on najm_drafts for delete using (najm_owns(project_id) or najm_member_of(project_id));
+create policy najm_drafts_ins on najm_drafts for insert with check ((najm_owns(project_id) or najm_member_edits(project_id)) and created_by = auth.uid());
+create policy najm_drafts_upd on najm_drafts for update using (najm_owns(project_id) or najm_member_edits(project_id)) with check ((najm_owns(project_id) or najm_member_edits(project_id)) and created_by = auth.uid());
+create policy najm_drafts_del on najm_drafts for delete using (najm_owns(project_id) or najm_member_edits(project_id));
 
 -- Apply: the draft becomes the live site, is recorded in version history, and is removed. Owner or member.
 create or replace function najm_draft_apply(p_project uuid, p_force boolean default false)
 returns jsonb language plpgsql security definer set search_path to 'public' as $$
 declare uid uuid := auth.uid(); p najm_projects; d najm_drafts;
 begin
-  if uid is null or not (najm_owns(p_project) or najm_member_of(p_project)) then return jsonb_build_object('ok', false, 'error', 'NOT_FOUND'); end if;
+  if uid is null or not (najm_owns(p_project) or najm_member_edits(p_project)) then return jsonb_build_object('ok', false, 'error', 'NOT_FOUND'); end if;
   select * into p from najm_projects where id = p_project for update;
   select * into d from najm_drafts where project_id = p_project for update;
   if d.project_id is null then return jsonb_build_object('ok', false, 'error', 'NO_DRAFT'); end if;
