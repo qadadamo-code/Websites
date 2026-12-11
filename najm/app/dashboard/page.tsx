@@ -1,4 +1,5 @@
 'use client';
+import { ManagedBy } from '@/components/ManagedBy';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -86,7 +87,7 @@ export default function Dashboard() {
       <Header minimal />
       <main className="wrap">
         <div className="dash-head">
-          <div><span className="eyebrow">{t('لوحة التحكم', 'Dashboard')}</span><h1>{t('مرحباً', 'Hi')}{profile?.full_name ? '، ' + profile.full_name : ''}</h1></div>
+          <div><span className="eyebrow">{t('لوحة التحكم', 'Dashboard')}</span><h1>{t('مرحباً', 'Hi')}{profile?.full_name ? '، ' + profile.full_name : ''}</h1><ManagedBy /></div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><Link href="/templates" className="btn btn-ghost">{t('القوالب', 'Templates')}</Link><Link href="/" className="btn btn-mint"><Star size={14} color="#1A0B3D" /> {t('مشروع جديد', 'New project')}</Link></div>
         </div>
         <IncomingHandoffs />

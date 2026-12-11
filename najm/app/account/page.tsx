@@ -18,6 +18,7 @@ import { Team } from './Team';
 import { DevKeys } from './DevKeys';
 import { ClaudeConnect } from './ClaudeConnect';
 import { Partner } from './Partner';
+import { AgencyBox } from './AgencyBox';
 import { AccountData } from './AccountData';
 import { DatePref } from './DatePref';
 
@@ -201,6 +202,7 @@ function AccountInner() {
           </div>
         )}
         {tab === 'referral' && <Partner />}
+        {tab === 'referral' && <AgencyBox />}
 
         {tab === 'team' && <Team />}
         {tab === 'developers' && <><ClaudeConnect /><DevKeys /></>}

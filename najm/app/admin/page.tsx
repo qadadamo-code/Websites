@@ -2,6 +2,7 @@
 import { AdminLessons } from '@/components/AdminLessons';
 import { AdminSurvey } from '@/components/AdminSurvey';
 import { AdminSupportAccess } from '@/components/AdminSupportAccess';
+import { AdminAgencies } from '@/components/AdminAgencies';
 import { payAmount, PADDLE_USD } from '@/lib/paddle';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -393,6 +394,7 @@ export default function Admin() {
             </>
           )}
 
+          {tab === 'users' && <AdminAgencies />}
           {tab === 'users' && (
             <div className="card">
               <div className="ad-tools">
