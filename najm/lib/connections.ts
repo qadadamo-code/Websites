@@ -3,10 +3,13 @@ import { sbAnon } from '@/lib/supabase/server';
 // Outside services connected with the owner's own credentials. Each is checked against the service before saving.
 // Only fixed official hosts are called (api.telegram.org, hooks.slack.com, api.stripe.com).
 
-export type Kind = 'telegram' | 'slack' | 'stripe';
+export type Kind = 'telegram' | 'slack' | 'stripe' | 'github';
 export const TG_TOKEN = /^\d{6,12}:[A-Za-z0-9_-]{30,50}$/;
 export const TG_CHAT = /^(-?\d{5,20}|@[A-Za-z0-9_]{5,32})$/;
 export const SLACK_URL = /^https:\/\/hooks\.slack\.com\/services\/[A-Z0-9]{8,12}\/[A-Z0-9]{8,12}\/[A-Za-z0-9]{20,30}$/;
+export const GH_TOKEN = /^(github_pat_[A-Za-z0-9_]{40,120}|gh[pousr]_[A-Za-z0-9]{30,60})$/;
+export const GH_REPO = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
+export const GH_BRANCH = /^[A-Za-z0-9._\/-]{1,100}$/;
 export const STRIPE_KEY = /^(sk|rk)_(live|test)_[A-Za-z0-9]{20,120}$/;
 
 const timeout = (ms: number) => AbortSignal.timeout(ms);
@@ -47,6 +50,21 @@ export async function verifyStripe(key: string): Promise<{ ok: true; info: Recor
     }
     const a = await r.json() as { id?: string; country?: string; default_currency?: string; charges_enabled?: boolean; settings?: { dashboard?: { display_name?: string } }; business_profile?: { name?: string } };
     return { ok: true, info: { account: a.id, name: a.business_profile?.name || a.settings?.dashboard?.display_name || '', country: a.country, currency: a.default_currency, live: key.includes('_live_'), charges: a.charges_enabled !== false } };
+  } catch { return { ok: false, error: 'UNREACHABLE' }; }
+}
+
+/** GitHub: the token can write to that repository and the branch exists (or the repository is still empty). */
+export async function verifyGithub(token: string, repo: string, branch: string): Promise<{ ok: true; info: Record<string, unknown> } | { ok: false; error: string }> {
+  if (!GH_TOKEN.test(token)) return { ok: false, error: 'GH_TOKEN' };
+  if (!GH_REPO.test(repo) || !GH_BRANCH.test(branch) || branch.includes('..')) return { ok: false, error: 'GH_REPO' };
+  const h = { authorization: 'Bearer ' + token, accept: 'application/vnd.github+json', 'user-agent': 'najm', 'x-github-api-version': '2022-11-28' };
+  try {
+    const r = await fetch('https://api.github.com/repos/' + repo, { headers: h, signal: timeout(8000), cache: 'no-store' });
+    if (r.status === 401) return { ok: false, error: 'GH_TOKEN' };
+    if (!r.ok) return { ok: false, error: 'GH_REPO' };
+    const j = await r.json() as { full_name?: string; private?: boolean; permissions?: { push?: boolean }; default_branch?: string; size?: number };
+    if (j.permissions && j.permissions.push === false) return { ok: false, error: 'GH_PUSH' };
+    return { ok: true, info: { repo: j.full_name || repo, branch, private: !!j.private, default_branch: j.default_branch || 'main' } };
   } catch { return { ok: false, error: 'UNREACHABLE' }; }
 }
 

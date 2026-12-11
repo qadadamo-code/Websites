@@ -3,13 +3,13 @@ import { useEffect, useState } from 'react';
 import { useUI } from '@/components/providers';
 import './hub.css';
 
-type Conn = { kind: 'telegram' | 'slack' | 'stripe'; info: Record<string, unknown>; verified_at: string };
+type Conn = { kind: 'telegram' | 'slack' | 'stripe' | 'github'; info: Record<string, unknown>; verified_at: string };
 
 /** Telegram, Slack and Stripe with the owner's own accounts. Credentials are checked with the service before saving and are never shown again. */
 export function ConnectionsBox({ projectId }: { projectId: string }) {
   const { t } = useUI();
   const [list, setList] = useState<Conn[] | null>(null); const [off, setOff] = useState(false);
-  const [tg, setTg] = useState({ token: '', chat: '' }); const [sl, setSl] = useState(''); const [st, setSt] = useState('');
+  const [tg, setTg] = useState({ token: '', chat: '' }); const [sl, setSl] = useState(''); const [st, setSt] = useState(''); const [gh, setGh] = useState({ token: '', repo: '', branch: 'main' });
   const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
   async function load() {
     const r = await fetch('/api/connections?project=' + projectId, { cache: 'no-store' });
@@ -24,6 +24,9 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
     SLACK_URL: ['الرابط ليس رابط Incoming Webhook من Slack.', 'This is not a Slack incoming webhook link.'],
     STRIPE_KEY: ['مفتاح Stripe غير صحيح أو لا يعمل.', 'The Stripe key is not valid or does not work.'],
     UNREACHABLE: ['تعذّر الوصول إلى الخدمة الآن. حاول بعد قليل.', 'Could not reach the service right now. Try again shortly.'],
+    GH_TOKEN: ['رمز GitHub غير صحيح أو منتهي.', 'The GitHub token is not valid or has expired.'],
+    GH_REPO: ['لم نجد المستودع. اكتبه بالشكل owner/name وتأكد أن الرمز يصل إليه.', 'Repository not found. Write it as owner/name and make sure the token can reach it.'],
+    GH_PUSH: ['الرمز لا يملك صلاحية الكتابة في هذا المستودع. فعّل Contents: Read and write.', 'The token cannot write to this repository. Turn on Contents: Read and write.'],
     RATE: ['محاولات كثيرة. انتظر عشر دقائق.', 'Too many tries. Wait ten minutes.'],
   };
   async function post(body: Record<string, unknown>) {
@@ -35,7 +38,7 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
     const r = await post({ action: 'save', kind, ...body });
     setBusy('');
     if (!r.ok) { const e = E[r.j.error || ''] || ['تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Try again.']; setErr(t(e[0], e[1])); return; }
-    setMsg(t('تم الربط بعد التحقق.', 'Connected after checking.')); setTg({ token: '', chat: '' }); setSl(''); setSt(''); load();
+    setMsg(t('تم الربط بعد التحقق.', 'Connected after checking.')); setTg({ token: '', chat: '' }); setSl(''); setSt(''); setGh({ token: '', repo: '', branch: 'main' }); load();
   }
   async function test(kind: Conn['kind']) { setBusy('t' + kind); setErr(''); setMsg(''); const r = await post({ action: 'test', kind }); setBusy(''); r.j.ok ? setMsg(t('أُرسلت رسالة الاختبار.', 'Test message sent.')) : setErr(t('لم تصل رسالة الاختبار.', 'The test message did not go through.')); }
   async function remove(kind: Conn['kind']) { if (!window.confirm(t('إلغاء الربط؟ تتوقف خطوات الأتمتة التي تستخدمه.', 'Disconnect? Automation steps using it will stop.'))) return; await post({ action: 'remove', kind }); load(); }
@@ -51,8 +54,9 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
           <div className="cn-info">
             {k === 'telegram' && <span dir="auto">@{String(i.bot)} → {String(i.chat)}</span>}
             {k === 'slack' && <span dir="ltr">{String(i.hint)}</span>}
+            {k === 'github' && <span dir="ltr">{String(i.repo)} · {String(i.branch)}{i.private ? ' · private' : ''}</span>}
             {k === 'stripe' && <span dir="auto">{[String(i.name || i.account || '') || t('مفتاح مقيّد', 'Restricted key'), String(i.country || '').toUpperCase(), String(i.currency || '').toUpperCase(), i.live ? t('حساب حقيقي', 'Live') : t('وضع التجربة', 'Test mode')].filter(Boolean).join(' · ')}</span>}
-            <div className="cn-act">{k !== 'stripe' && <button className="btn btn-ghost sm" disabled={!!busy} onClick={() => test(k)}>{t('أرسل رسالة اختبار', 'Send a test')}</button>}<button className="btn btn-ghost sm" onClick={() => remove(k)}>{t('إلغاء الربط', 'Disconnect')}</button></div>
+            <div className="cn-act">{k !== 'stripe' && k !== 'github' && <button className="btn btn-ghost sm" disabled={!!busy} onClick={() => test(k)}>{t('أرسل رسالة اختبار', 'Send a test')}</button>}<button className="btn btn-ghost sm" onClick={() => remove(k)}>{t('إلغاء الربط', 'Disconnect')}</button></div>
           </div>
         ) : children}
       </div>
@@ -71,6 +75,9 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
       </Row>
       <Row k="stripe" title="Stripe" desc={t('الدفع بالبطاقة بعملات متعددة عبر حسابك في Stripe، إلى جانب Paymob. يُفضّل مفتاح مقيد (rk_) بصلاحية إنشاء جلسات الدفع وقراءتها فقط.', 'Card payments in many currencies through your own Stripe account, alongside Paymob. A restricted key (rk_) that can only create and read Checkout Sessions is best.')}>
         <div className="cn-f"><input className="input" dir="ltr" placeholder="rk_live_… / sk_live_…" value={st} onChange={(e) => setSt(e.target.value)} autoComplete="off" /><button className="btn btn-primary sm" disabled={busy === 'stripe' || !st} onClick={() => save('stripe', { key: st })}>{t('تحقق واربط', 'Check and connect')}</button></div>
+      </Row>
+      <Row k="github" title="GitHub" desc={t('ارفع ملفات المشروع إلى مستودعك على GitHub أو اسحبها منه، من تبويب «الملفات والكود». أنشئ رمزاً دقيقاً (Fine-grained token) لمستودع واحد بصلاحية Contents: Read and write.', 'Push the project files to your GitHub repository or pull them back, from the Files and code tab. Create a fine-grained token for one repository with Contents: Read and write.')}>
+        <div className="cn-f"><input className="input" dir="ltr" placeholder="github_pat_…" value={gh.token} onChange={(e) => setGh({ ...gh, token: e.target.value })} autoComplete="off" /><input className="input" dir="ltr" placeholder="owner/repository" value={gh.repo} onChange={(e) => setGh({ ...gh, repo: e.target.value })} /><input className="input" dir="ltr" style={{ maxWidth: 140 }} placeholder="main" value={gh.branch} onChange={(e) => setGh({ ...gh, branch: e.target.value })} /><button className="btn btn-primary sm" disabled={busy === 'github' || !gh.token || !gh.repo} onClick={() => save('github', gh)}>{t('تحقق واربط', 'Check and connect')}</button></div>
       </Row>
     </div>
   );
