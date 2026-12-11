@@ -8,7 +8,7 @@ export const PROBE_JS = String.raw`(function(){
 var errs=[],res=[],cons=[],t0=Date.now(),phase='load',clickErr=[];
 function txt(e){try{return ((e.getAttribute&&(e.getAttribute('aria-label')||e.getAttribute('title')))||e.innerText||e.textContent||e.value||'').replace(/\s+/g,' ').trim().slice(0,60)}catch(_){return ''}}
 function sel(e){try{var s=e.tagName.toLowerCase();if(e.id)return s+'#'+e.id;var c=(e.className&&typeof e.className==='string')?e.className.trim().split(/\s+/)[0]:'';return s+(c?'.'+c:'')}catch(_){return '?'}}
-function rec(m){m=String(m||'').slice(0,160);if(/ResizeObserver loop|Script error\.?$/.test(m))return;if(phase==='click')clickErr.push(m);else errs.push(m)}
+function rec(m){m=String(m||'').slice(0,160);if(/ResizeObserver loop|Script error\.?$/.test(m))return;if(/Failed to fetch|NetworkError|Load failed|CORS|ERR_|AbortError|SecurityError/i.test(m)){cons.push(m);return}if(phase==='click')clickErr.push(m);else errs.push(m)}
 window.addEventListener('error',function(e){var t=e.target;if(t&&t!==window&&t.tagName){var u=t.src||t.href||t.currentSrc||'';res.push(t.tagName.toLowerCase()+' '+String(u).slice(0,120));return}rec((e.message||'error')+(e.lineno?' @'+e.lineno:''))},true);
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;rec('Promise: '+(r&&r.message?r.message:String(r)))});
 var ce=console.error;console.error=function(){try{var a=[].slice.call(arguments).map(function(x){return x&&x.message?x.message:String(x)}).join(' ');if(!/Failed to load resource/.test(a))cons.push(a.slice(0,160))}catch(_){}return ce.apply(console,arguments)};
