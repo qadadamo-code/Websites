@@ -5,6 +5,10 @@ import { useUI } from '@/components/providers';
 // Only things that are live on the site. Add newest first.
 const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
   { d: '2026-12-11', ar: [
+    ['صفحة متطلبات لكل مشروع', 'كل القواعد الثابتة التي يلتزم بها نجم في مشروعك في صفحة واحدة تعدّلها وتحذف منها وتضيف إليها، ويراجعها نجم في كل بناء وتعديل.'],
+    ['اختر اتجاه التصميم قبل البناء', 'قبل أول بناء يعرض نجم ثلاثة اتجاهات تناسب نشاطك بألوانها وخطوطها، فتختار واحداً أو تترك له الاختيار، ويحافظ عليه في كل تعديل.'],
+    ['مكتبتي', 'كل صورة وشعار وملف ترفعه يُحفظ في مكتبة واحدة تستخدمها في أي مشروع، من المحادثة أو من المحرر البصري.'],
+    ['المحرر البصري أقوى', 'اسحب الأقسام وأفلتها لترتيبها، وأضف حركات ظهور جاهزة لأي عنصر، وأقساماً جاهزة، واحفظ أي قسم لتعيد استخدامه في مشاريعك الأخرى.'],
     ['مدونة حقيقية لموقعك', 'انشر مقالات أدوات المحتوى في مدونة موقعك بضغطة، بصفحة لكل مقال وعنوان ووصف لمحركات البحث وخريطة موقع، وألغِ النشر متى شئت.'],
     ['منشورات جاهزة للنشر', 'نزّل صورة المنشور وانسخ نصه، أو انسخهما معاً، أو شاركهما مباشرة من الجوال إلى إنستغرام وفيسبوك وواتساب.'],
     ['ابدأ من موقعك الحالي', 'الصق رابط موقعك، فيقرأ نجم محتواه وألوانه وشعاره وصوره ويبني نسخة جديدة أفضل منه. أو ارفع صورة تصميم أو ملف PDF ليبني على روحه.'],
@@ -13,6 +17,10 @@ const LOG: { d: string; ar: [string, string][]; en: [string, string][] }[] = [
     ['البحث في مشاريعك', 'ابحث في لوحة التحكم باسم المشروع أو رابطه أو مجلده.'],
     ['فيديو إعلاني قصير', 'إعلان متحرك مدته 8 ثوانٍ بمقاس الستوري من صورك ونصك، يُسجَّل داخل متصفحك وتنزّله ملف فيديو مجاناً.'],
   ], en: [
+    ['A requirements page per project', 'Every lasting rule Najm keeps for your project on one page you can edit, remove from and add to; Najm checks it on every build and edit.'],
+    ['Pick a design direction first', 'Before the first build Najm shows three directions that suit your business, with their colours and fonts. Pick one or let Najm choose; it keeps to it on every edit.'],
+    ['My library', 'Every image, logo and file you upload is kept in one library to reuse in any project, from the chat or the visual editor.'],
+    ['A stronger visual editor', 'Drag and drop sections to reorder them, add ready entrance animations to any element, insert ready sections, and save any section to reuse in your other projects.'],
     ['A real blog for your site', 'Publish articles from the content tools to your site’s blog in one tap, with a page per article, search title and description and a sitemap. Unpublish anytime.'],
     ['Posts ready to publish', 'Download the post image and copy its text, copy both together, or share them from your phone straight to Instagram, Facebook and WhatsApp.'],
     ['Start from your current site', 'Paste your site link and Najm reads its content, colours, logo and photos, then builds a new, better version. Or upload a design image or PDF to build on its style.'],

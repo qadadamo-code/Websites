@@ -94,6 +94,7 @@ export default function Dashboard() {
           <div className="card"><span className="muted">{t('النجوم', 'Stars')}</span><b>{profile?.credits ?? '…'}</b></div>
           <div className="card"><span className="muted">{t('الباقة', 'Plan')}</span><b style={{ textTransform: 'capitalize' }}>{profile?.plan ?? '…'}</b>{profile?.plan_expires_at && profile.plan !== 'free' ? <small className="muted">{new Date(profile.plan_expires_at) > new Date() ? t('تتجدد قبل ', 'Renew by ') : t('انتهت ', 'Ended ')}{new Date(profile.plan_expires_at).toLocaleDateString('en-GB')}</small> : null}</div>
           <div className="card" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <Link href="/library" className="btn btn-ghost sm">{t('مكتبتي', 'My library')}</Link>
             <Link href="/billing" className="btn btn-ghost sm">{t('شحن النجوم', 'Top up')}</Link>
             {profile?.is_admin && <Link href="/admin" className="btn btn-ghost sm">{t('الإدارة', 'Admin')}</Link>}
             <button className="btn btn-ghost sm" onClick={logout}>{t('تسجيل الخروج', 'Log out')}</button>

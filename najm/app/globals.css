@@ -1404,6 +1404,14 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .stu-tabs>button.on{background:rgba(252,187,0,.18);font-weight:700}
 .stu-sp{flex:1}
 .stu-hint{margin:4px 2px}
+.stu-secs li[draggable]{cursor:grab}
+.stu-secs li.drag{opacity:.45}
+.stu-secs li.drop{box-shadow:inset 0 3px 0 #FCBB00}
+.stu-grip{flex:none;opacity:.5}
+.stu-add{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.stu-add>b{font-size:12.5px}
+.stu-blocks{display:flex;flex-wrap:wrap;gap:6px}
+
 .stu-el{display:flex;flex-direction:column;gap:8px}
 .stu-crumbs{display:flex;gap:4px;flex-wrap:wrap}
 .stu-crumbs button{font-size:11px;border:1px solid var(--line);background:transparent;border-radius:8px;padding:2px 8px;cursor:pointer}
