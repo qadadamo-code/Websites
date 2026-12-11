@@ -34,6 +34,8 @@ language plpgsql security definer set search_path = public as $$
 declare n int; total bigint;
 begin
   if tg_op = 'INSERT' then
+    -- an upsert of an existing file is checked by the update branch
+    if exists (select 1 from najm_files where project_id = new.project_id and path = new.path) then return new; end if;
     select count(*), coalesce(sum(length(content)), 0) into n, total from najm_files where project_id = new.project_id;
     if n >= 60 then raise exception 'FILES_LIMIT'; end if;
     if total + length(new.content) > 3000000 then raise exception 'FILES_SIZE'; end if;
