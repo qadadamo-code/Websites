@@ -1,5 +1,6 @@
 // A project's files and the owner's own GitHub repository: push all of them as one commit, or pull them back.
 // The token is the owner's fine-grained token for that one repository, kept in najm_connections.
+import { createHash } from 'node:crypto';
 import { connection } from '@/lib/connections';
 
 type Gh = { token: string; repo: string; branch: string };
@@ -55,4 +56,50 @@ export async function pullFiles(c: Gh): Promise<{ ok: true; files: { path: strin
     files.push({ path: x.path, content: Buffer.from(String(b.j.content || ''), 'base64').toString('utf8') });
   }
   return { ok: true, files, skipped: items.length - keep.length };
+}
+
+/** The latest commits on the branch, newest first, for the history list in Files. */
+export async function commitHistory(c: Gh): Promise<{ ok: true; commits: { sha: string; msg: string; by: string; at: string; url: string }[] } | { ok: false; error: string }> {
+  const r = await fetch('https://api.github.com/repos/' + c.repo + '/commits?per_page=15&sha=' + encodeURIComponent(c.branch), {
+    cache: 'no-store', signal: AbortSignal.timeout(20000),
+    headers: { authorization: 'Bearer ' + c.token, accept: 'application/vnd.github+json', 'user-agent': 'najm', 'x-github-api-version': '2022-11-28' },
+  });
+  if (!r.ok) return { ok: false, error: r.status === 401 ? 'GH_TOKEN' : r.status === 409 || r.status === 404 ? 'GH_EMPTY' : 'GH_READ' };
+  const list = (await r.json().catch(() => [])) as { sha: string; html_url: string; commit: { message: string; author?: { name?: string; date?: string } } }[];
+  return { ok: true, commits: (Array.isArray(list) ? list : []).map((x) => ({ sha: x.sha.slice(0, 7), msg: String(x.commit?.message || '').split('\n')[0].slice(0, 140), by: String(x.commit?.author?.name || ''), at: String(x.commit?.author?.date || ''), url: String(x.html_url || '') })) };
+}
+
+/** Git's own id for a file's content, so Najm can tell which files differ from the branch without downloading them. */
+function blobSha(content: string) {
+  const buf = Buffer.from(content, 'utf8');
+  return createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + buf.length + '\0', 'utf8'), buf])).digest('hex');
+}
+
+/** What a push would change on the branch: files added, changed, and Najm-type files that are on the branch but not in the project. */
+export async function compareFiles(c: Gh, files: { path: string; content: string }[]): Promise<{ ok: true; added: string[]; changed: string[]; removed: string[] } | { ok: false; error: string }> {
+  const t = await gh(c, '/git/trees/' + encodeURIComponent(c.branch) + '?recursive=1');
+  if (!t.ok && (t.status === 404 || t.status === 409)) return { ok: true, added: files.map((f) => f.path), changed: [], removed: [] };
+  if (!t.ok) return { ok: false, error: t.status === 401 ? 'GH_TOKEN' : 'GH_READ' };
+  const remote = new Map(((t.j.tree || []) as { path: string; type: string; sha: string }[]).filter((x) => x.type === 'blob').map((x) => [x.path, x.sha]));
+  const added: string[] = [], changed: string[] = [];
+  for (const f of files) { const r = remote.get(f.path); if (!r) added.push(f.path); else if (r !== blobSha(f.content)) changed.push(f.path); }
+  const mine = new Set(files.map((f) => f.path));
+  const removed = [...remote.keys()].filter((p) => (p === 'index.html' || FILE_PATH.test(p)) && !mine.has(p));
+  return { ok: true, added, changed, removed };
+}
+
+/** Send the files as a pull request instead of writing to the branch: a new branch from the current head, one commit, then the request.
+ *  The owner reviews and merges it on GitHub, which is also where a clash with other changes gets resolved. */
+export async function pushAsPull(c: Gh, files: { path: string; content: string }[], message: string): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const ref = await gh(c, '/git/ref/heads/' + encodeURIComponent(c.branch).replace(/%2F/g, '/'));
+  if (!ref.ok) return { ok: false, error: ref.status === 401 ? 'GH_TOKEN' : 'GH_EMPTY' };
+  const head = String((ref.j.object as { sha?: string })?.sha || '');
+  const name = 'najm/' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+  const mk = await gh(c, '/git/refs', { method: 'POST', body: JSON.stringify({ ref: 'refs/heads/' + name, sha: head }) });
+  if (!mk.ok) return { ok: false, error: mk.status === 403 || mk.status === 404 ? 'GH_PUSH' : mk.status === 422 ? 'GH_BRANCH' : 'GH_WRITE' };
+  const pushed = await pushFiles({ ...c, branch: name }, files, message);
+  if (!pushed.ok) return pushed;
+  const pr = await gh(c, '/pulls', { method: 'POST', body: JSON.stringify({ title: message.slice(0, 120), head: name, base: c.branch, body: 'Sent from Najm. Review the changes here, then merge.' }) });
+  if (!pr.ok) return { ok: false, error: pr.status === 422 ? 'GH_NOCHANGE' : 'GH_WRITE' };
+  return { ok: true, url: String(pr.j.html_url || '') };
 }

@@ -1,5 +1,6 @@
 import { codeGate } from '@/lib/projectGate';
-import { githubFor, pullFiles, pushFiles, FILE_PATH } from '@/lib/github';
+import type { sbServer } from '@/lib/supabase/server';
+import { githubFor, pullFiles, pushFiles, FILE_PATH, commitHistory, compareFiles, pushAsPull } from '@/lib/github';
 import { gitlabFor, pullGitlab, pushGitlab } from '@/lib/gitlab';
 import { bitbucketFor, pullBitbucket, pushBitbucket } from '@/lib/bitbucket';
 import { allow } from '@/lib/rateLimit';
@@ -20,12 +21,28 @@ export async function POST(req: Request) {
   const c = bkt ? await bitbucketFor(p.id) : lab ? await gitlabFor(p.id) : await githubFor(p.id);
   if (!c) return Response.json({ error: bkt ? 'BB_OFF' : lab ? 'GL_OFF' : 'GH_OFF' }, { status: 404 });
 
-  if (b.action === 'push') {
+  // GitHub only: the branch's latest commits, and what a push would change.
+  if (b.action === 'history') {
+    if (bkt || lab) return Response.json({ error: 'NOT_SUPPORTED' }, { status: 400 });
+    const r = await commitHistory(c);
+    return r.ok ? Response.json({ ok: true, commits: r.commits }) : Response.json({ error: r.error }, { status: 409 });
+  }
+
+  if (b.action === 'push' || b.action === 'changes' || b.action === 'pr') {
+    if ((b.action === 'changes' || b.action === 'pr') && (bkt || lab)) return Response.json({ error: 'NOT_SUPPORTED' }, { status: 400 });
     const { data: rows, error } = await s.from('najm_files').select('path,content').eq('project_id', p.id).order('path');
     if (error) return Response.json({ error: 'OFF' }, { status: 503 });
     const files = [...(p.html ? [{ path: 'index.html', content: String(p.html) }] : []), ...((rows || []) as { path: string; content: string }[])];
     if (!files.length) return Response.json({ error: 'EMPTY' }, { status: 400 });
-    const msg = String(b.message || '').replace(/\s+/g, ' ').trim().slice(0, 200) || 'Update from Najm';
+    if (b.action === 'changes') {
+      const r = await compareFiles(c, files);
+      return r.ok ? Response.json({ ok: true, added: r.added, changed: r.changed, removed: r.removed, message: await autoMessage(s, p.id, files.length) }) : Response.json({ error: r.error }, { status: 409 });
+    }
+    const msg = String(b.message || '').replace(/\s+/g, ' ').trim().slice(0, 200) || (await autoMessage(s, p.id, files.length));
+    if (b.action === 'pr') {
+      const r = await pushAsPull(c, files, msg);
+      return r.ok ? Response.json({ ok: true, url: r.url, files: files.length }) : Response.json({ error: r.error }, { status: 409 });
+    }
     const r = bkt ? await pushBitbucket(c, files, msg) : lab ? await pushGitlab(c, files, msg) : await pushFiles(c, files, msg);
     return r.ok ? Response.json({ ok: true, url: r.url, files: files.length }) : Response.json({ error: r.error }, { status: 409 });
   }
@@ -55,4 +72,12 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, files: pages, home, skipped: r.skipped, blocked });
   }
   return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
+}
+
+/** A commit message written from the owner's latest request in this project, so each commit says what changed and why. */
+async function autoMessage(s: Awaited<ReturnType<typeof sbServer>>, projectId: string, n: number) {
+  const { data } = await s.from('najm_messages').select('content').eq('project_id', projectId).eq('role', 'user').order('id', { ascending: false }).limit(1);
+  const last = String((data?.[0] as { content?: string } | undefined)?.content || '').split('[[att]]')[0].replace(/\s+/g, ' ').trim();
+  const what = last ? last.slice(0, 90) + (last.length > 90 ? '…' : '') : 'Update from Najm';
+  return `Najm: ${what} (${n} ${n === 1 ? 'file' : 'files'})`;
 }

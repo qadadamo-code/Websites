@@ -1144,11 +1144,11 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .nd-sheet{width:min(320px,calc(100vw - 28px));padding:10px;border-radius:22px;background:var(--card);border:1px solid var(--line-2);box-shadow:0 28px 70px -24px rgba(26,11,61,.55);animation:ndUp .28s cubic-bezier(.2,.7,.2,1) both}
 @keyframes ndUp{from{opacity:0;transform:translateY(10px) scale(.98)}}
 .nd-hi{margin:6px 10px 8px;font-size:14px;color:var(--muted)}
-.nd-sheet button{width:100%;display:flex;align-items:center;gap:12px;padding:10px;border:0;border-radius:14px;background:transparent;color:var(--text);font:inherit;text-align:start;cursor:pointer;transition:background .15s}
-.nd-sheet button:hover,.nd-sheet button:focus-visible{background:color-mix(in srgb,#B794FF 14%,transparent);outline:0}
-.nd-sheet button>span{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,#B794FF 18%,transparent);color:#3A0F8C}
-[data-theme=night] .nd-sheet button>span{color:#D9C6FF}
-.nd-sheet button div{display:flex;flex-direction:column;min-width:0}
+.nd-sheet button,.nd-sheet>a{width:100%;text-decoration:none;display:flex;align-items:center;gap:12px;padding:10px;border:0;border-radius:14px;background:transparent;color:var(--text);font:inherit;text-align:start;cursor:pointer;transition:background .15s}
+.nd-sheet button:hover,.nd-sheet button:focus-visible,.nd-sheet>a:hover,.nd-sheet>a:focus-visible{background:color-mix(in srgb,#B794FF 14%,transparent);outline:0}
+.nd-sheet button>span,.nd-sheet>a>span{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,#B794FF 18%,transparent);color:#3A0F8C}
+[data-theme=night] .nd-sheet button>span,[data-theme=night] .nd-sheet>a>span{color:#D9C6FF}
+.nd-sheet button div,.nd-sheet>a div{display:flex;flex-direction:column;min-width:0}
 .nd-sheet b{font-size:15px;font-weight:600}
 .nd-sheet small{font-size:12.5px;color:var(--muted);line-height:1.5}
 .nd-dock{display:contents}
@@ -1635,3 +1635,33 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
   .tpv-frame{height:52vh;height:52dvh}.tpv-act .btn{flex:1}
   .tpv-dev{display:none}
 }
+
+/* Files: review a GitHub push before it goes, and the branch's commit history */
+.fx-rev{border:1px solid var(--line-2);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;margin:8px 0;background:var(--card)}
+.fx-rev b{font-size:14px}
+.fx-rev ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-family:ui-monospace,monospace;font-size:12.5px;max-height:180px;overflow:auto}
+.fx-rev li em{font-style:normal;display:inline-block;width:16px;font-weight:700}.fx-rev em.add{color:#12B886}.fx-rev em.chg{color:#E0752D}
+.fx-rev-act{display:flex;gap:8px;flex-wrap:wrap}
+.fx-log li{display:grid;grid-template-columns:auto 1fr;column-gap:10px;font-family:inherit!important;padding:6px 0;border-bottom:1px solid var(--line-2)}
+.fx-log li:last-child{border-bottom:0}.fx-log li a{font-family:ui-monospace,monospace;font-size:12px;color:var(--mint)}.fx-log li small{grid-column:2}
+
+/* Help centre */
+.hc{max-width:820px}.hc-top{margin:44px 0 18px}.hc-top h1{font-size:clamp(28px,4vw,38px);margin-bottom:8px}
+.hc-search{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:0 14px;background:var(--card);margin-bottom:14px;color:var(--muted)}
+.hc-search input{flex:1;border:0;outline:0;background:none;font:inherit;color:var(--text);height:48px}
+.hc-list{display:flex;flex-direction:column;border:1px solid var(--line-2);border-radius:16px;overflow:hidden;margin-bottom:60px;background:var(--card)}
+.hc-list details{border-bottom:1px solid var(--line-2)}.hc-list details:last-child{border-bottom:0}
+.hc-list summary{cursor:pointer;padding:15px 18px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:12px}
+.hc-list summary::-webkit-details-marker{display:none}.hc-list summary::after{content:'+';color:var(--muted);font-weight:400}.hc-list details[open] summary::after{content:'−'}
+.hc-list details p{padding:0 18px 12px;color:var(--muted);line-height:1.8;margin:0}.hc-more{display:inline-block;margin:0 18px 14px;font-size:14px;color:var(--mint);font-weight:600}
+
+/* Support: Najm's assistant beside the support team */
+.sc-tabs{display:flex;gap:4px;padding:8px 10px 0;background:var(--card)}
+.sc-tabs button{flex:1;border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--muted);padding:9px 6px;border-bottom:2px solid transparent;cursor:pointer;display:inline-flex;gap:6px;justify-content:center;align-items:center}
+.sc-tabs button.on{color:var(--text);border-bottom-color:#5B2EFF}
+.sc-tabs b{background:#E03131;color:#fff;font-size:11px;min-width:18px;height:18px;border-radius:99px;display:inline-grid;place-items:center;padding:0 5px}
+.sc-pair{display:contents}
+.sc-refs{display:flex;flex-direction:column;gap:4px;margin-top:8px;white-space:normal}.sc-refs a{font-size:13px;color:#5B2EFF;text-decoration:underline}
+.sc-team{margin-top:8px;align-self:flex-start;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:12.5px;padding:6px 10px;border-radius:10px;cursor:pointer;white-space:normal}
+.sc-team:disabled{opacity:.6;cursor:default}
+.sc-quick a{font-size:13px;color:#5B2EFF;text-decoration:underline;align-self:center}
