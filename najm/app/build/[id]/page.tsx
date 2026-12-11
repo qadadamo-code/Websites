@@ -542,19 +542,23 @@ export default function Builder() {
         </div>)}
       {libOpen && <LibraryPicker kinds={['image', 'logo', 'file']} onPick={fromLibrary} onClose={() => setLibOpen(false)} t={t} />}
     </div>);
+  // The way Najm works on the next request, as one compact menu (a native picker on phones) beside the send button.
+  const modeNow = talk ? 'plan' : xmode || 'build';
+  const MODES: [string, string, string][] = [
+    ['build', 'بناء', 'Build'], ['plan', 'تخطيط', 'Plan'],
+    ...(project?.html && plan !== 'free' ? ([['ask', 'اسأل', 'Ask'], ['fix', 'أصلح', 'Fix'], ['design', 'صمّم', 'Design'], ['review', 'راجع', 'Review'], ['optimize', 'حسّن', 'Optimize'], ['agent', 'وكيل', 'Agent']] as [string, string, string][]) : []),
+  ];
+  function setModeNow(v: string) {
+    if (v === 'plan') { setTalk(true); setXmode(''); }
+    else { setTalk(false); setXmode((v === 'build' ? '' : v) as typeof xmode); }
+  }
   const modeSw = canTalk ? (
-    <div className="md-sw" role="radiogroup" aria-label={t('طريقة العمل', 'Mode')}>
-      <button type="button" role="radio" aria-checked={!talk && !xmode} className={!talk && !xmode ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode(''); }} title={t('ينفّذ نجم طلبك مباشرة', 'Najm carries out your request right away')}>{t('بناء', 'Build')}</button>
-      <button type="button" role="radio" aria-checked={talk} className={talk ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(true); setXmode(''); }} title={t('يناقش نجم الفكرة ويكتب خطة، ولا يغيّر شيئاً حتى توافق', 'Najm discusses the idea and writes a plan. Nothing changes until you agree')}>{t('تخطيط', 'Plan')}</button>
-      {!!project?.html && plan !== 'free' && (<>
-        <button type="button" role="radio" aria-checked={xmode === 'ask'} className={xmode === 'ask' ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode('ask'); }} title={t('اسأل عن موقعك أو كوده، ولا يتغيّر شيء', 'Ask about your site or its code; nothing changes')}>{t('اسأل', 'Ask')}</button>
-        <button type="button" role="radio" aria-checked={xmode === 'fix'} className={xmode === 'fix' ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode('fix'); }} title={t('يصلح نجم السبب الجذري فقط دون تغيير التصميم أو النصوص', 'Najm fixes the root cause only, without changing design or copy')}>{t('أصلح', 'Fix')}</button>
-        <button type="button" role="radio" aria-checked={xmode === 'design'} className={xmode === 'design' ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode('design'); }} title={t('يغيّر نجم الشكل فقط: الألوان والخطوط والمسافات، دون النصوص أو الوظائف', 'Najm changes the look only: colours, fonts, spacing, not copy or features')}>{t('صمّم', 'Design')}</button>
-      <button type="button" role="radio" aria-checked={xmode === 'review'} className={xmode === 'review' ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode('review'); }} title={t('يراجع نجم الموقع ويعدّد المشاكل بالأولوية، ولا يغيّر شيئاً', 'Najm reviews the site and lists problems by priority; nothing changes')}>{t('راجع', 'Review')}</button>
-        <button type="button" role="radio" aria-checked={xmode === 'optimize'} className={xmode === 'optimize' ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode('optimize'); }} title={t('يحسّن نجم السرعة والظهور في البحث وسهولة الوصول دون تغيير الشكل', 'Najm improves speed, SEO and accessibility without changing the look')}>{t('حسّن', 'Optimize')}</button>
-        <button type="button" role="radio" aria-checked={xmode === 'agent'} className={xmode === 'agent' ? 'on' : ''} disabled={busy || talking} onClick={() => { setTalk(false); setXmode('agent'); }} title={t('ينفّذ نجم الطلب الكبير من أوله لآخره ويتحقق من كل خطوة', 'Najm carries out a large request end to end and checks each step')}>{t('وكيل', 'Agent')}</button>
-      </>)}
-    </div>) : null;
+    <label className="mode-sel" title={t('طريقة العمل على طلبك التالي', 'How Najm works on your next request')}>
+      <select value={modeNow} onChange={(e) => setModeNow(e.target.value)} disabled={busy || talking} aria-label={t('طريقة العمل', 'Mode')}>
+        {MODES.map(([v, ar, en]) => <option key={v} value={v}>{t(ar, en)}</option>)}
+      </select>
+      <ChevronDown size={14} aria-hidden="true" />
+    </label>) : null;
   function buildFirst() { const files = atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size })); brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! })); setAtts([]); run(undefined, files); }
 
   // Direct text editing: the preview reports the clicked text, the server replaces it in the saved site (free).
