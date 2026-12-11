@@ -249,6 +249,18 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
     }
     setBusy(false);
   }
+  /** A products table from a Shopify or WooCommerce store's public catalogue. */
+  async function fromStore() {
+    const url = window.prompt(t('رابط المتجر على Shopify أو WooCommerce (مثل mystore.com)', 'The Shopify or WooCommerce store link (like mystore.com)'))?.trim();
+    if (!url) return;
+    setBusy(true); say('');
+    const r = await fetch('/api/import/store', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy(false);
+    if (!r || !r.ok) return say('', j.error === 'NOT_FOUND' ? t('لم أجد قائمة منتجات عامة في هذا الرابط. يعمل هذا مع متاجر Shopify وWooCommerce.', 'No public product list at this link. This works with Shopify and WooCommerce stores.') : j.error === 'RATE' ? t('محاولات كثيرة. انتظر عشر دقائق.', 'Too many tries. Wait ten minutes.') : t('تعذّر قراءة المتجر.', 'Could not read the store.'));
+    setFromFile(shapeSheet({ file: 'products', sheets: [{ name: 'products', rows: [j.cols, ...j.rows] }], pick: 0 }, 0));
+    say(t(`وجدت ${j.rows.length} منتجاً في متجر ${j.platform === 'shopify' ? 'Shopify' : 'WooCommerce'}. راجع الأعمدة ثم أنشئ الجدول.`, `Found ${j.rows.length} products on ${j.platform}. Check the columns, then create the table.`));
+  }
   async function createFromFile() {
     const ff = fromFile; if (!ff) return;
     const name = slug(ff.name);
@@ -341,6 +353,7 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
             {colls === null ? <p className="muted">…</p> : colls.length === 0 ? <p className="muted">{t('لا توجد جداول بعد. الأنظمة تنشئها تلقائياً عند أول حفظ، أو أنشئ جدولاً هنا.', 'No tables yet. Systems create them on first save, or create one here.')}</p>
               : colls.map((c) => <button key={c.name} className={cur === c.name ? 'on' : ''} onClick={() => { setCur(c.name); setQ(''); setSort(null); }}><span dir="ltr">{c.name}</span><em dir="ltr">{c.count}</em></button>)}
             <div className="db-new"><input className="input" dir="ltr" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="products" /><button className="chip" onClick={() => createTable()} aria-label={t('جدول جديد', 'New table')}><Plus size={14} /></button></div>
+            <button className="btn btn-ghost sm" disabled={busy} onClick={fromStore}>{t('منتجات من متجر Shopify أو WooCommerce', 'Products from Shopify or WooCommerce')}</button>
             <label className="btn btn-ghost sm db-fromfile"><FileSpreadsheet size={14} />{t('جدول من ملف Excel', 'Table from Excel')}<input type="file" hidden accept=".xlsx,.csv,.json,text/csv,application/json" onChange={(e) => { openFromFile(e.target.files?.[0]); e.target.value = ''; }} /></label>
           </aside>
           {!cur ? <div className="muted db-empty">{t('اختر جدولاً أو أنشئ واحداً.', 'Pick or create a table.')}</div> : view === 'rows' ? (

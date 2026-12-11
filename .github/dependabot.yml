@@ -1,0 +1,11 @@
+# Weekly check of Najm's npm packages for known vulnerabilities and updates (security item of the Najm backlog).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /najm
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
