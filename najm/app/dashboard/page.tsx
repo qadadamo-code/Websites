@@ -8,6 +8,7 @@ import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { siteLimit } from '@/lib/plans';
 import '@/components/hub/hub.css';
+import { IncomingHandoffs } from '@/components/IncomingHandoffs';
 /** Search text: case and common Arabic letter variants do not matter. */
 const norm = (v: string) => v.toLowerCase().normalize('NFKC').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u0652\u0640]/g, '').trim();
 type P = { id: string; name: string; slug: string | null; published: boolean; html: string | null; updated_at: string; folder?: string | null };
@@ -87,6 +88,7 @@ export default function Dashboard() {
           <div><span className="eyebrow">{t('لوحة التحكم', 'Dashboard')}</span><h1>{t('مرحباً', 'Hi')}{profile?.full_name ? '، ' + profile.full_name : ''}</h1></div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><Link href="/templates" className="btn btn-ghost">{t('القوالب', 'Templates')}</Link><Link href="/" className="btn btn-mint"><Star size={14} color="#1A0B3D" /> {t('مشروع جديد', 'New project')}</Link></div>
         </div>
+        <IncomingHandoffs />
         <div className="stat">
           <div className="card"><span className="muted">{t('النجوم', 'Stars')}</span><b>{profile?.credits ?? '…'}</b></div>
           <div className="card"><span className="muted">{t('الباقة', 'Plan')}</span><b style={{ textTransform: 'capitalize' }}>{profile?.plan ?? '…'}</b>{profile?.plan_expires_at && profile.plan !== 'free' ? <small className="muted">{new Date(profile.plan_expires_at) > new Date() ? t('تتجدد قبل ', 'Renew by ') : t('انتهت ', 'Ended ')}{new Date(profile.plan_expires_at).toLocaleDateString('en-GB')}</small> : null}</div>

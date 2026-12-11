@@ -13,6 +13,7 @@ import { SupportAttach } from '@/components/SupportAttach';
 import { AiCosts } from '@/components/admin/AiCosts';
 import { PlanPricing } from '@/components/admin/PlanPricing';
 import { IncidentsBox } from '@/components/admin/IncidentsBox';
+import { AdminGallery } from '@/components/admin/AdminGallery';
 import { AdminRoles, ROLE_LABEL, type AdminRole } from '@/components/admin/AdminRoles';
 import { MODELS } from '@/lib/models';
 import QRCode from 'qrcode';
@@ -491,6 +492,7 @@ export default function Admin() {
             </div>
           )}
 
+          {tab === 'projects' && <AdminGallery />}
           {tab === 'projects' && (
             <div className="card">
               <div className="ad-tools"><input className="input" placeholder={t('ابحث باسم المشروع أو صاحبه…', 'Search project or owner…')} value={pq} onChange={(e) => setPq(e.target.value)} /><span className="muted">{projs.length} {t('مشروعاً', 'projects')} · {projs.filter((p) => p.published).length} {t('منشور', 'live')}</span></div>
