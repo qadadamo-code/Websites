@@ -3,14 +3,14 @@ import { useEffect, useState } from 'react';
 import { useUI } from '@/components/providers';
 import './hub.css';
 
-type Conn = { kind: 'telegram' | 'slack' | 'stripe' | 'github' | 'resend' | 'twilio' | 'hubspot' | 'odoo' | 'gitlab'; info: Record<string, unknown>; verified_at: string };
+type Conn = { kind: 'telegram' | 'slack' | 'stripe' | 'github' | 'resend' | 'twilio' | 'hubspot' | 'odoo' | 'gitlab' | 'bitbucket'; info: Record<string, unknown>; verified_at: string };
 
 /** Telegram, Slack and Stripe with the owner's own accounts. Credentials are checked with the service before saving and are never shown again. */
 export function ConnectionsBox({ projectId }: { projectId: string }) {
   const { t } = useUI();
   const [list, setList] = useState<Conn[] | null>(null); const [off, setOff] = useState(false);
   const [tg, setTg] = useState({ token: '', chat: '' }); const [sl, setSl] = useState(''); const [st, setSt] = useState(''); const [gh, setGh] = useState({ token: '', repo: '', branch: 'main' });
-  const [rs, setRs] = useState({ key: '', from: '' }); const [tw, setTw] = useState({ sid: '', token: '', from: '' }); const [hs, setHs] = useState(''); const [od, setOd] = useState({ url: '', db: '', user: '', key: '' }); const [gl, setGl] = useState({ token: '', repo: '', branch: 'main' });
+  const [rs, setRs] = useState({ key: '', from: '' }); const [tw, setTw] = useState({ sid: '', token: '', from: '' }); const [hs, setHs] = useState(''); const [od, setOd] = useState({ url: '', db: '', user: '', key: '' }); const [gl, setGl] = useState({ token: '', repo: '', branch: 'main' }); const [bb, setBb] = useState({ token: '', repo: '', branch: 'main' });
   const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
   async function load() {
     const r = await fetch('/api/connections?project=' + projectId, { cache: 'no-store' });
@@ -37,6 +37,8 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
     ODOO_URL: ['عنوان Odoo غير صحيح. اكتب عنوان شركتك مثل mycompany.odoo.com.', 'The Odoo address is not valid. Enter your address, like mycompany.odoo.com.'],
     ODOO_LOGIN: ['تعذّر الدخول إلى Odoo. تأكد من اسم قاعدة البيانات والبريد ومفتاح API.', 'Could not sign in to Odoo. Check the database name, the email and the API key.'],
     ODOO_ERROR: ['ردّ Odoo بخطأ. تأكد أن الحساب يملك صلاحية العملاء المحتملين.', 'Odoo answered with an error. Check that the user can create leads.'],
+    BB_TOKEN: ['رمز Bitbucket غير صحيح. أنشئ Repository Access Token بصلاحية القراءة والكتابة.', 'The Bitbucket token is not valid. Create a repository access token with read and write.'],
+    BB_REPO: ['لم أجد المستودع على Bitbucket أو الفرع غير صالح. اكتبه مثل workspace/repository.', 'Repository not found on Bitbucket or the branch is not valid. Write it like workspace/repository.'],
     GL_TOKEN: ['رمز GitLab غير صحيح. أنشئ Access Token بصلاحية api.', 'The GitLab token is not valid. Create an access token with the api scope.'],
     GL_REPO: ['لم أجد المستودع على GitLab أو الفرع غير صالح. اكتبه مثل group/project.', 'Repository not found on GitLab or the branch is not valid. Write it like group/project.'],
     GL_PUSH: ['الرمز لا يملك صلاحية الكتابة في المستودع.', 'The token cannot write to the repository.'],
@@ -52,7 +54,7 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
     const r = await post({ action: 'save', kind, ...body });
     setBusy('');
     if (!r.ok) { const e = E[r.j.error || ''] || ['تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Try again.']; setErr(t(e[0], e[1])); return; }
-    setMsg(t('تم الربط بعد التحقق.', 'Connected after checking.')); setTg({ token: '', chat: '' }); setSl(''); setSt(''); setGh({ token: '', repo: '', branch: 'main' }); setRs({ key: '', from: '' }); setTw({ sid: '', token: '', from: '' }); setHs(''); setOd({ url: '', db: '', user: '', key: '' }); setGl({ token: '', repo: '', branch: 'main' }); load();
+    setMsg(t('تم الربط بعد التحقق.', 'Connected after checking.')); setTg({ token: '', chat: '' }); setSl(''); setSt(''); setGh({ token: '', repo: '', branch: 'main' }); setRs({ key: '', from: '' }); setTw({ sid: '', token: '', from: '' }); setHs(''); setOd({ url: '', db: '', user: '', key: '' }); setGl({ token: '', repo: '', branch: 'main' }); setBb({ token: '', repo: '', branch: 'main' }); load();
   }
   async function test(kind: Conn['kind']) { setBusy('t' + kind); setErr(''); setMsg(''); const r = await post({ action: 'test', kind }); setBusy(''); r.j.ok ? setMsg(t('أُرسلت رسالة الاختبار.', 'Test message sent.')) : setErr(t('لم تصل رسالة الاختبار.', 'The test message did not go through.')); }
   async function remove(kind: Conn['kind']) { if (!window.confirm(t('إلغاء الربط؟ تتوقف خطوات الأتمتة التي تستخدمه.', 'Disconnect? Automation steps using it will stop.'))) return; await post({ action: 'remove', kind }); load(); }
@@ -72,10 +74,11 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
             {k === 'resend' && <span dir="ltr">{String(i.from)}</span>}
             {k === 'twilio' && <span dir="auto">{String(i.name || '')} · {String(i.from)}</span>}
             {k === 'hubspot' && <span dir="ltr">HubSpot {String(i.hint || '')}</span>}
+            {k === 'bitbucket' && <span dir="ltr">{String(i.repo || '')} · {String(i.branch || '')}</span>}
             {k === 'gitlab' && <span dir="ltr">{String(i.repo || '')} · {String(i.branch || '')}</span>}
             {k === 'odoo' && <span dir="ltr">{String(i.host || '')} · {String(i.db || '')} · {String(i.user || '')}{i.crm === false ? ' · ' + t('بلا تطبيق CRM: تُضاف جهات اتصال', 'no CRM app: contacts are added') : ''}</span>}
             {k === 'stripe' && <span dir="auto">{[String(i.name || i.account || '') || t('مفتاح مقيّد', 'Restricted key'), String(i.country || '').toUpperCase(), String(i.currency || '').toUpperCase(), i.live ? t('حساب حقيقي', 'Live') : t('وضع التجربة', 'Test mode')].filter(Boolean).join(' · ')}</span>}
-            <div className="cn-act">{k !== 'stripe' && k !== 'github' && k !== 'hubspot' && k !== 'odoo' && k !== 'gitlab' && <button className="btn btn-ghost sm" disabled={!!busy} onClick={() => test(k)}>{t('أرسل رسالة اختبار', 'Send a test')}</button>}<button className="btn btn-ghost sm" onClick={() => remove(k)}>{t('إلغاء الربط', 'Disconnect')}</button></div>
+            <div className="cn-act">{k !== 'stripe' && k !== 'github' && k !== 'hubspot' && k !== 'odoo' && k !== 'gitlab' && k !== 'bitbucket' && <button className="btn btn-ghost sm" disabled={!!busy} onClick={() => test(k)}>{t('أرسل رسالة اختبار', 'Send a test')}</button>}<button className="btn btn-ghost sm" onClick={() => remove(k)}>{t('إلغاء الربط', 'Disconnect')}</button></div>
           </div>
         ) : children}
       </div>
@@ -100,6 +103,9 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
       </Row>
       <Row k="gitlab" title="GitLab" desc={t('ارفع ملفات المشروع إلى مستودعك على GitLab أو اسحبها منه، من تبويب «الملفات والكود». أنشئ Access Token للمشروع بصلاحية api ودور Developer على الأقل.', 'Push the project files to your GitLab repository or pull them back, from the Files and code tab. Create a project access token with the api scope and at least the Developer role.')}>
         <div className="cn-f"><input className="input" dir="ltr" placeholder="glpat-…" value={gl.token} onChange={(e) => setGl({ ...gl, token: e.target.value })} autoComplete="off" /><input className="input" dir="ltr" placeholder="group/project" value={gl.repo} onChange={(e) => setGl({ ...gl, repo: e.target.value })} /><input className="input" dir="ltr" style={{ maxWidth: 140 }} placeholder="main" value={gl.branch} onChange={(e) => setGl({ ...gl, branch: e.target.value })} /><button className="btn btn-primary sm" disabled={!!busy || !gl.token || !gl.repo} onClick={() => save('gitlab', gl)}>{busy === 'gitlab' ? '…' : t('تحقق واربط', 'Check and connect')}</button></div>
+      </Row>
+      <Row k="bitbucket" title="Bitbucket" desc={t('ارفع ملفات المشروع إلى مستودعك على Bitbucket أو اسحبها منه. من إعدادات المستودع أنشئ Repository Access Token بصلاحية Repositories: Read و Write.', 'Push the project files to your Bitbucket repository or pull them back. In the repository settings create a repository access token with Repositories: Read and Write.')}>
+        <div className="cn-f"><input className="input" dir="ltr" placeholder="Access token" value={bb.token} onChange={(e) => setBb({ ...bb, token: e.target.value })} autoComplete="off" /><input className="input" dir="ltr" placeholder="workspace/repository" value={bb.repo} onChange={(e) => setBb({ ...bb, repo: e.target.value })} /><input className="input" dir="ltr" style={{ maxWidth: 140 }} placeholder="main" value={bb.branch} onChange={(e) => setBb({ ...bb, branch: e.target.value })} /><button className="btn btn-primary sm" disabled={!!busy || !bb.token || !bb.repo} onClick={() => save('bitbucket', bb)}>{busy === 'bitbucket' ? '…' : t('تحقق واربط', 'Check and connect')}</button></div>
       </Row>
       <Row k="resend" title={t('بريد من نطاقك (Resend)', 'Email from your domain (Resend)')} desc={t('رسائل البريد للعملاء وأكواد الدخول لمستخدمي موقعك تخرج من عنوانك أنت، مثل orders@نطاقك. أنشئ مفتاحاً من Resend ووثّق نطاقك هناك.', 'Customer emails and sign-in codes for your site users go out from your own address. Create a key in Resend and verify your domain there.')}>
         <div className="cn-f"><input className="input" dir="ltr" placeholder="re_…" value={rs.key} onChange={(e) => setRs({ ...rs, key: e.target.value })} autoComplete="off" /><input className="input" dir="ltr" placeholder="orders@yourdomain.com" value={rs.from} onChange={(e) => setRs({ ...rs, from: e.target.value })} autoComplete="off" /><button className="btn btn-primary sm" disabled={!!busy || !rs.key || !rs.from} onClick={() => save('resend', rs)}>{busy === 'resend' ? '…' : t('اربط', 'Connect')}</button></div>
