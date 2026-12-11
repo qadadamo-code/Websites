@@ -1549,6 +1549,7 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 /* model picker inside the chat box: compact, opens upward */
 .box .row .mp-btn{width:auto;height:34px;font-size:13px;padding:0 10px}
 .box .row .mp-menu{top:auto;bottom:42px;inset-inline-end:0;inset-inline-start:auto;width:min(360px,86vw);max-height:60vh;overflow:auto}
+@media (max-width:640px){.box .row .mp-menu{position:fixed;inset-inline:12px;bottom:calc(84px + env(safe-area-inset-bottom));width:auto;max-height:64vh}}
 @media(max-width:600px){.box .row .mp-name{max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.box .row .mp-cost{display:none}}
 .acc-data{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .acc-del{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px;width:100%}

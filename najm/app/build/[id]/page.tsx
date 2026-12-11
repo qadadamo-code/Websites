@@ -245,7 +245,7 @@ export default function Builder() {
     document.body.dataset.busy = '1';
     if (message || files.length) setMsgs((x) => [...x, { role: 'user', content: (message || '') + (files.length ? '[[att]]' + JSON.stringify(files) : '') }]);
     try {
-      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, attachments: files, issueId, brand: brandRef.current, chatId: chatRef.current || undefined, private: privRef.current || undefined, draft: draftModeRef.current, model: pickRef.current, direction: dirRef.current || undefined }) });
+      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, attachments: files, issueId, brand: brandRef.current, chatId: chatRef.current || undefined, private: privRef.current || undefined, draft: draftModeRef.current, model: plan === 'admin' ? pickRef.current : 'auto', direction: dirRef.current || undefined }) });
       brandRef.current = [];
       if (res.status === 402) {
         const j = await res.json().catch(() => ({}));
@@ -1038,12 +1038,12 @@ export default function Builder() {
                       title={draft ? t('توجد مسودة بانتظارك، فتُضاف التعديلات القادمة إليها حتى تعتمدها أو تتجاهلها.', 'A draft is waiting, so the next edits refine it until you apply or discard it.') : t('يُحفظ التعديل مسودةً تقارنها بموقعك الحالي، ولا يتغيّر موقعك حتى تعتمدها.', 'The edit is saved as a draft to compare with your site. Nothing changes until you apply it.')}>
                       <i aria-hidden="true" /><span>{draft ? t('التعديلات تُضاف إلى المسودة', 'Edits refine the draft') : t('جرّب كمسودة', 'Try as draft')}</span>
                     </button>
-                  ) : <span className="muted" style={{ fontSize: 12 }}>{canQueue ? '' : spent > 0 ? t(`خُصمت ${spent.toLocaleString('en-US')} نجمة على هذا الطلب`, `${spent.toLocaleString('en-US')} stars used`) : (est ? t(`تقدير قبل الإرسال: ${est.low.toLocaleString('en-US')} – ${est.high.toLocaleString('en-US')} نجمة تقريباً (${est.modelName})`, `Estimate before sending: about ${est.low.toLocaleString('en-US')} – ${est.high.toLocaleString('en-US')} stars (${est.modelNameEn})`) : t('تُحسب النجوم حسب الاستهلاك الفعلي، وتظهر الكلفة أثناء العمل', 'You pay for actual usage, shown live while it works'))}</span>}
+                  ) : <span className="muted" style={{ fontSize: 12 }}>{canQueue ? '' : spent > 0 ? t(`خُصمت ${spent.toLocaleString('en-US')} نجمة على هذا الطلب`, `${spent.toLocaleString('en-US')} stars used`) : (est ? t(`تقدير قبل الإرسال: ${est.low.toLocaleString('en-US')} – ${est.high.toLocaleString('en-US')} نجمة تقريباً${plan === 'admin' ? ` (${est.modelName})` : ''}`, `Estimate before sending: about ${est.low.toLocaleString('en-US')} – ${est.high.toLocaleString('en-US')} stars${plan === 'admin' ? ` (${est.modelNameEn})` : ''}`) : t('تُحسب النجوم حسب الاستهلاك الفعلي، وتظهر الكلفة أثناء العمل', 'You pay for actual usage, shown live while it works'))}</span>}
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     {plusMenu}
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />
                     {modeSw}
-                    {!member && <span data-tour="model" style={{ display: 'inline-flex' }}><ModelPicker auto value={pick} onChange={setPick} disabled={busy} free={plan === 'free'} /></span>}
+                    {plan === 'admin' && <span data-tour="model" style={{ display: 'inline-flex' }}><ModelPicker auto value={pick} onChange={setPick} disabled={busy} free={false} /></span>}
                     <button data-voice-send className={'btn sm ' + (canQueue ? 'btn-dark' : 'btn-mint')} onClick={send} disabled={(busy && !canQueue) || talking || uploading || (!input.trim() && !atts.some((a) => a.url))}>{talking ? <span className="spin" /> : canQueue ? t('أرسله بعد الانتهاء', 'Send when done') : talk && canTalk ? t('خطّط', 'Plan') : t('إرسال', 'Send')}</button>
                   </div>
                 </div>
