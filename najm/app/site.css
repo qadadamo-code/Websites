@@ -209,21 +209,23 @@ html[lang=en] .work-c span{direction:ltr}
   .lk-wrap .lk-sw{flex-basis:100%;padding-inline-start:44px}
   .lk-seg button{min-width:0;padding:0 10px}
 }
-/* field sheet: a centred panel on wide screens, a bottom sheet on phones */
-.lk-scrim{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:24px;background:rgba(14,5,38,.34);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:lkFade .2s ease}
-.lk-scrim-bg{position:absolute;inset:0;border:0;padding:0;margin:0;background:transparent;cursor:default}
-.lk-sheet{position:relative;width:min(520px,100%);max-height:min(680px,86vh);display:flex;flex-direction:column;border-radius:22px;background:var(--bg);color:var(--text);box-shadow:0 30px 80px -20px rgba(14,5,38,.5),0 0 0 .5px var(--line);overflow:hidden;animation:lkUp .34s cubic-bezier(.32,.72,0,1)}
+/* field sheet: a native modal dialog, a centred panel on wide screens and a bottom sheet on phones */
+.lk-dlg{padding:0;border:0;margin:auto;background:transparent;color:var(--text);width:min(520px,calc(100% - 32px));max-width:none;max-height:none;overflow:visible}
+.lk-dlg::backdrop{background:rgba(14,5,38,.34);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.lk-dlg[open]{animation:lkUp .34s cubic-bezier(.32,.72,0,1)}
+.lk-dlg[open]::backdrop{animation:lkFade .2s ease}
+.lk-sheet{width:100%;height:min(680px,86vh);display:flex;flex-direction:column;border-radius:22px;background:var(--bg);color:var(--text);box-shadow:0 30px 80px -20px rgba(14,5,38,.5),0 0 0 .5px var(--line);overflow:hidden}
 .lk-grab{display:none;width:36px;height:5px;border-radius:3px;background:color-mix(in srgb,var(--text) 22%,transparent);margin:8px auto 0}
 .lk-sh-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px}
 .lk-sh-head b{font-size:17px;font-weight:700;letter-spacing:-.01em}
 .lk-done{border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:#5B2EFF;cursor:pointer;padding:4px 2px}
 [data-theme=night] .lk-done{color:var(--mint)}
 .lk-search{display:flex;align-items:center;gap:8px;margin:8px 16px 6px;height:38px;padding:0 10px;border-radius:11px;background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--muted)}
-.lk-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:15px;color:var(--text)}
+.lk-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:16px;color:var(--text)}
 .lk-search button{border:0;background:color-mix(in srgb,var(--text) 18%,transparent);color:var(--card);width:18px;height:18px;border-radius:50%;display:grid;place-items:center;cursor:pointer;padding:0}
 .lk-list{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 24px}
 .lk-list section{margin-top:14px}
-.lk-list small{display:block;font-size:12.5px;font-weight:500;color:var(--muted);padding:0 14px 6px;text-transform:uppercase;letter-spacing:.02em}
+.lk-list small{display:block;font-size:12.5px;font-weight:500;color:var(--muted);padding:0 14px 6px;letter-spacing:.02em}
 .lk-group{border-radius:14px;background:var(--card);box-shadow:0 0 0 .5px var(--line);overflow:hidden}
 .lk-opt{position:relative;width:100%;display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 14px;border:0;background:none;font:inherit;color:var(--text);text-align:start;cursor:pointer;transition:background .12s}
 .lk-opt+.lk-opt::before{content:'';position:absolute;top:0;inset-inline-start:56px;inset-inline-end:0;height:.5px;background:var(--line)}
@@ -235,10 +237,10 @@ html[lang=en] .work-c span{direction:ltr}
 [data-theme=night] .lk-ok{color:var(--mint)}
 .lk-none{font-size:14px;color:var(--muted);text-align:center;padding:28px 12px}
 @media (max-width:640px){
-  .lk-scrim{place-items:end stretch;padding:0}
-  .lk-sheet{width:100%;max-height:88vh;border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+  .lk-dlg{width:100%;margin:auto 0 0}
+  .lk-sheet{height:88vh;border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom)}
   .lk-grab{display:block}
 }
 @keyframes lkFade{from{opacity:0}}
-@keyframes lkUp{from{transform:translateY(24px);opacity:.4}}
-@media (prefers-reduced-motion:reduce){.lk-scrim,.lk-sheet{animation:none}.lk-pill{transition:none}}
+@keyframes lkUp{from{transform:translateY(24px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.lk-dlg[open],.lk-dlg[open]::backdrop{animation:none}.lk-pill{transition:none}}

@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Search, X, ChevronLeft, ChevronRight, Check, LayoutGrid, Palette, SunMoon } from 'lucide-react';
 import { useUI } from './providers';
 import { CATEGORIES, CAT_GROUPS, ACCENTS, searchCategories, type Category } from '@/lib/categories';
@@ -32,19 +31,22 @@ export function CategoryPicker({ look, onLook, onPick }: { look: Look; onLook: (
   const chosen = CATEGORIES.find((x) => x.id === look.cat);
   const popular = POPULAR.map((id) => CATEGORIES.find((c) => c.id === id)!).filter(Boolean);
   const searchRef = useRef<HTMLInputElement>(null);
+  const dlg = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const Chevron = lang === 'ar' ? ChevronLeft : ChevronRight;
   const themeIdx = Math.max(0, THEMES.findIndex(([v]) => v === look.theme));
 
+  // A native modal dialog sits in the top layer, so it covers the page whatever transforms its parents carry.
   useEffect(() => {
-    if (!open) return;
+    const d = dlg.current;
+    if (!d) return;
+    if (!open) { if (d.open) d.close(); return; }
+    if (!d.open) d.showModal();
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const tm = setTimeout(() => searchRef.current?.focus(), 60);
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
-    window.addEventListener('keydown', onKey);
-    return () => { document.body.style.overflow = prev; clearTimeout(tm); window.removeEventListener('keydown', onKey); };
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { document.body.style.overflow = prev; clearTimeout(tm); };
+  }, [open]);
 
   function close() { setOpen(false); setQ(''); setTimeout(() => opener.current?.focus(), 0); }
   function pick(c: Category) {
@@ -93,10 +95,10 @@ export function CategoryPicker({ look, onLook, onPick }: { look: Look; onLook: (
         </div>
       </div>
 
-      {open && createPortal(
-        <div className="lk-scrim">
-          <button type="button" className="lk-scrim-bg" tabIndex={-1} aria-label={t('إغلاق', 'Close')} onClick={close} />
-          <div className="lk-sheet" role="dialog" aria-modal="true" aria-label={t('مجال النشاط', 'Field of business')}>
+      <dialog ref={dlg} className="lk-dlg" aria-label={t('مجال النشاط', 'Field of business')} onCancel={(e) => { e.preventDefault(); close(); }}
+        onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+        {open && (
+          <div className="lk-sheet">
             <div className="lk-grab" aria-hidden="true" />
             <div className="lk-sh-head">
               <b>{t('مجال النشاط', 'Field of business')}</b>
@@ -114,9 +116,8 @@ export function CategoryPicker({ look, onLook, onPick }: { look: Look; onLook: (
               {q && !found.length && <p className="lk-none">{t('لا يوجد مجال بهذا الاسم. صِف نشاطك في المربع أعلاه وسيفهمه نجم.', 'No field by that name. Describe your business in the box above and Najm will understand.')}</p>}
             </div>
           </div>
-        </div>,
-        document.body,
-      )}
+        )}
+      </dialog>
     </div>
   );
 }
