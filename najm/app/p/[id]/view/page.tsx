@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
-import { SITES_ORIGIN } from '@/lib/env';
+import { siteUrl } from '@/lib/env';
 
 type P = { id: string; name: string; slug: string | null; published: boolean; html: string | null; owner: string; updated_at: string };
 
@@ -38,7 +38,7 @@ export default function MemberView() {
           <p className="muted" style={{ marginTop: 6 }}>{t('دورك في هذا المشروع: مشاهد. ترى الموقع كما هو، ولا يمكنك تعديله.', 'Your role in this project: viewer. You see the site as it is and cannot change it.')}</p></div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className="btn btn-ghost" onClick={() => setWide(!wide)}>{wide ? t('عرض الجوال', 'Phone view') : t('عرض الحاسوب', 'Desktop view')}</button>
-            {p?.published && p.slug && <a className="btn btn-ghost" href={SITES_ORIGIN + '/s/' + p.slug} target="_blank" rel="noopener">{t('افتح الموقع المنشور', 'Open the live site')}</a>}
+            {p?.published && p.slug && <a className="btn btn-ghost" href={siteUrl(p.slug)} target="_blank" rel="noopener">{t('افتح الموقع المنشور', 'Open the live site')}</a>}
             <Link className="btn btn-ghost" href="/dashboard">{t('مشاريعي', 'My projects')}</Link>
           </div></div>
         <div className="card" style={{ padding: 0, overflow: 'hidden', display: 'flex', justifyContent: 'center', background: 'var(--card-2)' }}>

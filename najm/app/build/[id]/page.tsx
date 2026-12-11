@@ -24,7 +24,7 @@ import { BuildBar } from '@/components/BuildBar';
 import { PREVIEW_EDIT } from '@/lib/textEdit';
 import { scanHtml, type Finding } from '@/lib/scan';
 import { lowAt } from '@/lib/lowStars';
-import { SITES_ORIGIN } from '@/lib/env';
+import { RESERVED_SITE_LABELS, SITES_ORIGIN, siteUrl } from '@/lib/env';
 import { MinPlanPrice } from '@/components/PriceLabel';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
@@ -578,14 +578,15 @@ export default function Builder() {
 
   async function publish(on: boolean) {
     if (!project) return; setNote('');
-    const clean = slug.toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/^-+|-+$/g, '');
+    const clean = slug.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 63).replace(/^-+|-+$/g, '');
     if (on && clean.length < 3) { setNote(t('يجب أن يتكون الرابط من 3 أحرف إنجليزية على الأقل', 'Use at least 3 latin letters')); return; }
+    if (on && RESERVED_SITE_LABELS.has(clean)) { setNote(t('هذا الرابط محجوز، اختر رابطاً آخر', 'That link is reserved, choose another')); return; }
     const { error } = await sb().from('najm_projects').update({ published: on, slug: on ? clean : project.slug, published_at: on ? new Date().toISOString() : null }).eq('id', project.id);
     if (error) { setNote(error.message.includes('duplicate') ? t('الرابط مستخدم، اختر رابطاً آخر', 'That link is taken') : error.message); return; }
     setSlug(clean); await load();
     if (!on) { setNote(t('تم إيقاف النشر', 'Unpublished')); return; }
     setNote(''); setCopied(false); setLiveQr('');
-    QRCode.toDataURL(`${SITES_ORIGIN}/s/${clean}`, { width: 480, margin: 1, color: { dark: '#1A0B3D', light: '#FFFFFF' } }).then(setLiveQr, () => setLiveQr(''));
+    QRCode.toDataURL(siteUrl(clean), { width: 480, margin: 1, color: { dark: '#1A0B3D', light: '#FFFFFF' } }).then(setLiveQr, () => setLiveQr(''));
     setModal('live');
   }
   const [copied, setCopied] = useState(false); const [liveQr, setLiveQr] = useState('');
@@ -638,7 +639,7 @@ export default function Builder() {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rewriteImages(project.html)], { type: 'text/html' })); a.download = (project.slug || 'najm-site') + '.html'; a.click();
   }
 
-  const publicUrl = project?.slug ? `${SITES_ORIGIN}/s/${project.slug}` : '';
+  const publicUrl = project?.slug ? siteUrl(project.slug) : '';
   const liveDoc = useMemo(() => (draft && project?.html ? cmpDoc(project.html) : ''), [draft, project?.html]);
   const draftDoc = useMemo(() => (draft?.html ? cmpDoc(draft.html) : ''), [draft?.html]); // eslint-disable-line
   const canDraft = draftsOn && !!project?.html && plan !== 'free';
@@ -959,7 +960,7 @@ export default function Builder() {
                   <button type="button" role="switch" aria-checked={!!acct} disabled={acct === null || acctBusy} onClick={toggleAcct}><UserRound size={18} /><span><b>{t('حسابات لعملاء الموقع', 'Customer accounts')}</b>
                     <small>{acct ? t('مفعّلة: يدخل عملاؤك برمز يصلهم على واتساب أو البريد، ويتابعون طلباتهم وحجوزاتهم في صفحة «طلباتي».', 'On: customers sign in with a code sent by WhatsApp or email and follow their orders and bookings on a My orders page.') : t('اسمح لعملائك بإنشاء حساب برقم الهاتف أو البريد ومتابعة طلباتهم وحجوزاتهم.', 'Let customers create an account with their phone or email and follow their orders and bookings.')}</small></span>
                     <span className={'dr-sw' + (acct ? ' on' : '')} aria-hidden="true"><i /></span></button>)}
-                {!member && acct && project?.published && project.slug && <a href={`${SITES_ORIGIN}/s/${project.slug}/account`} target="_blank" rel="noopener"><ExternalLink size={18} /><span><b>{t('صفحة «طلباتي» لعملائك', 'Your customers’ My orders page')}</b><small dir="ltr">{`${SITES_ORIGIN.replace(/^https?:\/\//, '')}/s/${project.slug}/account`}</small></span><ChevronLeft size={16} className="tl-go" /></a>}
+                {!member && acct && project?.published && project.slug && <a href={siteUrl(project.slug, '/account')} target="_blank" rel="noopener"><ExternalLink size={18} /><span><b>{t('صفحة «طلباتي» لعملائك', 'Your customers’ My orders page')}</b><small dir="ltr">{siteUrl(project.slug, '/account').replace(/^https?:\/\//, '')}</small></span><ChevronLeft size={16} className="tl-go" /></a>}
                 {!member && <Link href={'/p/' + id}><LayoutDashboard size={18} /><span><b>{t('إدارة النشاط', 'Business')}</b><small>{t('الطلبات، الزوار، الظهور في البحث، النطاق', 'Orders, visitors, search, domain')}</small></span><ChevronLeft size={16} className="tl-go" /></Link>}
                 <button type="button" onClick={() => { setModal(''); window.dispatchEvent(new Event('najm-support')); }}><LifeBuoy size={18} /><span><b>{t('الدعم', 'Support')}</b><small>{t('اسأل الدعم من داخل الموقع', 'Ask support inside the site')}</small></span><ChevronLeft size={16} className="tl-go" /></button>
               </div>

@@ -1,5 +1,5 @@
 'use client';
-import { SITES_ORIGIN } from '@/lib/env';
+import { siteUrl } from '@/lib/env';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -207,7 +207,7 @@ export default function BusinessHub() {
           <div><span className="eyebrow">{t('إدارة النشاط', 'Business')}</span><h1>{p?.name || '…'}</h1>
             {p && !p.published && <p className="muted" style={{ marginTop: 6 }}>{t('انشر الموقع لتبدأ الطلبات والحجوزات بالوصول إلى هنا.', 'Publish the site to start receiving orders and bookings here.')}</p>}</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {p?.published && p.slug && <a className="btn btn-ghost" href={SITES_ORIGIN + '/s/' + p.slug} target="_blank" rel="noopener">{t('افتح الموقع', 'Open site')}</a>}
+            {p?.published && p.slug && <a className="btn btn-ghost" href={siteUrl(p.slug)} target="_blank" rel="noopener">{t('افتح الموقع', 'Open site')}</a>}
             <Link className="btn btn-mint" href={'/build/' + id}><Star size={14} color="#1A0B3D" /> {t('المحرر', 'Editor')}</Link>
           </div>
         </div>
@@ -264,7 +264,7 @@ export default function BusinessHub() {
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="kinds">{[['post', 'منشورات', 'Posts'], ['story', 'قصص', 'Stories'], ['ad', 'إعلانات', 'Ads'], ['reel', 'أفكار ريلز', 'Reels'], ['blog', 'مقالات المدونة', 'Blog articles'], ['google', 'إعلانات Google', 'Google ads'], ['email', 'رسائل بريدية', 'Emails'], ['logo', 'مصمم الشعار', 'Logo maker'], ['video', 'فيديو إعلاني قصير', 'Short promo video']].map(([k, ar, en]) => <button key={k} className={'kind' + (cKind === k ? ' on' : '')} onClick={() => { setCKind(k); setItems([]); }}>{t(ar, en)}</button>)}</div>
             {cKind === 'logo' && p ? <LogoMaker projectId={p.id} name={p.name} brand={mem.brand_color} onSaved={load} />
-              : cKind === 'video' && p ? <PromoVideo name={p.name} brand={mem.brand_color} logo={mem.logo || mem.seo_icon} link={p.domain || (p.slug ? SITES_ORIGIN.replace(/^https:\/\//, '') + '/s/' + p.slug : '')} />
+              : cKind === 'video' && p ? <PromoVideo name={p.name} brand={mem.brand_color} logo={mem.logo || mem.seo_icon} link={p.domain || (p.slug ? siteUrl(p.slug).replace(/^https:\/\//, '') : '')} />
               : <>
             <div className="kinds">{[['ar', 'العربية', 'Arabic'], ['en', 'الإنجليزية', 'English'], ['franco', 'فرانكو', 'Franco']].map(([k, ar, en]) => <button key={k} className={'kind' + (cLang === k ? ' on' : '')} onClick={() => setCLang(k)}>{t(ar, en)}</button>)}</div>
             <div style={{ display: 'flex', gap: 8 }}>

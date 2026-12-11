@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { sbAnon } from '@/lib/supabase/server';
-import { SITES_ORIGIN } from '@/lib/env';
+import { siteUrl } from '@/lib/env';
 
 // Public developer API (v1). Every request carries "Authorization: Bearer najm_sk_...".
 // The key never reaches the database: only its sha256 does, through one SECURITY DEFINER function (najm_api)
@@ -27,7 +27,7 @@ export function apiError(status: number, code: string, message: string, headers?
 /** Live address of a published project: its own domain when connected, otherwise the sites origin. */
 export function liveUrl(p: { slug?: string | null; domain?: string | null; published?: boolean | null }) {
   if (!p.published || !p.slug) return null;
-  return p.domain ? 'https://' + p.domain : `${SITES_ORIGIN}/s/${p.slug}`;
+  return p.domain ? 'https://' + p.domain : siteUrl(p.slug);
 }
 
 export type ApiResult = { ok: true; data: unknown; headers: Record<string, string> } | { ok: false; res: Response };

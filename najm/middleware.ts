@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
-import { SUPABASE_URL, SUPABASE_KEY } from './lib/env';
+import { SUPABASE_URL, SUPABASE_KEY, SITES_WILDCARD, subdomainSlug, siteUrl } from './lib/env';
 
 const OWN = /(^|\.)(theplanetco|asknajm|najmbot)\.com$|\.vercel\.app$|^localhost$|^127\.0\.0\.1$/;
 const APP = /^\/(dashboard|p|build|billing|admin|account|api)(\/|$)/;
@@ -25,18 +25,48 @@ const APP_HOST = (process.env.NEXT_PUBLIC_APP_HOST || 'najm.theplanetco.com').to
 const SITE_PATH = /^\/(s\/|api\/(track|agent|db|img|pay)(\/|$))/;
 const FILE = /\.[a-z0-9]{2,5}$/i;
 
+/** The cleaned request for a published site: a visitor's own x-najm-domain is dropped and app session cookies cleared. */
+function siteNext(req: NextRequest, rewrite?: URL, domainLinks = false) {
+  const clean = new Headers(req.headers); clean.delete('x-najm-domain');
+  if (domainLinks) clean.set('x-najm-domain', '1');
+  const out = rewrite ? NextResponse.rewrite(rewrite, { request: { headers: clean } }) : NextResponse.next({ request: { headers: clean } });
+  for (const c of req.cookies.getAll()) if (c.name.startsWith('sb-')) out.cookies.set(c.name, '', { maxAge: 0, path: '/' });
+  return out;
+}
+
 export async function middleware(req: NextRequest) {
   const host = (req.headers.get('host') || '').toLowerCase().replace(/:\d+$/, '');
   const path = req.nextUrl.pathname;
+  if (SITES_WILDCARD && (host === SITES_WILDCARD || host === 'www.' + SITES_WILDCARD)) {
+    // The bare sites domain is not a site: send people to the app.
+    return NextResponse.redirect(new URL(path + req.nextUrl.search, 'https://' + APP_HOST), 308);
+  }
+  if (SITES_WILDCARD && host.endsWith('.' + SITES_WILDCARD)) {
+    // A site on its own subdomain (<slug>.<sites domain>): its own origin, so its code cannot reach other sites' visitors.
+    const slug = host.slice(0, -(SITES_WILDCARD.length + 1));
+    if (!subdomainSlug(slug)) return new NextResponse('Site not found', { status: 404 });
+    if (path === '/') return siteNext(req, new URL('/s/' + slug, req.url));
+    if (/^\/(blog(\/[^/]+)?\/?|sitemap\.xml)$/.test(path)) return siteNext(req, new URL('/s/' + slug + path.replace(/\/$/, ''), req.url), true);
+    if (path.startsWith('/s/')) {
+      // Only this site's own pages; another site's pages and visitor accounts are never served from this origin.
+      if (path === '/s/' + slug || path.startsWith('/s/' + slug + '/')) return siteNext(req);
+      return new NextResponse('Not found', { status: 404 });
+    }
+    if (SITE_PATH.test(path) || FILE.test(path)) return siteNext(req);
+    return NextResponse.redirect(new URL('/', req.url));
+  }
   if (host === SITES_HOST) {
+    // Once sites have their own subdomains, an old /s/<slug> page address moves there. Review links and APIs stay.
+    const old = SITES_WILDCARD && req.method === 'GET' ? path.match(/^\/s\/([a-z0-9-]+)(\/.*)?$/) : null;
+    if (old && subdomainSlug(old[1])) {
+      const to = siteUrl(old[1], old[2] && old[2] !== '/' ? old[2] : '');
+      return NextResponse.redirect(new URL(to + req.nextUrl.search), 308);
+    }
     // The sites origin serves published sites and their public APIs only. Everything else belongs to the app origin.
     if (!SITE_PATH.test(path) && !FILE.test(path)) return NextResponse.redirect(new URL(path + req.nextUrl.search, 'https://' + APP_HOST), 308);
-    // x-najm-domain is set by this middleware for customer domains only; a visitor's own copy is dropped.
-    const clean = new Headers(req.headers); clean.delete('x-najm-domain');
-    const out = NextResponse.next({ request: { headers: clean } });
-    // An old app session on this origin must not stay readable by site code.
-    for (const c of req.cookies.getAll()) if (c.name.startsWith('sb-')) out.cookies.set(c.name, '', { maxAge: 0, path: '/' });
-    return out;
+    // x-najm-domain is set by this middleware for customer domains only; a visitor's own copy is dropped, and an
+    // old app session on this origin must not stay readable by site code.
+    return siteNext(req);
   }
   if (host && OWN.test(host) && !/^(localhost|127\.0\.0\.1)$/.test(host) && path.startsWith('/s/')) {
     return NextResponse.redirect(new URL(path + req.nextUrl.search, 'https://' + SITES_HOST), 308);

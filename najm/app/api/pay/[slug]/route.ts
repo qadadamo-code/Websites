@@ -1,7 +1,7 @@
 import { sbAnon } from '@/lib/supabase/server';
 import { SITES_ORIGIN } from '@/lib/env';
 import { allow, visitorKey } from '@/lib/rateLimit';
-import { checkoutUrl, cleanItems, createIntention, matchesPage, newRef, phoneOk, type PayCustomer } from '@/lib/paymob';
+import { checkPrices, checkoutUrl, cleanItems, createIntention, newRef, phoneOk, type PayCustomer } from '@/lib/paymob';
 
 export const maxDuration = 30;
 
@@ -9,6 +9,7 @@ const ERR: Record<string, string> = {
   OFF: 'الدفع الإلكتروني غير مفعّل في هذا الموقع. / Online payment is not enabled on this site.',
   ITEMS: 'تعذّر قراءة الطلب. / The order could not be read.',
   CUSTOMER: 'اكتب الاسم ورقم الهاتف. / Enter your name and phone number.',
+  PRICE: 'سعر أحد المنتجات لا يطابق الصفحة. حدّث الصفحة وحاول مرة أخرى. / A price does not match the page. Refresh and try again.',
   RATE: 'طلبات كثيرة في وقت قصير، حاول بعد دقائق. / Too many orders, try again in a few minutes.',
   PAYMOB: 'بوابة الدفع لا ترد الآن، حاول بعد قليل أو اطلب عبر واتساب. / The payment gateway is not responding, try again shortly.',
 };
@@ -33,9 +34,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const sb = sbAnon();
   const { data: site } = await sb.rpc('najm_pay_site', { p_secret: secret, p_slug: slug });
   if (!site) return Response.json({ error: 'OFF', message: ERR.OFF }, { status: 404 });
+  // Every line must match the owner's published page, so a visitor cannot change a price before paying.
+  const check = checkPrices(items, String(site.html || ''));
+  if (!check.ok) return Response.json({ error: 'PRICE', message: ERR.PRICE, items: check.bad.slice(0, 5) }, { status: 409 });
   const total = Math.round(items.reduce((a, i) => a + i.price * i.qty, 0) * 100) / 100;
   const ref = newRef();
-  const verified = matchesPage(items, String(site.html || ''));
+  const verified = true;
   const { data: made, error } = await sb.rpc('najm_pay_create', { p_secret: secret, p_slug: slug, p_ref: ref, p_items: items, p_total: total, p_customer: customer, p_verified: verified });
   if (error) return Response.json({ error: 'PAYMOB', message: ERR.PAYMOB }, { status: 500 });
   if (made?.error === 'rate') return Response.json({ error: 'RATE', message: ERR.RATE }, { status: 429 });

@@ -92,19 +92,75 @@ export function cleanItems(raw: unknown): PayItem[] | null {
   return total > 0 && total < 1_000_000 ? out : null;
 }
 
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const digits = (t: string) => t.replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)));
+const unent = (t: string) => t.replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+/** Item names are compared without case, extra spaces or the Arabic stretch letter. */
+export const normName = (t: string) => digits(unent(String(t || ''))).replace(/\u0640/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+const cents = (n: unknown) => { const v = Number(digits(String(n ?? '')).replace(/[^\d.]/g, '')); return Number.isFinite(v) && v > 0 ? Math.round(v * 100) : 0; };
+
 /**
- * Prices come from the visitor's browser, so they can be edited. Najm compares each line with the
- * published page: the item name and its price must both appear there. Orders that pass are marked
- * "matches your page"; others still go through but are flagged for the owner to review.
+ * The price list the owner published: every name and price that the page itself declares.
+ * Sources, all inside the published HTML (which only the owner can change):
+ * - pay buttons: data-najm-pay with data-name + data-price, or data-items='[...]';
+ * - an optional <script type="application/json" id="najm-prices">[{"name","price"}]</script> list;
+ * - product lists in the page's own scripts, written as {name: "...", price: 120}.
  */
-export function matchesPage(items: PayItem[], html: string) {
-  const text = html.replace(/<script[\s\S]*?<\/script>/gi, (m) => ' ' + m + ' ').replace(/<[^>]+>/g, ' ')
-    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/,/g, '').replace(/\s+/g, ' ').toLowerCase();
-  return items.every((i) => {
-    const name = i.name.toLowerCase();
-    const p = String(i.price).replace(/\.0+$/, '');
-    return text.includes(name) && new RegExp(`(^|[^0-9.])${p.replace('.', '\\.')}(\\.0+)?([^0-9]|$)`).test(text);
-  });
+export function pagePrices(html: string) {
+  const map = new Map<string, Set<number>>();
+  const add = (name: unknown, price: unknown) => {
+    const n = normName(String(name ?? '')); const c = cents(price);
+    if (!n || !c || n.length > 160) return;
+    if (!map.has(n)) map.set(n, new Set());
+    map.get(n)!.add(c);
+  };
+  const addList = (raw: string) => {
+    try {
+      const a = JSON.parse(unent(raw));
+      for (const o of Array.isArray(a) ? a : []) if (o && typeof o === 'object') add(o.name ?? o.title, o.price ?? o.amount);
+    } catch { /* not a list */ }
+  };
+  for (const tag of html.match(/<[a-z][^>]*\bdata-najm-pay\b[^>]*>/gi) || []) {
+    const attr = (k: string) => { const m = tag.match(new RegExp(`\\b${k}\\s*=\\s*("([^"]*)"|'([^']*)')`, 'i')); return m ? (m[2] ?? m[3] ?? '') : null; };
+    const items = attr('data-items');
+    if (items) addList(items); else add(attr('data-name'), attr('data-price'));
+  }
+  const listTag = html.match(/<script[^>]*\bid\s*=\s*["']najm-prices["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (listTag) addList(listTag[1]);
+  for (const sc of html.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) || []) {
+    const re = /["']?(?:name|title)["']?\s*:\s*(["'`])((?:(?!\1)[^\\\n]){1,160})\1[^{}]{0,300}?["']?(?:price|amount)["']?\s*:\s*["']?([0-9٠-٩][0-9٠-٩.]*)/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(sc))) add(m[2], m[3]);
+  }
+  return map;
+}
+
+/**
+ * Prices come from the visitor's browser, so they can be edited. Every line must match the owner's
+ * published page before Najm asks Paymob for a payment: a name from the page's price list with one of
+ * its listed prices, or, for names the list does not hold, the name written on the page with that
+ * price close to it. Lines that match neither stop the checkout.
+ */
+export function checkPrices(items: PayItem[], html: string): { ok: boolean; bad: string[] } {
+  const list = pagePrices(html);
+  const text = digits(unent(html.replace(/<script[\s\S]*?<\/script>/gi, (m) => ' ' + m + ' ').replace(/<[^>]+>/g, ' ')))
+    .replace(/\u0640/g, '').replace(/,/g, '').replace(/\s+/g, ' ').toLowerCase();
+  const bad: string[] = [];
+  for (const i of items) {
+    const n = normName(i.name); const c = Math.round(i.price * 100);
+    const listed = list.get(n);
+    if (listed) { if (!listed.has(c)) bad.push(i.name); continue; }
+    // Not in the list: the name must be on the page with this price within about 160 characters of it.
+    const p = String(i.price).replace(/\.0+$/, '').replace('.', '\\.');
+    const near = new RegExp(`(^|[^0-9.])${p}(\\.0+)?([^0-9]|$)`);
+    let at = text.indexOf(n), hit = false;
+    while (at >= 0 && !hit) {
+      if (near.test(text.slice(Math.max(0, at - 160), at + n.length + 160))) hit = true;
+      at = text.indexOf(n, at + 1);
+    }
+    if (!hit) bad.push(i.name);
+  }
+  return { ok: bad.length === 0, bad };
 }
 
 export function newRef() {
