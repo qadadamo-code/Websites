@@ -1,13 +1,18 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
-import { ArrowUp, ArrowDown, Copy, EyeOff, Eye, Trash2, Undo2, Redo2, Wand2, X, Layers, Palette, MousePointer2 } from 'lucide-react';
-import { annotate, applyOps, colorVars, sectionsOf, type Op, type StyleMap } from '@/lib/visualEdit';
+import { ArrowUp, ArrowDown, Copy, EyeOff, Eye, Trash2, Undo2, Redo2, Wand2, X, Layers, Palette, MousePointer2, Bookmark, Plus, GripVertical, ImagePlus } from 'lucide-react';
+import { annotate, applyOps, colorVars, parseTree, sectionsOf, type Anim, type Op, type StyleMap } from '@/lib/visualEdit';
+import { READY_BLOCKS } from '@/lib/blocks';
+import { listAssets, saveBlock, type Asset } from '@/lib/library';
+import { LibraryPicker } from '@/components/LibraryPicker';
 
 // NAJM Studio: click an element in the preview, change its look with controls, move, copy, hide or delete it,
 // reorder the page sections, and change the page colours. Nothing costs stars; saving replays the same
 // operations on the server and keeps a version.
 
-export type Picked = { nid: number; tag: string; text: string; html: string; chain: { nid: number; tag: string }[]; style: StyleMap; y?: number };
+export type Picked = { nid: number; tag: string; text: string; html: string; chain: { nid: number; tag: string }[]; style: StyleMap; y?: number; anim?: string; src?: string };
+
+const ANIM_NAMES: [Anim, string, string][] = [['', 'بلا حركة', 'None'], ['fade-up', 'ظهور من الأسفل', 'Rise in'], ['fade', 'ظهور تدريجي', 'Fade in'], ['zoom', 'تكبير', 'Zoom in'], ['slide-start', 'انزلاق من البداية', 'Slide from start'], ['slide-end', 'انزلاق من النهاية', 'Slide from end']];
 
 const TAGS: Record<string, [string, string]> = {
   section: ['قسم', 'Section'], header: ['الرأس', 'Header'], footer: ['التذييل', 'Footer'], nav: ['القائمة', 'Menu'], h1: ['عنوان رئيسي', 'Main heading'], h2: ['عنوان', 'Heading'], h3: ['عنوان فرعي', 'Subheading'],
@@ -54,6 +59,24 @@ export function StudioPanel({ studio, t, saving, note, onSave, onAsk }: {
   const vars = useMemo(() => (tab === 'colors' ? colorVars(working) : []), [tab, working]);
   const style = (st: StyleMap) => sel && push({ t: 'style', nid: sel.nid, style: st });
   const label = (tag: string) => { const x = TAGS[tag]; return x ? t(x[0], x[1]) : tag; };
+  // sections: drag to reorder, save one to the library, add a ready or saved one
+  const [dragI, setDragI] = useState<number | null>(null); const [overI, setOverI] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false); const [saved, setSaved] = useState<Asset[] | null>(null);
+  const [secMsg, setSecMsg] = useState(''); const [libImg, setLibImg] = useState(false);
+  useEffect(() => { if (adding && saved === null) listAssets(['block']).then((x) => setSaved(x || [])); }, [adding, saved]);
+  function drop(i: number) {
+    const from = dragI; setDragI(null); setOverI(null);
+    if (from === null || from === i || !sections[from] || !sections[i]) return;
+    push({ t: 'move', nid: sections[from].nid, to: sections[i].nid, pos: from < i ? 'after' : 'before' }, false);
+  }
+  async function keep(nid: number, name: string) {
+    const nd = parseTree(working)[nid]; if (!nd) return;
+    setSecMsg('');
+    const e = await saveBlock(name, working.slice(nd.start, nd.end));
+    setSecMsg(e === null ? t('حُفظ القسم في مكتبتك، وتستطيع إضافته إلى أي مشروع.', 'Section saved to your library; add it to any project.') : e === 'BIG' ? t('هذا القسم أكبر من أن يُحفظ.', 'This section is too large to save.') : e === 'FULL' ? t('المكتبة ممتلئة.', 'The library is full.') : t('تعذّر الحفظ.', 'Could not save.'));
+    setSaved(null);
+  }
+  const addBlock = (html: string) => { push({ t: 'insert', nid: -1, html }, false); setAdding(false); setSecMsg(t('أُضيف القسم قبل التذييل. اسحبه إلى المكان الذي تريده.', 'Section added before the footer. Drag it where you want.')); };
   const isText = sel && !['img', 'input', 'ul', 'form'].includes(sel.tag);
   return (
     <div className="stu" role="region" aria-label={t('المحرر البصري', 'Visual editor')}>
@@ -77,6 +100,7 @@ export function StudioPanel({ studio, t, saving, note, onSave, onAsk }: {
             <label>{t('الزوايا', 'Corners')}<select value="" onChange={(e) => e.target.value && style({ 'border-radius': e.target.value })}><option value="">—</option>{['0', '6px', '12px', '20px', '999px'].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
             {isText && <label>{t('المحاذاة', 'Align')}<select value="" onChange={(e) => e.target.value && style({ 'text-align': e.target.value })}><option value="">—</option><option value="start">{t('بداية', 'Start')}</option><option value="center">{t('وسط', 'Centre')}</option><option value="end">{t('نهاية', 'End')}</option></select></label>}
             {isText && <label>{t('السماكة', 'Weight')}<select value="" onChange={(e) => e.target.value && style({ 'font-weight': e.target.value })}><option value="">—</option><option value="400">{t('عادي', 'Regular')}</option><option value="600">{t('متوسط', 'Semibold')}</option><option value="800">{t('عريض', 'Bold')}</option></select></label>}
+            <label>{t('حركة الظهور', 'Entrance animation')}<select value={sel.anim || ''} onChange={(e) => { const a = e.target.value as Anim; studio.setSel({ ...sel, anim: a }); push({ t: 'anim', nid: sel.nid, anim: a }); }}>{ANIM_NAMES.map(([k, ar, en]) => <option key={k} value={k}>{t(ar, en)}</option>)}</select></label>
             <label>{t('الشفافية', 'Opacity')}<input type="range" min={10} max={100} value={Math.round((parseFloat(sel.style.opacity) || 1) * 100)} onChange={(e) => { const v = String(Number(e.target.value) / 100); studio.setSel({ ...sel, style: { ...sel.style, opacity: v } }); style({ opacity: v }); }} /></label>
           </div>
           <div className="stu-acts">
@@ -85,15 +109,34 @@ export function StudioPanel({ studio, t, saving, note, onSave, onAsk }: {
             <button className="chip" onClick={() => push({ t: 'duplicate', nid: sel.nid }, false)} title={t('تكرار', 'Duplicate')} aria-label="duplicate"><Copy size={14} /></button>
             <button className="chip" onClick={() => push({ t: 'hide', nid: sel.nid }, false)} title={t('إخفاء', 'Hide')} aria-label="hide"><EyeOff size={14} /></button>
             <button className="chip" onClick={() => push({ t: 'delete', nid: sel.nid }, false)} title={t('حذف', 'Delete')} aria-label="delete"><Trash2 size={14} /></button>
+            {sel.tag === 'img' && <button className="btn btn-ghost sm" onClick={() => setLibImg(true)}><ImagePlus size={14} />{t('بدّل من مكتبتي', 'Swap from my library')}</button>}
             <button className="btn btn-ghost sm" onClick={() => onAsk(sel)}><Wand2 size={14} />{t('اطلب من نجم تعديله', 'Ask Najm to change it')}</button>
           </div>
         </div>))}
+      {tab === 'sections' && <small className="muted stu-hint">{t('اسحب أي قسم وأفلته في مكانه الجديد، أو استخدم الأسهم.', 'Drag any section to its new place, or use the arrows.')}</small>}
       {tab === 'sections' && (<ul className="stu-secs">{sections.map((s, i) => (
-        <li key={s.nid + ':' + i} className={s.hidden ? 'off' : ''}><span dir="auto">{label(s.name)} · {s.label}</span>
+        <li key={s.nid + ':' + i} className={(s.hidden ? 'off' : '') + (overI === i && dragI !== null && dragI !== i ? ' drop' : '') + (dragI === i ? ' drag' : '')}
+          draggable onDragStart={(e) => { setDragI(i); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); }}
+          onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (overI !== i) setOverI(i); }}
+          onDrop={(e) => { e.preventDefault(); drop(i); }} onDragEnd={() => { setDragI(null); setOverI(null); }}>
+          <GripVertical size={14} className="stu-grip" aria-hidden /><span dir="auto">{label(s.name)} · {s.label}</span>
+          <button className="chip" onClick={() => keep(s.nid, s.label)} title={t('احفظه في مكتبتي', 'Save to my library')} aria-label="save"><Bookmark size={13} /></button>
           <button className="chip" disabled={i === 0} onClick={() => push({ t: 'up', nid: s.nid }, false)} aria-label="up"><ArrowUp size={13} /></button>
           <button className="chip" disabled={i === sections.length - 1} onClick={() => push({ t: 'down', nid: s.nid }, false)} aria-label="down"><ArrowDown size={13} /></button>
           <button className="chip" onClick={() => push({ t: s.hidden ? 'show' : 'hide', nid: s.nid }, false)} aria-label="hide">{s.hidden ? <Eye size={13} /> : <EyeOff size={13} />}</button>
         </li>))}{sections.length === 0 && <li className="muted">{t('لم أجد أقساماً واضحة في هذه الصفحة.', 'No clear sections found on this page.')}</li>}</ul>)}
+      {tab === 'sections' && (<div className="stu-add">
+        {secMsg && <small className="muted">{secMsg}</small>}
+        {!adding ? <button className="btn btn-ghost sm" onClick={() => setAdding(true)}><Plus size={14} />{t('أضف قسماً جاهزاً', 'Add a ready section')}</button> : (<>
+          <b>{t('أقسام جاهزة', 'Ready sections')}</b>
+          <div className="stu-blocks">{READY_BLOCKS.map((b) => <button key={b.id} className="chip" onClick={() => addBlock(b.html)}>{t(b.ar, b.en)}</button>)}</div>
+          <b>{t('أقسامك المحفوظة', 'Your saved sections')}</b>
+          <div className="stu-blocks">{saved === null ? <small className="muted">{t('جارٍ التحميل…', 'Loading…')}</small> : saved.length === 0 ? <small className="muted">{t('احفظ أي قسم بزر العلامة ليظهر هنا في كل مشاريعك.', 'Save any section with the bookmark button to reuse it in all your projects.')}</small>
+            : saved.map((b) => <button key={b.id} className="chip" dir="auto" onClick={() => b.html && addBlock(b.html)}>{b.name}</button>)}</div>
+          <button className="btn btn-ghost sm" onClick={() => setAdding(false)}>{t('إغلاق', 'Close')}</button>
+        </>)}
+      </div>)}
+      {libImg && sel && <LibraryPicker kinds={['image', 'logo']} t={t} onClose={() => setLibImg(false)} onPick={(a) => { setLibImg(false); if (a.url) push({ t: 'src', nid: sel.nid, url: a.url }); }} />}
       {tab === 'colors' && (<div className="stu-vars">{vars.length === 0 ? <p className="muted">{t('هذه الصفحة لا تعرّف ألوانها كمتغيرات. غيّر لون أي عنصر من تبويب «العنصر»، أو اطلب من نجم توحيد الألوان.', 'This page does not define its colours as variables. Change any element from the Element tab, or ask Najm to unify the colours.')}</p>
         : vars.map((v) => <label key={v.name}><span dir="ltr">--{v.name}</span><input type="color" defaultValue={toHex(v.value.startsWith('#') && v.value.length === 4 ? '#' + v.value.slice(1).split('').map((c) => c + c).join('') : v.value)} onChange={(e) => push({ t: 'var', name: v.name, value: e.target.value })} /></label>)}</div>)}
       <div className="stu-foot">

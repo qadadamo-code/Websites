@@ -1,8 +1,9 @@
 import { generateText } from 'ai';
 import { FAST_MODEL, MODELS } from './models';
+import { directionById, directionBlock } from './directions';
 
 /** What Najm keeps about one project between runs: the owner's source links, real logo files and standing requirements. */
-export type Brain = { links?: string[]; logos?: string[]; reqs?: string[]; tried?: boolean };
+export type Brain = { links?: string[]; logos?: string[]; reqs?: string[]; tried?: boolean; dir?: string };
 export type Lesson = { kind: string; phrase: string; meaning: string; lang?: string | null };
 export type Understanding = {
   ok: boolean; restated: string; reqs: string[]; lessons: Lesson[];
@@ -16,7 +17,7 @@ const LOGIC_RE = /حساب|خصم|صلاحي|دخول|كلمة سر|باسورد
 export function cleanBrain(b: unknown): Brain {
   const o = (b && typeof b === 'object' ? b : {}) as Record<string, unknown>;
   const arr = (v: unknown, n: number, max: number) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map((x) => x.trim().slice(0, max)).filter((x, i, a) => a.indexOf(x) === i).slice(0, n);
-  return { links: arr(o.links, 4, 400).filter((u) => /^https?:\/\//i.test(u)), logos: arr(o.logos, 6, 600).filter((u) => /^https:\/\//i.test(u)), reqs: arr(o.reqs, 24, 220), tried: o.tried === true };
+  return { links: arr(o.links, 4, 400).filter((u) => /^https?:\/\//i.test(u)), logos: arr(o.logos, 6, 600).filter((u) => /^https:\/\//i.test(u)), reqs: arr(o.reqs, 24, 220), tried: o.tried === true, ...(directionById(o.dir) ? { dir: String(o.dir) } : {}) };
 }
 
 export const mentionsLogo = (t: string) => LOGO_RE.test(t);
@@ -115,7 +116,7 @@ export function ledgerBlock(u: Understanding, brain: Brain): string {
   if (u.repeat) out.push(`THE OWNER IS REPEATING A REQUEST THAT WAS NOT DONE CORRECTLY BEFORE. Do not answer with the same approach again. Find in the current HTML why the earlier attempt did not satisfy them, fix the root cause, check the result against their words, and in <najm-note> say plainly what was wrong and what you changed. Never claim something is done unless the HTML really does it.`);
   if (brain.logos?.length) out.push(`REAL LOGO FILES REMEMBERED FOR THIS PROJECT (given by the owner or taken from the owner's own link): ${brain.logos.join(' , ')}\nThe logo in the header, sidebar, login screen and footer MUST be an <img> with one of these exact URLs (fixed height 28-44px, width:auto, object-fit:contain; choose the variant that contrasts with the surface behind it). If the current page shows a drawn, invented or text-only logo, REPLACE it with this file now. Never draw or approximate a logo.`);
   else if (brain.links?.length) out.push(`The owner's reference link for identity and logo: ${brain.links.join(' , ')}. No logo file could be read from it. Do not invent a logo: write the business name once as a clean wordmark and ask in <najm-note> for the logo file to be uploaded.`);
-  return out.length ? '\n\n' + out.join('\n\n') : '';
+  return (out.length ? '\n\n' + out.join('\n\n') : '') + directionBlock(brain.dir);
 }
 
 type Key = keyof typeof MODELS;

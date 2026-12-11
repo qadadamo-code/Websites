@@ -9,7 +9,42 @@ export type StyleMap = Record<string, string>;
 export type Op =
   | { t: 'style'; nid: number; style: StyleMap }
   | { t: 'delete' | 'duplicate' | 'up' | 'down' | 'hide' | 'show'; nid: number }
-  | { t: 'var'; name: string; value: string };
+  | { t: 'var'; name: string; value: string }
+  | { t: 'move'; nid: number; to: number; pos: 'before' | 'after' }
+  | { t: 'anim'; nid: number; anim: Anim }
+  | { t: 'src'; nid: number; url: string }
+  | { t: 'insert'; nid: number; html: string };
+
+/** Ready entrance animations for any element (played once when it scrolls into view; off for visitors who ask for less motion). */
+export const ANIMS = ['', 'fade-up', 'fade', 'zoom', 'slide-start', 'slide-end'] as const;
+export type Anim = (typeof ANIMS)[number];
+const ANIM_RUNTIME = `<style id="najm-anim">html.najm-anim-on [data-najm-anim]{opacity:0;transition:opacity .8s ease,transform .8s ease}html.najm-anim-on [data-najm-anim="fade-up"]{transform:translateY(32px)}html.najm-anim-on [data-najm-anim="zoom"]{transform:scale(.92)}html.najm-anim-on [data-najm-anim="slide-start"]{transform:translateX(-48px)}html.najm-anim-on [data-najm-anim="slide-end"]{transform:translateX(48px)}html[dir="rtl"].najm-anim-on [data-najm-anim="slide-start"]{transform:translateX(48px)}html[dir="rtl"].najm-anim-on [data-najm-anim="slide-end"]{transform:translateX(-48px)}html.najm-anim-on [data-najm-anim].najm-in{opacity:1;transform:none}@media (prefers-reduced-motion:reduce){html.najm-anim-on [data-najm-anim]{opacity:1;transform:none;transition:none}}</style>
+<script id="najm-anim-js">(function(){if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;document.documentElement.classList.add('najm-anim-on');function go(){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('najm-in');io.unobserve(e.target)}})},{threshold:0.12});document.querySelectorAll('[data-najm-anim]').forEach(function(el){io.observe(el)})}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go()})()</script>`;
+function withAnimRuntime(html: string): string {
+  if (html.includes('id="najm-anim"')) return html;
+  const h = html.search(/<\/head>/i);
+  if (h >= 0) return html.slice(0, h) + ANIM_RUNTIME + '\n' + html.slice(h);
+  const b = html.search(/<body[^>]*>/i);
+  if (b < 0) return html;
+  const e = html.indexOf('>', b) + 1;
+  return html.slice(0, e) + ANIM_RUNTIME + html.slice(e);
+}
+function setAttr(tag: string, name: string, value: string | null): string {
+  const without = tag.replace(new RegExp(`\\s${name}\\s*=\\s*("[^"]*"|'[^']*'|[^\\s>]+)`, 'i'), '');
+  if (value === null) return without;
+  return without.replace(/^(<[a-zA-Z][a-zA-Z0-9-]*)/, `$1 ${name}="${value.replace(/"/g, '&quot;')}"`);
+}
+/** A section to insert: no scripts, no inline handlers, no javascript: links, and ids that cannot clash with the page. */
+export function cleanBlock(html: string): string {
+  return String(html || '').slice(0, 60000)
+    .replace(/<script[\s\S]*?<\/script\s*>/gi, '').replace(/<script[^>]*>/gi, '')
+    .replace(/<(iframe|object|embed|base|meta|link)\b[^>]*>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src|action|formaction)\s*=\s*("|')\s*(javascript|data|vbscript):[^"']*\2/gi, '$1="#"')
+    .replace(/\sid\s*=\s*("([^"]*)"|'([^']*)')/gi, (_m, _a, b, c) => ` id="${(b ?? c) + '-b'}"`)
+    .trim();
+}
+const SAFE_URL = /^https:\/\/[^\s"'<>()\\]{4,990}$/;
 
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr', 'param']);
 const P_CLOSERS = new Set(['address', 'article', 'aside', 'blockquote', 'div', 'dl', 'fieldset', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'main', 'nav', 'ol', 'p', 'pre', 'section', 'table', 'ul', 'details', 'figcaption']);
@@ -131,6 +166,17 @@ export function applyOp(html: string, op: Op): string {
     return done ? out : html;
   }
   const nodes = parseTree(html);
+  if (op.t === 'insert') {
+    const block = cleanBlock(op.html);
+    if (!block) return html;
+    const anchor = nodes[op.nid];
+    if (anchor && op.nid >= 0) return html.slice(0, anchor.end) + '\n' + block + html.slice(anchor.end);
+    // no anchor: just before the page footer, or at the end of the page
+    const foot = nodes.filter((x) => x.name === 'footer').sort((a, b) => a.start - b.start).find((f) => !nodes.some((o) => o.name === 'footer' && o.start < f.start && o.end >= f.end));
+    if (foot) return html.slice(0, foot.start) + block + '\n' + html.slice(foot.start);
+    const end = html.search(/<\/body>/i);
+    return end < 0 ? html + block : html.slice(0, end) + block + '\n' + html.slice(end);
+  }
   const nd = nodes[op.nid];
   if (!nd || nd.name === 'body') return html;
   const tag = html.slice(nd.start, nd.openEnd);
@@ -148,6 +194,24 @@ export function applyOp(html: string, op: Op): string {
       // ids must stay unique
       const copy = whole.replace(/\sid\s*=\s*("([^"]*)"|'([^']*)')/gi, (_m, _a, b, c) => ` id="${(b ?? c) + '-2'}"`);
       return html.slice(0, nd.end) + '\n' + copy + html.slice(nd.end);
+    }
+    case 'anim': {
+      const out = html.slice(0, nd.start) + setAttr(tag, 'data-najm-anim', op.anim || null) + html.slice(nd.openEnd);
+      return op.anim ? withAnimRuntime(out) : out;
+    }
+    case 'src': {
+      if (nd.name !== 'img' || !SAFE_URL.test(op.url)) return html;
+      return html.slice(0, nd.start) + setAttr(setAttr(tag, 'srcset', null), 'src', op.url) + html.slice(nd.openEnd);
+    }
+    case 'move': {
+      const to = nodes[op.to];
+      // never into itself or one of its own parts
+      if (!to || to.nid === nd.nid || to.name === 'body' || (to.start >= nd.start && to.end <= nd.end) || (nd.start >= to.start && nd.end <= to.end)) return html;
+      const piece = html.slice(nd.start, nd.end);
+      const rest = html.slice(0, nd.start) + html.slice(nd.end);
+      let at = op.pos === 'after' ? to.end : to.start;
+      if (at > nd.start) at -= nd.end - nd.start;
+      return rest.slice(0, at) + piece + rest.slice(at);
     }
     case 'up': case 'down': {
       const sibs = nd.parent >= 0 ? nodes[nd.parent].children : nodes.filter((x) => x.parent === -1).map((x) => x.nid);
@@ -204,10 +268,18 @@ export function cleanOps(ops: unknown): Op[] {
     const x = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>;
     const t = String(x.t);
     if (t === 'var') { out.push({ t: 'var', name: String(x.name || '').slice(0, 60), value: String(x.value || '').slice(0, 80) }); continue; }
+    if (t === 'insert') {
+      const anchor = Math.floor(Number(x.nid));
+      if (typeof x.html === 'string' && x.html.length <= 60000 && out.filter((o) => o.t === 'insert').length < 6) out.push({ t: 'insert', nid: Number.isFinite(anchor) && anchor >= 0 && anchor <= 100000 ? anchor : -1, html: x.html });
+      continue;
+    }
     const nid = Math.floor(Number(x.nid));
     if (!Number.isFinite(nid) || nid < 0 || nid > 100000) continue;
     if (t === 'style') out.push({ t: 'style', nid, style: cleanStyle((x.style || {}) as StyleMap) });
     else if (['delete', 'duplicate', 'up', 'down', 'hide', 'show'].includes(t)) out.push({ t: t as 'delete', nid });
+    else if (t === 'move') { const to = Math.floor(Number(x.to)); if (Number.isFinite(to) && to >= 0 && to <= 100000) out.push({ t: 'move', nid, to, pos: x.pos === 'after' ? 'after' : 'before' }); }
+    else if (t === 'anim') { const a = String(x.anim ?? ''); if ((ANIMS as readonly string[]).includes(a)) out.push({ t: 'anim', nid, anim: a as Anim }); }
+    else if (t === 'src') { const u = String(x.url || ''); if (SAFE_URL.test(u)) out.push({ t: 'src', nid, url: u }); }
   }
   return out;
 }
@@ -217,7 +289,7 @@ export const PREVIEW_PICK = `<script>(function(){var on=false,box=null,hov=null;
 function place(el){if(!el){if(box)box.style.display='none';return}ensure();var r=el.getBoundingClientRect();box.style.display='block';box.style.left=r.left+'px';box.style.top=r.top+'px';box.style.width=r.width+'px';box.style.height=r.height+'px'}
 function target(e){var t=e.target;while(t&&t.nodeType===1&&!t.hasAttribute('data-nid'))t=t.parentElement;return t&&t.nodeType===1?t:null}
 function info(el){var cs=getComputedStyle(el),chain=[],p=el;while(p&&p.nodeType===1&&p.hasAttribute&&p.hasAttribute('data-nid')){chain.unshift({nid:+p.getAttribute('data-nid'),tag:p.tagName.toLowerCase()});p=p.parentElement}
-return{najmPick:1,y:window.scrollY||0,nid:+el.getAttribute('data-nid'),tag:el.tagName.toLowerCase(),text:(el.innerText||'').replace(/\\s+/g,' ').trim().slice(0,140),html:el.outerHTML.replace(/\\sdata-nid="\\d+"/g,'').slice(0,1800),chain:chain.slice(-6),style:{color:cs.color,'background-color':cs.backgroundColor,'font-size':cs.fontSize,'font-weight':cs.fontWeight,padding:cs.padding,margin:cs.margin,'border-radius':cs.borderRadius,'text-align':cs.textAlign,'line-height':cs.lineHeight,opacity:cs.opacity}}}
+return{najmPick:1,y:window.scrollY||0,anim:el.getAttribute('data-najm-anim')||'',src:el.tagName==='IMG'?(el.getAttribute('src')||''):'',nid:+el.getAttribute('data-nid'),tag:el.tagName.toLowerCase(),text:(el.innerText||'').replace(/\\s+/g,' ').trim().slice(0,140),html:el.outerHTML.replace(/\\sdata-nid="\\d+"/g,'').slice(0,1800),chain:chain.slice(-6),style:{color:cs.color,'background-color':cs.backgroundColor,'font-size':cs.fontSize,'font-weight':cs.fontWeight,padding:cs.padding,margin:cs.margin,'border-radius':cs.borderRadius,'text-align':cs.textAlign,'line-height':cs.lineHeight,opacity:cs.opacity}}}
 document.addEventListener('mouseover',function(e){if(!on)return;hov=target(e);place(hov)},true);
 document.addEventListener('click',function(e){if(!on)return;var el=target(e);if(!el)return;e.preventDefault();e.stopPropagation();parent.postMessage(info(el),'*')},true);
 window.addEventListener('scroll',function(){if(on&&hov)place(hov)},true);

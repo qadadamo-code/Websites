@@ -16,7 +16,7 @@ import { ModelPicker } from '@/components/ModelPicker';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
-import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2, Lock, MessagesSquare, ChevronDown, Trash2, UserRound, FlaskConical, Smartphone, Tablet, Monitor, PenTool, Crosshair, Search } from 'lucide-react';
+import { Library, Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2, Lock, MessagesSquare, ChevronDown, Trash2, UserRound, FlaskConical, Smartphone, Tablet, Monitor, PenTool, Crosshair, Search } from 'lucide-react';
 import { readTable, toCsv, type Table } from '@/lib/sheet';
 import QRCode from 'qrcode';
 import { seoCheck, type SeoItem } from '@/lib/seoCheck';
@@ -35,6 +35,11 @@ import type { CheckItem } from '@/lib/sitecheck';
 import { CodeEditor } from '@/components/CodeEditor';
 import { GuidedTour, type TourStep } from '@/components/GuidedTour';
 import { memberHome } from '@/lib/memberHome';
+import { pickDirections } from '@/lib/directions';
+import { DirectionCards } from '@/components/DirectionCards';
+import { LibraryPicker } from '@/components/LibraryPicker';
+import { remember, type Asset } from '@/lib/library';
+import '@/components/directions.css';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
 type Att = { key: string; name: string; type: string; size: number; url?: string; err?: string; colors?: string[]; brand?: boolean };
@@ -122,6 +127,10 @@ export default function Builder() {
   const setPick = (k: string) => { pickRef.current = k; setPickState(k); try { localStorage.setItem('najm-model-' + id, k); } catch { /* private mode */ } };
   useEffect(() => { try { const k = localStorage.getItem('najm-model-' + id); if (k) { pickRef.current = k; setPickState(k); } } catch { /* private mode */ } }, [id]);
   const [atts, setAtts] = useState<Att[]>([]);
+  // the design direction picked before the first build (null: Najm chooses)
+  const [dir, setDirState] = useState<string | null>(null);
+  const dirRef = useRef<string | null>(null);
+  const setDir = (v: string | null) => { dirRef.current = v; setDirState(v); };
   const [spent, setSpent] = useState(0);
   const [drag, setDrag] = useState(false);
   const [resuming, setResuming] = useState(false);
@@ -231,7 +240,7 @@ export default function Builder() {
     document.body.dataset.busy = '1';
     if (message || files.length) setMsgs((x) => [...x, { role: 'user', content: (message || '') + (files.length ? '[[att]]' + JSON.stringify(files) : '') }]);
     try {
-      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, attachments: files, issueId, brand: brandRef.current, chatId: chatRef.current || undefined, private: privRef.current || undefined, draft: draftModeRef.current, model: pickRef.current }) });
+      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, attachments: files, issueId, brand: brandRef.current, chatId: chatRef.current || undefined, private: privRef.current || undefined, draft: draftModeRef.current, model: pickRef.current, direction: dirRef.current || undefined }) });
       brandRef.current = [];
       if (res.status === 402) {
         const j = await res.json().catch(() => ({}));
@@ -389,12 +398,24 @@ export default function Builder() {
           const { error } = await s.storage.from('najm-uploads').uploadToSignedUrl(j.path, j.token, f, { contentType: f.type || 'application/octet-stream' });
           if (error) return fail(/size|large|exceed/i.test(error.message) ? t('الملف كبير جداً', 'File too large') : t('تعذّر الرفع', 'Upload failed'));
           setAtts((x) => x.map((a) => a.key === key ? { ...a, url: j.publicUrl } : a));
+          // every upload is also kept in the owner's library, to reuse in other projects
+          remember({ name: f.name, url: j.publicUrl, path: j.path, mime: f.type, size: f.size, projectId: id });
         } catch { fail(t('مشكلة في الاتصال', 'Connection problem')); }
       })();
     }
   }
   const [talk, setTalk] = useState(false);
   const [plus, setPlus] = useState(false);
+  const [libOpen, setLibOpen] = useState(false);
+  function fromLibrary(a: Asset) {
+    setLibOpen(false);
+    if (!a.url) return;
+    const key = Math.random().toString(36).slice(2);
+    const type = a.mime || (/\.svg$/i.test(a.url) ? 'image/svg+xml' : a.kind === 'file' ? 'application/octet-stream' : 'image/png');
+    setAtts((x) => [...x, { key, name: a.name, type, size: a.size || 0, url: a.url! }]);
+    // a logo from the library brings its colours, like a fresh upload
+    if (a.kind !== 'file' && !/svg/.test(type)) fetch(a.url).then((r) => r.blob()).then((b) => extractPalette(b)).then((p) => { if (p) setAtts((x) => x.map((y) => y.key === key ? { ...y, colors: p.colors, brand: a.kind === 'logo' || looksLikeLogo(a.name, p) } : y)); }).catch(() => { /* colours are optional */ });
+  }
   const [summary, setSummary] = useState<{ secs: number; stars: number; imgs: number; edits: number; steps: number } | null>(null);
   const [lowHide, setLowHide] = useState(false);
   const [lowLine, setLowLine] = useState(0);
@@ -496,18 +517,21 @@ export default function Builder() {
       )}
     </div>
   ) : null;
+  const dirList = useMemo(() => pickDirections(project?.prompt || '', project?.kind || 'website'), [project?.prompt, project?.kind]);
   const plusMenu = (
     <div className="pm">
       <button type="button" data-tour="plus" className={'chip pm-btn' + (plus ? ' on' : '')} onClick={() => setPlus((x) => !x)} disabled={busy && !canQueue} aria-haspopup="menu" aria-expanded={plus} aria-label={t('إضافة', 'Add')} title={t('إضافة', 'Add')}><Plus size={18} /></button>
       {plus && (
         <div className="pm-menu" role="menu">
           <button type="button" role="menuitem" onClick={() => { setPlus(false); fileRef.current?.click(); }}><Paperclip size={16} /><span><b>{t('صور أو ملفات', 'Images or files')}</b><small>{t('شعار، صور، قائمة أسعار، ملف PDF', 'Logo, photos, price list, PDF')}</small></span></button>
+          <button type="button" role="menuitem" onClick={() => { setPlus(false); setLibOpen(true); }}><Library size={16} /><span><b>{t('من مكتبتي', 'From my library')}</b><small>{t('شعار أو صورة أو ملف رفعته في مشروع آخر', 'A logo, image or file from another project')}</small></span></button>
           {!member && <button type="button" role="menuitem" onClick={() => { setPlus(false); openData(); }}><Table2 size={16} /><span><b>{t('أضف بياناتك', 'Add your data')}</b><small>{t('ملف Excel أو CSV فيه منتجاتك أو أسعارك', 'An Excel or CSV file with your products or prices')}</small></span></button>}
           {process.env.NEXT_PUBLIC_NAJM_VOICE_AGENT && <button type="button" role="menuitem" onClick={() => { setPlus(false); window.dispatchEvent(new Event('najm-voice')); }}><Phone size={16} /><span><b>{t('تحدّث مع نجم', 'Talk to Najm')}</b><small>{t('مكالمة صوتية يشرح فيها ويساعدك', 'A voice call that guides you')}</small></span></button>}
           {project?.html && !member && plan !== 'free' && <button type="button" role="menuitem" onClick={() => { setPlus(false); openReview(); }}><MessageSquareText size={16} /><span><b>{t('رابط مراجعة خاص', 'Private review link')}</b><small>{t('اعرض التصميم على عميلك أو شريكك قبل النشر', 'Show the design to your client or partner before publishing')}</small></span></button>}
           {project?.html && <button type="button" role="menuitem" onClick={() => { setPlus(false); openVersions(); }}><History size={16} /><span><b>{t('سجل النسخ', 'Version history')}</b><small>{t('ارجع إلى أي نسخة سابقة مجاناً', 'Go back to any earlier version for free')}</small></span></button>}
           {project?.html && <button type="button" role="menuitem" onClick={() => { setPlus(false); window.dispatchEvent(new Event('najm-tour')); }}><LifeBuoy size={16} /><span><b>{t('جولة تعريفية', 'Quick tour')}</b><small>{t('تعرّف على أدوات هذه الشاشة في دقيقة', 'Learn this screen\'s tools in a minute')}</small></span></button>}
         </div>)}
+      {libOpen && <LibraryPicker kinds={['image', 'logo', 'file']} onPick={fromLibrary} onClose={() => setLibOpen(false)} t={t} />}
     </div>);
   const modeSw = canTalk ? (
     <div className="md-sw" role="radiogroup" aria-label={t('طريقة العمل', 'Mode')}>
@@ -946,11 +970,15 @@ export default function Builder() {
                 </div>))}
               </div>
             )}
-            {!project?.html && !busy && project?.prompt && !talk ? (
+            {!project?.html && !busy && project?.prompt && !talk ? (<>
+              <div className="dir-pick">
+                <b>{t('اختر اتجاه التصميم قبل البناء', 'Pick a design direction before building')}</b>
+                <DirectionCards list={dirList} value={dir} onPick={setDir} t={t} />
+              </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 {plusMenu}{modeSw}
                 <button className="btn btn-mint" style={{ flex: 1 }} disabled={uploading} onClick={buildFirst}><Star size={14} color="#1A0B3D" /> {t('ابنِ المشروع', 'Build the site')}</button>
-              </div>
+              </div></>
             ) : (
               <div className="box">
                 {aim && <div className="aim-chip"><Crosshair size={14} /><span dir="auto">{t('الطلب على العنصر المحدد: ', 'Request aimed at: ')}<b>{aim.tag}</b>{aim.text ? ' · ' + aim.text.slice(0, 50) : ''}</span><button type="button" onClick={() => setAim(null)} aria-label="remove">×</button></div>}

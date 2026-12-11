@@ -12,6 +12,7 @@ import { extract, withSuggest, withPlan, parsePatches, applyPatches } from '@/li
 import { rewriteImages } from '@/lib/images';
 import { findImgRefs, genImage, hashKey, pool, signedUrl, IMG_CREDITS } from '@/lib/genimg';
 import { cleanAttachments, material, attachmentFooter, findLinks } from '@/lib/attach';
+import { directionById } from '@/lib/directions';
 import { cleanBrain, understand, ledgerBlock, lessonsBlock, pickModel, canUseModel, reviewerFor, mentionsLogo, type Lesson } from '@/lib/brain';
 
 export const maxDuration = 800;
@@ -51,7 +52,7 @@ function salvage(text: string): string {
 
 
 export async function POST(req: Request) {
-  const { projectId, message, attachments, issueId, brand, chatId, private: privRaw, draft: wantDraft, model: wantModel } = (await req.json()) as { projectId: string; message?: string; attachments?: unknown; issueId?: number; brand?: unknown; chatId?: string; private?: boolean; draft?: boolean; model?: string };
+  const { projectId, message, attachments, issueId, brand, chatId, private: privRaw, draft: wantDraft, model: wantModel, direction } = (await req.json()) as { projectId: string; message?: string; attachments?: unknown; issueId?: number; brand?: unknown; chatId?: string; private?: boolean; draft?: boolean; model?: string; direction?: string };
   // a private chat changes the site but its text is never stored
   const priv = privRaw === true;
   const brandKit = (Array.isArray(brand) ? brand : []).slice(0, 2).map((b) => ({ name: String(b?.name || 'logo').slice(0, 80), url: String(b?.url || ''), colors: (Array.isArray(b?.colors) ? b.colors : []).filter((c: unknown) => typeof c === 'string' && /^#[0-9A-F]{6}$/i.test(c)).slice(0, 4) as string[] })).filter((b) => b.colors.length);
@@ -142,6 +143,8 @@ export async function POST(req: Request) {
   if (brandKit.length) brain.logos = [...new Set([...brandKit.map((b) => b.url).filter((x) => /^https:\/\//.test(x)), ...(brain.logos || [])])].slice(0, 6);
   if (reread || mat.links.length) brain.tried = true;
   brain.reqs = und.reqs;
+  // the design direction the owner picked before the first build stays with the project
+  if (!isEdit && directionById(direction)) brain.dir = String(direction);
 
   // the owner's own pick wins when their plan and balance allow it; otherwise Najm chooses
   const manual = typeof wantModel === 'string' && wantModel !== 'auto' && canUseModel(wantModel, { paid, plan: profile.plan, isAdmin: profile.is_admin, balance: profile.credits, isEdit }) ? wantModel : null;
