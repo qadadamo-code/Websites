@@ -1,0 +1,239 @@
+'use client';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { ShoppingBag, Plus, Trash2, Save, Truck, Ticket, Boxes, BarChart3, Settings2, Download } from 'lucide-react';
+import { useUI } from '@/components/providers';
+import { sb } from '@/lib/supabase/client';
+import './hub.css';
+
+// The store behind a site's checkout: orders with their delivery status and tracking number, coupons,
+// stock per product (filled from the page in one step), cash on delivery, delivery areas, tax and a sales report.
+
+type Zone = { name: string; fee: number | string; free_over?: number | string | null };
+type Store = { cod: boolean; tax_rate: number; tax_included: boolean; min_order: number; zones: Zone[]; low_stock: number };
+type Coupon = { id?: number; code: string; kind: 'percent' | 'fixed' | 'shipping'; value: number; min_total: number; max_uses: number | null; used?: number; once_per_phone: boolean; ends_at: string | null; enabled: boolean };
+type Stock = { key: string; name: string; qty: number; track: boolean; sku?: string | null };
+type Order = { ref: string; status: string; total: number; items: { name: string; qty: number; price: number }[]; customer: { name?: string; phone?: string; address?: string; notes?: string }; created_at: string; fulfillment: string; tracking: string | null; carrier: string | null; zone: string | null; coupon: string | null; discount: number; shipping: number };
+type Report = { orders: number; revenue: number; discounts: number; shipping: number; tax: number; cod: number; card: number; open: number; by_day: { day: string; orders: number; revenue: number }[]; top: { name: string; qty: number; revenue: number }[]; coupons: { code: string; uses: number; discount: number }[]; low: { name: string; qty: number }[] };
+
+const FUL: [string, string, string][] = [['new', 'جديد', 'New'], ['preparing', 'قيد التجهيز', 'Preparing'], ['shipped', 'خرج للتوصيل', 'Shipped'], ['delivered', 'تم التسليم', 'Delivered'], ['cancelled', 'ملغي', 'Cancelled']];
+const blankStore: Store = { cod: false, tax_rate: 0, tax_included: true, min_order: 0, zones: [], low_stock: 3 };
+const norm = (t: string) => t.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/ـ/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+const fmt = (n: number) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+
+export function StoreBox({ projectId }: { projectId: string }) {
+  const { t } = useUI();
+  const [view, setView] = useState<'orders' | 'report' | 'coupons' | 'stock' | 'settings'>('orders');
+  const [ready, setReady] = useState<boolean | null>(null);
+  const [store, setStore] = useState<Store>(blankStore);
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [stock, setStock] = useState<Stock[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [rep, setRep] = useState<Report | null>(null);
+  const [days, setDays] = useState(30);
+  const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
+  const [newC, setNewC] = useState<Coupon | null>(null);
+  const [newS, setNewS] = useState({ name: '', qty: '' });
+  const [delAsk, setDelAsk] = useState<string | null>(null);
+  const say = (m: string, e = '') => { setMsg(m); setErr(e); };
+
+  const load = useCallback(async () => {
+    const c = sb();
+    const [st, cp, sk, od] = await Promise.all([
+      c.from('najm_store').select('cod,tax_rate,tax_included,min_order,zones,low_stock').eq('project_id', projectId).maybeSingle(),
+      c.from('najm_site_coupons').select('id,code,kind,value,min_total,max_uses,used,once_per_phone,ends_at,enabled').eq('project_id', projectId).order('id'),
+      c.from('najm_stock').select('key,name,qty,track,sku').eq('project_id', projectId).order('name'),
+      c.from('najm_pay_orders').select('ref,status,total,items,customer,created_at,fulfillment,tracking,carrier,zone,coupon,discount,shipping').eq('project_id', projectId).in('status', ['paid', 'cod']).order('id', { ascending: false }).limit(100),
+    ]);
+    if (st.error && /najm_store/.test(st.error.message)) { setReady(false); return; }
+    setReady(true);
+    if (st.data) setStore({ ...blankStore, ...(st.data as Store) });
+    setCoupons((cp.data as Coupon[]) || []); setStock((sk.data as Stock[]) || []); setOrders((od.data as Order[]) || []);
+  }, [projectId]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (view !== 'report') return;
+    sb().rpc('najm_store_report', { p_project: projectId, p_days: days }).then(({ data }) => setRep(data as Report));
+  }, [view, days, projectId]);
+
+  async function saveStore() {
+    const zones = store.zones.map((z) => ({ name: String(z.name).trim(), fee: Number(z.fee) || 0, free_over: z.free_over === '' || z.free_over == null ? null : Number(z.free_over) })).filter((z) => z.name);
+    const { error } = await sb().from('najm_store').upsert({ project_id: projectId, cod: store.cod, tax_rate: Number(store.tax_rate) || 0, tax_included: store.tax_included, min_order: Number(store.min_order) || 0, zones, low_stock: Number(store.low_stock) || 0, updated_at: new Date().toISOString() });
+    if (error) say('', t('لم يُحفظ: راجع الأرقام (الضريبة حتى 30%).', 'Not saved: check the numbers (tax up to 30%).')); else say(t('حُفظت إعدادات المتجر.', 'Store settings saved.'));
+  }
+  async function saveCoupon() {
+    if (!newC) return;
+    const code = newC.code.trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{2,30}$/.test(code)) return say('', t('الكود من حروف إنجليزية وأرقام فقط، 2 إلى 30 حرفاً.', 'Code: Latin letters and digits, 2 to 30.'));
+    const row = { project_id: projectId, code, kind: newC.kind, value: Number(newC.value) || 0, min_total: Number(newC.min_total) || 0, max_uses: newC.max_uses ? Number(newC.max_uses) : null, once_per_phone: newC.once_per_phone, ends_at: newC.ends_at || null, enabled: newC.enabled };
+    const { error } = newC.id ? await sb().from('najm_site_coupons').update(row).eq('id', newC.id) : await sb().from('najm_site_coupons').insert(row);
+    if (error) return say('', /duplicate|unique/i.test(error.message) ? t('هذا الكود موجود.', 'That code exists.') : t('لم يُحفظ الكود.', 'Not saved.'));
+    setNewC(null); say(t('حُفظ الكود.', 'Code saved.')); load();
+  }
+  async function delCoupon(id: number) {
+    if (delAsk !== 'c' + id) { setDelAsk('c' + id); return; }
+    setDelAsk(null); await sb().from('najm_site_coupons').delete().eq('id', id); load();
+  }
+  async function setQty(s: Stock, qty: number, track = s.track) {
+    await sb().from('najm_stock').update({ qty: Math.max(0, Math.floor(qty)), track, updated_at: new Date().toISOString() }).eq('project_id', projectId).eq('key', s.key);
+    setStock((l) => l.map((x) => (x.key === s.key ? { ...x, qty: Math.max(0, Math.floor(qty)), track } : x)));
+  }
+  async function addStock() {
+    const name = newS.name.trim(); if (!name) return;
+    const { error } = await sb().from('najm_stock').upsert({ project_id: projectId, key: norm(name), name, qty: Math.max(0, Number(newS.qty) || 0), track: true });
+    if (error) return say('', t('لم يُحفظ.', 'Not saved.'));
+    setNewS({ name: '', qty: '' }); load();
+  }
+  async function fromPage() {
+    const r = await fetch('/api/store?project=' + projectId, { cache: 'no-store' }); const j = await r.json().catch(() => ({}));
+    const have = new Set(stock.map((s) => s.key));
+    const rows = ((j.products || []) as { key: string; name: string }[]).filter((p) => !have.has(p.key)).map((p) => ({ project_id: projectId, key: p.key, name: p.name, qty: 0, track: false }));
+    if (!rows.length) return say(t('لا منتجات جديدة في الصفحة.', 'No new products on the page.'));
+    const { error } = await sb().from('najm_stock').insert(rows);
+    if (error) return say('', t('تعذّر الجلب.', 'Could not import.'));
+    say(t(`أُضيف ${rows.length} منتج. فعّل التتبّع واكتب الكمية لكل منتج تريد عدّه.`, `${rows.length} products added. Turn tracking on and set quantities.`)); load();
+  }
+  async function delStock(key: string) {
+    if (delAsk !== 's' + key) { setDelAsk('s' + key); return; }
+    setDelAsk(null); await sb().from('najm_stock').delete().eq('project_id', projectId).eq('key', key); load();
+  }
+  async function fulfill(o: Order, status: string, tracking = o.tracking || '', carrier = o.carrier || '') {
+    const { error } = await sb().rpc('najm_order_fulfill', { p_ref: o.ref, p_status: status, p_tracking: tracking, p_carrier: carrier });
+    if (error) return say('', t('لم يتغيّر الطلب.', 'Order not updated.'));
+    setOrders((l) => l.map((x) => (x.ref === o.ref ? { ...x, fulfillment: status, tracking: tracking || null, carrier: carrier || null } : x)));
+    if (status === 'cancelled') load();
+  }
+  function exportOrders() {
+    const head = ['ref', 'date', 'status', 'fulfillment', 'name', 'phone', 'address', 'zone', 'coupon', 'discount', 'shipping', 'total', 'items', 'tracking'];
+    const esc = (v: unknown) => { const x = String(v ?? ''); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+    const lines = orders.map((o) => [o.ref, o.created_at, o.status, o.fulfillment, o.customer?.name, o.customer?.phone, o.customer?.address, o.zone, o.coupon, o.discount, o.shipping, o.total, o.items.map((i) => `${i.qty}x ${i.name}`).join('; '), o.tracking].map(esc).join(','));
+    const blob = new Blob(['﻿' + [head.join(','), ...lines].join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'orders.csv'; a.click();
+  }
+
+  if (ready === false) return <div className="card db"><h3><ShoppingBag size={18} /> {t('المتجر', 'Store')}</h3><p className="muted">{t('المتجر غير مفعّل بعد على هذا الخادم.', 'The store is not switched on yet.')}</p></div>;
+  const V: [typeof view, string, string, ReactNode][] = [['orders', 'الطلبات', 'Orders', <Truck key="o" size={14} />], ['report', 'المبيعات', 'Sales', <BarChart3 key="r" size={14} />], ['coupons', 'الكوبونات', 'Coupons', <Ticket key="c" size={14} />], ['stock', 'المخزون', 'Stock', <Boxes key="s" size={14} />], ['settings', 'الإعدادات', 'Settings', <Settings2 key="g" size={14} />]];
+  return (
+    <div className="card db st">
+      <div className="db-top">
+        <h3><ShoppingBag size={18} /> {t('المتجر', 'Store')}</h3>
+        <div className="db-views">{V.map(([k, a, b, ic]) => <button key={k} className={view === k ? 'on' : ''} onClick={() => { setView(k); say(''); }}>{ic}{t(a, b)}</button>)}</div>
+      </div>
+      {msg && <div className="ok">{msg}</div>}{err && <div className="err">{err}</div>}
+
+      {view === 'orders' && (
+        <div className="db-main">
+          <div className="db-tools"><span className="muted">{t('الطلبات المدفوعة والدفع عند الاستلام. غيّر حالة كل طلب ليراها العميل في صفحة طلبه.', 'Paid and cash-on-delivery orders. The customer sees each status on their order page.')}</span>
+            <button className="btn btn-ghost sm" onClick={exportOrders} disabled={!orders.length}><Download size={14} />CSV</button></div>
+          {orders.length === 0 ? <p className="muted db-empty">{t('لا طلبات بعد.', 'No orders yet.')}</p> : orders.map((o) => (
+            <div key={o.ref} className={'st-o ' + o.fulfillment}>
+              <div className="st-oh"><b>#{o.ref.slice(2, 10).toUpperCase()}</b><span>{o.customer?.name} · <span dir="ltr">{o.customer?.phone}</span></span><b dir="ltr">{fmt(o.total)} EGP</b><em>{o.status === 'cod' ? t('عند الاستلام', 'COD') : t('مدفوع', 'Paid')}</em></div>
+              <div className="muted sm">{o.items.map((i) => `${i.qty} × ${i.name}`).join('، ')}{o.zone ? ` · ${o.zone}` : ''}{o.coupon ? ` · ${o.coupon}` : ''}{o.customer?.address ? ` · ${o.customer.address}` : ''} · {new Date(o.created_at).toLocaleString()}</div>
+              <div className="fl-row">
+                <select value={o.fulfillment} onChange={(e) => fulfill(o, e.target.value)}>{FUL.map(([k, a, b]) => <option key={k} value={k}>{t(a, b)}</option>)}</select>
+                <input className="input" placeholder={t('رقم الشحنة', 'Tracking number')} defaultValue={o.tracking || ''} onBlur={(e) => e.target.value !== (o.tracking || '') && fulfill(o, o.fulfillment === 'new' || o.fulfillment === 'preparing' ? 'shipped' : o.fulfillment, e.target.value)} />
+                <input className="input" placeholder={t('شركة الشحن', 'Carrier')} defaultValue={o.carrier || ''} onBlur={(e) => e.target.value !== (o.carrier || '') && fulfill(o, o.fulfillment, o.tracking || '', e.target.value)} />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {view === 'report' && (
+        <div className="db-main">
+          <div className="db-tools"><select value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 30, 90, 365].map((d) => <option key={d} value={d}>{t(`آخر ${d} يوماً`, `Last ${d} days`)}</option>)}</select></div>
+          {!rep ? <p className="muted">…</p> : <>
+            <div className="st-kpi">
+              <div><b dir="ltr">{fmt(rep.revenue)}</b><span>{t('المبيعات (جنيه)', 'Sales (EGP)')}</span></div>
+              <div><b>{rep.orders}</b><span>{t('طلبات', 'Orders')}</span></div>
+              <div><b dir="ltr">{fmt(rep.orders ? rep.revenue / rep.orders : 0)}</b><span>{t('متوسط الطلب', 'Average order')}</span></div>
+              <div><b>{rep.open}</b><span>{t('تنتظر التجهيز', 'To prepare')}</span></div>
+            </div>
+            {rep.by_day.length > 0 && <div className="st-bars">{(() => { const m = Math.max(...rep.by_day.map((d) => Number(d.revenue))) || 1; return rep.by_day.map((d) => <div key={d.day} title={`${d.day}: ${fmt(d.revenue)} · ${d.orders}`}><i style={{ height: `${Math.max(4, (Number(d.revenue) / m) * 100)}%` }} /></div>); })()}</div>}
+            <div className="st-cols">
+              <div><b>{t('الأكثر مبيعاً', 'Top products')}</b>{rep.top.length ? rep.top.map((x) => <div key={x.name} className="st-li"><span>{x.name}</span><span>{x.qty} · <span dir="ltr">{fmt(x.revenue)}</span></span></div>) : <p className="muted sm">—</p>}</div>
+              <div><b>{t('الكوبونات', 'Coupons')}</b>{rep.coupons.length ? rep.coupons.map((x) => <div key={x.code} className="st-li"><span dir="ltr">{x.code}</span><span>{x.uses} · -<span dir="ltr">{fmt(x.discount)}</span></span></div>) : <p className="muted sm">—</p>}
+                <b style={{ marginTop: 10, display: 'block' }}>{t('مخزون منخفض', 'Low stock')}</b>{rep.low.length ? rep.low.map((x) => <div key={x.name} className="st-li"><span>{x.name}</span><span>{x.qty}</span></div>) : <p className="muted sm">—</p>}</div>
+            </div>
+            <p className="muted sm">{t(`بطاقة: ${rep.card} · عند الاستلام: ${rep.cod} · خصومات: ${fmt(rep.discounts)} · توصيل: ${fmt(rep.shipping)} · ضريبة: ${fmt(rep.tax)}`, `Card: ${rep.card} · COD: ${rep.cod} · Discounts: ${fmt(rep.discounts)} · Delivery: ${fmt(rep.shipping)} · Tax: ${fmt(rep.tax)}`)}</p>
+          </>}
+        </div>
+      )}
+
+      {view === 'coupons' && (
+        <div className="db-main">
+          {!newC && <div className="db-tools"><button className="btn btn-ghost sm" onClick={() => setNewC({ code: '', kind: 'percent', value: 10, min_total: 0, max_uses: null, once_per_phone: false, ends_at: null, enabled: true })}><Plus size={14} />{t('كود جديد', 'New code')}</button></div>}
+          {newC && (
+            <div className="db-add">
+              <label>{t('الكود', 'Code')}<input className="input" dir="ltr" value={newC.code} onChange={(e) => setNewC({ ...newC, code: e.target.value.toUpperCase() })} /></label>
+              <label>{t('النوع', 'Type')}<select value={newC.kind} onChange={(e) => setNewC({ ...newC, kind: e.target.value as Coupon['kind'] })}><option value="percent">{t('نسبة %', 'Percent %')}</option><option value="fixed">{t('مبلغ ثابت', 'Fixed amount')}</option><option value="shipping">{t('توصيل مجاني', 'Free delivery')}</option></select></label>
+              {newC.kind !== 'shipping' && <label>{t('القيمة', 'Value')}<input className="input" type="number" min={0} value={newC.value} onChange={(e) => setNewC({ ...newC, value: Number(e.target.value) })} /></label>}
+              <label>{t('أقل طلب', 'Minimum order')}<input className="input" type="number" min={0} value={newC.min_total} onChange={(e) => setNewC({ ...newC, min_total: Number(e.target.value) })} /></label>
+              <label>{t('عدد مرات الاستخدام (فارغ = بلا حد)', 'Max uses (empty = no limit)')}<input className="input" type="number" min={1} value={newC.max_uses ?? ''} onChange={(e) => setNewC({ ...newC, max_uses: e.target.value ? Number(e.target.value) : null })} /></label>
+              <label>{t('ينتهي في', 'Ends on')}<input className="input" type="date" value={newC.ends_at ? newC.ends_at.slice(0, 10) : ''} onChange={(e) => setNewC({ ...newC, ends_at: e.target.value ? e.target.value + 'T21:59:59Z' : null })} /></label>
+              <label className="st-ck"><input type="checkbox" checked={newC.once_per_phone} onChange={(e) => setNewC({ ...newC, once_per_phone: e.target.checked })} />{t('مرة واحدة لكل رقم هاتف', 'Once per phone number')}</label>
+              <label className="st-ck"><input type="checkbox" checked={newC.enabled} onChange={(e) => setNewC({ ...newC, enabled: e.target.checked })} />{t('مفعّل', 'Active')}</label>
+              <div className="db-tools"><button className="btn btn-primary sm" onClick={saveCoupon}><Save size={14} />{t('حفظ', 'Save')}</button><button className="btn btn-ghost sm" onClick={() => setNewC(null)}>{t('إلغاء', 'Cancel')}</button></div>
+            </div>
+          )}
+          {coupons.length === 0 && !newC ? <p className="muted db-empty">{t('لا أكواد خصم بعد.', 'No discount codes yet.')}</p> : coupons.map((c) => (
+            <div key={c.id} className={'fl-item' + (c.enabled ? '' : ' off')}>
+              <div className="fl-head"><b dir="ltr">{c.code}</b><span className="muted">{c.kind === 'percent' ? `${c.value}%` : c.kind === 'fixed' ? `${fmt(c.value)} EGP` : t('توصيل مجاني', 'Free delivery')}{c.min_total ? ` · ${t('من', 'from')} ${fmt(c.min_total)}` : ''} · {t('استُخدم', 'used')} {c.used || 0}{c.max_uses ? '/' + c.max_uses : ''}{c.ends_at ? ` · ${t('حتى', 'until')} ${c.ends_at.slice(0, 10)}` : ''}</span></div>
+              <div className="db-tools"><button className="btn btn-ghost sm" onClick={() => setNewC(c)}>{t('تعديل', 'Edit')}</button><button className="btn btn-ghost sm db-del" onClick={() => c.id && delCoupon(c.id)}><Trash2 size={13} />{delAsk === 'c' + c.id ? t('اضغط مجدداً', 'Press again') : t('حذف', 'Delete')}</button></div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {view === 'stock' && (
+        <div className="db-main">
+          <div className="db-tools">
+            <button className="btn btn-ghost sm" onClick={fromPage}><Download size={14} />{t('اجلب المنتجات من الصفحة', 'Import products from the page')}</button>
+            <input className="input st-in" placeholder={t('اسم المنتج كما في الصفحة', 'Product name as on the page')} value={newS.name} onChange={(e) => setNewS({ ...newS, name: e.target.value })} />
+            <input className="input st-qty" type="number" min={0} placeholder={t('الكمية', 'Qty')} value={newS.qty} onChange={(e) => setNewS({ ...newS, qty: e.target.value })} />
+            <button className="btn btn-ghost sm" onClick={addStock}><Plus size={14} /></button>
+          </div>
+          <p className="muted sm">{t('المنتج المتتبَّع ينقص تلقائياً مع كل طلب مدفوع أو عند الاستلام، ويُرفض الطلب إذا نفد، ويعود المخزون عند إلغاء الطلب.', 'Tracked products go down with each paid or COD order, orders are refused when sold out, and cancelling returns the stock.')}</p>
+          {stock.length === 0 ? <p className="muted db-empty">{t('لا منتجات في المخزون بعد.', 'No stock yet.')}</p> : (
+            <div className="db-tb"><table><thead><tr><th>{t('المنتج', 'Product')}</th><th>{t('تتبّع', 'Track')}</th><th>{t('الكمية', 'Qty')}</th><th /></tr></thead><tbody>
+              {stock.map((s) => (
+                <tr key={s.key} className={s.track && s.qty <= store.low_stock ? 'on' : ''}>
+                  <td>{s.name}</td>
+                  <td><input type="checkbox" checked={s.track} onChange={(e) => setQty(s, s.qty, e.target.checked)} /></td>
+                  <td><input className="input st-qty" type="number" min={0} defaultValue={s.qty} onBlur={(e) => Number(e.target.value) !== s.qty && setQty(s, Number(e.target.value))} /></td>
+                  <td><button className="btn btn-ghost sm db-del" onClick={() => delStock(s.key)}><Trash2 size={13} />{delAsk === 's' + s.key ? t('مجدداً', 'Again') : ''}</button></td>
+                </tr>
+              ))}
+            </tbody></table></div>
+          )}
+        </div>
+      )}
+
+      {view === 'settings' && (
+        <div className="fl-ed">
+          <label className="st-ck"><input type="checkbox" checked={store.cod} onChange={(e) => setStore({ ...store, cod: e.target.checked })} />{t('الدفع عند الاستلام (يظهر زر الطلب في الموقع حتى بدون الدفع الإلكتروني)', 'Cash on delivery (order buttons show even without online payment)')}</label>
+          <div className="fl-sec"><b>{t('مناطق التوصيل', 'Delivery areas')}</b>
+            {store.zones.map((z, i) => (
+              <div key={i} className="fl-row">
+                <input className="input" placeholder={t('المنطقة', 'Area')} value={z.name} onChange={(e) => setStore({ ...store, zones: store.zones.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)) })} />
+                <input className="input" type="number" min={0} placeholder={t('رسوم التوصيل', 'Fee')} value={z.fee} onChange={(e) => setStore({ ...store, zones: store.zones.map((x, k) => (k === i ? { ...x, fee: e.target.value } : x)) })} />
+                <input className="input" type="number" min={0} placeholder={t('مجاناً فوق (اختياري)', 'Free over (optional)')} value={z.free_over ?? ''} onChange={(e) => setStore({ ...store, zones: store.zones.map((x, k) => (k === i ? { ...x, free_over: e.target.value } : x)) })} />
+                <button className="btn btn-ghost sm" onClick={() => setStore({ ...store, zones: store.zones.filter((_, k) => k !== i) })}><Trash2 size={13} /></button>
+              </div>
+            ))}
+            <button className="btn btn-ghost sm" onClick={() => setStore({ ...store, zones: [...store.zones, { name: '', fee: '' }] })}><Plus size={13} />{t('منطقة', 'Area')}</button>
+            <p className="muted sm">{t('إذا أضفت مناطق، يختار العميل منطقته ويُضاف رسمها للإجمالي.', 'With areas set, the customer picks one and its fee is added.')}</p>
+          </div>
+          <div className="fl-sec"><b>{t('الضريبة والحد الأدنى', 'Tax and minimum')}</b>
+            <div className="fl-row">
+              <label>{t('نسبة الضريبة %', 'Tax rate %')}<input className="input" type="number" min={0} max={30} value={store.tax_rate} onChange={(e) => setStore({ ...store, tax_rate: Number(e.target.value) })} /></label>
+              <label>{t('أقل قيمة للطلب', 'Minimum order')}<input className="input" type="number" min={0} value={store.min_order} onChange={(e) => setStore({ ...store, min_order: Number(e.target.value) })} /></label>
+              <label>{t('تنبيه المخزون عند', 'Low-stock alert at')}<input className="input" type="number" min={0} value={store.low_stock} onChange={(e) => setStore({ ...store, low_stock: Number(e.target.value) })} /></label>
+            </div>
+            <label className="st-ck"><input type="checkbox" checked={store.tax_included} onChange={(e) => setStore({ ...store, tax_included: e.target.checked })} />{t('الأسعار في الصفحة شاملة الضريبة', 'Page prices include tax')}</label>
+          </div>
+          <div className="db-tools"><button className="btn btn-primary sm" onClick={saveStore}><Save size={14} />{t('حفظ', 'Save')}</button></div>
+        </div>
+      )}
+    </div>
+  );
+}

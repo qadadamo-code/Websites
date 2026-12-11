@@ -24,7 +24,10 @@ export async function createIntention(o: {
     amount: Math.round(o.total * 100),
     currency: 'EGP',
     payment_methods: o.integrationIds,
-    items: o.items.map((i) => ({ name: i.name.slice(0, 50), amount: Math.round(i.price * 100), quantity: i.qty })),
+    // Paymob wants the lines to add up to the amount; with a discount, delivery or added tax the order goes as one line.
+    items: o.items.reduce((a, i) => a + Math.round(i.price * 100) * i.qty, 0) === Math.round(o.total * 100)
+      ? o.items.map((i) => ({ name: i.name.slice(0, 50), amount: Math.round(i.price * 100), quantity: i.qty }))
+      : [{ name: ('Order ' + o.ref.slice(2, 10).toUpperCase()).slice(0, 50), amount: Math.round(o.total * 100), quantity: 1 }],
     billing_data: {
       first_name: first || 'Customer', last_name: rest.join(' ') || NA, phone_number: o.customer.phone,
       email: o.customer.email || 'customer@example.com', street: (o.customer.address || NA).slice(0, 120),
