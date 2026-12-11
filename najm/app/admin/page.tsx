@@ -12,6 +12,7 @@ import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { usePlans } from '@/components/usePlans';
 import { SupportAttach } from '@/components/SupportAttach';
+import { SlowQueries } from '@/components/admin/SlowQueries';
 import { AiCosts } from '@/components/admin/AiCosts';
 import { PlanPricing } from '@/components/admin/PlanPricing';
 import { IncidentsBox } from '@/components/admin/IncidentsBox';
@@ -26,7 +27,7 @@ type Help = { id: string; user_id: string; project_id: string | null; phone: str
 type Proj = { id: string; name: string; slug: string | null; published: boolean; owner: string; kind: string; updated_at: string; created_at?: string; archived_at?: string | null };
 type Log = { user_id: string; delta: number; reason: string; created_at: string };
 type Sup = { id: number; user_id: string; sender: 'user' | 'admin'; body: string; attachment?: string | null; created_at: string; seen_by_admin: boolean };
-type Tab = 'survey' | 'overview' | 'users' | 'payments' | 'support' | 'help' | 'projects' | 'broadcast' | 'coupons' | 'links' | 'log' | 'domains' | 'lessons' | 'costs' | 'pricing' | 'roles';
+type Tab = 'survey' | 'overview' | 'users' | 'payments' | 'support' | 'help' | 'projects' | 'broadcast' | 'coupons' | 'links' | 'log' | 'domains' | 'lessons' | 'costs' | 'pricing' | 'roles' | 'perf';
 // What each admin role sees. Owners see everything; the server enforces the sensitive actions too (schema_v26).
 const ROLE_TABS: Record<AdminRole, Tab[] | null> = { owner: null, support: ['users', 'support', 'projects', 'help'], finance: ['overview', 'payments', 'costs'] };
 type Dom = { domain: string; user_id: string; project_id: string | null; price_egp: number; status: string; expires_at: string | null; created_at: string };
@@ -337,7 +338,7 @@ export default function Admin() {
   const threads = sup ? [...new Set(sup.map((m) => m.user_id))].map((id) => { const ms = sup.filter((m) => m.user_id === id); return { id, last: ms[ms.length - 1], unread: ms.filter((m) => m.sender === 'user' && !m.seen_by_admin).length }; }).sort((a, b) => +new Date(b.last.created_at) - +new Date(a.last.created_at)) : [];
   type NavI = [Tab, string, Parameters<typeof Ico>[0]['d'], number?];
   const NAV_ALL: [string, NavI[]][] = [
-    [t('المتابعة', 'Monitor'), [['overview', t('نظرة عامة', 'Overview'), 'bolt'], ['payments', t('المدفوعات', 'Payments'), 'card', pendingPays], ['costs', t('الكلفة والهامش', 'Cost & margin'), 'card'], ['support', t('الدعم', 'Support'), 'chat', supThreads], ['log', t('سجل الإجراءات', 'Action log'), 'folder'], ['lessons', t('تعلّم نجم', 'Learning'), 'bolt']]],
+    [t('المتابعة', 'Monitor'), [['overview', t('نظرة عامة', 'Overview'), 'bolt'], ['payments', t('المدفوعات', 'Payments'), 'card', pendingPays], ['costs', t('الكلفة والهامش', 'Cost & margin'), 'card'], ['support', t('الدعم', 'Support'), 'chat', supThreads], ['log', t('سجل الإجراءات', 'Action log'), 'folder'], ['lessons', t('تعلّم نجم', 'Learning'), 'bolt'], ['perf', t('أداء قاعدة البيانات', 'Database speed'), 'gear']]],
     [t('الإدارة', 'Manage'), [['users', t('المشتركون', 'Subscribers'), 'user'], ['projects', t('المشاريع', 'Projects'), 'folder'], ['domains', t('النطاقات', 'Domains'), 'share', doms.filter((d) => d.status === 'paid').length], ...((help.length ? [['help', t('طلبات سابقة', 'Old requests'), 'help', newHelp]] : []) as NavI[]), ['pricing', t('أسعار الباقات', 'Plan prices'), 'gear'], ['roles', t('صلاحيات المسؤولين', 'Admin roles'), 'shield']]],
     [t('النمو', 'Growth'), [['coupons', t('القسائم والعروض', 'Coupons & offers'), 'gift'], ['links', t('روابط QR', 'QR links'), 'share'], ['broadcast', t('الإعلانات', 'Announcements'), 'bell'], ['survey', t('أسئلة الترحيب', 'Welcome answers'), 'user']]],
   ];
@@ -474,6 +475,7 @@ export default function Admin() {
           )}
 
           {tab === 'lessons' && <AdminLessons />}
+          {tab === 'perf' && <SlowQueries />}
           {tab === 'costs' && <AiCosts onPick={isOwner || role === 'support' ? (id) => setSel(id) : undefined} />}
           {tab === 'pricing' && <PlanPricing onSaved={(m) => flash(m)} />}
           {tab === 'roles' && <AdminRoles me={me} onChanged={(m) => { flash(m); load(); }} admins={users.filter((u) => u.is_admin).map((u) => ({ id: u.id, name: u.full_name || emails[u.id] || u.id.slice(0, 8), email: emails[u.id] || '', role: (u.admin_role && u.admin_role in ROLE_LABEL ? u.admin_role : 'owner') as AdminRole }))} />}

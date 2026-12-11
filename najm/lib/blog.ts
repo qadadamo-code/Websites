@@ -95,6 +95,8 @@ main{max-width:1080px;margin:0 auto;padding:36px 20px 70px}
 .card:hover{transform:translateY(-3px);box-shadow:0 18px 40px -22px color-mix(in srgb,var(--p) 55%,transparent)}
 .card .im{aspect-ratio:16/10;background:color-mix(in srgb,var(--p) 12%,#fff);overflow:hidden}.card .im img{width:100%;height:100%;object-fit:cover;display:block}
 .card .bd{padding:18px 20px 22px;display:flex;flex-direction:column;gap:8px}.card h2{font-size:19px;line-height:1.5;margin:0}.card p{margin:0;color:var(--soft);font-size:15px;line-height:1.8}.card time{font-size:13px;color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}.chips a{padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--soft);text-decoration:none;font-size:14px}.chips a.on{background:var(--p);border-color:var(--p);color:#fff}
+.sub{margin:44px auto 0;max-width:620px;padding:24px;border-radius:20px;background:#fff;border:1px solid var(--line);display:flex;flex-direction:column;gap:12px}.sub b{font-size:18px}.sub .row{display:flex;gap:8px}.sub input[type=email]{flex:1;min-width:0;padding:11px 14px;border-radius:12px;border:1px solid var(--line);font:inherit;font-size:16px}.sub .btn{border:0;cursor:pointer;font:inherit;font-weight:600}.sub .ok{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--soft);line-height:1.7}.sub .ok input{margin-top:5px}.sub .msg{margin:0;font-size:14px;color:var(--p)}.sub .msg:empty{display:none}
 .empty{padding:60px 20px;text-align:center;color:var(--soft);background:#fff;border:1px dashed var(--line);border-radius:20px}
 article{max-width:720px;margin:0 auto}
 article .meta{color:var(--soft);font-size:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
