@@ -41,9 +41,10 @@ export async function GET(req: Request) {
   const { data: expiry } = await sb.rpc('najm_cron_expiry', { p_secret: secret }); // in-site reminder 3 days before a plan ends
   const alerts = mail ? await accountMails(secret) : 0;
   const flows = await scheduledFlows(secret);
+  const agents = await scheduledAgents(secret);
   // one health sample for the status history even when nobody opens the status page
   await fetch(new URL('/api/status', req.url), { cache: 'no-store' }).catch(() => null);
-  return Response.json({ ok: true, reports: done, whatsapp: waSent, emails: mailed, archived, expiry, alerts, backups: backedUp, flows });
+  return Response.json({ ok: true, reports: done, whatsapp: waSent, emails: mailed, archived, expiry, alerts, backups: backedUp, flows, agents });
 }
 
 /** Low-balance and plan-expiry emails, each once per occasion (claimed before sending, released if sending fails). */
@@ -58,6 +59,20 @@ async function accountMails(secret: string) {
     const m = u.kind === 'low' ? lowStarsMail(u.credits, u.full_name) : expiryMail(u.plan, u.plan_expires_at, u.full_name);
     const r = await sendMail(u.email, m.subject, m.html, m.text);
     if (r.ok) n++; else await sb.rpc('najm_mail_release', { p_secret: secret, p_user: u.user_id, p_kind: u.kind, p_key: u.key });
+  }
+  return n;
+}
+
+/** Project AI agents due tonight (daily, or weekly on today's weekday), five at a time, within the job's time. */
+async function scheduledAgents(secret: string) {
+  const { data, error } = await sbAnon().rpc('najm_cron_agents', { p_secret: secret });
+  if (error || !Array.isArray(data) || !data.length) return 0; // before schema v40, or nothing due
+  const { runAgent } = await import('@/lib/agents');
+  const ids = (data as { id: number }[]).map((x) => x.id), stopAt = Date.now() + 150_000;
+  let n = 0;
+  for (let i = 0; i < ids.length && Date.now() < stopAt; i += 5) {
+    const rs = await Promise.all(ids.slice(i, i + 5).map((id) => runAgent(id, 'schedule', null).catch(() => null)));
+    n += rs.filter((r) => r?.status === 'ok').length;
   }
   return n;
 }
