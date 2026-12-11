@@ -106,7 +106,7 @@ export function FlowsBox({ projectId }: { projectId: string }) {
           {approvals.map((a) => (
             <div key={a.id} className="fl-appr-row">
               <div><strong dir="auto">{a.title}</strong><small className="muted" dir="auto">{a.flow} · {day(a.created_at, true)}{Object.entries(a.data || {}).filter(([k]) => k !== 'ai').map(([k, v]) => ` · ${k}: ${String(v)}`).join('')}</small>
-                {typeof a.data?.ai === 'string' && a.data.ai && <p className="fl-appr-ai" dir="auto">{String(a.data.ai)}</p>}</div>
+                {typeof a.data?.ai === 'string' && a.data.ai !== '' ? <p className="fl-appr-ai" dir="auto">{String(a.data.ai)}</p> : null}</div>
               <span><button className="btn btn-primary sm" disabled={busy} onClick={() => answer(a, true)}><Check size={14} />{t('وافق', 'Approve')}</button>
                 <button className="btn btn-ghost sm" disabled={busy} onClick={() => answer(a, false)}><X size={14} />{t('ارفض', 'Reject')}</button></span>
             </div>

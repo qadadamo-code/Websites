@@ -202,7 +202,7 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
   if (!secret) return { status: 'off', steps: [], runId: null };
   const sb = sbAnon();
   const t0 = Date.now();
-  const data = { site: ctx.project.name, date: new Date().toISOString().slice(0, 10), ...ctx.data };
+  const data: Record<string, unknown> = { site: ctx.project.name, date: new Date().toISOString().slice(0, 10), ...ctx.data };
   const { data: runId } = await sb.rpc('najm_flow_run_start', { p_secret: secret, p_flow: flow.id, p_key: ctx.key, p_test: !!ctx.test, p_input: data });
   if (!runId) return { status: 'duplicate', steps: [], runId: null }; // this event already ran this flow, or the daily cap is reached
   const steps: Step[] = [];
