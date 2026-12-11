@@ -136,13 +136,17 @@ export default function Home() {
             <CategoryPicker look={look} onLook={setLook} onPick={pickCategory} />
 
             <div className={'ideas a4' + (prompt && !typing ? ' hide' : '')}>
-              <button className="idea surprise" onClick={surprise}><Sparkles size={15} />{t('فاجئني', 'Surprise me')}</button>
-              {ideas.map((x) => <button key={x.ar} className="idea" onClick={() => { setKind(x.kind); typeIn(lang === 'ar' ? x.ar : x.en); }}>{t(x.short, x.shortEn)}</button>)}
-              <Link className="idea" href="/new/import" style={{ textDecoration: 'none' }}><ExternalLink size={15} />{t('ابدأ من موقعك الحالي', 'Start from my current site')}</Link>
-              <Link className="idea" href="/new/import?mode=social" style={{ textDecoration: 'none' }}><AtSign size={15} />{t('ابدأ من حساباتك على السوشيال ميديا', 'Start from my social accounts')}</Link>
-              <Link className="idea" href="/templates" style={{ textDecoration: 'none' }}><LayoutGrid size={15} />{t('تصفح القوالب', 'Browse templates')}</Link>
+              <div className="ideas-row" aria-label={t('أفكار جاهزة', 'Ready ideas')}>
+                <button className="idea surprise" onClick={surprise}><Sparkles size={14} />{t('فاجئني', 'Surprise me')}</button>
+                {ideas.map((x) => <button key={x.ar} className="idea" onClick={() => { setKind(x.kind); typeIn(lang === 'ar' ? x.ar : x.en); }}>{t(x.short, x.shortEn)}</button>)}
+              </div>
+              <nav className="starts" aria-label={t('ابدأ من', 'Start from')}>
+                <Link href="/new/import"><span className="lk-tile" style={{ ['--tc' as string]: '#2456E6' }}><ExternalLink size={15} /></span><b>{t('موقعك الحالي', 'Your current site')}</b></Link>
+                <Link href="/new/import?mode=social"><span className="lk-tile" style={{ ['--tc' as string]: '#D6336C' }}><AtSign size={15} /></span><b>{t('حسابات السوشيال', 'Your social accounts')}</b></Link>
+                <Link href="/templates"><span className="lk-tile" style={{ ['--tc' as string]: '#1A0B3D' }}><LayoutGrid size={15} /></span><b>{t('القوالب', 'Templates')}</b></Link>
+              </nav>
             </div>
-            <p className="stage-meta a4"><span><Check size={14} />{t('معاينة مجانية لشكل موقعك', 'Free preview of your site')}</span><span><Check size={14} />{t('بلا بطاقة دفع', 'No card required')}</span><span><Check size={14} />{t('العربية والإنجليزية', 'Arabic and English')}</span></p>
+            <p className="stage-meta a4"><span><Check size={14} />{t('انشر تصميمك الأول مجاناً 7 أيام', 'Publish your first design free for 7 days')}</span><span><Check size={14} />{t('بلا بطاقة دفع', 'No card required')}</span><span><Check size={14} />{t('العربية والإنجليزية', 'Arabic and English')}</span></p>
           </div>
         </section>
 
