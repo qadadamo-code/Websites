@@ -24,6 +24,7 @@ import { MembersBox } from '@/components/hub/MembersBox';
 import { IntegrationsBox } from '@/components/IntegrationsBox';
 import { ConnectionsBox } from '@/components/hub/ConnectionsBox';
 import { FilesBox } from '@/components/hub/FilesBox';
+import { HeatmapBox } from '@/components/hub/HeatmapBox';
 import { WaPrice } from '@/components/PriceLabel';
 
 type Ev = { id: number; type: string; data: Record<string, unknown>; total: number | null; status: string; created_at: string };
@@ -323,6 +324,7 @@ export default function BusinessHub() {
         })()}
 
         {tab === 'stats' && <HealthBox projectId={id} />}
+        {tab === 'stats' && <HeatmapBox projectId={id} />}
         {tab === 'seo' && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <p className="muted">{t('هذه البيانات تظهر في نتائج البحث وعند مشاركة رابط موقعك. تُطبَّق على الموقع المنشور خلال دقيقة من الحفظ.', 'Shown in search results and when your link is shared. Applied to the live site within a minute of saving.')}</p>

@@ -154,3 +154,7 @@
 .fx-n{flex:1;min-width:0;text-align:start;background:none;border:0;font:13px ui-monospace,Menlo,monospace;color:inherit;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 0}
 .fx-new{display:flex;gap:6px;margin-top:8px}.fx-new .input{flex:1;min-width:0;font-size:13px}.fx-e{min-width:0;display:flex;flex-direction:column;gap:8px}.fx-h{display:flex;gap:6px;flex-wrap:wrap}
 .fx-gh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:13px}
+/* heatmaps */
+.hm-g{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px}.hm-f{overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#fff;direction:ltr;max-width:100%}
+.hm-d{flex:1;min-width:220px;display:flex;flex-direction:column;gap:6px;font-size:13px}.hm-r{display:grid;grid-template-columns:40px 1fr 40px;gap:8px;align-items:center}
+.hm-r i{height:8px;border-radius:6px;background:var(--line);overflow:hidden;display:block}.hm-r em{display:block;height:100%;background:linear-gradient(90deg,#FCBB00,#e5484d)}

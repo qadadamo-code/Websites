@@ -73,6 +73,27 @@
     }
   } catch (e) {}
 
+  // Heatmaps for the owner: where visitors click (share of the page width, pixels from the top) and how far they
+  // scroll, sent once when the visit ends. Half of the visits, no personal data.
+  if (!lite && Math.random() < 0.5) try {
+    var hc = [], hd = 0, hsent = false;
+    var docH = function () { return Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0); };
+    document.addEventListener('click', function (e) {
+      if (hc.length >= 40) return;
+      var w = Math.max(document.documentElement.scrollWidth, 1);
+      hc.push([Math.max(0, Math.min(1000, Math.round(e.pageX / w * 1000))), Math.max(0, Math.min(40000, Math.round(e.pageY)))]);
+    }, true);
+    var depth = function () { var h = docH(), v = window.innerHeight, p = h <= v ? 100 : Math.round((window.scrollY + v) / h * 100); if (p > hd) hd = Math.min(100, p); };
+    window.addEventListener('scroll', depth, { passive: true }); setTimeout(depth, 1500);
+    var hflush = function () {
+      if (hsent) return; hsent = true;
+      var path = location.pathname.replace(new RegExp('^/s/' + slug), '') || '/';
+      post('/api/health/' + slug, { kind: 'heat', data: { path: path.slice(0, 120), m: window.innerWidth < 768 ? 1 : 0, c: hc, d: hd } }).catch(function () {});
+    };
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') hflush(); });
+    window.addEventListener('pagehide', hflush);
+  } catch (e) {}
+
   // PWA: installable on phones
   if (!lite && 'serviceWorker' in navigator) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('/s/' + slug + '/sw.js', { scope: '/s/' + slug }).catch(function () {}); });
