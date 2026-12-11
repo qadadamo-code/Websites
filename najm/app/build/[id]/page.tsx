@@ -11,6 +11,7 @@ import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { creditsFor, liveCost } from '@/lib/models';
 import { AccountBar } from '@/components/AccountBar';
+import { LiveTogether } from '@/components/LiveTogether';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
@@ -800,6 +801,7 @@ export default function Builder() {
         <div className="end">
           {member ? <span className="pill hide-sm">{t('مشروع مشترك معك', 'Shared with you')}</span> : <Link className="btn btn-ghost sm hide-sm" href={'/p/' + id}>{t('إدارة النشاط', 'Business')}</Link>}
           <button className="btn btn-ghost sm hide-sm" onClick={() => window.dispatchEvent(new Event('najm-support'))}>{t('الدعم', 'Support')}</button>
+          {project && <LiveTogether projectId={id} busy={busy} onChanged={() => { if (!busy) load(); }} />}
           <Toggles />
           {!member && <button className="btn btn-mint sm" disabled={!project?.html || busy} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setNote(''); setModal('publish'); }}>{project?.published ? t('منشور', 'Live') : t('نشر', 'Publish')}</button>}
           <AccountBar compact />
