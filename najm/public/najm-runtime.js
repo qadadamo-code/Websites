@@ -16,6 +16,8 @@
   var najm = window.najm = window.najm || {};
   najm.track = function (type, data, total) {
     lastTrack = Date.now();
+    // analytics tools the owner connected (GA4, Meta, TikTok) hear about orders, bookings and messages too
+    try { if (type !== 'visit' && typeof window.najmPixel === 'function') window.najmPixel(type, typeof total === 'number' ? total : null); } catch (e) {}
     // A signed-in customer's order or booking carries the verified phone or email, so it shows on their "My orders" page.
     if (who && type !== 'visit' && data && typeof data === 'object' && !Array.isArray(data)) { var d2 = {}; for (var k in data) d2[k] = data[k]; d2._account = { phone: who.phone || null, email: who.email || null }; data = d2; }
     try { return post('/api/track', { slug: slug, type: type, data: data || {}, total: typeof total === 'number' ? total : null }).catch(function () {}); } catch (e) {}

@@ -98,6 +98,7 @@ actions (1 to 8, in order):
 - {"type":"notify","title":"...","body":"..."} a notification inside Najm for the owner
 - {"type":"email","to":"owner"|"customer","subject":"...","body":"..."} customer = the email the customer typed on the form (not for schedule or webhook)
 - {"type":"whatsapp","body":"..."} WhatsApp message to the owner only
+- {"type":"telegram","body":"..."} or {"type":"slack","body":"..."} a message to the Telegram chat or Slack channel the owner connected
 - {"type":"webhook","url":"https://..."} only if the owner gave the address
 - {"type":"record","collection":"table","fields":{"field":"{{name}}"}} add a row to a table
 Text may use {{field}} placeholders from the event: name, phone, email, items, total, service, date, time, rating, message, site, and any table field.

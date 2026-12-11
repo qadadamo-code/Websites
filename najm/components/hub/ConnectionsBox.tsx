@@ -1,0 +1,77 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { useUI } from '@/components/providers';
+import './hub.css';
+
+type Conn = { kind: 'telegram' | 'slack' | 'stripe'; info: Record<string, unknown>; verified_at: string };
+
+/** Telegram, Slack and Stripe with the owner's own accounts. Credentials are checked with the service before saving and are never shown again. */
+export function ConnectionsBox({ projectId }: { projectId: string }) {
+  const { t } = useUI();
+  const [list, setList] = useState<Conn[] | null>(null); const [off, setOff] = useState(false);
+  const [tg, setTg] = useState({ token: '', chat: '' }); const [sl, setSl] = useState(''); const [st, setSt] = useState('');
+  const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
+  async function load() {
+    const r = await fetch('/api/connections?project=' + projectId, { cache: 'no-store' });
+    if (r.status === 503) { setOff(true); return; }
+    if (r.ok) setList(((await r.json()).connections as Conn[]) || []);
+  }
+  useEffect(() => { load(); }, [projectId]); // eslint-disable-line
+  const E: Record<string, [string, string]> = {
+    TG_TOKEN: ['رمز البوت غير صحيح. انسخه كما أعطاك إياه BotFather.', 'The bot token is not valid. Copy it exactly as BotFather gave it.'],
+    TG_CHAT: ['اكتب معرّف المحادثة رقماً أو @اسم_القناة.', 'Enter the chat id as a number or @channel_name.'],
+    TG_CHAT_UNREACHABLE: ['البوت لا يرى هذه المحادثة. أضفه إلى المجموعة أو القناة، أو أرسل له رسالة أولاً، ثم أعد المحاولة.', 'The bot cannot see this chat. Add it to the group or channel, or message it first, then try again.'],
+    SLACK_URL: ['الرابط ليس رابط Incoming Webhook من Slack.', 'This is not a Slack incoming webhook link.'],
+    STRIPE_KEY: ['مفتاح Stripe غير صحيح أو لا يعمل.', 'The Stripe key is not valid or does not work.'],
+    UNREACHABLE: ['تعذّر الوصول إلى الخدمة الآن. حاول بعد قليل.', 'Could not reach the service right now. Try again shortly.'],
+    RATE: ['محاولات كثيرة. انتظر عشر دقائق.', 'Too many tries. Wait ten minutes.'],
+  };
+  async function post(body: Record<string, unknown>) {
+    const r = await fetch('/api/connections', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: projectId, ...body }) });
+    return { ok: r.ok, j: (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string } };
+  }
+  async function save(kind: Conn['kind'], body: Record<string, unknown>) {
+    setBusy(kind); setErr(''); setMsg('');
+    const r = await post({ action: 'save', kind, ...body });
+    setBusy('');
+    if (!r.ok) { const e = E[r.j.error || ''] || ['تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Try again.']; setErr(t(e[0], e[1])); return; }
+    setMsg(t('تم الربط بعد التحقق.', 'Connected after checking.')); setTg({ token: '', chat: '' }); setSl(''); setSt(''); load();
+  }
+  async function test(kind: Conn['kind']) { setBusy('t' + kind); setErr(''); setMsg(''); const r = await post({ action: 'test', kind }); setBusy(''); r.j.ok ? setMsg(t('أُرسلت رسالة الاختبار.', 'Test message sent.')) : setErr(t('لم تصل رسالة الاختبار.', 'The test message did not go through.')); }
+  async function remove(kind: Conn['kind']) { if (!window.confirm(t('إلغاء الربط؟ تتوقف خطوات الأتمتة التي تستخدمه.', 'Disconnect? Automation steps using it will stop.'))) return; await post({ action: 'remove', kind }); load(); }
+  const c = (k: Conn['kind']) => list?.find((x) => x.kind === k);
+  if (off) return null;
+  const Row = ({ k, title, desc, children }: { k: Conn['kind']; title: string; desc: string; children: React.ReactNode }) => {
+    const x = c(k); const i = (x?.info || {}) as Record<string, string | boolean>;
+    return (
+      <div className="cn-row">
+        <div className="cn-h"><b>{title}</b>{x ? <span className="cn-on">{t('متصل', 'Connected')}</span> : null}</div>
+        <small className="muted">{desc}</small>
+        {x ? (
+          <div className="cn-info">
+            {k === 'telegram' && <span dir="auto">@{String(i.bot)} → {String(i.chat)}</span>}
+            {k === 'slack' && <span dir="ltr">{String(i.hint)}</span>}
+            {k === 'stripe' && <span dir="auto">{String(i.name || i.account)} · {String(i.country || '').toUpperCase()} · {String(i.currency || '').toUpperCase()} · {i.live ? t('حساب حقيقي', 'Live') : t('وضع التجربة', 'Test mode')}</span>}
+            <div className="cn-act">{k !== 'stripe' && <button className="btn btn-ghost sm" disabled={!!busy} onClick={() => test(k)}>{t('أرسل رسالة اختبار', 'Send a test')}</button>}<button className="btn btn-ghost sm" onClick={() => remove(k)}>{t('إلغاء الربط', 'Disconnect')}</button></div>
+          </div>
+        ) : children}
+      </div>
+    );
+  };
+  return (
+    <div className="card db cn">
+      <h3>{t('ربط خدماتك', 'Connect your services')}</h3>
+      <p className="muted">{t('تُربط هذه الخدمات بحساباتك أنت. نتحقق من كل مفتاح مع الخدمة قبل حفظه، ولا يظهر بعد الحفظ لأحد، حتى أنت.', 'These use your own accounts. Each key is checked with the service before saving and is never shown again, not even to you.')}</p>
+      {msg && <div className="ok">{msg}</div>}{err && <div className="err">{err}</div>}
+      <Row k="telegram" title="Telegram" desc={t('تنبيهات الطلبات والحجوزات في محادثة أو مجموعة أو قناة على Telegram. أنشئ بوتاً من @BotFather وأضفه إلى المحادثة.', 'Order and booking alerts in a Telegram chat, group or channel. Create a bot with @BotFather and add it to the chat.')}>
+        <div className="cn-f"><input className="input" dir="ltr" placeholder="123456789:AA…" value={tg.token} onChange={(e) => setTg({ ...tg, token: e.target.value })} autoComplete="off" /><input className="input" dir="ltr" placeholder="-1001234567890 / @channel" value={tg.chat} onChange={(e) => setTg({ ...tg, chat: e.target.value })} /><button className="btn btn-primary sm" disabled={busy === 'telegram' || !tg.token || !tg.chat} onClick={() => save('telegram', tg)}>{t('تحقق واربط', 'Check and connect')}</button></div>
+      </Row>
+      <Row k="slack" title="Slack" desc={t('رسائل في قناة Slack لفريقك. أنشئ Incoming Webhook من إعدادات تطبيق Slack والصق رابطه.', 'Messages in a Slack channel for your team. Create an Incoming Webhook in your Slack app settings and paste its link.')}>
+        <div className="cn-f"><input className="input" dir="ltr" placeholder="https://hooks.slack.com/services/…" value={sl} onChange={(e) => setSl(e.target.value)} autoComplete="off" /><button className="btn btn-primary sm" disabled={busy === 'slack' || !sl} onClick={() => save('slack', { url: sl })}>{t('اربط', 'Connect')}</button></div>
+      </Row>
+      <Row k="stripe" title="Stripe" desc={t('الدفع بالبطاقة بعملات متعددة عبر حسابك في Stripe، إلى جانب Paymob. يُفضّل مفتاح مقيد (rk_) بصلاحية إنشاء جلسات الدفع وقراءتها فقط.', 'Card payments in many currencies through your own Stripe account, alongside Paymob. A restricted key (rk_) that can only create and read Checkout Sessions is best.')}>
+        <div className="cn-f"><input className="input" dir="ltr" placeholder="rk_live_… / sk_live_…" value={st} onChange={(e) => setSt(e.target.value)} autoComplete="off" /><button className="btn btn-primary sm" disabled={busy === 'stripe' || !st} onClick={() => save('stripe', { key: st })}>{t('تحقق واربط', 'Check and connect')}</button></div>
+      </Row>
+    </div>
+  );
+}

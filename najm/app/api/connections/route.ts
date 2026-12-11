@@ -1,0 +1,68 @@
+import { sbServer, sbAnon } from '@/lib/supabase/server';
+import { connection, sendSlack, sendTelegram, SLACK_URL, verifyStripe, verifyTelegram, type Kind } from '@/lib/connections';
+import { allow } from '@/lib/rateLimit';
+
+export const dynamic = 'force-dynamic';
+
+async function access(projectId: unknown) {
+  if (typeof projectId !== 'string' || !/^[0-9a-f-]{36}$/i.test(projectId)) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
+  const s = await sbServer();
+  const { data: auth } = await s.auth.getUser();
+  if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
+  const { data: p } = await s.from('najm_projects').select('id,owner,name').eq('id', projectId).maybeSingle();
+  if (!p) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
+  if (p.owner !== auth.user.id && (await s.rpc('najm_member_edits', { p_project: p.id })).data !== true) return Response.json({ error: 'EDITORS_ONLY' }, { status: 403 });
+  return { s, uid: auth.user.id, p };
+}
+
+/** GET ?project=: connected services and their public details (never the credentials). */
+export async function GET(req: Request) {
+  const c = await access(new URL(req.url).searchParams.get('project'));
+  if (c instanceof Response) return c;
+  const { data, error } = await c.s.rpc('najm_connections_list', { p_project: c.p.id });
+  if (error) return Response.json({ error: 'NOT_READY' }, { status: 503 });
+  return Response.json({ connections: data || [] });
+}
+
+/** POST {project, action: save|remove|test, kind, ...credentials}. Credentials are verified with the service first. */
+export async function POST(req: Request) {
+  const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const c = await access(b.project);
+  if (c instanceof Response) return c;
+  const kind = b.kind as Kind;
+  if (!['telegram', 'slack', 'stripe'].includes(kind)) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
+  const secret = process.env.NAJM_CRON_SECRET;
+  if (!secret) return Response.json({ error: 'NOT_CONFIGURED' }, { status: 503 });
+  if (!(await allow('conn:' + c.uid, 600, 20))) return Response.json({ error: 'RATE' }, { status: 429 });
+
+  if (b.action === 'remove') {
+    const { error } = await c.s.rpc('najm_connection_remove', { p_project: c.p.id, p_kind: kind });
+    return Response.json({ ok: !error });
+  }
+  if (b.action === 'test') {
+    const msg = `اختبار من نجم: هذا المشروع «${c.p.name}» متصل الآن، وستصلك هنا التنبيهات التي تختارها في الأتمتة.`;
+    if (kind === 'telegram') { const k = await connection<{ token: string; chat: string }>(c.p.id, 'telegram'); return Response.json({ ok: !!k && (await sendTelegram(k.token, k.chat, msg)) }); }
+    if (kind === 'slack') { const k = await connection<{ url: string }>(c.p.id, 'slack'); return Response.json({ ok: !!k && (await sendSlack(k.url, msg)) }); }
+    return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
+  }
+  if (b.action !== 'save') return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
+
+  let value: Record<string, string>, info: Record<string, unknown>;
+  if (kind === 'telegram') {
+    const token = String(b.token || '').trim(), chat = String(b.chat || '').trim();
+    const v = await verifyTelegram(token, chat);
+    if (!v.ok) return Response.json({ error: v.error }, { status: 400 });
+    value = { token, chat }; info = v.info;
+  } else if (kind === 'slack') {
+    const url = String(b.url || '').trim();
+    if (!SLACK_URL.test(url)) return Response.json({ error: 'SLACK_URL' }, { status: 400 });
+    value = { url }; info = { hint: '…' + url.slice(-6) };
+  } else {
+    const key = String(b.key || '').trim();
+    const v = await verifyStripe(key);
+    if (!v.ok) return Response.json({ error: v.error }, { status: 400 });
+    value = { key }; info = v.info;
+  }
+  const { error } = await sbAnon().rpc('najm_connection_save', { p_secret: secret, p_project: c.p.id, p_kind: kind, p_value: value, p_info: info, p_actor: c.uid });
+  return error ? Response.json({ error: 'FAILED' }, { status: 500 }) : Response.json({ ok: true, info });
+}

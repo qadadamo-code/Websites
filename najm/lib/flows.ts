@@ -18,6 +18,8 @@ export type Action =
   | { type: 'email'; to: 'owner' | 'customer'; subject: string; body: string }
   | { type: 'whatsapp'; body: string }
   | { type: 'webhook'; url: string }
+  | { type: 'telegram'; body: string }
+  | { type: 'slack'; body: string }
   | { type: 'record'; collection: string; fields: Record<string, string> };
 export type Trigger = { type: TriggerType; collection?: string; ops?: ('add' | 'update')[]; weekday?: number | null };
 export type Flow = { id: number; name: string; trigger: Trigger; conditions: Cond[]; actions: Action[]; version?: number };
@@ -60,6 +62,8 @@ export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
         return { type: 'email', to, subject: s(x.subject, 150) || 'نجم', body: s(x.body, 3000) };
       }
       case 'whatsapp': return { type: 'whatsapp', body: s(x.body, 1500) };
+      case 'telegram': return { type: 'telegram', body: s(x.body, 3000) };
+      case 'slack': return { type: 'slack', body: s(x.body, 3000) };
       case 'webhook': { const u = s(x.url, 500).trim(); return /^https:\/\/[^\s]+$/i.test(u) ? { type: 'webhook', url: u } : null; }
       case 'record': {
         const c = s(x.collection, 40).toLowerCase();
@@ -159,6 +163,14 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
         if (!waReady()) { steps.push({ i, type: a.type, ok: false, note: 'WhatsApp is not set up yet' }); continue; }
         const r = await retry(() => waNotify(ctx.ownerPhone!, fill(a.body, data, 1500)), 2);
         steps.push({ i, type: a.type, ok: r.ok, tries: r.tries });
+      } else if (a.type === 'telegram' || a.type === 'slack') {
+        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would post to ' + a.type }); continue; }
+        const { connection, sendTelegram, sendSlack } = await import('@/lib/connections');
+        const text = fill(a.body, data, 3000);
+        let ok = false;
+        if (a.type === 'telegram') { const k = await connection<{ token: string; chat: string }>(ctx.project.id, 'telegram'); if (!k) { steps.push({ i, type: a.type, ok: false, note: 'Telegram is not connected' }); continue; } ok = (await retry(async () => ({ ok: await sendTelegram(k.token, k.chat, text) }), 2)).ok; }
+        else { const k = await connection<{ url: string }>(ctx.project.id, 'slack'); if (!k) { steps.push({ i, type: a.type, ok: false, note: 'Slack is not connected' }); continue; } ok = (await retry(async () => ({ ok: await sendSlack(k.url, text) }), 2)).ok; }
+        steps.push({ i, type: a.type, ok, note: ok ? 'sent' : 'sending failed' });
       } else if (a.type === 'webhook') {
         if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would send to ' + new URL(a.url).host }); continue; }
         const { data: tg } = await sb.rpc('najm_hook_targets', { p_secret: secret, p_slug: null, p_project: ctx.project.id });
