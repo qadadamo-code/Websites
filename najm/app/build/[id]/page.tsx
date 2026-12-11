@@ -14,7 +14,7 @@ import { AccountBar } from '@/components/AccountBar';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
-import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2, Lock, MessagesSquare, ChevronDown, Trash2, UserRound } from 'lucide-react';
+import { Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2, Lock, MessagesSquare, ChevronDown, Trash2, UserRound, FlaskConical, Smartphone, Tablet, Monitor } from 'lucide-react';
 import { readTable, toCsv, type Table } from '@/lib/sheet';
 import QRCode from 'qrcode';
 import { seoCheck, type SeoItem } from '@/lib/seoCheck';
@@ -26,6 +26,8 @@ import { scanHtml, type Finding } from '@/lib/scan';
 import { lowAt } from '@/lib/lowStars';
 import { RESERVED_SITE_LABELS, SITES_ORIGIN, siteUrl } from '@/lib/env';
 import { MinPlanPrice } from '@/components/PriceLabel';
+import { useSiteTest, TestReport, healPrompt, type TestResult } from '@/components/SiteTest';
+import type { CheckItem } from '@/lib/sitecheck';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
 type Att = { key: string; name: string; type: string; size: number; url?: string; err?: string; colors?: string[]; brand?: boolean };
@@ -67,9 +69,10 @@ export default function Builder() {
   const [running, setBusy] = useState(false);
   const [stream, setStream] = useState('');
   const [livePreview, setLivePreview] = useState('');
-  const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [device, setDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [tab, setTab] = useState<'chat' | 'preview'>('chat');
-  const [modal, setModal] = useState<'' | 'publish' | 'live' | 'review' | 'tools' | 'data' | 'help' | 'credits' | 'issue' | 'versions' | 'code' | 'scan'>('');
+  const [modal, setModal] = useState<'' | 'publish' | 'live' | 'review' | 'tools' | 'data' | 'help' | 'credits' | 'issue' | 'versions' | 'code' | 'scan' | 'test'>('');
+  const modalRef = useRef(''); modalRef.current = modal;
   const [code, setCode] = useState('');
   const [codeNote, setCodeNote] = useState('');
   const [codeBusy, setCodeBusy] = useState(false);
@@ -118,6 +121,14 @@ export default function Builder() {
   const draftFrame = useRef<HTMLIFrameElement>(null);
   const setDraftMode = useCallback((on: boolean) => { draftModeRef.current = on; setDraftModeState(on); try { localStorage.setItem('najm-draft-mode-' + id, on ? '1' : '0'); } catch { /* private mode */ } }, [id]);
   const busy = running || resuming;
+  // Real-browser test of the page (phone, tablet, desktop), the quality gate before publishing, and self-repair.
+  const prepDoc = useCallback((h: string) => withSafeHead(rewriteImages(h)).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV), []);
+  const tester = useSiteTest(id, prepDoc);
+  const testAfter = useRef(false);
+  const [testFor, setTestFor] = useState<'' | 'publish'>('');
+  const [healNote, setHealNote] = useState('');
+  const heal = useRef<{ tries: number; before: number; verId: number | null; pending: boolean }>({ tries: 0, before: 0, verId: null, pending: false });
+  const [est, setEst] = useState<{ low: number; high: number; modelName: string; modelNameEn: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const uploading = atts.some((a) => !a.url && !a.err);
@@ -230,6 +241,8 @@ export default function Builder() {
       await load();
       if (/<najm-cost>\d+/.test(acc)) {
         runOk.current = true;
+        testAfter.current = !/<najm-draft\/>/.test(acc);
+        notifyDone(t('نجم أنهى طلبك', 'Najm finished your request'), project?.name || '');
         setSummary({ secs: Math.max(1, Math.round((Date.now() - t0) / 1000)), stars: Number(acc.match(/<najm-cost>(\d+)/)?.[1] || 0), imgs: (acc.match(/<najm-i\s*\/>/g) || []).length, edits: (acc.match(/<najm-patch>/g) || []).length, steps: parsePlan(acc)?.steps.length || 0 });
       }
       else {
@@ -271,6 +284,50 @@ export default function Builder() {
     const h = held; setHeld(null); setHeldBack(true); setTimeout(() => setHeldBack(false), 9000);
     run(h.message, h.files);
   }, [held, credits, busy]); // eslint-disable-line
+  /** Tell the owner the work landed when they are on another tab: a browser notification and the tab title. */
+  function notifyDone(title: string, body: string) {
+    if (typeof document === 'undefined' || !document.hidden) return;
+    try { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification(title, { body, icon: '/icon.png', tag: 'najm-' + id }); } catch { /* not supported */ }
+    const old = document.title; document.title = '✓ ' + title;
+    const back = () => { document.title = old; document.removeEventListener('visibilitychange', back); };
+    document.addEventListener('visibilitychange', back);
+  }
+  // After each build or edit that went live, test the new page in the background.
+  useEffect(() => {
+    if (busy || !project?.html || !testAfter.current) return;
+    testAfter.current = false;
+    tester.run(project.html).then((r) => afterTest(r));
+  }, [busy, project?.html]); // eslint-disable-line
+  async function afterTest(r: TestResult | null) {
+    if (!r) return;
+    const h = heal.current;
+    if (h.pending) {
+      h.pending = false;
+      if (r.critical >= h.before && h.verId) {
+        // the repair did not help: go back to the version before it, for free
+        const ok = await fetch('/api/versions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ versionId: h.verId }) }).then((x) => x.ok).catch(() => false);
+        if (ok) { await load(); setHealNote(t('الإصلاح التلقائي لم يحلّ المشكلة، فأرجعتُ موقعك إلى النسخة التي كانت قبله.', 'The automatic repair did not solve it, so I put your site back to the version before it.')); }
+      } else if (r.critical === 0) setHealNote(t('أصلحتُ المشاكل التي تمنع النشر، واجتاز الموقع الاختبار.', 'I fixed the problems that blocked publishing and the site passed the test.'));
+      setModal('test');
+      return;
+    }
+    if (r.critical > 0 && !modalRef.current) { setHealNote(''); setModal('test'); }
+  }
+  async function startHeal(items: CheckItem[]) {
+    if (!project || busy) return;
+    const h = heal.current;
+    if (h.tries >= 2) { setHealNote(t('حاولتُ الإصلاح التلقائي مرتين. اكتب لي المشكلة بكلماتك أو استعد نسخة سابقة.', 'I tried the automatic repair twice. Describe the problem in your words or restore an earlier version.')); return; }
+    h.tries++; h.before = tester.result?.critical ?? 0; h.pending = true;
+    // the version to go back to if the repair makes things worse
+    const v = await fetch('/api/versions?project=' + id).then((x) => x.json()).catch(() => ({}));
+    h.verId = (v.versions || [])[0]?.id ?? null;
+    setModal(''); setHealNote(''); setTab('preview');
+    const text = healPrompt(items, lang === 'ar');
+    // a defect in a version Najm just built is fixed for free, once per version
+    const { data } = await sb().rpc('najm_report_issue', { p_project: project.id, p_body: text.slice(0, 1800), p_want: 'fix' });
+    const r = (data || {}) as { ok?: boolean; id?: number };
+    run(text, [], r.ok ? r.id : undefined);
+  }
   async function stopBuild() {
     if (stopping) return;
     setStopping(true); stopAsked.current = true;
@@ -340,6 +397,7 @@ export default function Builder() {
       setInput(''); setAtts([]); return;
     }
     if (talk && v && canTalk) { discuss(v); return; }
+    try { if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); } catch { /* not supported */ }
     setPlanText('');
     brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! }));
     setInput(''); setAtts([]); run(v || (brandRef.current.length ? t('طبّق هوية الشعار المرفق على الموقع', 'Apply the attached logo’s brand to the site') : t('استخدم المرفقات', 'Use the attachments')), files);
@@ -576,12 +634,19 @@ export default function Builder() {
 
   async function saveName(name: string) { if (!project || !name.trim()) return; await sb().from('najm_projects').update({ name: name.trim() }).eq('id', project.id); }
 
-  async function publish(on: boolean) {
+  async function publish(on: boolean, ack = false) {
     if (!project) return; setNote('');
     const clean = slug.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 63).replace(/^-+|-+$/g, '');
     if (on && clean.length < 3) { setNote(t('يجب أن يتكون الرابط من 3 أحرف إنجليزية على الأقل', 'Use at least 3 latin letters')); return; }
     if (on && RESERVED_SITE_LABELS.has(clean)) { setNote(t('هذا الرابط محجوز، اختر رابطاً آخر', 'That link is reserved, choose another')); return; }
+    // Quality gate: the current page must pass the real-browser test before it goes live for the first time.
+    if (on && !project.published && project.html && !ack) {
+      const r = tester.result && tester.result.hash && tester.result.hash === (await shaHex(project.html)) ? tester.result : await tester.run(project.html);
+      if (r && r.critical > 0) { setTestFor('publish'); setHealNote(''); setModal('test'); return; }
+    }
+    if (on && ack && project.html) await tester.run(project.html, { ack: true });
     const { error } = await sb().from('najm_projects').update({ published: on, slug: on ? clean : project.slug, published_at: on ? new Date().toISOString() : null }).eq('id', project.id);
+    if (error && /CHECK_REQUIRED/.test(error.message)) { if (project.html) await tester.run(project.html); setTestFor('publish'); setModal('test'); return; }
     if (error) { setNote(error.message.includes('duplicate') ? t('الرابط مستخدم، اختر رابطاً آخر', 'That link is taken') : error.message); return; }
     setSlug(clean); await load();
     if (!on) { setNote(t('تم إيقاف النشر', 'Unpublished')); return; }
@@ -590,6 +655,22 @@ export default function Builder() {
     setModal('live');
   }
   const [copied, setCopied] = useState(false); const [liveQr, setLiveQr] = useState('');
+  async function shaHex(text: string) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map((x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  function openTest() { setTestFor(''); setHealNote(''); setModal('test'); if (project?.html && !tester.running) tester.run(project.html); }
+  // A rough star range before sending, from the same model choice the builder makes.
+  useEffect(() => {
+    const v = input.trim();
+    if (!project || busy || plan === 'free' || v.length < 4 || talk) { setEst(null); return; }
+    const ctl = new AbortController();
+    const tm = setTimeout(() => {
+      fetch('/api/estimate', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal, body: JSON.stringify({ projectId: id, message: v, files: atts.filter((a) => a.url).length }) })
+        .then((r) => (r.ok ? r.json() : null)).then((j) => setEst(j && j.high ? j : null)).catch(() => {});
+    }, 700);
+    return () => { clearTimeout(tm); ctl.abort(); };
+  }, [input, atts.length, busy, plan, talk, project?.id]); // eslint-disable-line
   async function copyLink() { try { await navigator.clipboard.writeText(publicUrl); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { setCopied(false); } }
   function shareLink() { const nav = navigator as Navigator & { share?: (d: { title?: string; url: string }) => Promise<void> }; if (nav.share) nav.share({ title: project?.name || '', url: publicUrl }).catch(() => {}); else copyLink(); }
   function fixSeo(list: SeoItem[]) { setModal(''); setTalk(false); setInput(t('نفّذ هذه التحسينات لمحركات البحث دون تغيير شكل الصفحة أو نصوصها: ', 'Apply these search improvements without changing the look or the copy: ') + list.map((i) => t(i.fixAr || i.ar, i.fixEn || i.en)).join(' ')); }
@@ -626,7 +707,7 @@ export default function Builder() {
     setCodeBusy(false);
     if (!r || !r.ok) {
       const e = j?.error;
-      setCodeNote(e === 'NOT_HTML' ? t('الكود يجب أن يكون صفحة كاملة تبدأ بوسم html وتنتهي به.', 'The code must be a full page that opens and closes the html tag.') : e === 'TOO_LARGE' ? t('حجم الكود أكبر من الحد المسموح.', 'The code is larger than the limit.') : e === 'BUSY' ? t('المشروع قيد البناء الآن. انتظر حتى ينتهي.', 'The project is building now. Wait until it finishes.') : e === 'PLAN_REQUIRED' ? t('تعديل الكود متاح في باقتي «احترافي» و«أعمال».', 'Code editing is part of Pro and Business.') : t('تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Try again.'));
+      setCodeNote(e === 'CRITICAL' ? t('موقعك منشور، وهذا الكود فيه مشكلة تمنع نشره: ', 'Your site is live and this code has a problem that blocks publishing: ') + ((j?.items || []) as { ar: string; en: string; sample?: string }[]).map((i) => t(i.ar, i.en) + (i.sample ? ` (${i.sample})` : '')).join('؛ ') : e === 'NOT_HTML' ? t('الكود يجب أن يكون صفحة كاملة تبدأ بوسم html وتنتهي به.', 'The code must be a full page that opens and closes the html tag.') : e === 'TOO_LARGE' ? t('حجم الكود أكبر من الحد المسموح.', 'The code is larger than the limit.') : e === 'BUSY' ? t('المشروع قيد البناء الآن. انتظر حتى ينتهي.', 'The project is building now. Wait until it finishes.') : e === 'PLAN_REQUIRED' ? t('تعديل الكود متاح في باقتي «احترافي» و«أعمال».', 'Code editing is part of Pro and Business.') : t('تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Try again.'));
       return;
     }
     await load(); setModal('');
@@ -796,7 +877,7 @@ export default function Builder() {
                       title={draft ? t('توجد مسودة بانتظارك، فتُضاف التعديلات القادمة إليها حتى تعتمدها أو تتجاهلها.', 'A draft is waiting, so the next edits refine it until you apply or discard it.') : t('يُحفظ التعديل مسودةً تقارنها بموقعك الحالي، ولا يتغيّر موقعك حتى تعتمدها.', 'The edit is saved as a draft to compare with your site. Nothing changes until you apply it.')}>
                       <i aria-hidden="true" /><span>{draft ? t('التعديلات تُضاف إلى المسودة', 'Edits refine the draft') : t('جرّب كمسودة', 'Try as draft')}</span>
                     </button>
-                  ) : <span className="muted" style={{ fontSize: 12 }}>{canQueue ? '' : spent > 0 ? t(`خُصمت ${spent.toLocaleString('en-US')} نجمة على هذا الطلب`, `${spent.toLocaleString('en-US')} stars used`) : t('تُحسب النجوم حسب الاستهلاك الفعلي، وتظهر الكلفة أثناء العمل', 'You pay for actual usage, shown live while it works')}</span>}
+                  ) : <span className="muted" style={{ fontSize: 12 }}>{canQueue ? '' : spent > 0 ? t(`خُصمت ${spent.toLocaleString('en-US')} نجمة على هذا الطلب`, `${spent.toLocaleString('en-US')} stars used`) : (est ? t(`تقدير قبل الإرسال: ${est.low.toLocaleString('en-US')} – ${est.high.toLocaleString('en-US')} نجمة تقريباً (${est.modelName})`, `Estimate before sending: about ${est.low.toLocaleString('en-US')} – ${est.high.toLocaleString('en-US')} stars (${est.modelNameEn})`) : t('تُحسب النجوم حسب الاستهلاك الفعلي، وتظهر الكلفة أثناء العمل', 'You pay for actual usage, shown live while it works'))}</span>}
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     {plusMenu}
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />
@@ -810,16 +891,17 @@ export default function Builder() {
         </aside>
         <section className={'preview' + (tab === 'preview' ? '' : ' hide')}>
           <div className="pv-bar">
-            <button className={'chip'} onClick={() => setDevice(device === 'desktop' ? 'mobile' : 'desktop')} aria-label="device">
-              {device === 'desktop' ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="7" y="2" width="10" height="20" rx="2" /></svg>
-                : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 21h8" /></svg>}
-            </button>
+            <div className="dev-sw" role="group" aria-label={t('حجم المعاينة', 'Preview size')}>
+              {([['desktop', Monitor, t('كمبيوتر', 'Desktop')], ['tablet', Tablet, t('تابلت', 'Tablet')], ['mobile', Smartphone, t('جوال', 'Phone')]] as const).map(([k, I, label]) => (
+                <button key={k} type="button" className={'chip' + (device === k ? ' on' : '')} aria-pressed={device === k} onClick={() => setDevice(k)} aria-label={label} title={label}><I size={15} /></button>))}
+            </div>
             <div className="url">{publicUrl || 'najm · preview'}</div>
             {project?.published && <a className="chip" href={publicUrl} target="_blank" aria-label="open"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 3h7v7M10 14L21 3M21 14v7H3V3h7" /></svg></a>}
             <button className={'chip te-chip' + (editMode ? ' on' : '')} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setEditMode((v) => !v); }} disabled={!project?.html || busy || !!draft} aria-pressed={editMode} aria-label="edit text" title={t('تعديل النصوص مباشرة', 'Edit text directly')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg><span className="hide-sm">{t('تعديل النص', 'Edit text')}</span></button>
             <button className="chip" onClick={openVersions} disabled={!project?.html || busy} aria-label="versions" title={t('سجل النسخ', 'Version history')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></svg></button>
             {plan !== 'free' && !member && <button className="chip" onClick={() => { setIssueNote(''); setModal('issue'); }} disabled={!project?.html || running} aria-label="report" title={t('الإبلاغ عن خطأ', 'Report a problem')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 22V4a1 1 0 0 1 1-1h11l-2 4 2 4H5" /></svg></button>}
             <button className="chip" onClick={openScan} disabled={!project?.html || busy} aria-label="safety scan" title={t('فحص الأمان', 'Safety scan')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z" /><path d="M9 12l2 2 4-4" /></svg></button>
+            <button className={'chip st-chip' + (tester.result ? (tester.result.critical ? ' bad' : ' ok') : '')} onClick={openTest} disabled={!project?.html || busy} aria-label="site test" title={t('اختبار الموقع في متصفح حقيقي', 'Test the site in a real browser')}>{tester.running ? <span className="st-spin" /> : <FlaskConical size={15} />}{tester.result && !tester.running ? <b dir="ltr">{tester.result.critical ? tester.result.critical : '✓'}</b> : null}</button>
             {!member && <button className="chip hide-sm" onClick={openCode} disabled={!project?.html || busy} aria-label="code" title={t('تعديل الكود', 'Edit code')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5" /></svg></button>}
             <button className="chip" onClick={() => plan === 'free' ? (setPlanBlock('PLAN_REQUIRED'), setModal('credits')) : download()} disabled={!project?.html} aria-label="download" title={t('تنزيل الكود', 'Download code')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg></button>
           </div>
@@ -893,6 +975,7 @@ export default function Builder() {
         </section>
       </div>
 
+      {tester.frames}
       {modal && (
         <div className="modal-bg" onClick={() => setModal('')}>
           <div className={'card modal' + (modal === 'versions' || modal === 'code' ? ' wide' : '')} onClick={(e) => e.stopPropagation()}>
@@ -954,6 +1037,7 @@ export default function Builder() {
                 {!member && <button type="button" disabled={!project?.html || busy} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; } setNote(''); setModal('publish'); }}><Rocket size={18} /><span><b>{project?.published ? t('الموقع منشور', 'The site is live') : t('نشر الموقع', 'Publish the site')}</b><small>{project?.published ? t('حدّث النشر أو أوقفه', 'Update or stop publishing') : t('اجعل موقعك متاحاً للجميع برابط', 'Make your site open to everyone with a link')}</small></span><ChevronLeft size={16} className="tl-go" /></button>}
                 {!member && plan !== 'free' && <button type="button" disabled={!project?.html} onClick={openReview}><MessageSquareText size={18} /><span><b>{t('رابط مراجعة خاص', 'Private review link')}</b><small>{t('اعرض التصميم قبل النشر واستقبل الملاحظات', 'Show the design before publishing and collect notes')}</small></span><ChevronLeft size={16} className="tl-go" /></button>}
                 <button type="button" disabled={!project?.html || busy} onClick={openVersions}><History size={18} /><span><b>{t('سجل النسخ', 'Version history')}</b><small>{t('ارجع إلى أي نسخة سابقة مجاناً', 'Go back to any earlier version for free')}</small></span><ChevronLeft size={16} className="tl-go" /></button>
+                <button type="button" disabled={!project?.html || busy} onClick={openTest}><FlaskConical size={18} /><span><b>{t('اختبار الموقع', 'Test the site')}</b><small>{t('يفتح موقعك في متصفح حقيقي على 3 أحجام ويضغط كل زر', 'Opens your site in a real browser at 3 sizes and presses every button')}</small></span><ChevronLeft size={16} className="tl-go" /></button>
                 <button type="button" disabled={!project?.html || busy} onClick={openScan}><ShieldCheck size={18} /><span><b>{t('فحص الأمان', 'Safety scan')}</b><small>{t('فحص آلي مجاني لكود الصفحة', 'A free automatic check of the page code')}</small></span><ChevronLeft size={16} className="tl-go" /></button>
                 <button type="button" disabled={!project?.html} onClick={() => { if (plan === 'free') { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); } else { setModal(''); download(); } }}><Download size={18} /><span><b>{t('تنزيل الكود', 'Download the code')}</b><small>{t('ملف الصفحة كاملاً على جهازك', 'The full page file on your device')}</small></span><ChevronLeft size={16} className="tl-go" /></button>
                 {!member && plan !== 'free' && project?.kind !== 'system' && !acctOff && (
@@ -1021,6 +1105,20 @@ export default function Builder() {
                     {plan !== 'free' && f.level !== 'low' && <button className="btn btn-ghost sm" onClick={() => fixFinding(f)}>{t('اطلب من نجم إصلاحها', 'Ask Najm to fix it')}</button>}
                   </div>))}</div>)}
               <div><button className="btn btn-ghost" onClick={() => setModal('')}>{t('إغلاق', 'Close')}</button></div>
+            </>)}
+            {modal === 'test' && (<>
+              <h3>{testFor === 'publish' ? t('أصلح هذه المشاكل قبل النشر', 'Fix these problems before publishing') : t('اختبار الموقع', 'Site test')}</h3>
+              <p className="muted">{t('يفتح نجم موقعك في متصفح حقيقي بحجم الجوال والتابلت والكمبيوتر، ويضغط الأزرار والروابط، ويسجّل الأخطاء البرمجية والصور المعطوبة والنصوص صعبة القراءة. الاختبار مجاني.', 'Najm opens your site in a real browser at phone, tablet and desktop sizes, presses the buttons and links, and records script errors, broken images and hard-to-read text. The test is free.')}</p>
+              <TestReport result={tester.result} running={tester.running} t={t} lang={lang} canHeal={!busy && !member && plan !== 'free'} healNote={healNote}
+                onHeal={startHeal} onRetest={() => { if (project?.html) tester.run(project.html); }} />
+              {testFor === 'publish' && tester.result && !tester.running && tester.result.critical > 0 && (
+                tester.result.serverCritical > 0
+                  ? <p className="err">{t('هذه المشاكل تمنع النشر حمايةً لزوارك. اضغط «أصلحها تلقائياً» أو استعد نسخة سابقة من سجل النسخ.', 'These problems block publishing to protect your visitors. Press “Fix them automatically” or restore an earlier version.')}</p>
+                  : <div className="st-ack"><small className="muted">{t('إن كنت متأكداً أن الموقع يعمل كما تريد، تستطيع نشره كما هو. سنحفظ أنك اخترت ذلك.', 'If you are sure the site works as you want, you can publish it as is. We record that you chose this.')}</small>
+                    <button type="button" className="btn btn-ghost sm" onClick={() => publish(true, true)}>{t('انشره كما هو', 'Publish it as is')}</button></div>
+              )}
+              {testFor === 'publish' && tester.result && !tester.running && tester.result.critical === 0 && <div><button type="button" className="btn btn-dark" onClick={() => publish(true)}>{t('انشر الآن', 'Publish now')}</button></div>}
+              <div><button className="btn btn-ghost sm" onClick={() => setModal('')}>{t('إغلاق', 'Close')}</button></div>
             </>)}
             {modal === 'issue' && (<>
               <h3>{t('الإبلاغ عن خطأ', 'Report a problem')}</h3>

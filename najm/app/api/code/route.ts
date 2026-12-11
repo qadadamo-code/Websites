@@ -1,4 +1,5 @@
 import { sbServer } from '@/lib/supabase/server';
+import { serverChecks } from '@/lib/sitecheck';
 
 export const dynamic = 'force-dynamic';
 const MAX = 900_000;
@@ -15,7 +16,7 @@ export async function POST(req: Request) {
   if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
   const uid = auth.user.id;
   const [{ data: p }, { data: prof }] = await Promise.all([
-    s.from('najm_projects').select('id,owner,html,building_since').eq('id', b.projectId).single(),
+    s.from('najm_projects').select('id,owner,html,building_since,published').eq('id', b.projectId).single(),
     s.from('najm_profiles').select('plan,plan_expires_at,is_admin').eq('id', uid).single(),
   ]);
   if (!p || !prof) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
@@ -24,6 +25,12 @@ export async function POST(req: Request) {
   if (!prof.is_admin && !(live && ['pro', 'business'].includes(prof.plan))) return Response.json({ error: 'PLAN_REQUIRED' }, { status: 402 });
   if (p.building_since && Date.now() - new Date(p.building_since).getTime() < 15 * 60_000) return Response.json({ error: 'BUSY' }, { status: 409 });
   if (html === p.html) return Response.json({ ok: true });
+  // A live site never receives code with a critical problem; the same problem already in the old code does not block.
+  if (p.published) {
+    const before = new Set(serverChecks(p.html || '').filter((i) => i.level === 'critical').map((i) => i.id));
+    const crit = serverChecks(html).filter((i) => i.level === 'critical' && !before.has(i.id));
+    if (crit.length) return Response.json({ error: 'CRITICAL', items: crit.map((i) => ({ ar: i.ar, en: i.en, sample: i.sample })) }, { status: 422 });
+  }
   const { error } = await s.from('najm_projects').update({ html, updated_at: new Date().toISOString() }).eq('id', p.id);
   if (error) return Response.json({ error: error.message }, { status: 500 });
   try {
