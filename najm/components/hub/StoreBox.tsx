@@ -40,7 +40,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
     const c = sb();
     const [st, cp, sk, od] = await Promise.all([
       c.from('najm_store').select('cod,tax_rate,tax_included,min_order,zones,low_stock').eq('project_id', projectId).maybeSingle(),
-      c.from('najm_coupons').select('id,code,kind,value,min_total,max_uses,used,once_per_phone,ends_at,enabled').eq('project_id', projectId).order('id'),
+      c.from('najm_site_coupons').select('id,code,kind,value,min_total,max_uses,used,once_per_phone,ends_at,enabled').eq('project_id', projectId).order('id'),
       c.from('najm_stock').select('key,name,qty,track,sku').eq('project_id', projectId).order('name'),
       c.from('najm_pay_orders').select('ref,status,total,items,customer,created_at,fulfillment,tracking,carrier,zone,coupon,discount,shipping').eq('project_id', projectId).in('status', ['paid', 'cod']).order('id', { ascending: false }).limit(100),
     ]);
@@ -65,13 +65,13 @@ export function StoreBox({ projectId }: { projectId: string }) {
     const code = newC.code.trim().toUpperCase();
     if (!/^[A-Z0-9_-]{2,30}$/.test(code)) return say('', t('الكود من حروف إنجليزية وأرقام فقط، 2 إلى 30 حرفاً.', 'Code: Latin letters and digits, 2 to 30.'));
     const row = { project_id: projectId, code, kind: newC.kind, value: Number(newC.value) || 0, min_total: Number(newC.min_total) || 0, max_uses: newC.max_uses ? Number(newC.max_uses) : null, once_per_phone: newC.once_per_phone, ends_at: newC.ends_at || null, enabled: newC.enabled };
-    const { error } = newC.id ? await sb().from('najm_coupons').update(row).eq('id', newC.id) : await sb().from('najm_coupons').insert(row);
+    const { error } = newC.id ? await sb().from('najm_site_coupons').update(row).eq('id', newC.id) : await sb().from('najm_site_coupons').insert(row);
     if (error) return say('', /duplicate|unique/i.test(error.message) ? t('هذا الكود موجود.', 'That code exists.') : t('لم يُحفظ الكود.', 'Not saved.'));
     setNewC(null); say(t('حُفظ الكود.', 'Code saved.')); load();
   }
   async function delCoupon(id: number) {
     if (delAsk !== 'c' + id) { setDelAsk('c' + id); return; }
-    setDelAsk(null); await sb().from('najm_coupons').delete().eq('id', id); load();
+    setDelAsk(null); await sb().from('najm_site_coupons').delete().eq('id', id); load();
   }
   async function setQty(s: Stock, qty: number, track = s.track) {
     await sb().from('najm_stock').update({ qty: Math.max(0, Math.floor(qty)), track, updated_at: new Date().toISOString() }).eq('project_id', projectId).eq('key', s.key);

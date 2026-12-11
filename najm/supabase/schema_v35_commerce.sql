@@ -16,7 +16,7 @@ alter table public.najm_store enable row level security;
 drop policy if exists najm_store_rw on public.najm_store;
 create policy najm_store_rw on public.najm_store for all using (najm_owns(project_id) or najm_member_edits(project_id)) with check (najm_owns(project_id) or najm_member_edits(project_id));
 
-create table if not exists public.najm_coupons (
+create table if not exists public.najm_site_coupons (
   id bigint generated always as identity primary key,
   project_id uuid not null references public.najm_projects(id) on delete cascade,
   code text not null check (code ~ '^[A-Z0-9_-]{2,30}$'),
@@ -32,18 +32,18 @@ create table if not exists public.najm_coupons (
   created_at timestamptz not null default now(),
   unique (project_id, code)
 );
-alter table public.najm_coupons enable row level security;
-drop policy if exists najm_coupons_rw on public.najm_coupons;
-create policy najm_coupons_rw on public.najm_coupons for all using (najm_owns(project_id) or najm_member_edits(project_id)) with check (najm_owns(project_id) or najm_member_edits(project_id));
+alter table public.najm_site_coupons enable row level security;
+drop policy if exists najm_site_coupons_rw on public.najm_site_coupons;
+create policy najm_site_coupons_rw on public.najm_site_coupons for all using (najm_owns(project_id) or najm_member_edits(project_id)) with check (najm_owns(project_id) or najm_member_edits(project_id));
 
-create table if not exists public.najm_coupon_uses (
-  coupon_id bigint not null references public.najm_coupons(id) on delete cascade,
+create table if not exists public.najm_site_coupon_uses (
+  coupon_id bigint not null references public.najm_site_coupons(id) on delete cascade,
   ref text not null,
   phone text,
   at timestamptz not null default now(),
   primary key (coupon_id, ref)
 );
-alter table public.najm_coupon_uses enable row level security;
+alter table public.najm_site_coupon_uses enable row level security;
 
 create table if not exists public.najm_stock (
   project_id uuid not null references public.najm_projects(id) on delete cascade,
@@ -79,13 +79,13 @@ create policy najm_pay_orders_member on public.najm_pay_orders for select using 
 -- Server: what a checkout needs for one published site: store settings, Paymob on/off, the coupon asked for and stock rows.
 create or replace function public.najm_store_site(p_secret text, p_slug text, p_coupon text, p_keys text[]) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare p najm_projects; s najm_store; c najm_coupons;
+declare p najm_projects; s najm_store; c najm_site_coupons;
 begin
   if not najm_secret_ok(p_secret) then raise exception 'unauthorized'; end if;
   select * into p from najm_projects where slug = lower(p_slug) and published and archived_at is null;
   if p.id is null then return null; end if;
   select * into s from najm_store where project_id = p.id;
-  if coalesce(p_coupon, '') <> '' then select * into c from najm_coupons where project_id = p.id and code = upper(trim(p_coupon)); end if;
+  if coalesce(p_coupon, '') <> '' then select * into c from najm_site_coupons where project_id = p.id and code = upper(trim(p_coupon)); end if;
   return jsonb_build_object('project_id', p.id, 'html', p.html, 'name', p.name,
     'store', case when s.project_id is null then null else jsonb_build_object('cod', s.cod, 'tax_rate', s.tax_rate, 'tax_included', s.tax_included, 'min_order', s.min_order, 'zones', s.zones) end,
     'pay', najm_pay_enabled(p_slug),
@@ -119,8 +119,8 @@ begin
     st := null;
   end loop;
   if o.coupon is not null then
-    update najm_coupons set used = used + 1 where project_id = o.project_id and code = o.coupon returning id into cid;
-    if cid is not null then insert into najm_coupon_uses(coupon_id, ref, phone) values (cid, o.ref, o.customer->>'phone') on conflict do nothing; end if;
+    update najm_site_coupons set used = used + 1 where project_id = o.project_id and code = o.coupon returning id into cid;
+    if cid is not null then insert into najm_site_coupon_uses(coupon_id, ref, phone) values (cid, o.ref, o.customer->>'phone') on conflict do nothing; end if;
   end if;
   update najm_pay_orders set stock_taken = true where id = o.id;
 end $$;
@@ -130,7 +130,7 @@ revoke execute on function public.najm_store_take(bigint) from public, anon, aut
 -- Stock and coupon limits are checked again here, inside the database, so two buyers can't take the last piece twice.
 create or replace function public.najm_store_place(p_secret text, p_slug text, p_ref text, p_items jsonb, p_amounts jsonb, p_customer jsonb, p_coupon text, p_zone text, p_method text, p_verified boolean)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare p najm_projects; n int; it jsonb; bad text[] := '{}'; have int; c najm_coupons; oid bigint; tot numeric := (p_amounts->>'total')::numeric;
+declare p najm_projects; n int; it jsonb; bad text[] := '{}'; have int; c najm_site_coupons; oid bigint; tot numeric := (p_amounts->>'total')::numeric;
 begin
   if not najm_secret_ok(p_secret) then raise exception 'unauthorized'; end if;
   if p_method not in ('card', 'cod') then raise exception 'bad method'; end if;
@@ -147,9 +147,9 @@ begin
   end loop;
   if array_length(bad, 1) > 0 then return jsonb_build_object('error', 'stock', 'bad', to_jsonb(bad)); end if;
   if coalesce(p_coupon, '') <> '' then
-    select * into c from najm_coupons where project_id = p.id and code = p_coupon for update;
+    select * into c from najm_site_coupons where project_id = p.id and code = p_coupon for update;
     if c.id is null or not c.enabled or (c.max_uses is not null and c.used >= c.max_uses) or (c.starts_at is not null and now() < c.starts_at) or (c.ends_at is not null and now() > c.ends_at)
-      or (c.once_per_phone and exists (select 1 from najm_coupon_uses u where u.coupon_id = c.id and u.phone = p_customer->>'phone')) then
+      or (c.once_per_phone and exists (select 1 from najm_site_coupon_uses u where u.coupon_id = c.id and u.phone = p_customer->>'phone')) then
       return jsonb_build_object('error', 'coupon');
     end if;
   end if;
@@ -170,7 +170,7 @@ revoke execute on function public.najm_store_place(text, text, text, jsonb, json
 grant execute on function public.najm_store_place(text, text, text, jsonb, jsonb, jsonb, text, text, text, boolean) to anon, authenticated;
 
 -- Paid card orders also take stock and count the coupon (same body as v30, plus that one step and the customer email).
-create or replace function public.najm_pay_mark(p_secret text, p_ref text, p_success boolean, p_amount_cents bigint, p_txn text, p_method text, p_order text)
+create or replace function public.najm_pay_mark(p_secret text, p_ref text, p_success boolean, p_amount_cents bigint, p_txn text, p_method text, p_order text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare o najm_pay_orders;
 begin
