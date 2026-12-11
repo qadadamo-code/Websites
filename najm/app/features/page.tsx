@@ -32,7 +32,7 @@ const GROUPS: G[] = [
       { I: MessageSquareText, ar: 'تعديل بالمحادثة', en: 'Edit by chat', dAr: '«أضف قسماً للعروض» أو «اجعل الأزرار خضراء». يعدّل نجم الجزء المطلوب فقط.', dEn: '“Add an offers section” or “make the buttons green”. Najm changes only that part.' },
       { I: Paperclip, ar: 'مرفقات', en: 'Attachments', dAr: 'أرفق شعارك وصور منتجاتك وملفاتك، أو الصق رابطاً ليُستخدم مرجعاً.', dEn: 'Attach your logo, product photos and files, or paste a link as a reference.' },
       { I: Mic, ar: 'رسائل صوتية', en: 'Voice input', dAr: 'سجّل طلبك بصوتك بالعربية أو الإنجليزية، ويُحوَّل إلى نص.', dEn: 'Record your request in Arabic or English and it becomes text.' },
-      { I: Cpu, ar: 'النموذج الأنسب لكل طلب', en: 'The right model for each request', dAr: 'نجم يختار تلقائياً النموذج الأنسب لطلبك: نموذج للتصميم، وآخر للمنطق والحسابات، ونموذج مختلف يراجع النتيجة.', dEn: 'Najm picks the best model for each request: one for design, another for logic and calculations, and a different one to review the result.' },
+      { I: Cpu, ar: 'النموذج الأنسب لكل طلب', en: 'The right model for each request', dAr: 'نجم يختار تلقائياً النموذج الأنسب لكل طلب، أو تختاره أنت من قائمة النماذج بجانب مربع الكتابة.', dEn: 'Najm picks the best model for each request automatically, or you pick one yourself next to the chat box.' },
       { I: Eye, ar: 'مشاهدة البناء مباشرة', en: 'Watch it build', dAr: 'خطة العمل أولاً، ثم الأقسام وهي تُبنى، ثم ملخص بما تم وكلفته.', dEn: 'The plan first, then sections as they are built, then a summary with the cost.' },
       { I: Languages, ar: 'لغتان ووضعان', en: 'Two languages, two modes', dAr: 'كل موقع بالعربية والإنجليزية، مع الوضع الفاتح والداكن.', dEn: 'Every site in Arabic and English, with light and dark modes.' },
       { I: History, ar: 'سجل النسخ', en: 'Version history', dAr: 'كل تعديل يُحفظ نسخة مستقلة، وتعود إلى أي نسخة سابقة بضغطة.', dEn: 'Every edit is saved as a version, and you can go back to any of them in one click.' },
@@ -50,6 +50,7 @@ const GROUPS: G[] = [
       { I: Server, ar: 'نطاق خاص', en: 'Custom domain', dAr: 'اربط نطاقك (مثل mybrand.com) بموقعك.', dEn: 'Connect your own domain (like mybrand.com) to your site.', plan: ['من باقة «بداية»', 'From Start'] },
       { I: Download, ar: 'تنزيل الكود', en: 'Code download', dAr: 'ملف واحد كامل يمكنك استضافته في أي مكان.', dEn: 'One complete file you can host anywhere.', plan: ['من باقة «احترافي»', 'From Pro'] },
       { I: FileCode2, ar: 'عرض الكود', en: 'Code view', dAr: 'شاهد الكود الناتج أثناء البناء وبعده.', dEn: 'See the generated code during and after the build.' },
+  { I: Search, ar: 'الظهور في جوجل', en: 'Google visibility', dAr: 'عنوان ووصف وصورة مشاركة لكل صفحة، مع معاينة لشكل موقعك في نتائج البحث.', dEn: 'Title, description and share image per page, with a preview of your search result.' },
     ] },
   { id: 'run', I: Activity, ar: 'التشغيل بعد النشر', en: 'After launch', dAr: 'المشروع لا ينتهي عند النشر: كل طلب وحجز يصل إلى لوحة المشروع.', dEn: 'The project does not end at launch: every order and booking reaches the project panel.',
     items: [
@@ -60,6 +61,10 @@ const GROUPS: G[] = [
       { I: Bot, ar: 'مساعد للزوار', en: 'Visitor assistant', dAr: 'نجم يجيب عن أسئلة زوار موقعك من ذاكرة المشروع.', dEn: 'Najm answers your visitors’ questions from the project memory.' },
       { I: PenTool, ar: 'محتوى للتسويق', en: 'Marketing copy', dAr: 'منشورات وإعلانات جاهزة عن عرض أو منتج أو افتتاح.', dEn: 'Ready posts and ads about an offer, a product or an opening.' },
       { I: Gauge, ar: 'تقرير يومي وأسبوعي', en: 'Daily and weekly report', dAr: 'نجم يرسل ملخص المبيعات والحجوزات والتقييمات كل ليلة الساعة العاشرة.', dEn: 'Najm sends a summary of sales, bookings and reviews every night at 10 PM.' },
+  { I: Layers, ar: 'معرض المشاريع', en: 'Community gallery', dAr: 'تصاميم يشاركها أصحابها وتراجعها نجم، أغلبها مجاني وبعضها بالنجوم، تبدأ من أي منها وتعدّله لنشاطك.', dEn: 'Designs shared by their owners and reviewed by Najm, most free and some for stars; start from any of them and adapt it.' },
+  { I: MessageSquareQuote, ar: 'رابط مراجعة للعميل', en: 'Client review link', dAr: 'أرسل رابطاً لعميلك ليكتب ملاحظاته على أي جزء من الموقع، وينفذها نجم.', dEn: 'Send your client a link to comment on any part of the site, and Najm applies the notes.' },
+  { I: Users, ar: 'العمل كفريق', en: 'Team workspace', dAr: 'ادعُ زملاءك بصلاحيات محددة، وتعملون على المشروع معاً وترون من يعدّل الآن.', dEn: 'Invite teammates with set permissions and work on the project together, seeing who is editing now.' },
+  { I: LineChart, ar: 'تحليلات الزوار', en: 'Visitor analytics', dAr: 'الزيارات ومصادرها والصفحات الأكثر مشاهدة ونسبة الطلبات، داخل لوحة المشروع.', dEn: 'Visits, sources, top pages and order rate, inside the project panel.' },
       { I: MessageCircle, ar: 'نجم على واتساب', en: 'Najm on WhatsApp', dAr: 'تنبيه بكل طلب، تقارير، تصميم إعلانات، وتعديل الموقع برسالة.', dEn: 'Alerts for every order, reports, ad designs and site edits by message.', soon: true },
     ] },
   { id: 'pay', I: Wallet, ar: 'النجوم والدفع', en: 'Stars and payment', dAr: 'رصيدك بالنجوم، ويُخصم حسب الاستهلاك الفعلي.', dEn: 'Your balance is in stars, charged by actual usage.',
@@ -73,20 +78,15 @@ const GROUPS: G[] = [
       { I: Lock, ar: 'عزل البيانات', en: 'Data isolation', dAr: 'سياسات على مستوى قاعدة البيانات تمنع أي حساب من قراءة مشاريع حساب آخر.', dEn: 'Database-level policies stop any account from reading another account’s projects.' },
       { I: Fingerprint, ar: 'مفاتيح المرور', en: 'Passkeys', dAr: 'دخول ببصمة الإصبع أو الوجه بدل كلمة المرور.', dEn: 'Sign in with fingerprint or face instead of a password.' },
       { I: UserCheck, ar: 'إيصالات خاصة', en: 'Private receipts', dAr: 'إيصالات الدفع محفوظة في مخزن خاص لا يصل إليه إلا أنت والإدارة.', dEn: 'Payment receipts are kept in private storage only you and our admins can access.' },
-      { I: Trash2, ar: 'حذف البيانات', en: 'Data deletion', dAr: 'يمكنك طلب حذف حسابك وكل مشاريعه نهائياً في أي وقت.', dEn: 'Request permanent deletion of your account and all its projects at any time.' },
+      { I: Trash2, ar: 'حذف البيانات', en: 'Data deletion', dAr: 'من صفحة حسابك تنزّل نسخة كاملة من بياناتك، وتغلق حسابك وتحذف كل مشاريعه بنفسك.', dEn: 'From your account page you download a full copy of your data, and close your account and delete all its projects yourself.' },
     ] },
 ];
 
 const NEXT: { I: LucideIcon; ar: string; en: string; dAr: string; dEn: string; wip?: boolean }[] = [
   { I: Globe, ar: 'شراء النطاق من داخل نجم', en: 'Buy a domain inside Najm', dAr: 'ابحث عن اسم نطاقك واعرف سعره واشترِه، ويُربط بموقعك تلقائياً.', dEn: 'Search a domain, see its price, buy it, and it connects to your site automatically.', wip: true },
   { I: FileSpreadsheet, ar: 'استيراد المنتجات', en: 'Import products', dAr: 'من ملف Excel أو صورة قائمة الطعام، تتحول البنود إلى منتجات بأسعارها وصورها.', dEn: 'From an Excel file or a photo of your menu, items become products with prices and photos.' },
-  { I: LineChart, ar: 'تحليلات الزوار', en: 'Visitor analytics', dAr: 'الزيارات ومصادرها والصفحات الأكثر مشاهدة ونسبة الطلبات، داخل لوحة المشروع.', dEn: 'Visits, sources, top pages and order rate, inside the project panel.' },
-  { I: Search, ar: 'الظهور في جوجل', en: 'Google visibility', dAr: 'عنوان ووصف وصورة مشاركة لكل صفحة، مع معاينة لشكل موقعك في نتائج البحث.', dEn: 'Title, description and share image per page, with a preview of your search result.' },
-  { I: MessageSquareQuote, ar: 'رابط مراجعة للعميل', en: 'Client review link', dAr: 'أرسل رابطاً لعميلك ليكتب ملاحظاته على أي جزء من الموقع، وينفذها نجم.', dEn: 'Send your client a link to comment on any part of the site, and Najm applies the notes.' },
   { I: Split, ar: 'اختبار عنوانين', en: 'Headline A/B test', dAr: 'يعرض نجم صيغتين للعنوان على الزوار، ويعتمد الصيغة التي تجلب طلبات أكثر.', dEn: 'Najm shows visitors two headlines and keeps the one that brings more orders.' },
-  { I: Users, ar: 'العمل كفريق', en: 'Team workspace', dAr: 'ادعُ زملاءك بصلاحيات محددة: تعديل، أو نشر، أو متابعة الطلبات فقط.', dEn: 'Invite teammates with set permissions: edit, publish, or orders only.' },
   { I: Building2, ar: 'نجم للوكالات', en: 'Najm for agencies', dAr: 'لوحة لعملائك باسم وكالتك وشعارها، وفوترة منفصلة لكل عميل.', dEn: 'A client panel under your agency’s name and logo, with separate billing per client.' },
-  { I: Layers, ar: 'معرض المشاريع', en: 'Community gallery', dAr: 'مواقع منشورة يشاركها أصحابها، تبدأ من أي منها وتعدّله لنشاطك.', dEn: 'Sites shared by their owners; start from any of them and adapt it.' },
   { I: Megaphone, ar: 'حملة من موقعك', en: 'A campaign from your site', dAr: 'منشورات وإعلانات بمقاسات المنصات، مولّدة من منتجات موقعك وعروضه.', dEn: 'Posts and ads in platform sizes, generated from your site’s products and offers.' },
 ];
 

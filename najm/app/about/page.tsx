@@ -48,13 +48,23 @@ export default function About() {
           sub={t('نجم منصة برمجية ذاتية الخدمة من بلانت كرييتيف ماركتينج. تكتب ما تريد، فيبني الذكاء الاصطناعي موقعك أو نظامك آلياً، وتعدّله وتنشره بنفسك من حسابك.', 'Najm is a self-serve software platform by Planet Creative Marketing. You describe what you want, the AI builds your site or system automatically, and you edit and publish it yourself from your account.')} />
 
         <section className="sx">
-          <div className="kpi">
-            <div className="pg-card rv"><small><span className="live-dot" />{t('يتصفحون الآن', 'Browsing now')}</small><b><Count to={Math.max(1, live)} /></b></div>
-            <div className="pg-card rv"><small><Users size={15} />{t('المستخدمون', 'Users')}</small><b><Count to={s?.users || 0} /></b></div>
-            <div className="pg-card rv"><small><FolderKanban size={15} />{t('المشاريع المُنشأة', 'Projects created')}</small><b><Count to={s?.projects || 0} /></b></div>
-            <div className="pg-card rv"><small><Globe size={15} />{t('المواقع المنشورة', 'Published sites')}</small><b><Count to={s?.published || 0} /></b></div>
-          </div>
-          <p className="kpi-note"><Eye size={14} />{t(`أرقام حقيقية تُحدَّث تلقائياً. سُجّل عبر المواقع المبنية بنجم ${(s?.events || 0).toLocaleString('en-US')} طلباً وحجزاً وتقييماً.`, `Real numbers, updated live. ${(s?.events || 0).toLocaleString('en-US')} orders, bookings and reviews recorded through Najm sites.`)}</p>
+          {(() => {
+            const cards = [
+              { k: 'live', I: null, v: live, l: t('يتصفحون الآن', 'Browsing now') },
+              { k: 'users', I: Users, v: s?.users || 0, l: t('المستخدمون', 'Users') },
+              { k: 'projects', I: FolderKanban, v: s?.projects || 0, l: t('المشاريع المُنشأة', 'Projects created') },
+              { k: 'published', I: Globe, v: s?.published || 0, l: t('المواقع المنشورة', 'Published sites') },
+            ].filter((c) => c.v > 0);
+            if (!cards.length) return null;
+            return (
+              <div className="kpi">
+                {cards.map((c) => (
+                  <div key={c.k} className="pg-card"><small>{c.I ? <c.I size={15} /> : <span className="live-dot" />}{c.l}</small><b><Count to={c.v} /></b></div>
+                ))}
+              </div>
+            );
+          })()}
+          {(s?.events || 0) > 0 && <p className="kpi-note"><Eye size={14} />{t(`أرقام حقيقية تُحدَّث تلقائياً. سُجّل عبر المواقع المبنية بنجم ${(s?.events || 0).toLocaleString('en-US')} طلباً وحجزاً وتقييماً.`, `Real numbers, updated live. ${(s?.events || 0).toLocaleString('en-US')} orders, bookings and reviews recorded through Najm sites.`)}</p>}
         </section>
 
         <section className="pg-sec sx">

@@ -1536,3 +1536,11 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .sc-brand{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .sc-logo{width:84px;height:84px;object-fit:contain;border-radius:16px;border:1px solid var(--line-2);background:#fff;padding:6px}
 .sc-photos{display:flex;gap:6px;overflow-x:auto}.sc-photos img{width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none}
+/* model picker inside the chat box: compact, opens upward */
+.box .row .mp-btn{width:auto;height:34px;font-size:13px;padding:0 10px}
+.box .row .mp-menu{top:auto;bottom:42px;inset-inline-end:0;inset-inline-start:auto;width:min(360px,86vw);max-height:60vh;overflow:auto}
+@media(max-width:600px){.box .row .mp-name{max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.box .row .mp-cost{display:none}}
+.acc-data{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.acc-del{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px;width:100%}
+.acc-del label{display:flex;flex-direction:column;gap:6px;font-size:14px;max-width:380px}
+.acc-del-btn{color:#d64545;border-color:rgba(214,69,69,.35)}

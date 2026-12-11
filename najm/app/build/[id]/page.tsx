@@ -12,6 +12,7 @@ import { sb } from '@/lib/supabase/client';
 import { creditsFor, liveCost } from '@/lib/models';
 import { AccountBar } from '@/components/AccountBar';
 import { LiveTogether } from '@/components/LiveTogether';
+import { ModelPicker } from '@/components/ModelPicker';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { VoiceButton } from '@/components/VoiceButton';
@@ -103,6 +104,11 @@ export default function Builder() {
   const [slug, setSlug] = useState('');
   const [note, setNote] = useState('');
   const [model, setModel] = useState('fast');
+  // the owner's own model choice for the next requests ('auto' lets Najm choose), remembered per project on this device
+  const [pick, setPickState] = useState('auto');
+  const pickRef = useRef('auto');
+  const setPick = (k: string) => { pickRef.current = k; setPickState(k); try { localStorage.setItem('najm-model-' + id, k); } catch { /* private mode */ } };
+  useEffect(() => { try { const k = localStorage.getItem('najm-model-' + id); if (k) { pickRef.current = k; setPickState(k); } } catch { /* private mode */ } }, [id]);
   const [atts, setAtts] = useState<Att[]>([]);
   const [spent, setSpent] = useState(0);
   const [drag, setDrag] = useState(false);
@@ -213,7 +219,7 @@ export default function Builder() {
     document.body.dataset.busy = '1';
     if (message || files.length) setMsgs((x) => [...x, { role: 'user', content: (message || '') + (files.length ? '[[att]]' + JSON.stringify(files) : '') }]);
     try {
-      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, attachments: files, issueId, brand: brandRef.current, chatId: chatRef.current || undefined, private: privRef.current || undefined, draft: draftModeRef.current }) });
+      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, attachments: files, issueId, brand: brandRef.current, chatId: chatRef.current || undefined, private: privRef.current || undefined, draft: draftModeRef.current, model: pickRef.current }) });
       brandRef.current = [];
       if (res.status === 402) {
         const j = await res.json().catch(() => ({}));
@@ -948,6 +954,7 @@ export default function Builder() {
                     {plusMenu}
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />
                     {modeSw}
+                    {!member && <ModelPicker auto value={pick} onChange={setPick} disabled={busy} free={plan === 'free'} />}
                     <button data-voice-send className={'btn sm ' + (canQueue ? 'btn-dark' : 'btn-mint')} onClick={send} disabled={(busy && !canQueue) || talking || uploading || (!input.trim() && !atts.some((a) => a.url))}>{talking ? <span className="spin" /> : canQueue ? t('أرسله بعد الانتهاء', 'Send when done') : talk && canTalk ? t('خطّط', 'Plan') : t('إرسال', 'Send')}</button>
                   </div>
                 </div>

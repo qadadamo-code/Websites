@@ -128,6 +128,14 @@ export function planCeiling(plan: string | null | undefined, isAdmin: boolean): 
   return MODELS.fast.credits;
 }
 
+/** A model the owner chose by hand is used when their plan allows it and their balance covers a build with it. */
+export function canUseModel(k: string, o: { paid: boolean; plan?: string | null; isAdmin?: boolean; balance: number; isEdit: boolean }): k is Key {
+  if (!(k in MODELS)) return false;
+  const key = k as Key;
+  if (!o.paid) return key === 'fast';
+  return MODELS[key].credits <= planCeiling(o.plan, !!o.isAdmin) && o.balance >= MODELS[key].credits * (o.isEdit ? 0.6 : 1.5);
+}
+
 /** Najm chooses the model for each request: the strongest one for this kind of work that the plan and the balance allow. */
 export function pickModel(o: { kind: string; isEdit: boolean; paid: boolean; plan?: string | null; isAdmin?: boolean; balance: number; u: Understanding; hasFiles: boolean; text: string }): Key {
   if (!o.paid) return 'fast';
