@@ -6,7 +6,9 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 export function tplParts(x: Template): string[] {
   const body = x.prompt.slice(x.prompt.indexOf(':') + 1);
   const first = body.split(/[.\n]/)[0] || body;
-  return first.split('،').map((s) => s.trim().replace(/^و(?=ال)/, '').trim()).filter((s) => s.length > 2).slice(0, 8);
+  const items = first.split('،').map((s) => s.trim()).filter((s) => s.length > 2);
+  // «و» joins items («…، والأسعار»، «…، وتقرير»): drop it before «ال» and on the last item, keep it in words like «وجبات» elsewhere.
+  return items.map((s, i) => s.replace(i === items.length - 1 && items.length > 1 ? /^و(?=\S)/ : /^و(?=ال)/, '').trim()).slice(0, 8);
 }
 
 /** A quick, self-contained look at a template in its own colours and layout: no scripts, no outside files, nothing
@@ -50,6 +52,6 @@ aside span{padding:9px 12px;border-radius:10px;font-size:13.5px;opacity:.75}asid
 .kp div{padding:14px;border-radius:14px;background:color-mix(in srgb,${x.fg} 5%,${x.bg});display:flex;flex-direction:column;gap:10px}.kp b{display:block;height:20px;width:60%;border-radius:6px;background:${ac}}
 .tb{border:1px solid color-mix(in srgb,${x.fg} 10%,transparent);border-radius:14px;overflow:hidden}.tr{display:grid;grid-template-columns:14px 2fr 1fr 1fr 60px;gap:16px;align-items:center;padding:13px 16px;border-bottom:1px solid color-mix(in srgb,${x.fg} 7%,transparent)}
 .dot{width:10px;height:10px;border-radius:50%;background:${ac}}.tr em{height:22px;border-radius:99px;background:color-mix(in srgb,${ac} 22%,transparent)}
-@media(max-width:640px){nav i{display:none}.hero{flex-direction:column;text-align:center}.hero p{margin:auto}.bt{justify-content:center}.app{grid-template-columns:1fr}aside{flex-direction:row;overflow:auto;border:0}aside span{white-space:nowrap}.kp{grid-template-columns:1fr 1fr}.tr{grid-template-columns:14px 1fr 60px}.tr .ln:nth-of-type(n+2){display:none}}
+@media(max-width:640px){nav i{display:none}.hero{flex-direction:column;text-align:center}.hero p{margin:auto}.bt{justify-content:center}.app{grid-template-columns:1fr}aside{flex-direction:row;overflow:auto;border:0;scrollbar-width:none}aside::-webkit-scrollbar{display:none}aside span{white-space:nowrap}.kp{grid-template-columns:1fr 1fr}.tr{grid-template-columns:14px 1fr 60px}.tr .ln:nth-of-type(n+2){display:none}}
 </style></head><body><nav><span class="logo"></span><b>${esc(x.ar)}</b><i></i><i></i><i></i><a>${sys ? 'دخول' : 'تواصل'}</a></nav>${main}<footer><span>${esc(x.ar)}</span><span>© ${new Date().getFullYear()}</span></footer></body></html>`;
 }
