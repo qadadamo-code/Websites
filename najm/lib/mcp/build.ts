@@ -72,8 +72,9 @@ export async function runBuild(grant: string, s: BuildStart, request: string, ch
         html = qa.html;
       } catch (e) { console.error('najm mcp qa', String((e as Error)?.message || e).slice(0, 200)); }
       const used = (Object.keys(MODELS) as Key[]).find((k) => MODELS[k].id === m) || chosen;
-      const inTok = usage?.inputTokens || Math.round((SYSTEM.length + brief.length) / 3.6);
-      const outTok = usage?.outputTokens || Math.round(text.length / 3.6);
+      const u = usage as { inputTokens?: number; outputTokens?: number } | null;
+      const inTok = u?.inputTokens || Math.round((SYSTEM.length + brief.length) / 3.6);
+      const outTok = u?.outputTokens || Math.round(text.length / 3.6);
       const r = await finish({ success: true, html, note: note || 'تم.', label: request.replace(/\s+/g, ' ').trim().slice(0, 140), stars: usageCost(used, inTok, outTok), model: m });
       if (!r.ok) console.error('najm mcp build finish', s.id, r.error);
       return;
