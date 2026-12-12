@@ -25,6 +25,8 @@ export async function GET(req: Request) {
   // the owners' chosen retention: older visitor messages, clicks, visits, bookings and click maps go (absent before schema v58)
   await sb.rpc('najm_retention_sweep', { p_secret: secret });
   await sb.rpc('najm_trial_sweep', { p_secret: secret });
+  // platform housekeeping: short-lived records past their days (rules and days in the admin console, absent before schema v75)
+  await sb.rpc('najm_housekeeping_run', { p_secret: secret });
   for (const period of weekly ? (['day', 'week'] as const) : (['day'] as const)) {
     const { data, error } = await sb.rpc('najm_cron_digest', { p_secret: secret, p_hours: period === 'week' ? 168 : 24 });
     if (error) return Response.json({ error: error.message }, { status: 500 });
