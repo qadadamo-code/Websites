@@ -283,3 +283,6 @@
 .sx-form label{display:flex;flex-direction:column;gap:4px;font-size:13px}
 .sx-form label.sx-chk,.sx-chk{flex-direction:row;align-items:center;gap:6px;display:inline-flex}
 .sx-m{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px}
+/* site customer activity */
+.cu-act{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:10px;background:rgba(91,46,255,.05);margin-top:4px}
+.cu-ev{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:13px}

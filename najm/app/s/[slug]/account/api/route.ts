@@ -4,7 +4,8 @@ import { waOtp } from '@/lib/wa';
 import { sendMail } from '@/lib/mail';
 import { normPhone, latinDigits, newCode } from '@/lib/otp';
 import { connectionBySlug, ownerMailerBySlug, sendSms } from '@/lib/connections';
-import { ACCT_COOKIE, ACCT_DAYS, SLUG_RE, acctChannels, signSession, readSession, siteCodeHash, cleanEmail, cookieOpts, cookieFrom, maskTarget } from '@/lib/siteAccount';
+import { ACCT_COOKIE, ACCT_DAYS, SLUG_RE, acctChannels, signSession, siteCodeHash, cleanEmail, cookieOpts, maskTarget } from '@/lib/siteAccount';
+import { sessionCustomer, logAccount } from '@/lib/siteSession';
 
 // Customer accounts of one published site (sites origin). The session cookie is scoped to /s/{slug}.
 export const dynamic = 'force-dynamic';
@@ -38,7 +39,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   if (!fromThisSite(req, slug)) return json({ error: 'origin' }, 403);
   const a = new URL(req.url).searchParams.get('a') || 'me';
   const rpc = sbAnon();
-  const id = readSession(slug, cookieFrom(req, ACCT_COOKIE));
+  const id = await sessionCustomer(req, slug);
+  if (a === 'activity') {
+    if (!id) return json({ error: 'auth' }, 401);
+    const { data } = await rpc.rpc('najm_site_my_events', { p_secret: SECRET(), p_slug: slug, p_id: id });
+    return json({ events: data || [] });
+  }
   if (a === 'orders') {
     if (!id) return json({ error: 'auth' }, 401);
     const { data } = await rpc.rpc('najm_site_customer_orders', { p_secret: SECRET(), p_slug: slug, p_id: id });
@@ -83,6 +89,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     if (!r.ok || !r.customer) return json({ error: r.error || 'wrong', left: r.left }, 400);
     const res = json({ ok: true, new: !!r.new, customer: r.customer });
     res.cookies.set(ACCT_COOKIE, signSession(slug, r.customer.id), cookieOpts(slug, ACCT_DAYS * 86400));
+    await logAccount(req, slug, r.customer.id, 'signin_code');
     return res;
   }
 
@@ -102,34 +109,50 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     if (!r.ok || !r.customer) return json({ error: r.error || 'wrong' }, r.error === 'locked' ? 429 : 400);
     const res = json({ ok: true, customer: r.customer });
     res.cookies.set(ACCT_COOKIE, signSession(slug, r.customer.id), cookieOpts(slug, ACCT_DAYS * 86400));
+    await logAccount(req, slug, r.customer.id, 'signin_password');
     return res;
   }
   if (b.action === 'set_password') {
-    const id = readSession(slug, cookieFrom(req, ACCT_COOKIE));
+    const id = await sessionCustomer(req, slug);
     if (!id) return json({ error: 'auth' }, 401);
     const password = String(b.password || '');
     if (password.length < 8 || password.length > 200 || !/[A-Za-z\u0600-\u06FF]/.test(password) || !/\d/.test(password)) return json({ error: 'weak' }, 400);
     const { data } = await rpc.rpc('najm_site_customer_set_password', { p_secret: SECRET(), p_slug: slug, p_id: id, p_password: password });
+    if (data === true) await logAccount(req, slug, id, 'password_set');
     return json({ ok: data === true });
   }
 
   if (b.action === 'two_step') {
-    const id = readSession(slug, cookieFrom(req, ACCT_COOKIE));
+    const id = await sessionCustomer(req, slug);
     if (!id) return json({ error: 'auth' }, 401);
     const on = (b as { on?: boolean }).on === true;
     if (on) { const ch = await channelsFor(slug); if (!ch.wa && !ch.email) return json({ error: 'channel' }, 503); }
     const { data } = await rpc.rpc('najm_site_customer_two_step', { p_secret: SECRET(), p_slug: slug, p_id: id, p_on: on });
+    if (data === true) await logAccount(req, slug, id, on ? 'two_step_on' : 'two_step_off');
     return data === true ? json({ ok: true, on }) : json({ error: on ? 'password_first' : 'fail' }, 400);
   }
 
   if (b.action === 'signout') {
+    const me = await sessionCustomer(req, slug);
+    if (me) await logAccount(req, slug, me, 'signout');
     const res = json({ ok: true });
     res.cookies.set(ACCT_COOKIE, '', cookieOpts(slug, 0));
     return res;
   }
 
+  // Ends every session of this account, on every device, this one included.
+  if (b.action === 'signout_all') {
+    const me = await sessionCustomer(req, slug);
+    if (!me) return json({ error: 'auth' }, 401);
+    await logAccount(req, slug, me, 'signout_all');
+    const { data } = await rpc.rpc('najm_site_signout_all', { p_secret: SECRET(), p_slug: slug, p_id: me });
+    const res = json({ ok: data === true });
+    res.cookies.set(ACCT_COOKIE, '', cookieOpts(slug, 0));
+    return res;
+  }
+
   if (b.action === 'name') {
-    const id = readSession(slug, cookieFrom(req, ACCT_COOKIE));
+    const id = await sessionCustomer(req, slug);
     if (!id) return json({ error: 'auth' }, 401);
     const name = String(b.name || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
     const { data } = await rpc.rpc('najm_site_customer_name', { p_secret: SECRET(), p_slug: slug, p_id: id, p_name: name });
