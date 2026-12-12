@@ -1680,3 +1680,5 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .sc-team{margin-top:8px;align-self:flex-start;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:12.5px;padding:6px 10px;border-radius:10px;cursor:pointer;white-space:normal}
 .sc-team:disabled{opacity:.6;cursor:default}
 .sc-quick a{font-size:13px;color:#5B2EFF;text-decoration:underline;align-self:center}
+.mnav{margin:4px 0 14px}
+.mnav .kind{text-decoration:none}

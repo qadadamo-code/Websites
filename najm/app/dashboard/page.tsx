@@ -19,6 +19,7 @@ export default function Dashboard() {
   const [projects, setProjects] = useState<P[] | null>(null);
   const [shared, setShared] = useState<P[]>([]);
   const [roles, setRoles] = useState<Record<string, string>>({});
+  const [permsMap, setPermsMap] = useState<Record<string, string[]>>({});
   const [q, setQ] = useState('');
   const [profile, setProfile] = useState<{ credits: number; plan: string; full_name: string | null; is_admin: boolean; plan_expires_at?: string | null } | null>(null);
   useEffect(() => {
@@ -36,10 +37,10 @@ export default function Dashboard() {
       // projects other people invited this account to
       const mail = (u.user.email || '').toLowerCase();
       if (mail) {
-        const r1 = await s.from('najm_members').select('project_id,role').eq('email', mail);
-        const ms = (r1.error ? (await s.from('najm_members').select('project_id').eq('email', mail)).data : r1.data) as { project_id: string; role?: string }[] | null;
+        const r1 = await s.from('najm_members').select('project_id,role,perms').eq('email', mail);
+        const ms = (r1.error ? (await s.from('najm_members').select('project_id,role').eq('email', mail)).data : r1.data) as { project_id: string; role?: string; perms?: string[] | null }[] | null;
         const ids = (ms || []).map((m) => m.project_id);
-        setRoles(Object.fromEntries((ms || []).map((m) => [m.project_id, m.role || 'editor'])));
+        setRoles(Object.fromEntries((ms || []).map((m) => [m.project_id, m.role || 'editor']))); setPermsMap(Object.fromEntries((ms || []).map((m) => [m.project_id, m.perms || []])));
         if (ids.length) { const { data: sh } = await s.from('najm_projects').select('id,name,slug,published,html,updated_at').in('id', ids).order('updated_at', { ascending: false }); setShared(sh || []); }
       }
     })();
@@ -54,8 +55,8 @@ export default function Dashboard() {
   const hit = (p: P) => !nq || [p.name, p.slug || '', p.folder || ''].some((v) => norm(v).includes(nq));
   const shown = (projects || []).filter((p) => (!folder || p.folder === folder) && hit(p));
   const sharedShown = shared.filter(hit);
-  const memberHref = (pid: string) => memberHome(pid, roles[pid]);
-  const roleText = (pid: string) => (roles[pid] === 'orders' ? t('الطلبات', 'Orders') : roles[pid] === 'viewer' ? t('مشاهد', 'Viewer') : roles[pid] === 'data' ? t('البيانات', 'Data') : roles[pid] === 'analyst' ? t('التحليلات', 'Analytics') : t('محرّر', 'Editor'));
+  const memberHref = (pid: string) => memberHome(pid, roles[pid], permsMap[pid]);
+  const roleText = (pid: string) => (roles[pid] === 'orders' ? t('الطلبات', 'Orders') : roles[pid] === 'viewer' ? t('مشاهد', 'Viewer') : roles[pid] === 'data' ? t('البيانات', 'Data') : roles[pid] === 'analyst' ? t('التحليلات', 'Analytics') : roles[pid] === 'custom' ? t('صلاحيات مخصصة', 'Custom permissions') : t('محرّر', 'Editor'));
   async function duplicate(p: P) {
     if (busy) return; setBusy(p.id); setMsg('');
     const s = sb();
