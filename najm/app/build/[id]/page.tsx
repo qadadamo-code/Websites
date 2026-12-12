@@ -34,7 +34,7 @@ import { PREVIEW_PICK } from '@/lib/visualEdit';
 import type { CheckItem } from '@/lib/sitecheck';
 import { CodeEditor } from '@/components/CodeEditor';
 import { GuidedTour, type TourStep } from '@/components/GuidedTour';
-import { memberHome } from '@/lib/memberHome';
+import { memberHome, memberAccess } from '@/lib/memberHome';
 import { pickDirections } from '@/lib/directions';
 import { DirectionCards } from '@/components/DirectionCards';
 import { LibraryPicker } from '@/components/LibraryPicker';
@@ -243,7 +243,7 @@ export default function Builder() {
     // An invited member works on the owner's plan and balance.
     const guest = (p as { owner?: string }).owner !== u.user.id && !prof?.is_admin;
     setMember(guest);
-    if (guest) { const { data: role } = await s.rpc('najm_member_role', { p_project: id }); if (role && role !== 'editor') { router.replace(memberHome(id, role as string)); return null; } } // only editors use the builder
+    if (guest) { const ma = await memberAccess(s, id); if (ma.role && !ma.perms.includes('edit')) { router.replace(memberHome(id, ma.role, ma.perms)); return null; } } // only members who may edit use the builder
     if (guest) { const { data: pay } = await s.rpc('najm_payer', { p_project: id }); const py = pay as { plan?: string; plan_expires_at?: string | null; is_admin?: boolean } | null; setPlan(py && (py.is_admin || (py.plan !== 'free' && (!py.plan_expires_at || new Date(py.plan_expires_at) > new Date()))) ? 'member' : 'free'); }
     else setPlan(prof?.is_admin ? 'admin' : (prof?.plan || 'free'));
     if (!guest && !prof?.is_admin && (prof?.plan || 'free') === 'free') { const { data: tr } = await s.rpc('najm_my_trial'); setTrial((tr as { project?: string | null; until?: string | null; days: number } | null) || null); }

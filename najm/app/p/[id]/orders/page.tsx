@@ -6,7 +6,8 @@ import { Header } from '@/components/Header';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import '@/components/hub/hub.css';
-import { memberHome } from '@/lib/memberHome';
+import { memberHome, memberAccess, type Perm } from '@/lib/memberHome';
+import { MemberNav } from '@/components/hub/MemberNav';
 
 type Ev = { id: number; type: string; data: Record<string, unknown>; total: number | null; status: string; created_at: string };
 const TYPE_AR: Record<string, string> = { order: 'طلب', booking: 'حجز', review: 'تقييم', contact: 'رسالة', whatsapp: 'واتساب' };
@@ -20,6 +21,7 @@ export default function MemberOrders() {
   const [events, setEvents] = useState<Ev[] | null>(null);
   const [filter, setFilter] = useState('all');
   const [err, setErr] = useState('');
+  const [acc, setAcc] = useState<{ role: string | null; perms: Perm[] }>({ role: null, perms: [] });
   const load = useCallback(async () => {
     const s = sb();
     const { data: u } = await s.auth.getUser();
@@ -27,8 +29,9 @@ export default function MemberOrders() {
     const { data: proj } = await s.from('najm_projects').select('id,name,owner').eq('id', id).maybeSingle();
     if (!proj) { router.replace('/dashboard'); return; }
     if (proj.owner === u.user.id) { router.replace('/p/' + id); return; }
-    const { data: role } = await s.rpc('najm_member_role', { p_project: id });
-    if (role !== 'orders') { router.replace(memberHome(id, role as string | null)); return; }
+    const ma = await memberAccess(s, id);
+    if (!ma.perms.includes('orders')) { router.replace(memberHome(id, ma.role, ma.perms)); return; }
+    setAcc(ma);
     setName(proj.name);
     const { data: ev } = await s.from('najm_events').select('id,type,data,total,status,created_at').eq('project_id', id).neq('type', 'visit').order('id', { ascending: false }).limit(500);
     setEvents((ev as Ev[]) || []);
@@ -46,8 +49,9 @@ export default function MemberOrders() {
       <Header minimal />
       <main className="wrap hub ord-wrap">
         <div className="dash-head"><div><span className="eyebrow">{t('الطلبات والحجوزات', 'Orders and bookings')}</span><h1>{name || '…'}</h1>
-          <p className="muted" style={{ marginTop: 6 }}>{t('دورك في هذا المشروع: متابعة الطلبات والحجوزات. لا يمكنك تعديل الموقع أو إعداداته.', 'Your role in this project: following orders and bookings. You cannot edit the site or its settings.')}</p></div>
+          <p className="muted" style={{ marginTop: 6 }}>{acc.role === 'custom' ? t('لديك في هذا المشروع صلاحيات محددة اختارها صاحبه. تنتقل بين صفحاتك من الأزرار أدناه.', 'You have specific permissions in this project, chosen by its owner. Move between your pages with the buttons below.') : t('دورك في هذا المشروع: متابعة الطلبات والحجوزات. لا يمكنك تعديل الموقع أو إعداداته.', 'Your role in this project: following orders and bookings. You cannot edit the site or its settings.')}</p></div>
           <Link className="btn btn-ghost" href="/dashboard">{t('مشاريعي', 'My projects')}</Link></div>
+        <MemberNav id={id} role={acc.role} perms={acc.perms} here="orders" />
         {err && <div className="err" style={{ margin: '10px 0' }}>{err}</div>}
         <div className="card">
           <div className="kinds" style={{ marginBottom: 16 }}>{['all', 'order', 'booking', 'contact', 'whatsapp', 'review'].map((k) => <button key={k} className={'kind' + (filter === k ? ' on' : '')} onClick={() => setFilter(k)}>{k === 'all' ? t('الكل', 'All') : t(TYPE_AR[k], k)}</button>)}</div>
