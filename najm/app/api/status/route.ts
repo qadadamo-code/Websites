@@ -23,5 +23,7 @@ export async function GET() {
   // keep the result for the status history (the database keeps at most one sample every 4 minutes)
   const secret = process.env.NAJM_CRON_SECRET;
   if (secret) await sbAnon().rpc('najm_status_record', { p_secret: secret, p_checks: checks }).then(() => {}, () => {});
+  // resource limits and stuck builds: opens or closes admin alerts (at most once every 4 minutes; absent before schema v69)
+  if (secret) await sbAnon().rpc('najm_alert_sweep', { p_secret: secret }).then(() => {}, () => {});
   return Response.json({ at: new Date().toISOString(), checks }, { headers: { 'cache-control': 'public, s-maxage=30, stale-while-revalidate=30' } });
 }
