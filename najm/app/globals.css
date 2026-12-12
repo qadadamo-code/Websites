@@ -1722,3 +1722,8 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .cp-k{flex:none;font-weight:700;font-size:10.5px;opacity:.8;min-width:38px}.cp-m{flex:1;word-break:break-word;white-space:pre-wrap}.cp-n{flex:none;opacity:.7}
 .cp-note{margin:0;padding:6px 10px;font-size:12px}
 @media (max-width:720px){.cp-body{grid-template-columns:1fr}.cp-frame,.cp-log{height:220px}}
+
+/* Builder composer: the chat column is narrow on desktop too, so the action row wraps at any width instead of spilling out of the box. */
+.composer .box .row{flex-wrap:wrap;row-gap:8px}
+.composer .box .row>div{flex-wrap:wrap;row-gap:8px;min-width:0;max-width:100%;margin-inline-start:auto;justify-content:flex-end}
+.composer .box .row .btn{white-space:nowrap;flex:none}
