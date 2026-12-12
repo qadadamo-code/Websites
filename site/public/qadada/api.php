@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 100;
+const DATA_VERSION = 101;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1668,6 +1668,12 @@ function migrate(array &$t): void {
             $exists = false; foreach ($M as $x) if (($x['parent'] ?? '') === $par && trim((string)$x['name']) === $nm) { $exists = true; break; }
             if (!$exists) $M[] = ['id' => 'z100_' . $par . '_' . ($k + 1), 'parent' => $par, 'name' => $nm, 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة'];
         }
+    }
+    if ($v < 101) {
+        // 2026-12-12 (طلب الوالد): يوسف بن أمجد بن وليد بن صبحي
+        $exists = false; foreach ($M as $x) if (($x['parent'] ?? '') === 'y28_7' && trim((string)$x['name']) === 'يوسف') { $exists = true; break; }
+        if (!$exists) { $br = ''; foreach ($M as $x) if (($x['id'] ?? '') === 'y28_7') { $br = $x['branch'] ?? ''; break; }
+            $M[] = ['id' => 'z101_1', 'parent' => 'y28_7', 'name' => 'يوسف', 'gender' => 'm', 'status' => 'confirmed', 'branch' => $br]; }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
