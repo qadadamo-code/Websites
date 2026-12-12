@@ -11,7 +11,7 @@ import { creditGuard } from '@/lib/credits';
 import { charge as chargeStars, chargeKey } from '@/lib/charge';
 import { extract, withSuggest, withPlan, parsePatches, applyPatches } from '@/lib/extract';
 import { rewriteImages } from '@/lib/images';
-import { REBUILD_RE } from '@/lib/intent';
+import { REBUILD_RE, RESTORE_RE, readable, archiveText } from '@/lib/intent';
 import { findImgRefs, genImage, hashKey, pool, signedUrl, IMG_CREDITS } from '@/lib/genimg';
 import { cleanAttachments, material, attachmentFooter, findLinks } from '@/lib/attach';
 import { directionById } from '@/lib/directions';
@@ -218,7 +218,21 @@ export async function POST(req: Request) {
     const open = ((sec || []) as { name: string; base_url: string; methods: string[]; site_calls: boolean }[]).filter((x) => x.site_calls).slice(0, 10);
     if (open.length) SECRETS = `\n\nOWNER'S SAVED API KEYS (the values are secret and never in the page): ${open.map((x) => `${x.name} for ${x.base_url} (${x.methods.join('/')})`).join('; ')}. When the owner's request needs one of these services, call it with window.najm.call(NAME, {path:'/relative/path', method:'GET', query:{...}, body:{...}}), which returns a Promise of the parsed reply and rejects on failure (show a friendly message then). Paths are relative to that address. Never put any key, token or placeholder for one in the page, and never call those addresses directly with fetch.`;
   } catch { /* optional */ }
-  const brief = brief0 + BRAND + SECRETS + ledgerBlock(und, brain) + lessonsBlock(lessons, userText) + KEEP_RULE;
+  // The archive: every saved version stays until the project is finished. When the owner asks for something that was
+  // on the site before, Najm gets the fullest earlier version to copy the missing parts back from.
+  let ARCHIVE = '';
+  const baseRead = readable(baseHtml);
+  if (isEdit && RESTORE_RE.test(userText)) {
+    try {
+      const { data: olds } = await s.from('najm_versions').select('id,created_at,html').eq('project_id', project.id).order('created_at', { ascending: false }).limit(10);
+      const best = ((olds || []) as { id: number; created_at: string; html: string }[]).filter((v) => v.html && v.html !== baseHtml).map((v) => ({ v, n: readable(v.html) })).sort((x, y) => y.n - x.n)[0];
+      if (best && best.n > baseRead * 1.05) {
+        ARCHIVE = `\n\nARCHIVE: THE FULLEST EARLIER VERSION OF THIS SITE (saved ${best.v.created_at.slice(0, 16)}, styles removed). The owner says things that were on the site are missing. Compare this archive with the current HTML, find EVERY item, section, text, price and image that exists here and is missing now, and put each one back in its place in the current design with <najm-patch> blocks, using the exact names, prices and image URLs from the archive. Do not invent replacements and do not remove anything that exists now. In <najm-note> list what you restored by name, and say plainly if something the owner named is not in the archive either.\n"""\n${archiveText(best.v.html)}\n"""`;
+        console.log('najm archive given', project.id, best.v.id, best.n, baseRead);
+      }
+    } catch (e) { console.error('najm archive failed', String((e as Error)?.message || e).slice(0, 160)); }
+  }
+  const brief = brief0 + BRAND + SECRETS + ledgerBlock(und, brain) + lessonsBlock(lessons, userText) + ARCHIVE + KEEP_RULE;
   const messages = [{ role: 'user' as const, content: [{ type: 'text' as const, text: brief }, ...extra] }];
 
   const enc = new TextEncoder();
@@ -317,6 +331,11 @@ export async function POST(req: Request) {
         if (patches.length) { const r = applyPatches(baseHtml, patches); if (r.applied) { html = r.html; patched = r.applied; } }
       }
       if (html && isEdit && !patched) console.log('najm full rewrite on edit', project.id, m, text.length);
+      // An edit must never lose the owner's content: a rewrite that comes back much smaller than the site is thrown away.
+      if (html && keepSite && !patched && readable(html) < baseRead * 0.8) {
+        console.error('najm rewrite lost content, discarded', project.id, m, readable(html), baseRead);
+        lastErr = new Error('SHRINK'); continue;
+      }
       if (!html && (timedOut || failed)) {
         html = salvage(text);
         if (html) {

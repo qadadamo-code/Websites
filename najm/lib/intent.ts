@@ -41,3 +41,16 @@ export function localIntent(text: string, hasSite: boolean): { mode: Intent; sur
   if (DESIGN_RE.test(v) && !NOT_DESIGN_RE.test(v)) return { mode: 'design', sure: v.length < 160 };
   return { mode: 'edit', sure: does && v.length < 160 };
 }
+
+/** The owner is asking for something that used to be on the site and is gone. */
+export const RESTORE_RE = /رجّع|رجع|ارجع|أرجع|استرجع|استعد|استرد|كان موجود|كانت موجود|كانوا موجود|اللي كان|اللي كانت|التي كانت|الذي كان|قبل هيك|قبل كده|قبل كدا|من قبل|ضاع|ضاعت|اختف|انحذف|اتحذف|اتمسح|راح|راحت|القديم|السابق|restore|bring back|used to|was there|went missing|disappeared|previous version/i;
+
+/** Size of what a visitor can read on a page: text and page data (menus are often kept in the page script), without styles or drawings. */
+export function readable(html: string): number {
+  return (html || '').replace(/<(style|svg)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().length;
+}
+
+/** An earlier version cut down to its content (no styles, drawings or embedded files; scripts stay because they hold the page data), for Najm to restore things from. */
+export function archiveText(html: string, max = 140000): string {
+  return (html || '').replace(/<(style|svg)[\s\S]*?<\/\1>/gi, '').replace(/data:[a-z/+.-]+;base64,[A-Za-z0-9+/=]+/g, '').replace(/\sstyle="[^"]*"/g, '').replace(/\n\s*\n+/g, '\n').slice(0, max);
+}
