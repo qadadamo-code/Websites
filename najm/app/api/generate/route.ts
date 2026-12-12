@@ -215,6 +215,10 @@ export async function POST(req: Request) {
     },
   });
 
+  // The owner sees what Najm understood and the steps it will take the moment the request is accepted, before the
+  // builder model writes its first word. The builder's own detailed plan replaces it on screen when it arrives.
+  if (und.say || und.steps.length) push(`<najm-plan>${und.say}\n${und.steps.map((x, i) => `step${i + 1}: ${x}`).join('\n')}</najm-plan>\n`);
+
   // Stop the model a little before the platform limit so we can always save and clean up.
   const deadline = Date.now() + (maxDuration - 40) * 1000;
 
@@ -259,10 +263,10 @@ export async function POST(req: Request) {
       curAc = ac;
       const timer = setTimeout(() => { timedOut = true; ac.abort(); }, Math.max(1000, deadline - Date.now()));
       // Some models think for minutes before the first word, and the owner sees nothing meanwhile. A model that has
-      // written nothing after 75 seconds is dropped and the next one in the chain takes the request (the last one is left alone).
+      // written nothing after 45 seconds is dropped and the next one in the chain takes the request (the last one is left alone).
       const chain = modelChain(chosen);
       let stalled = false;
-      const slow = m === chain[chain.length - 1] ? null : setTimeout(() => { if (!text && !cancelled) { stalled = true; ac.abort(); } }, 75_000);
+      const slow = m === chain[chain.length - 1] ? null : setTimeout(() => { if (!text && !cancelled) { stalled = true; ac.abort(); } }, 45_000);
       try {
         const result = streamText({ model: m, system: SYSTEM, messages, maxOutputTokens: starter ? 9000 : 48000, abortSignal: ac.signal });
         for await (const part of result.fullStream) {
@@ -274,7 +278,7 @@ export async function POST(req: Request) {
       } catch (e) { lastErr = e; failed = true; }
       clearTimeout(timer); if (slow) clearTimeout(slow);
       if (cancelled) { await stopNow(m, text, usage, 0); return; }
-      if (stalled) { console.error('najm model silent for 75s, moving on', m); lastErr = new Error('SILENT'); continue; }
+      if (stalled) { console.error('najm model silent for 45s, moving on', m); lastErr = new Error('SILENT'); continue; }
       if (timedOut) console.error('najm build hit time limit', m, text.length);
       if (failed && !timedOut && text.length < 200) { console.error('najm model failed', m, String((lastErr as Error)?.message || lastErr).slice(0, 300)); continue; }
       let { note, suggest, html, plan } = extract(text);

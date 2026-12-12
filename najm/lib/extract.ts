@@ -17,9 +17,16 @@ export function withSuggest(note: string, suggest: string[]) {
 export type Plan = { intro: string; steps: { id: string; text: string }[] };
 /** Reads the <najm-plan> block (works on a partial stream too). */
 export function parsePlan(text: string): Plan | null {
-  const m = text.match(/<najm-plan>([\s\S]*?)(<\/najm-plan>|<!DOCTYPE|$)/i);
-  if (!m) return null;
-  const lines = m[1].split('\n').map((x) => x.trim()).filter(Boolean);
+  // The stream can carry two plans: the one Najm shows at once from the understanding step, then the builder's own
+  // detailed one. The latest plan that already has steps is the one on screen.
+  const all = [...text.matchAll(/<najm-plan>([\s\S]*?)(<\/najm-plan>|<!DOCTYPE|$)/gi)];
+  if (!all.length) return null;
+  let best: Plan | null = null;
+  for (const m of all) { const p = readPlan(m[1]); if (!best || p.steps.length) best = p; }
+  return best;
+}
+function readPlan(block: string): Plan {
+  const lines = block.split('\n').map((x) => x.trim()).filter(Boolean);
   const intro: string[] = []; const steps: { id: string; text: string }[] = [];
   for (const l of lines) {
     const s = l.match(/^[-*•\d.)\s]*([a-z][a-z0-9_-]{1,30})\s*[:：]\s*(.+)$/i);

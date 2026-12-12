@@ -203,6 +203,10 @@ export default function Builder() {
   const autoRan = useRef(false);
   // The next request, written while Najm is still working. It is sent on its own when the current one lands.
   const [queued, setQueued] = useState<{ v: string; atts: Att[] } | null>(null);
+  // The waiting request survives a refresh or a closed tab: it is kept on this device until it is sent or removed.
+  const queueKey = 'najm-queue-' + id; const queueFirst = useRef(true);
+  useEffect(() => { try { const raw = localStorage.getItem(queueKey); if (raw) { const q = JSON.parse(raw) as { v?: string; atts?: Att[]; at?: number }; if (q && Date.now() - (q.at || 0) < 7 * 864e5 && (q.v || q.atts?.length)) setQueued({ v: String(q.v || ''), atts: Array.isArray(q.atts) ? q.atts.filter((a) => a.url) : [] }); } } catch { /* nothing kept */ } }, [queueKey]);
+  useEffect(() => { if (queueFirst.current) { queueFirst.current = false; return; } try { if (queued) localStorage.setItem(queueKey, JSON.stringify({ ...queued, at: Date.now() })); else localStorage.removeItem(queueKey); } catch { /* storage full or blocked */ } }, [queued, queueKey]);
   // A request that stopped because the balance ran out: kept on this device and carried out by itself once stars arrive.
   type Held = { message?: string; files: { url: string; name: string; type: string; size: number }[]; credits: number; at: number };
   const [held, setHeldState] = useState<Held | null>(null);
@@ -342,8 +346,13 @@ export default function Builder() {
     if (busy) return;
     setStopping(false); setSince(0);
     if (!queued) return;
-    const q = queued; setQueued(null);
-    if (stopAsked.current || !runOk.current) { setInput((x) => x || q.v); setAtts((x) => (x.length ? x : q.atts)); return; }
+    const q = queued;
+    if (stopAsked.current || !runOk.current) {
+      // back to the box, never dropped: when the box already holds other text, the waiting request stays on its chip
+      if (taRef.current?.value.trim()) return;
+      setQueued(null); setInput(q.v); setAtts((x) => (x.length ? x : q.atts)); return;
+    }
+    setQueued(null);
     brandRef.current = q.atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! }));
     run(q.v || t('استخدم المرفقات', 'Use the attachments'), q.atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size })));
   }, [busy]); // eslint-disable-line
