@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 101;
+const DATA_VERSION = 102;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1674,6 +1674,22 @@ function migrate(array &$t): void {
         $exists = false; foreach ($M as $x) if (($x['parent'] ?? '') === 'y28_7' && trim((string)$x['name']) === 'يوسف') { $exists = true; break; }
         if (!$exists) { $br = ''; foreach ($M as $x) if (($x['id'] ?? '') === 'y28_7') { $br = $x['branch'] ?? ''; break; }
             $M[] = ['id' => 'z101_1', 'parent' => 'y28_7', 'name' => 'يوسف', 'gender' => 'm', 'status' => 'confirmed', 'branch' => $br]; }
+    }
+    if ($v < 102) {
+        // 2026-12-12 (طلب الوالد): أبناء إبراهيم بن محمود بن غطاس (g3x1): أنس، محمد، سعيد.
+        // أحفاده (أبناء محمد: إبراهيم، عبد الرحمن، خالد / أبناء سعيد: إبراهيم، أحمد، يوسف) كانوا تحت أبناء إبراهيم حلمي، فنُقلوا هنا.
+        $has = function ($id) use (&$M) { foreach ($M as $x) if (($x['id'] ?? '') === $id) return true; return false; };
+        if ($has('g3x1')) {
+            foreach ([['z102_1', 'أنس'], ['z102_2', 'محمد'], ['z102_3', 'سعيد']] as [$id, $n])
+                if (!$has($id)) $M[] = ['id' => $id, 'parent' => 'g3x1', 'name' => $n, 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة'];
+            $kids = ['z102_2' => [['h21x1', 'إبراهيم'], ['h21x2', 'عبد الرحمن'], ['h21x3', 'خالد']],
+                     'z102_3' => [['h22x1', 'إبراهيم'], ['h22x2', 'أحمد'], ['h22x3', 'يوسف']]];
+            foreach ($kids as $par => $list) foreach ($list as $k => [$oid, $n]) {
+                $moved = false;
+                foreach ($M as &$x) if (($x['id'] ?? '') === $oid) { $x['parent'] = $par; $moved = true; } unset($x);
+                if (!$moved) { $nid = $par . '_' . ($k + 1); if (!$has($nid)) $M[] = ['id' => $nid, 'parent' => $par, 'name' => $n, 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة']; }
+            }
+        }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
