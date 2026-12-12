@@ -1,4 +1,5 @@
 'use client';
+import { INTENTS, INTENT_LABEL, REBUILD_RE, localIntent, type Intent } from '@/lib/intent';
 import { withSafeHead, PREVIEW_NAV, PREVIEW_NEEDS, needsOf } from '@/lib/safeRuntime';
 import { rewriteImages } from '@/lib/images';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -500,7 +501,10 @@ export default function Builder() {
   function runPlan() { const v = planText; setPlanText(''); setTalk(false); run((project?.html ? '' : (project?.prompt || '') + '\n\n') + t('نفّذ هذه الخطة كما هي:\n', 'Carry out this plan as written:\n') + v); }
   // Planning is open before the first build, and afterwards on paid plans.
   const canTalk = plan !== 'free' || !project?.html;
-  function send() {
+  const [lastMode, setLastMode] = useState<Intent | ''>('');
+  const [sorting, setSorting] = useState(false);
+  async function send() {
+    if (sorting) return;
     const v = input.trim(); const files = atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size }));
     if ((!v && !files.length) || uploading) return;
     if (busy) {
@@ -508,15 +512,36 @@ export default function Builder() {
       setQueued((q) => ({ v: q?.v ? q.v + '\n' + v : v, atts: [...(q?.atts || []), ...atts.filter((a) => a.url)] }));
       setInput(''); setAtts([]); return;
     }
-    if (talk && v && canTalk) { discuss(v); return; }
-    if (xmode === 'ask' && v) { discuss(v, project, 'ask'); return; }
-    if (xmode === 'review') { discuss(v || t('راجع الموقع كاملاً', 'Review the whole site'), project, 'review'); return; }
+    // Najm reads the message and decides by itself what kind of work it is; the owner never picks a mode.
+    const first = !project?.html;
+    let m: Intent = talk && first ? 'plan' : localIntent(v, !first).mode;
+    if (!first && v && project && !(talk && canTalk)) {
+      const loc = localIntent(v, true);
+      if (!loc.sure) {
+        setSorting(true);
+        try {
+          const r = await fetch('/api/intent', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: project.id, message: v }), signal: AbortSignal.timeout(7000) });
+          const j = r.ok ? await r.json() : null;
+          if (j?.mode && (INTENTS as string[]).includes(j.mode)) m = j.mode === 'build' && !REBUILD_RE.test(v) ? 'edit' : (j.mode as Intent);
+        } catch { /* the local reading stands */ }
+        setSorting(false);
+      }
+    } else if (talk && canTalk) m = 'plan';
+    // Questions, reviews and plans need a paid plan once the site is built; otherwise the message is handled as a change.
+    if (!canTalk && (m === 'plan' || m === 'ask' || m === 'review')) m = 'edit';
+    if (plan === 'free' && !first && m !== 'build') m = 'edit';
+    if (files.length && (m === 'ask' || m === 'review' || m === 'plan')) m = 'edit';
+    setLastMode(m);
+    if (m === 'plan' && v) { discuss(v); return; }
+    if (m === 'ask' && v) { discuss(v, project, 'ask'); return; }
+    if (m === 'review') { discuss(v || t('راجع الموقع كاملاً', 'Review the whole site'), project, 'review'); return; }
     try { if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); } catch { /* not supported */ }
     setPlanText('');
     brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! }));
     const base = v || (brandRef.current.length ? t('طبّق هوية الشعار المرفق على الموقع', 'Apply the attached logo’s brand to the site') : t('استخدم المرفقات', 'Use the attachments'));
     setInput(''); setAtts([]); const a = aim; setAim(null);
-    run(withMode(base, xmode, a), files);
+    const xm = (m === 'fix' || m === 'design' || m === 'optimize' || m === 'agent' ? m : '') as typeof xmode;
+    run(withMode(base, xm, a), files);
   }
   /** Mode and picked element turn into clear instructions for the builder. */
   function withMode(text: string, m: typeof xmode, a: Picked | null) {
@@ -590,23 +615,12 @@ export default function Builder() {
         </div>)}
       {libOpen && <LibraryPicker kinds={['image', 'logo', 'file']} onPick={fromLibrary} onClose={() => setLibOpen(false)} t={t} />}
     </div>);
-  // The way Najm works on the next request, as one compact menu (a native picker on phones) beside the send button.
-  const modeNow = talk ? 'plan' : xmode || 'build';
-  const MODES: [string, string, string][] = [
-    ['build', 'بناء', 'Build'], ['plan', 'تخطيط', 'Plan'],
-    ...(project?.html && plan !== 'free' ? ([['ask', 'اسأل', 'Ask'], ['fix', 'أصلح', 'Fix'], ['design', 'صمّم', 'Design'], ['review', 'راجع', 'Review'], ['optimize', 'حسّن', 'Optimize'], ['agent', 'وكيل', 'Agent']] as [string, string, string][]) : []),
-  ];
-  function setModeNow(v: string) {
-    if (v === 'plan') { setTalk(true); setXmode(''); }
-    else { setTalk(false); setXmode((v === 'build' ? '' : v) as typeof xmode); }
-  }
-  const modeSw = canTalk ? (
-    <label className="mode-sel" title={t('طريقة العمل على طلبك التالي', 'How Najm works on your next request')}>
-      <select value={modeNow} onChange={(e) => setModeNow(e.target.value)} disabled={busy || talking} aria-label={t('طريقة العمل', 'Mode')}>
-        {MODES.map(([v, ar, en]) => <option key={v} value={v}>{t(ar, en)}</option>)}
-      </select>
-      <ChevronDown size={14} aria-hidden="true" />
-    </label>) : null;
+  // No mode menu: Najm sorts every message itself. One quiet word shows what it understood, and it changes with each message.
+  const typed = input.trim();
+  const modeShown: Intent | '' = sorting ? '' : typed ? (talk && !project?.html ? 'plan' : localIntent(typed, !!project?.html).mode) : lastMode;
+  const modeSw = sorting || modeShown
+    ? <span className="mode-auto" aria-live="polite" title={t('نجم يحدد نوع طلبك تلقائياً مع كل رسالة', 'Najm works out the kind of each request by itself')}>{sorting ? t('نجم يقرأ طلبك', 'Reading your request') : t(INTENT_LABEL[modeShown as Intent][0], INTENT_LABEL[modeShown as Intent][1])}</span>
+    : null;
   function buildFirst() { const files = atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size })); brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! })); setAtts([]); run(undefined, files); }
 
   // Direct text editing: the preview reports the clicked text, the server replaces it in the saved site (free).

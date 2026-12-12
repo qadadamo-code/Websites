@@ -11,6 +11,7 @@ import { creditGuard } from '@/lib/credits';
 import { charge as chargeStars, chargeKey } from '@/lib/charge';
 import { extract, withSuggest, withPlan, parsePatches, applyPatches } from '@/lib/extract';
 import { rewriteImages } from '@/lib/images';
+import { REBUILD_RE } from '@/lib/intent';
 import { findImgRefs, genImage, hashKey, pool, signedUrl, IMG_CREDITS } from '@/lib/genimg';
 import { cleanAttachments, material, attachmentFooter, findLinks } from '@/lib/attach';
 import { directionById } from '@/lib/directions';
@@ -159,6 +160,7 @@ export async function POST(req: Request) {
   ]);
   const und = { ...und0, say: und0.steps.length ? und0.say || qp.say : qp.say, steps: und0.steps.length ? und0.steps : qp.steps, name: und0.name || qp.name };
   // The project is named after the business, not after the wording of the first message.
+  if (isEdit && und.scope === 'rebuild' && !REBUILD_RE.test(userText)) und.scope = 'medium';
   const renamed = !priv && autoNamed(project.name, project.prompt) ? (isEdit ? titleName(baseHtml || '') : und.name) : '';
   const extra = mat.parts;
   brain.links = [...new Set([...mat.links, ...(brain.links || [])])].slice(0, 4);
@@ -203,6 +205,9 @@ export async function POST(req: Request) {
   if (und.lessons.length && !priv) after(async () => { try { await s.rpc('najm_learn', { p_secret: process.env.NAJM_CRON_SECRET || '', p_items: und.lessons }); } catch { /* optional */ } });
 
   const mem = memoryBlock(project.memory);
+  // A built site is made again only when the owner says so in clear words; every other request changes it in place.
+  const keepSite = isEdit && !freeFix && !REBUILD_RE.test(userText);
+  const KEEP_RULE = keepSite ? '\n\nTHIS IS A CHANGE TO AN EXISTING SITE, NOT A NEW BUILD. The owner did not ask to start over, so the site stays as it is and only what the request names changes. Answer with <najm-patch> blocks only, as many as the request needs, and never output the full HTML document. Do not restyle, reorder, rename or rewrite any section, text, image or feature the request does not mention.' : '';
   const brief0 = isEdit
     ? `${playbookFor(project.kind)}\n\nCurrent website HTML:\n${baseHtml}\n${mem}${project.kind === 'system' ? SYSTEM_DB_DOC : ''}\n${freeFix ? 'The owner REPORTED A DEFECT in the current page. Find its root cause and fix it completely without changing anything else. Defect report:' : 'Requested change from the owner:'}\n"""${userText}"""`
     : briefMessage(userText, project.kind, profile.phone, project.memory) + (starter ? STARTER_RULE : '') + (tplBuild ? TEMPLATE_RULE : '');
@@ -213,7 +218,7 @@ export async function POST(req: Request) {
     const open = ((sec || []) as { name: string; base_url: string; methods: string[]; site_calls: boolean }[]).filter((x) => x.site_calls).slice(0, 10);
     if (open.length) SECRETS = `\n\nOWNER'S SAVED API KEYS (the values are secret and never in the page): ${open.map((x) => `${x.name} for ${x.base_url} (${x.methods.join('/')})`).join('; ')}. When the owner's request needs one of these services, call it with window.najm.call(NAME, {path:'/relative/path', method:'GET', query:{...}, body:{...}}), which returns a Promise of the parsed reply and rejects on failure (show a friendly message then). Paths are relative to that address. Never put any key, token or placeholder for one in the page, and never call those addresses directly with fetch.`;
   } catch { /* optional */ }
-  const brief = brief0 + BRAND + SECRETS + ledgerBlock(und, brain) + lessonsBlock(lessons, userText);
+  const brief = brief0 + BRAND + SECRETS + ledgerBlock(und, brain) + lessonsBlock(lessons, userText) + KEEP_RULE;
   const messages = [{ role: 'user' as const, content: [{ type: 'text' as const, text: brief }, ...extra] }];
 
   const enc = new TextEncoder();
