@@ -1682,3 +1682,6 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .sc-quick a{font-size:13px;color:#5B2EFF;text-decoration:underline;align-self:center}
 .mnav{margin:4px 0 14px}
 .mnav .kind{text-decoration:none}
+.stu-layers li{display:flex;align-items:center;gap:4px}.stu-layers li input{flex:none;width:14px;height:14px;accent-color:#FCBB00}.stu-layers li.grp button{background:rgba(252,187,0,.1)}
+.stu-multi{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;padding:6px 8px;border-radius:8px;background:rgba(252,187,0,.12)}
+.stu-global{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}.stu-global>b{display:inline-flex;align-items:center;gap:6px;font-size:13px}
