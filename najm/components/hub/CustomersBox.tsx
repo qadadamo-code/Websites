@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { UserPlus, Ban, RotateCcw, Search } from 'lucide-react';
+import { UserPlus, Ban, RotateCcw, Search, History, LogOut } from 'lucide-react';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { normPhone } from '@/lib/phone';
@@ -18,6 +18,7 @@ export function CustomersBox({ projectId }: { projectId: string }) {
   const [inv, setInv] = useState({ name: '', contact: '' });
   const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState<number | null>(null);
+  const [act, setAct] = useState<{ id: number; list: { kind: string; device: string; at: string }[] | null } | null>(null);
 
   const load = useCallback(async () => {
     const { data, error } = await sb().rpc('najm_site_customers_admin', { p_project: projectId });
@@ -54,6 +55,21 @@ export function CustomersBox({ projectId }: { projectId: string }) {
     setMsg(c.suspended ? t('أُعيد تفعيل الحساب.', 'The account is active again.') : t('أُوقف الحساب، ولا يستطيع صاحبه الدخول حتى تعيد تفعيله.', 'The account is suspended; its owner cannot sign in until you reactivate it.'));
     load();
   }
+  async function activity(c: Cu) {
+    if (act?.id === c.id) { setAct(null); return; }
+    setAct({ id: c.id, list: null });
+    const { data, error } = await sb().rpc('najm_site_customer_events', { p_project: projectId, p_id: c.id });
+    setAct({ id: c.id, list: error ? [] : ((data || []) as { kind: string; device: string; at: string }[]) });
+  }
+  async function signOutAll(c: Cu) {
+    if (!window.confirm(t('سيُسجَّل خروج هذا العميل من كل أجهزته، ويحتاج إلى الدخول من جديد. هل تتابع؟', 'This customer will be signed out on every device and will need to sign in again. Continue?'))) return;
+    setErr(''); setMsg('');
+    const { error } = await sb().rpc('najm_site_customer_signout_all', { p_project: projectId, p_id: c.id });
+    if (error) { setErr(t('تعذّر التنفيذ.', 'Could not do it.')); return; }
+    setMsg(t('سُجّل خروج العميل من كل أجهزته.', 'The customer is signed out on every device.'));
+    if (act?.id === c.id) { setAct(null); activity(c); }
+  }
+  const EV: Record<string, [string, string]> = { signin_code: ['دخول برمز', 'Signed in with a code'], signin_password: ['دخول بكلمة المرور', 'Signed in with password'], signin_google: ['دخول بحساب Google', 'Signed in with Google'], signout: ['تسجيل خروج', 'Signed out'], signout_all: ['خروج من كل الأجهزة', 'Signed out everywhere'], password_set: ['تغيير كلمة المرور', 'Password changed'], two_step_on: ['تفعيل التحقق بخطوتين', 'Two-step on'], two_step_off: ['إيقاف التحقق بخطوتين', 'Two-step off'], owner_signout_all: ['خروج من كل الأجهزة بطلبك', 'Signed out everywhere by you'], suspended: ['إيقاف الحساب', 'Suspended'], unsuspended: ['إعادة التفعيل', 'Reactivated'] };
   async function inviteOnly(on: boolean) {
     setErr(''); setMsg('');
     const { error } = await sb().rpc('najm_site_set_invite_only', { p_project: projectId, p_on: on });
@@ -89,6 +105,11 @@ export function CustomersBox({ projectId }: { projectId: string }) {
             <button className={'btn btn-ghost sm' + (!c.suspended && ask === c.id ? ' db-del' : '')} onClick={() => suspend(c)}>
               {c.suspended ? <><RotateCcw size={13} />{t('أعد التفعيل', 'Reactivate')}</> : ask === c.id ? <><Ban size={13} />{t('تأكيد الإيقاف', 'Confirm suspend')}</> : <><Ban size={13} />{t('إيقاف', 'Suspend')}</>}
             </button>
+            <button className="btn btn-ghost sm" onClick={() => activity(c)}><History size={13} />{t('النشاط', 'Activity')}</button>
+            {!c.suspended && <button className="btn btn-ghost sm" onClick={() => signOutAll(c)}><LogOut size={13} />{t('أخرجه من كل الأجهزة', 'Sign out everywhere')}</button>}
+            {act?.id === c.id && (
+              <div className="cu-act" style={{ flexBasis: '100%' }}>{act.list === null ? <small className="muted">…</small> : act.list.length === 0 ? <small className="muted">{t('لا يوجد نشاط مسجّل بعد.', 'No activity recorded yet.')}</small>
+                : act.list.slice(0, 20).map((e, k) => <div key={k} className="cu-ev"><span>{EV[e.kind] ? t(EV[e.kind][0], EV[e.kind][1]) : e.kind}</span><small className="muted" dir="auto">{e.device}</small><small className="muted">{day(e.at, true)}</small></div>)}</div>)}
           </li>))}</ul>
       ) : <p className="muted">{q ? t('لا نتائج.', 'No results.') : t('لا يوجد عملاء بعد.', 'No customers yet.')}</p>}
       <small className="muted">{t(`${a.customers.length} حساباً. الإيقاف يُخرج العميل فوراً ولا يحذف طلباته.`, `${a.customers.length} accounts. Suspending signs the customer out at once and keeps their orders.`)}</small>
