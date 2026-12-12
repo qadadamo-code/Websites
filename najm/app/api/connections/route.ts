@@ -3,6 +3,7 @@ import { verifyGitlab } from '@/lib/gitlab';
 import { verifyBitbucket } from '@/lib/bitbucket';
 import { connection, sendSlack, sendTelegram, sendResend, sendSms, SLACK_URL, verifyGithub, verifyStripe, verifyTelegram, verifyResend, verifyTwilio, verifyHubspot, verifyOdoo, odooUrl, verifySendgrid, verifyMailgun, sendSendgrid, sendMailgun, type Kind } from '@/lib/connections';
 import { allow } from '@/lib/rateLimit';
+import { verifyPaypal } from '@/lib/paypalPay';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
   const c = await access(b.project);
   if (c instanceof Response) return c;
   const kind = b.kind as Kind;
-  if (!['telegram', 'slack', 'stripe', 'github', 'resend', 'twilio', 'hubspot', 'odoo', 'gitlab', 'bitbucket', 'sendgrid', 'mailgun'].includes(kind)) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
+  if (!['telegram', 'slack', 'stripe', 'github', 'resend', 'twilio', 'hubspot', 'odoo', 'gitlab', 'bitbucket', 'sendgrid', 'mailgun', 'paypal'].includes(kind)) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
   const secret = process.env.NAJM_CRON_SECRET;
   if (!secret) return Response.json({ error: 'NOT_CONFIGURED' }, { status: 503 });
   if (!(await allow('conn:' + c.uid, 600, 20))) return Response.json({ error: 'RATE' }, { status: 429 });
@@ -78,6 +79,11 @@ export async function POST(req: Request) {
     const v = await verifyResend(key, from);
     if (!v.ok) return Response.json({ error: v.error }, { status: 400 });
     value = { key, from }; info = v.info;
+  } else if (kind === 'paypal') {
+    const id = String(b.id || '').trim(), sec = String(b.secret || '').trim(), mode = b.mode === 'sandbox' ? 'sandbox' : 'live';
+    const v = await verifyPaypal(id, sec, mode);
+    if (!v.ok) return Response.json({ error: v.error }, { status: 400 });
+    value = { id, secret: sec, mode }; info = v.info;
   } else if (kind === 'sendgrid') {
     const key = String(b.key || '').trim(), from = String(b.from || '').trim().toLowerCase();
     const v = await verifySendgrid(key, from);

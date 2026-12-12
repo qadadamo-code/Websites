@@ -2,6 +2,7 @@ import { sbAnon } from '@/lib/supabase/server';
 import { verifyRedirect } from '@/lib/paymob';
 import { hmacFor, settle } from '@/lib/payServer';
 import { sweepStripe } from '@/lib/stripePay';
+import { sweepPaypal } from '@/lib/paypalPay';
 import { allow } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   }
   // back from the owner's Stripe checkout: read the session back from Stripe before showing the receipt
   if (q.get('sx') && (await allow('sx:' + ref, 60, 10))) await sweepStripe(ref);
+  // back from PayPal: capture the approved payment now so the receipt shows it paid
+  if (q.get('pp') && (await allow('ppx:' + ref, 60, 10))) await sweepPaypal(ref);
   const { data: o } = await sbAnon().rpc('najm_pay_status', { p_ref: ref });
   if (!o || o.slug !== slug.toLowerCase()) return new Response('Not found', { status: 404 });
   const items = (o.items || []) as { name: string; price: number; qty: number; variant?: string; key?: string }[];
@@ -79,7 +82,7 @@ h1{margin:0;text-align:center;font-size:24px}.sub{text-align:center;color:#6B628
 <div class="sum">${rows}<div class="tot"><span>الإجمالي</span><b dir="ltr">${fmt(o.total)} <small style="font-size:14px">${cur}</small></b></div></div>
 ${track}${downloads}${ok ? returns : ''}<div class="meta"><span>#${esc(ref.slice(2, 10).toUpperCase())}</span><span>${new Date(o.paid_at || o.created_at).toLocaleString('en-GB', { timeZone: 'Africa/Cairo' })}</span></div>
 <div class="act">${ok ? `<a class="btn gh" href="/s/${esc(o.slug)}/order/${esc(ref)}/invoice" target="_blank">الفاتورة</a>` : ''}<a class="btn pri" href="/s/${esc(o.slug)}">${o.status === 'failed' ? 'حاول مرة أخرى' : 'العودة إلى المتجر'}</a></div>
-<div class="by">${o.status === 'cod' ? 'مدعوم من نجم' : o.method === 'stripe' ? 'الدفع الآمن عبر Stripe · مدعوم من نجم' : 'الدفع الآمن عبر Paymob · مدعوم من نجم'}</div>
+<div class="by">${o.status === 'cod' ? 'مدعوم من نجم' : o.method === 'stripe' ? 'الدفع الآمن عبر Stripe · مدعوم من نجم' : o.method === 'paypal' ? 'الدفع الآمن عبر PayPal · مدعوم من نجم' : 'الدفع الآمن عبر Paymob · مدعوم من نجم'}</div>
 </div>
 <script>
 ${ok && Date.now() - new Date(o.paid_at || o.created_at).getTime() < 600000 ? `(function(){var c=document.getElementById('c');for(var i=0;i<26;i++){var s=document.createElement('i');s.className='star';s.style.left=(Math.random()*100)+'%';s.style.top=(Math.random()*20)+'px';s.style.animationDelay=(Math.random()*.6)+'s';s.style.transform='scale('+(.6+Math.random())+')';c.appendChild(s)}})();` : ''}

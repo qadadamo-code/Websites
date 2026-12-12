@@ -160,7 +160,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
             <button className="btn btn-ghost sm" onClick={() => exportOrders('xlsx')} disabled={!orders.length}><Download size={14} />Excel</button><button className="btn btn-ghost sm" onClick={() => exportOrders('csv')} disabled={!orders.length}><Download size={14} />CSV</button></div>
           {orders.length === 0 ? <p className="muted db-empty">{t('لا طلبات بعد.', 'No orders yet.')}</p> : orders.map((o) => (
             <div key={o.ref} className={'st-o ' + o.fulfillment}>
-              <div className="st-oh"><b>#{o.ref.slice(2, 10).toUpperCase()}</b><span>{o.customer?.name} · <span dir="ltr">{o.customer?.phone}</span></span><b dir="ltr">{fmt(o.total)} {o.currency || 'EGP'}</b><em>{o.status === 'cod' ? t('عند الاستلام', 'COD') : o.method === 'stripe' ? t('مدفوع · Stripe', 'Paid · Stripe') : t('مدفوع', 'Paid')}</em></div>
+              <div className="st-oh"><b>#{o.ref.slice(2, 10).toUpperCase()}</b><span>{o.customer?.name} · <span dir="ltr">{o.customer?.phone}</span></span><b dir="ltr">{fmt(o.total)} {o.currency || 'EGP'}</b><em>{o.status === 'cod' ? t('عند الاستلام', 'COD') : o.method === 'stripe' ? t('مدفوع · Stripe', 'Paid · Stripe') : o.method === 'paypal' ? t('مدفوع · PayPal', 'Paid · PayPal') : t('مدفوع', 'Paid')}</em></div>
               <div className="muted sm">{o.items.map((i) => `${i.qty} × ${i.name}${i.variant ? ' (' + i.variant + ')' : ''}`).join('، ')}{o.zone ? ` · ${o.zone}` : ''}{o.coupon ? ` · ${o.coupon}` : ''}{o.customer?.address ? ` · ${o.customer.address}` : ''} · {new Date(o.created_at).toLocaleString()}</div>
               <div className="fl-row">
                 <select value={o.fulfillment} onChange={(e) => fulfill(o, e.target.value)}>{FUL.map(([k, a, b]) => <option key={k} value={k}>{t(a, b)}</option>)}</select>
@@ -295,7 +295,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
           {hasMore && <>
             <div className="fl-sec"><b>{t('العملة', 'Currency')}</b>
               <select value={store.currency} onChange={(e) => setStore({ ...store, currency: e.target.value })}>{CURS.map((c) => <option key={c}>{c}</option>)}</select>
-              <p className="muted sm">{t('اكتب الأسعار في الصفحة بهذه العملة. Paymob يقبل الجنيه المصري فقط، وبعملة أخرى يعمل الدفع عبر Stripe (من تبويب «الربط») أو الدفع عند الاستلام.', 'Write page prices in this currency. Paymob takes Egyptian pounds only; with another currency, use Stripe (Integrations tab) or cash on delivery.')}</p>
+              <p className="muted sm">{t('اكتب الأسعار في الصفحة بهذه العملة. Paymob يقبل الجنيه المصري فقط، وبعملة أخرى يعمل الدفع عبر Stripe، أو PayPal بالدولار واليورو والجنيه الإسترليني والدولار الكندي والأسترالي (من تبويب «الربط»)، أو الدفع عند الاستلام.', 'Write page prices in this currency. Paymob takes Egyptian pounds only; with another currency, use Stripe, or PayPal in USD, EUR, GBP, CAD or AUD (Integrations tab), or cash on delivery.')}</p>
             </div>
             <div className="fl-sec"><b>{t('شركات الشحن وروابط التتبع', 'Carriers and tracking links')}</b>
               {(store.carriers || []).map((c, i) => (

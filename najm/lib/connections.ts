@@ -3,7 +3,7 @@ import { sbAnon } from '@/lib/supabase/server';
 // Outside services connected with the owner's own credentials. Each is checked against the service before saving.
 // Only fixed official hosts are called (api.telegram.org, hooks.slack.com, api.stripe.com, api.github.com, api.resend.com, api.sendgrid.com, api.mailgun.net, api.eu.mailgun.net, api.twilio.com, api.hubapi.com); Odoo is the owner's own address, called only through the public-address guard.
 
-export type Kind = 'telegram' | 'slack' | 'stripe' | 'github' | 'resend' | 'twilio' | 'hubspot' | 'odoo' | 'gitlab' | 'bitbucket' | 'sendgrid' | 'mailgun';
+export type Kind = 'telegram' | 'slack' | 'stripe' | 'github' | 'resend' | 'twilio' | 'hubspot' | 'odoo' | 'gitlab' | 'bitbucket' | 'sendgrid' | 'mailgun' | 'paypal';
 export const TG_TOKEN = /^\d{6,12}:[A-Za-z0-9_-]{30,50}$/;
 export const TG_CHAT = /^(-?\d{5,20}|@[A-Za-z0-9_]{5,32})$/;
 export const SLACK_URL = /^https:\/\/hooks\.slack\.com\/services\/[A-Z0-9]{8,12}\/[A-Z0-9]{8,12}\/[A-Za-z0-9]{20,30}$/;
