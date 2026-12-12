@@ -36,7 +36,7 @@
   function api(action, body, method) {
     var opt = { method: method || (body ? 'POST' : 'GET'), credentials: 'same-origin', headers: { 'X-CSRF': window.KJ_CSRF || '' } };
     if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
-    return fetch(API + '?a=' + action + (action === 'boot' ? '&device=' + encodeURIComponent(load(LS.device, '')) : ''), opt).then(function (r) {
+    return fetch(API + '?a=' + action + (action === 'boot' ? '&device=' + encodeURIComponent(load(LS.device, '')) + '&wh=' + (+load('kj_wh', 0) || '') : ''), opt).then(function (r) {
       return r.json().catch(function () { return { ok: false, error: 'رد غير متوقع من السيرفر' }; }).then(function (j) {
         if (r.status === 401) { location.href = '../admin/login.php?next=' + encodeURIComponent(location.pathname); throw new Error('login'); }
         setNet(true);
@@ -92,9 +92,11 @@
   }
   function start() {
     var b = S.boot;
-    $('#who').textContent = b.user.name + ' · جهاز ' + b.device;
+    $('#who').textContent = b.user.name;
+    $('#who').title = 'جهاز ' + b.device;
+    renderWh();
     document.querySelectorAll('[data-perm]').forEach(function (el) { el.hidden = !can(el.dataset.perm); });
-    if (!S.cat || !catById(S.cat)) S.cat = b.catalogue.categories.length ? b.catalogue.categories[0].id : null;
+    if (S.cat !== 'R' && (!S.cat || !catById(S.cat))) S.cat = b.catalogue.categories.length ? b.catalogue.categories[0].id : null;
     if (!S.orders.length) newOrder();
     renderAll(); renderQueue();
     if (!S.shift) openShiftModal();
@@ -105,6 +107,8 @@
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
     reconnectScale();
   }
+  function curWh() { var w = +load('kj_wh', 0), ws = (S.boot.settings.warehouses || []); return ws.some(function (x) { return x.id === w; }) ? w : (S.boot.settings.wh_pos || 1); }
+  function renderWh() { var ws = S.boot.settings.warehouses || [], id = curWh(); var w = ws.filter(function (x) { return x.id === id; })[0]; $('#whInfo').textContent = ws.length > 1 && w ? w.name : ''; }
   function persist() { save(LS.state, { orders: S.orders, cur: S.cur, shift: S.shift }); }
 
   /* ---------------- orders (tabs) ---------------- */
@@ -128,17 +132,20 @@
   /* pricing (mirrors inc/pricing.php): sale price -> quantity tiers -> best cart offer or coupon -> manual discount */
   function unitPrice(p) { return p.sale && p.sale < p.price ? p.sale : p.price; }
   function tierPct(p, qty) { var b = 0; (p && p.tiers || []).forEach(function (t) { if (qty + 1e-9 >= +t.min && +t.pct > b) b = +t.pct; }); return Math.min(90, b); }
-  function offerFor(o, lines) {
-    var offers = (S.boot.catalogue.offers || []), code = (o.coupon || '').toUpperCase(), sub = 0, best = null, bestD = 0, err = '';
+  function isMember(o) { return !!(o.customer && o.customer.member); }
+  function offerFor(o, lines, promoDisc) {
+    var offers = (S.boot.catalogue.offers || []), code = (o.coupon || '').toUpperCase(), sub = -promoDisc, best = null, bestD = 0, err = '';
     lines.forEach(function (l) { sub += l.total; });
     offers.forEach(function (of) {
-      if (of.kind === 'free_delivery') return;
+      if (of.kind === 'free_delivery' || KJPromo.isPromo(of)) return;
+      if (of.members && !isMember(o)) return;
       if (of.coupon && (of.code || '').toUpperCase() !== code) return;
       if (sub < of.min) { if (of.coupon) err = 'الكود محتاج فاتورة ' + money(of.min) + ' على الأقل'; return; }
       var base = 0;
       lines.forEach(function (l) {
-        var p = prodById(l.pid);
-        if (of.scope === 'all' || (of.scope === 'product' && l.pid === of.target) || (of.scope === 'cat' && p && p.cat === of.target)) base += l.total;
+        var p = l.pid ? prodById(l.pid) : null;
+        if (of.scope === 'all') base += l.total - Math.round(promoDisc * (l.total / Math.max(1, sub + promoDisc)));
+        else if ((of.scope === 'product' && l.pid === of.target) || (of.scope === 'cat' && p && p.cat === of.target)) base += l.total;
       });
       if (base <= 0) return;
       var d = of.kind === 'amount' ? Math.min(base, Math.round(of.value * 100)) : Math.round(base * Math.min(100, of.value) / 100);
@@ -149,11 +156,14 @@
   }
   function totals(o) {
     var sub = 0, ld = 0, gl = [];
-    o.lines.forEach(function (l) { var g = Math.round(l.price * l.qty); var d = lineDisc(l, g); sub += g - d; ld += d; gl.push({ pid: l.pid, total: g - d }); });
-    var of = o.noOffer ? { offer: null, disc: 0 } : offerFor(o, gl);
-    var after = sub - of.disc, man = 0;
+    o.lines.forEach(function (l) { var g = Math.round(l.price * l.qty); var d = lineDisc(l, g); sub += g - d; ld += d; var p = l.pid ? prodById(l.pid) : null; gl.push({ pid: l.label ? 0 : l.pid, cat: p ? p.cat : 0, qty: l.qty, total: g - d }); });
+    var promos = o.noOffer ? [] : KJPromo.apply(gl, (S.boot.catalogue.offers || []).filter(function (x) { return KJPromo.isPromo(x) && (!x.members || isMember(o)); }));
+    var pd = 0; promos.forEach(function (x) { pd += x.discount; });
+    pd = Math.min(pd, sub);
+    var of = o.noOffer ? { offer: null, disc: 0 } : offerFor(o, gl, pd);
+    var after = sub - pd - of.disc, man = 0;
     if (o.discount) man = o.discount.type === 'pct' ? Math.round(after * o.discount.value / 100) : Math.min(after, Math.round(o.discount.value));
-    return { gross: sub + ld, lineDisc: ld, sub: sub, offer: of.offer, offerDisc: of.disc, couponErr: of.err, manDisc: man, disc: of.disc + man, total: after - man };
+    return { gross: sub + ld, lineDisc: ld, sub: sub, promos: promos, promoDisc: pd, offer: of.offer, offerDisc: of.disc, couponErr: of.err, manDisc: man, disc: pd + of.disc + man, total: after - man };
   }
   function lineDisc(l, g) {
     if (l.label) return Math.min(g, l.ldisc || 0);
@@ -161,46 +171,198 @@
     var pct = tierPct(prodById(l.pid), l.qty);
     return pct ? Math.round(g * pct / 100) : 0;
   }
-  function lineOut(l) { var g = Math.round(l.price * l.qty); return { product_id: l.pid, name: l.name, unit: l.unit, qty: l.qty, price: l.price, discount: lineDisc(l, g), note: l.note || '', label: l.label || '' }; }
-  function savedOf(o, t) { var s = t.disc + t.lineDisc; o.lines.forEach(function (l) { if (!l.label) { var p = prodById(l.pid); if (p && p.price > l.price) s += Math.round((p.price - l.price) * l.qty); } }); return s; }
+  function lineOut(l) { var g = Math.round(l.price * l.qty); return { product_id: l.pid, name: l.name, unit: l.unit, qty: l.qty, price: l.price, discount: lineDisc(l, g), note: l.note || '', label: l.label || '', recipe_id: l.rid || null, parts: l.parts || null }; }
+  function savedOf(o, t) { var s = t.disc + t.lineDisc; o.lines.forEach(function (l) { if (!l.label && l.pid) { var p = prodById(l.pid); if (p && p.price > l.price) s += Math.round((p.price - l.price) * l.qty); } }); return s; }
 
+  /** Qty of a product already in the open order (products, recipe parts). */
+  function inCart(pid, o) {
+    var q = 0;
+    (o || cur()).lines.forEach(function (l) {
+      if (l.pid === pid) q += l.qty;
+      (l.parts || []).forEach(function (pt) { if (+pt.id === pid) q += l.qty * pt.pct / 100; });
+    });
+    return q;
+  }
+  /** Stock policy at the till (settings: warn / block / allow; product override shows as out without block). */
+  function checkStock(need, go) {
+    var mode = S.boot.catalogue.stock_mode || 'warn', short = [];
+    need.forEach(function (n) {
+      var p = prodById(n.pid);
+      if (!p || p.avail == null || p.kit) return;
+      if (p.out && !p.block) return; // product set to "sell anyway"
+      var want = inCart(n.pid) + n.qty;
+      if (want > p.avail + 1e-6) short.push(p.name + ' (المتاح ' + qtyFmt(Math.max(0, p.avail), p.unit) + ')');
+    });
+    if (!short.length || mode === 'allow') { go(); return; }
+    if (mode === 'warn') { toast('تنبيه مخزون: ' + short.join('، '), 'err'); beep(330, 0.15); go(); return; }
+    var sh = modal('<h2>الكمية مش كفاية</h2><div class="warn-box">' + short.map(esc).join('<br>') + '</div><p class="sub">البيع بدون رصيد مقفول من الإعدادات. المدير يقدر يسمح للطلب ده.</p>' +
+      '<div class="row"><div><label>اسم المدير</label><input id="smu"></div><div><label>كلمة السر أو PIN</label><input id="smp" type="password"></div></div>' +
+      '<div class="actions"><button class="btn ghost" data-close>رجوع</button><button class="btn primary" id="smok">سماح</button></div>');
+    $('#smok', sh).onclick = function () {
+      if (!S.online) { toast('موافقة المدير محتاجة نت', 'err'); return; }
+      api('approve', { mgr_user: $('#smu', sh).value, mgr_pass: $('#smp', sh).value, pct: 0 }).then(function (r) {
+        if (r.ok) { closeModal(); toast('وافق ' + r.name, 'ok'); go(); } else toast(r.error || 'مرفوض', 'err');
+      }).catch(function () { toast('مفيش نت', 'err'); });
+    };
+  }
   function addProduct(p, qty, note) {
     if (!S.shift) { openShiftModal(); return; }
-    var o = cur();
-    note = note || '';
-    if (p.unit === 'pc') {
-      for (var i = 0; i < o.lines.length; i++) if (o.lines[i].pid === p.id && !o.lines[i].disc && !o.lines[i].label && (o.lines[i].note || '') === note) { o.lines[i].qty += qty || 1; S.sel = i; done(); return; }
-    }
-    o.lines.push({ pid: p.id, name: p.name, unit: p.unit, price: unitPrice(p), qty: qty || 1, disc: null, note: note });
-    S.sel = o.lines.length - 1;
-    function done() { o.started = true; persist(); renderCart(); flashLine(); }
-    done();
+    qty = qty || 1; note = note || '';
+    checkStock([{ pid: p.id, qty: qty }], function () {
+      var o = cur();
+      if (p.unit === 'pc') {
+        for (var i = 0; i < o.lines.length; i++) if (o.lines[i].pid === p.id && !o.lines[i].disc && !o.lines[i].label && (o.lines[i].note || '') === note) { o.lines[i].qty += qty; S.sel = i; done(); return; }
+      }
+      o.lines.push({ pid: p.id, name: p.name, unit: p.unit, price: unitPrice(p), qty: qty, disc: null, note: note });
+      S.sel = o.lines.length - 1;
+      function done() { o.started = true; persist(); renderCart(); flashLine(); }
+      done();
+    });
+  }
+  /** Coffee recipe (house blend or the customer's own) as one line; stock leaves per part. */
+  function recipeKg(r) {
+    var cfg = S.boot.catalogue.recipe_cfg || {}, v = 0;
+    (r.parts || []).forEach(function (pt) { var p = prodById(+pt.id); if (p) v += unitPrice(p) * pt.pct / 100; });
+    v += cfg.fee || 0;
+    (cfg.extras || []).forEach(function (x) { if ((r.extras || []).indexOf(x.name) >= 0) v += Math.round((+x.price || 0) * 100); });
+    return Math.round(v);
+  }
+  function recipeDesc(r) {
+    return (r.parts || []).map(function (pt) { var p = prodById(+pt.id); return (p ? p.name : pt.name || '') + ' ' + (+pt.pct) + '%'; }).join(' + ') +
+      (r.roast ? ' · ' + r.roast : '') + (r.grind ? ' · ' + r.grind : '') + ((r.extras || []).length ? ' · ' + r.extras.join('، ') : '');
+  }
+  function addRecipe(r, grams, n) {
+    if (!S.shift) { openShiftModal(); return; }
+    var qty = Math.round(grams * (n || 1)) / 1000;
+    var parts = (r.parts || []).map(function (pt) { return { id: +pt.id, pct: +pt.pct }; });
+    checkStock(parts.map(function (pt) { return { pid: pt.id, qty: qty * pt.pct / 100 }; }), function () {
+      var o = cur();
+      o.lines.push({ pid: null, rid: r.id || null, parts: parts, extras: r.extras || [], name: 'خلطة: ' + r.name, unit: 'kg', price: recipeKg(r), qty: qty, disc: null,
+        note: (n > 1 ? n + ' × ' : '') + (grams >= 1000 ? grams / 1000 + ' كجم' : grams + ' جم') + ' · ' + recipeDesc(r) });
+      S.sel = o.lines.length - 1; o.started = true; persist(); renderCart(); flashLine();
+      toast('اتضافت ' + r.name, 'ok');
+    });
   }
   function flashLine() { var el = $('#lines .line.sel'); if (el) el.scrollIntoView({ block: 'nearest' }); }
 
   /* ---------------- rendering ---------------- */
   function renderAll() { renderCats(); renderGrid(); renderCart(); renderShift(); }
+  function recipesOn() { var c = S.boot.catalogue.recipe_cfg; return c && c.enabled; }
   function renderCats() {
     var h = '';
     S.boot.catalogue.categories.forEach(function (c) {
       var n = S.boot.catalogue.products.filter(function (p) { return p.cat === c.id; }).length;
-      h += '<button class="cat line-' + c.line + (c.id === S.cat && !S.search ? ' on' : '') + '" data-cat="' + c.id + '">' + esc(c.name) + '<small>&nbsp;' + n + '</small></button>';
+      h += '<button class="cat line-' + c.line + (c.id === S.cat && !S.search ? ' on' : '') + '" data-cat="' + c.id + '"><i></i><span>' + esc(c.name) + '</span><small>' + n + '</small></button>';
     });
+    if (recipesOn()) h += '<button class="cat cat-r' + (S.cat === 'R' && !S.search ? ' on' : '') + '" data-cat="R"><i></i><span>خلطات البن</span><small>' + (S.boot.catalogue.recipes || []).length + '</small></button>';
     $('#cats').innerHTML = h;
+  }
+  function stockPill(p) {
+    if (p.avail == null || p.kit) return '';
+    if (p.out || p.avail <= 0) return '<span class="pill out">خلصان</span>';
+    var lowAt = p.unit === 'kg' ? 2 : 5;
+    return '<span class="pill' + (p.low || p.avail <= lowAt ? ' low' : '') + '">' + esc(qtyFmt(p.avail, p.unit)) + '</span>';
+  }
+  function tile(p) {
+    var c = catById(p.cat) || { line: 'coffee' }, up = unitPrice(p);
+    var img = p.image ? '<img src="../' + esc(p.image) + '" alt="" loading="lazy">' : '<span class="ph">' + esc(p.name.replace(/^(كاچو|كاجو|عسل|بن)\s+/, '').slice(0, 2)) + '</span>';
+    var blocked = p.block && (S.boot.catalogue.stock_mode === 'block');
+    return '<button class="prod line-' + c.line + (blocked ? ' blocked' : '') + (p.out ? ' is-out' : '') + '" data-pid="' + p.id + '"><span class="pic">' + img + stockPill(p) +
+      (p.badge ? '<span class="pbadge">' + esc(p.badge) + '</span>' : '') + (p.unit === 'kg' ? '<span class="scale-ico" title="بالوزن"><svg viewBox="0 0 24 24"><path d="M5 20h14l-2-11H7zM12 9V5M9 5h6"/></svg></span>' : '') + '</span>' +
+      '<b>' + esc(p.name) + '</b><span class="price">' + money(up, false) + '<small> ج.م/' + (p.unit === 'kg' ? 'كجم' : 'قطعة') + '</small>' + (up < p.price ? ' <s>' + money(p.price, false) + '</s>' : '') + '</span>' +
+      ((p.tiers || []).length ? '<span class="ptier">خصم كميات</span>' : '') + '</button>';
   }
   function renderGrid() {
     var term = S.search.trim().toLowerCase(), ps = S.boot.catalogue.products;
+    if (S.cat === 'R' && !term) { renderRecipes(); return; }
     var list = term ? ps.filter(function (p) { return (p.name + ' ' + p.name_en + ' ' + p.barcode + ' ' + p.plu).toLowerCase().indexOf(term) >= 0; }) : ps.filter(function (p) { return p.cat === S.cat; });
     if (!list.length) { $('#grid').innerHTML = '<div class="empty-grid">مفيش أصناف' + (term ? ' بالاسم ده' : ' في الفئة دي') + '</div>'; return; }
-    $('#grid').innerHTML = list.map(function (p) {
-      var c = catById(p.cat) || { line: 'coffee' };
-      var tag = '';
-      if (p.track && !p.kit) { if (p.stock <= 0) tag = '<span class="tag out">نفد</span>'; else if (p.unit === 'kg' ? p.stock < 2 : p.stock < 5) tag = '<span class="tag low">باقي ' + esc(qtyFmt(p.stock, p.unit)) + '</span>'; }
-      return '<button class="prod line-' + c.line + '" data-pid="' + p.id + '">' + (p.unit === 'kg' ? '<span class="scale-ico"><svg viewBox="0 0 24 24"><path d="M5 20h14l-2-11H7zM12 9V5M9 5h6"/></svg></span>' : '') +
-        (p.badge ? '<span class="pbadge">' + esc(p.badge) + '</span>' : '') +
-        '<b>' + esc(p.name) + '</b><div class="meta"><span class="price">' + money(unitPrice(p), false) + ' <small>ج.م/' + (p.unit === 'kg' ? 'كجم' : 'قطعة') + '</small>' + (unitPrice(p) < p.price ? ' <s>' + money(p.price, false) + '</s>' : '') + '</span>' + tag + '</div>' +
-        ((p.tiers || []).length ? '<span class="ptier">خصم كميات</span>' : '') + '</button>';
-    }).join('');
+    $('#grid').innerHTML = list.map(tile).join('');
+  }
+  function recipeCard(r, mine) {
+    return '<button class="rcard' + (mine ? ' mine' : '') + '" data-rec="' + (mine ? 'c' : 'h') + r.id + '"><span class="rk">' + (mine ? 'خلطة الزبون' : 'خلطة المحل') + '</span><b>' + esc(r.name) + '</b>' +
+      '<span class="rp">' + (r.parts || []).map(function (pt) { var p = prodById(+pt.id); return '<i style="flex:' + pt.pct + '" title="' + esc((p ? p.name : '') + ' ' + pt.pct + '%') + '"></i>'; }).join('') + '</span>' +
+      '<span class="rd">' + esc(recipeDesc(r)) + '</span><span class="price">' + money(recipeKg(r), false) + '<small> ج.م/كجم</small></span></button>';
+  }
+  function renderRecipes() {
+    var o = cur(), c = o.customer, h = '';
+    if (c && (c.recipes || []).length) h += '<div class="grid-h">خلطات ' + esc(c.name || c.phone) + '</div>' + c.recipes.map(function (r) { return recipeCard(r, true); }).join('');
+    h += '<div class="grid-h">خلطات المحل</div>' + (S.boot.catalogue.recipes || []).map(function (r) { return recipeCard(r, false); }).join('');
+    h += '<button class="rcard new" data-rec="new"><b>+ خلطة جديدة</b><span class="rd">اختار الأنواع والنسب' + (c ? ' واحفظها للزبون' : '') + '</span></button>';
+    $('#grid').innerHTML = h;
+  }
+  function recipeById(key) {
+    var id = +key.slice(1), list = key[0] === 'c' ? ((cur().customer || {}).recipes || []) : (S.boot.catalogue.recipes || []);
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function recipeSizeModal(r) {
+    var sizes = (S.boot.catalogue.recipe_cfg || {}).sizes || [250, 500, 1000], g = r.g || sizes[0], n = 1, kg = recipeKg(r);
+    var sh = modal('<h2>' + esc(r.name) + '</h2><p class="sub">' + esc(recipeDesc(r)) + (r.note ? '<br>' + esc(r.note) : '') + '</p>' +
+      '<label>الوزن</label><div class="chips">' + sizes.map(function (x) { return '<button class="chip' + (x === g ? ' on' : '') + '" data-sz="' + x + '">' + (x >= 1000 ? x / 1000 + ' كجم' : x + ' جم') + '</button>'; }).join('') + '</div>' +
+      '<label>عدد الأكياس</label><div class="stepper"><button data-n="-1">−</button><b id="rn">1</b><button data-n="1">+</button></div>' +
+      '<div class="big-num" id="rt"></div><div class="actions"><button class="btn ghost" data-close>رجوع</button><button class="btn primary" id="rok">إضافة للطلب</button></div>');
+    function paint() { $('#rn', sh).textContent = n; $('#rt', sh).innerHTML = money(Math.round(kg * g * n / 1000)); sh.querySelectorAll('[data-sz]').forEach(function (b) { b.classList.toggle('on', +b.dataset.sz === g); }); }
+    sh.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.sz) { g = +b.dataset.sz; paint(); }
+      if (b.dataset.n) { n = Math.max(1, Math.min(20, n + +b.dataset.n)); paint(); }
+      if (b.id === 'rok') { closeModal(); addRecipe(r, g, n); }
+    });
+    paint();
+  }
+  /** Blend builder at the till: up to max parts, percentages total 100, roast/grind/extras; optional save to the customer. */
+  function blendModal(base) {
+    var cfg = S.boot.catalogue.recipe_cfg || {}, o = cur(), c = o.customer;
+    var beans = S.boot.catalogue.products.filter(function (p) { return p.blend && p.unit === 'kg'; });
+    if (!beans.length) { toast('مفيش أنواع بن متاحة للخلطات. فعّلها من صفحة الصنف', 'err'); return; }
+    var max = cfg.max_parts || 4, parts = (base && base.parts || []).map(function (pt) { return { id: +pt.id, pct: +pt.pct }; });
+    if (!parts.length) parts = [{ id: beans[0].id, pct: 100 }];
+    var r = { name: base ? base.name : '', roast: base ? base.roast : '', grind: base ? base.grind : '', extras: base ? (base.extras || []).slice() : [], g: base ? base.g : (cfg.sizes || [250])[0] };
+    var opt = function (sel) { return beans.map(function (p) { return '<option value="' + p.id + '"' + (p.id === sel ? ' selected' : '') + '>' + esc(p.name) + ' · ' + money(unitPrice(p), false) + '</option>'; }).join(''); };
+    var sh = modal('<h2>خلطة جديدة</h2><p class="sub">أقل نسبة ' + (cfg.min_pct || 10) + '% · لحد ' + max + ' أنواع · المجموع 100%</p><div id="bp"></div>' +
+      '<button class="btn ghost" id="badd" style="width:100%;margin-top:8px">+ نوع كمان</button>' +
+      '<div class="row"><div><label>التحميص</label><select id="br"><option value="">—</option>' + (cfg.roasts || []).map(function (x) { return '<option' + (x === r.roast ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div>' +
+      '<div><label>الطحن</label><select id="bg"><option value="">—</option>' + (cfg.grinds || []).map(function (x) { return '<option' + (x === r.grind ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div></div>' +
+      ((cfg.extras || []).length ? '<label>إضافات</label><div class="chips">' + cfg.extras.map(function (x) { return '<button class="chip' + (r.extras.indexOf(x.name) >= 0 ? ' on' : '') + '" data-x="' + esc(x.name) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' : '') +
+      '<label>اسم الخلطة</label><input id="bn" value="' + esc(r.name) + '" placeholder="' + (c ? 'خلطة ' + esc(c.name || '') : 'خلطة خاصة') + '">' +
+      (c && c.id ? '<label class="chk"><input type="checkbox" id="bs" checked> احفظها في ملف الزبون عشان يطلبها تاني</label>' : '') +
+      '<div class="blend-total" id="bt"></div><div class="actions"><button class="btn ghost" data-close>رجوع</button><button class="btn primary" id="bok">التالي: الوزن</button></div>', true);
+    function sum() { return parts.reduce(function (a, x) { return a + (+x.pct || 0); }, 0); }
+    function paint() {
+      $('#bp', sh).innerHTML = parts.map(function (pt, i) {
+        return '<div class="bp-row"><select data-pi="' + i + '">' + opt(pt.id) + '</select><input data-pp="' + i + '" inputmode="decimal" value="' + pt.pct + '"><span>%</span>' + (parts.length > 1 ? '<button data-pr="' + i + '">×</button>' : '<span></span>') + '</div>';
+      }).join('');
+      $('#badd', sh).hidden = parts.length >= max;
+      paintT();
+    }
+    function paintT() {
+      var s0 = sum(), ok = Math.abs(s0 - 100) < 0.5;
+      r.parts = parts; r.roast = $('#br', sh).value; r.grind = $('#bg', sh).value;
+      $('#bt', sh).innerHTML = '<span class="' + (ok ? 'ok' : 'bad') + '">المجموع ' + Math.round(s0 * 10) / 10 + '%</span><span>' + money(recipeKg(r)) + ' / كجم</span>';
+    }
+    sh.addEventListener('input', function (e) { var i = e.target.dataset.pp; if (i != null) { parts[+i].pct = parseFloat(e.target.value) || 0; paintT(); } });
+    sh.addEventListener('change', function (e) { var i = e.target.dataset.pi; if (i != null) parts[+i].id = +e.target.value; paintT(); });
+    sh.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'badd') { var left = Math.max(0, 100 - sum()); parts.push({ id: beans[Math.min(parts.length, beans.length - 1)].id, pct: left }); paint(); }
+      if (b.dataset.pr != null) { parts.splice(+b.dataset.pr, 1); paint(); }
+      if (b.dataset.x) { var k = r.extras.indexOf(b.dataset.x); if (k >= 0) r.extras.splice(k, 1); else r.extras.push(b.dataset.x); b.classList.toggle('on'); paintT(); }
+      if (b.id === 'bok') {
+        paintT();
+        if (Math.abs(sum() - 100) > 0.5) { toast('مجموع النسب لازم يبقى 100%', 'err'); return; }
+        if (parts.some(function (x) { return x.pct < (cfg.min_pct || 0); })) { toast('أقل نسبة ' + cfg.min_pct + '%', 'err'); return; }
+        r.name = $('#bn', sh).value.trim() || (c ? 'خلطة ' + (c.name || '') : 'خلطة خاصة');
+        var keep = $('#bs', sh) && $('#bs', sh).checked;
+        if (keep && S.online) {
+          api('recipe_save', { customer_id: c.id, name: r.name, parts: parts, roast: r.roast, grind: r.grind, extras: r.extras, g: r.g }).then(function (x) {
+            if (!x.ok) { toast(x.error || 'مقدرناش نحفظ الخلطة', 'err'); return; }
+            o.customer = x.customer; r.id = x.id; persist(); toast('اتحفظت في ملف ' + (c.name || 'الزبون'), 'ok'); recipeSizeModal(r); renderGrid();
+          }).catch(function () { toast('مفيش نت، هتتباع من غير حفظ', 'err'); recipeSizeModal(r); });
+        } else recipeSizeModal(r);
+      }
+    });
+    paint();
   }
   function renderCart() {
     var o = cur();
@@ -208,28 +370,31 @@
       var label = x.customer && x.customer.name ? x.customer.name : (x.lines.length ? 'طلب ' + (i + 1) + ' (' + x.lines.length + ')' : 'طلب جديد');
       return '<button class="tab' + (i === S.cur ? ' on' : '') + '" data-tab="' + i + '">' + esc(label) + '</button>';
     }).join('') + '<button class="tab new" data-tab="new">+ طلب</button>';
-    var c = o.customer;
-    $('#cust').innerHTML = '<button id="btnCust"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 10-8 0 4 4 0 008 0zM4 21c1-4 5-6 8-6s7 2 8 6"/></svg>' + (c ? esc(c.name || c.phone) : 'إضافة عميل') + '</button>' +
-      '<button id="btnNote"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>' + (o.note ? 'ملاحظة ✓' : 'ملاحظة') + '</button>' +
-      '<button id="btnCoupon"><svg viewBox="0 0 24 24"><path d="M20 12l-8 8-9-9V3h8zM7 7h.01"/></svg>' + (o.coupon ? esc(o.coupon) : 'كوبون') + '</button>' +
-      (c && c.points != null ? '<span class="pts">' + c.points + ' نقطة</span>' : '');
+    var c = o.customer, ful = o.fulfil || 'counter';
+    $('#cust').innerHTML = (c ? '<button id="btnCust" class="cchip"><i>' + esc((c.name || c.phone || '?').slice(0, 1)) + '</i><span><b>' + esc(c.name || c.phone) + '</b><small>' +
+        (c.tier ? esc(c.tier) + ' · ' : '') + (c.points != null ? c.points + ' نقطة' : esc(c.phone || '')) + '</small></span></button>'
+      : '<button id="btnCust" class="cchip add"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 10-8 0 4 4 0 008 0zM4 21c1-4 5-6 8-6s7 2 8 6"/></svg><span><b>عميل</b><small>نقاط وعناوين ووصفات · F3</small></span></button>') +
+      '<div class="cust-tools"><button id="btnFul" class="' + (ful !== 'counter' ? 'on' : '') + '" title="استلام / توصيل">' + ({ counter: 'في المحل', pickup: 'استلام لاحقًا', delivery: 'توصيل' }[ful]) + '</button>' +
+      '<button id="btnNote" class="' + (o.note ? 'on' : '') + '">ملاحظة</button><button id="btnCoupon" class="' + (o.coupon ? 'on' : '') + '">' + (o.coupon ? esc(o.coupon) : 'كوبون') + '</button></div>' +
+      (ful === 'delivery' && o.address ? '<div class="addr-line"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zM12 11a2 2 0 100-4 2 2 0 000 4z"/></svg>' + esc(o.address) + '</div>' : '');
     if (!o.lines.length) {
-      $('#lines').innerHTML = '<div class="cart-empty"><div><img src="../assets/brand/icon.svg" alt=""><div>اختار صنف أو امسح باركود</div></div></div>';
+      $('#lines').innerHTML = '<div class="cart-empty"><div><img src="../assets/brand/icon.svg" alt=""><b>الطلب فاضي</b><div>اختار صنف أو امسح باركود</div></div></div>';
     } else {
       $('#lines').innerHTML = o.lines.map(function (l, i) {
         var g = Math.round(l.price * l.qty), d = lineDisc(l, g);
         var auto = d && !l.disc && !l.label;
-        return '<div class="line' + (i === S.sel ? ' sel' : '') + '" data-line="' + i + '"><b>' + (l.label ? '<i class="lbl" title="ستيكر ميزان">⚖</i> ' : '') + esc(l.name) + '</b><span class="t">' + money(g - d) + '</span>' +
+        return '<div class="line' + (i === S.sel ? ' sel' : '') + (l.parts ? ' rline' : '') + '" data-line="' + i + '"><b>' + (l.label ? '<i class="lbl" title="ستيكر ميزان">⚖</i> ' : '') + esc(l.name) + '</b><span class="t">' + money(g - d) + '</span>' +
           '<span class="q">' + esc(qtyFmt(l.qty, l.unit)) + ' × ' + money(l.price, false) + (l.unit === 'kg' ? '/كجم' : '') + '</span><span></span>' +
           (l.note ? '<span class="n">' + esc(l.note) + '</span><span></span>' : '') +
           (d ? '<span class="d">' + (auto ? 'خصم كميات ' : (l.label ? 'خصم الستيكر ' : 'خصم ')) + money(d) + '</span>' : '') +
-          (i === S.sel ? '<div class="ctl">' + (l.label ? '' : (l.unit === 'pc' ? '<button data-act="minus">−</button><button data-act="plus">+</button>' : '<button data-act="weight">تعديل الوزن</button>')) +
+          (i === S.sel ? '<div class="ctl">' + (l.label ? '' : (l.unit === 'pc' ? '<button data-act="minus">−</button><button data-act="plus">+</button>' : (l.parts ? '' : '<button data-act="weight">تعديل الوزن</button>'))) +
             '<button data-act="lnote">ملاحظة</button>' + (l.label ? '' : '<button data-act="ldisc">خصم</button>') + '<button data-act="rm" class="rm">حذف</button></div>' : '') + '</div>';
       }).join('');
     }
     var t = totals(o);
     $('#sum').innerHTML = (t.lineDisc || t.disc ? '<div><span>قبل الخصم</span><span>' + money(t.gross) + '</span></div>' : '') +
       (t.lineDisc ? '<div class="disc"><span>خصم الأصناف</span><span>-' + money(t.lineDisc) + '</span></div>' : '') +
+      t.promos.map(function (x) { return '<div class="disc"><span>' + esc(x.name) + (x.times > 1 ? ' ×' + x.times : '') + ' <button class="mini" data-act="nooffer">شيل</button></span><span>-' + money(x.discount) + '</span></div>'; }).join('') +
       (t.offerDisc ? '<div class="disc"><span>' + esc(t.offer.name) + ' <button class="mini" data-act="nooffer">شيل</button></span><span>-' + money(t.offerDisc) + '</span></div>' : '') +
       (t.manDisc ? '<div class="disc"><span>خصم الفاتورة' + (o.discount.type === 'pct' ? ' ' + o.discount.value + '%' : '') + '</span><span>-' + money(t.manDisc) + '</span></div>' : '') +
       (o.coupon ? '<div class="' + (t.couponErr ? 'cerr' : 'disc') + '"><span>كود ' + esc(o.coupon) + (t.couponErr ? ': ' + esc(t.couponErr) : '') + '</span><span><button class="mini" data-act="nocoupon">×</button></span></div>' : '') +
@@ -247,7 +412,8 @@
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest('[data-cat],[data-pid],[data-tab],[data-line],[data-act],button');
     if (!t) return;
-    if (t.dataset.cat) { S.cat = +t.dataset.cat; S.search = ''; $('#search').value = ''; renderCats(); renderGrid(); return; }
+    if (t.dataset.rec) { if (t.dataset.rec === 'new') blendModal(null); else { var rr = recipeById(t.dataset.rec); if (rr) recipeSizeModal(rr); } return; }
+    if (t.dataset.cat) { S.cat = t.dataset.cat === 'R' ? 'R' : +t.dataset.cat; S.search = ''; $('#search').value = ''; renderCats(); renderGrid(); return; }
     if (t.dataset.pid) { pickProduct(prodById(+t.dataset.pid)); return; }
     if (t.dataset.tab) {
       if (t.dataset.tab === 'new') { leaveEmptyCurrent(); newOrder(); }
@@ -264,6 +430,7 @@
       case 'btnHold': if (cur().lines.length) { newOrder(); renderCart(); toast('اتعلّق الطلب، تقدر ترجعله من فوق'); } break;
       case 'btnDisc': discModal(null); break;
       case 'btnCust': custModal(); break;
+      case 'btnFul': fulfilModal(); break;
       case 'btnNote': noteModal(); break;
       case 'btnCoupon': couponModal(); break;
       case 'btnOrders': ordersModal(); break;
@@ -294,7 +461,7 @@
     if (!$('#modal').hidden && e.key === 'Escape') { closeModal(); return; }
     var tgt = e.target;
     if ($('#modal').hidden && /^F\d+$/.test(e.key)) {
-      var fk = { F2: function () { $('#search').focus(); }, F4: function () { if (cur().lines.length) payModal(); }, F6: function () { couponModal(); }, F7: function () { discModal(null); },
+      var fk = { F2: function () { $('#search').focus(); }, F4: function () { if (cur().lines.length) payModal(); }, F3: function () { custModal(); }, F6: function () { couponModal(); }, F7: function () { discModal(null); },
         F8: function () { if (S.shift && can('pos.drawer')) nosaleModal(); }, F9: function () { if (cur().lines.length) { newOrder(); renderCart(); } } }[e.key];
       if (fk) { e.preventDefault(); fk(); return; }
     }
@@ -447,10 +614,17 @@
   }
 
   function payModal() {
-    var o = cur(), t = totals(o), pays = [], method = 'cash', methods = S.boot.settings.pay_methods || { cash: 'كاش' };
+    var o = cur(), t0 = totals(o), pays = [], method = 'cash', methods = S.boot.settings.pay_methods || { cash: 'كاش' };
     if (!o.lines.length) return;
+    var c = o.customer, red = c && c.id && c.redeem && c.redeem.enabled ? c.redeem : null, pts = 0;
+    var cap = red && c.points >= red.min ? Math.max(0, Math.min(c.points, Math.floor(t0.total * red.max_pct / 100 / Math.max(1, red.value)))) : 0;
+    var t = Object.assign({}, t0);
+    function applyPts(n) { pts = Math.max(0, Math.min(cap, Math.floor(n) || 0)); t = Object.assign({}, t0, { ptsUsed: pts, ptsValue: pts * (red ? red.value : 0) }); t.total = t0.total - t.ptsValue; }
+    applyPts(0);
     var icons = { cash: '💵', card: '💳', instapay: '⚡', vfcash: '📱' };
-    var sh = modal('<h2>الدفع</h2><p class="sub">المطلوب ' + money(t.total) + '</p>' +
+    var sh = modal('<h2>الدفع</h2><p class="sub" id="due">المطلوب ' + money(t.total) + '</p>' +
+      (cap > 0 ? '<div class="redeem"><div><b>' + esc(c.name || c.phone) + '</b> معاه ' + c.points + ' نقطة · يقدر يستبدل لحد ' + cap + ' (' + money(cap * red.value) + ')</div><div class="redeem-c"><input id="rpts" inputmode="numeric" placeholder="عدد النقاط"><button class="chip" id="rmax">الكل</button><button class="chip" id="r0">بدون</button></div></div>' :
+        (c && c.id && red && c.points ? '<p class="sub">رصيد النقاط ' + c.points + ' (أقل استبدال ' + red.min + ')</p>' : '')) +
       '<div class="pm">' + Object.keys(methods).map(function (k) { return '<button data-pm="' + k + '"' + (k === 'cash' ? ' class="on"' : '') + '><span>' + (icons[k] || '•') + '</span>' + esc(methods[k]) + '</button>'; }).join('') + '</div>' +
       '<div class="row"><div><label>المبلغ</label><input id="pamt" inputmode="decimal" autofocus></div><div id="refWrap" hidden><label>رقم العملية (اختياري)</label><input id="pref"></div></div>' +
       '<div class="chips" id="quick" style="margin-top:10px"></div>' +
@@ -460,6 +634,7 @@
     function rem() { return t.total - paid(); }
     function paint() {
       var r = rem();
+      $('#due', sh).textContent = 'المطلوب ' + money(t.total) + (t.ptsValue ? ' بعد خصم النقاط ' + money(t.ptsValue) : '');
       $('#pamt', sh).value = r > 0 ? (r / 100) : '';
       $('#refWrap', sh).hidden = method === 'cash';
       var q = [];
@@ -481,22 +656,31 @@
     }
     sh.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'rmax' || b.id === 'r0') { if (pays.length) { toast('امسح الدفعات الأول', 'err'); return; } applyPts(b.id === 'rmax' ? cap : 0); $('#rpts', sh).value = pts || ''; paint(); return; }
       if (b.dataset.pm) { method = b.dataset.pm; sh.querySelectorAll('[data-pm]').forEach(function (x) { x.classList.toggle('on', x === b); }); paint(); $('#pamt', sh).focus(); }
       if (b.dataset.q) { $('#pamt', sh).value = b.dataset.q; if (addCurrent()) { if (rem() <= 0) finish(); else paint(); } }
       if (b.dataset.rp != null) { pays.splice(+b.dataset.rp, 1); paint(); }
       if (b.id === 'addPay') { if (addCurrent()) paint(); }
       if (b.id === 'finish') { if (rem() > 0) addCurrent(); if (rem() > 0) { toast('لسه باقي ' + money(rem()), 'err'); paint(); return; } finish(); }
     });
+    if ($('#rpts', sh)) $('#rpts', sh).addEventListener('change', function () { if (pays.length) { this.value = pts || ''; toast('امسح الدفعات الأول', 'err'); return; } applyPts(+this.value); this.value = pts || ''; paint(); });
     $('#pamt', sh).addEventListener('keydown', function (e) { if (e.key === 'Enter') { if (addCurrent()) { if (rem() <= 0) finish(); else paint(); } } });
     function finish() {
       var rec = { uuid: o.id, code: nextCode(), status: 'paid', created_at: stamp(), device: S.boot.device, shift_uuid: S.shift && S.shift.uuid,
-        lines: o.lines.map(lineOut), discount: t.disc, payments: pays, customer: o.customer ? { name: o.customer.name, phone: o.customer.phone } : null, note: o.note,
-        cashier: S.boot.user.name, offer_id: t.offer ? t.offer.id : null, coupon: t.offer && t.offer.coupon ? o.coupon : '' };
+        lines: o.lines.map(lineOut), discount: t.disc, payments: pays, customer: o.customer ? { id: o.customer.id || 0, name: o.customer.name, phone: o.customer.phone } : null, note: o.note,
+        cashier: S.boot.user.name, offer_id: t.offer ? t.offer.id : null, coupon: t.offer && t.offer.coupon ? o.coupon : '',
+        points: pts, points_value: t.ptsValue || 0, promos: t.promos, wh: curWh(), fulfil: o.fulfil || 'counter', address: o.address || '', address_id: o.address_id || null };
       S.queue.orders.push(rec); save(LS.queue, S.queue);
-      var view = Object.assign({}, rec, { totals: t, change: Math.max(0, paid() - t.total), offer: t.offer ? t.offer.name : '', saved: savedOf(o, t), url: receiptUrl(rec.uuid) });
+      var earn = c && c.points != null && S.boot.catalogue.loyalty && S.boot.catalogue.loyalty.enabled ? Math.floor(t.total / 100 * (S.boot.catalogue.loyalty.earn || 0) * (c.mult || 1)) : 0;
+      var view = Object.assign({}, rec, { totals: t, change: Math.max(0, paid() - t.total), offer: [t.offer ? t.offer.name : ''].concat(t.promos.map(function (x) { return x.name; })).filter(Boolean).join(' + '), saved: savedOf(o, t), url: receiptUrl(rec.uuid),
+        points_line: c && c.points != null ? { used: pts, earned: earn, balance: c.points - pts + earn } : null });
+      if (c && c.points != null) { c.points = c.points - pts + earn; }
       S.hist.unshift(view); S.hist = S.hist.slice(0, 150); save(LS.hist, S.hist);
       // optimistic local stock
-      o.lines.forEach(function (l) { var p = prodById(l.pid); if (p && p.track) p.stock = Math.round((p.stock - l.qty) * 1000) / 1000; });
+      o.lines.forEach(function (l) {
+        var take = function (pid, q) { var p = prodById(pid); if (!p || !p.track) return; p.stock = Math.round((p.stock - q) * 1000) / 1000; if (p.avail != null) { p.avail = Math.round((p.avail - q) * 1000) / 1000; p.out = p.avail <= 0 ? 1 : 0; } };
+        if (l.parts) l.parts.forEach(function (pt) { take(+pt.id, l.qty * pt.pct / 100); }); else take(l.pid, l.qty);
+      });
       S.orders.splice(S.cur, 1); if (!S.orders.length) newOrder(); else S.cur = S.orders.length - 1;
       persist(); closeModal(); renderAll(); renderQueue();
       printReceipt(view);
@@ -554,31 +738,150 @@
     }
   }
 
+  /* ---------------- customers: search, card, addresses, recipes, points ---------------- */
+  function setCustomer(c) {
+    var o = cur(); o.customer = c;
+    if (o.fulfil === 'delivery' && c && !o.address) { var d = (c.addresses || []).filter(function (a) { return a.is_default; })[0] || (c.addresses || [])[0]; if (d) { o.address = d.text; o.address_id = d.id; } }
+    persist(); renderCart(); if (S.cat === 'R') renderGrid();
+  }
   function custModal() {
-    var o = cur(), c = o.customer || {};
-    var sh = modal('<h2>العميل</h2><p class="sub">رقم الموبايل بيجمّع النقاط وبيظهر في تقارير العملاء</p><label>الموبايل</label><input id="cp" inputmode="tel" autofocus value="' + esc(c.phone || '') + '">' +
-      '<label>الاسم</label><input id="cn" value="' + esc(c.name || '') + '"><div id="cinfo" class="sub" style="margin-top:8px"></div>' +
-      '<div class="actions">' + (o.customer ? '<button class="btn ghost" id="crm">شيل العميل</button>' : '<button class="btn ghost" data-close>رجوع</button>') + '<button class="btn primary" id="cok">حفظ</button></div>');
+    var o = cur();
+    if (o.customer && o.customer.id) { custCard(o.customer); return; }
+    if (!S.online) { custOffline(); return; }
+    var sh = modal('<h2>العميل</h2><p class="sub">دوّر بالموبايل أو الاسم. العميل بيكسب نقاط وبيتحفظ له عناوين وخلطات.</p>' +
+      '<input id="cq" inputmode="search" autofocus placeholder="01xxxxxxxxx أو الاسم" value="' + esc(o.customer ? o.customer.phone || '' : '') + '">' +
+      '<div class="clist" id="cl"></div><div class="actions"><button class="btn ghost" data-close>رجوع</button><button class="btn primary" id="cnew">عميل جديد</button></div>', true);
     var tmr;
-    $('#cp', sh).addEventListener('input', function () {
-      clearTimeout(tmr); var ph = this.value.replace(/\D/g, '');
-      if (ph.length < 10 || !S.online) return;
-      tmr = setTimeout(function () {
-        api('customer&phone=' + ph).then(function (r) {
-          if (r.customer) { if (!$('#cn', sh).value) $('#cn', sh).value = r.customer.name || ''; $('#cinfo', sh).textContent = 'عميل قديم · ' + r.customer.orders_count + ' طلب · ' + r.customer.points + ' نقطة'; c.points = r.customer.points; }
-          else $('#cinfo', sh).textContent = 'عميل جديد';
-        }).catch(function () { });
-      }, 300);
-    });
+    function search() {
+      var q = $('#cq', sh).value.trim();
+      if (q.length < 2) { $('#cl', sh).innerHTML = ''; return; }
+      api('customers&q=' + encodeURIComponent(q)).then(function (r) {
+        $('#cl', sh).innerHTML = (r.list || []).map(function (c) { return '<button data-cid="' + c.id + '"><i>' + esc((c.name || c.phone).slice(0, 1)) + '</i><span><b>' + esc(c.name || 'بدون اسم') + '</b><small dir="ltr">' + esc(c.phone) + '</small></span><em>' + c.points + ' نقطة · ' + c.orders_count + ' طلب</em></button>'; }).join('') ||
+          '<div class="empty-grid" style="padding:24px">مفيش عميل بالبيانات دي</div>';
+      }).catch(function () { });
+    }
+    $('#cq', sh).addEventListener('input', function () { clearTimeout(tmr); tmr = setTimeout(search, 250); });
+    $('#cq', sh).addEventListener('keydown', function (e) { if (e.key === 'Enter') { var f = $('#cl [data-cid]', sh); if (f) f.click(); } });
     sh.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
-      if (b.id === 'crm') { o.customer = null; persist(); renderCart(); closeModal(); }
-      if (b.id === 'cok') {
-        var ph = $('#cp', sh).value.replace(/\D/g, '');
-        if (ph && ph.length < 10) { toast('رقم الموبايل ناقص', 'err'); return; }
-        o.customer = ph ? { phone: ph, name: $('#cn', sh).value.trim(), points: c.points } : null; persist(); renderCart(); closeModal();
+      if (b.dataset.cid) api('customer&id=' + b.dataset.cid).then(function (r) { if (r.customer) { setCustomer(r.customer); custCard(r.customer); } });
+      if (b.id === 'cnew') { var q = $('#cq', sh).value.trim(); custForm(/^\d+$/.test(q.replace(/\D/g, '')) && q.replace(/\D/g, '').length >= 8 ? { phone: q.replace(/\D/g, '') } : { name: q }); }
+    });
+    if ($('#cq', sh).value) search();
+  }
+  function custOffline() {
+    var o = cur(), c = o.customer || {};
+    var sh = modal('<h2>العميل (بدون نت)</h2><p class="sub">هيتسجل برقم الموبايل ويكسب نقاطه أول ما النت يرجع.</p><label>الموبايل</label><input id="cp" inputmode="tel" autofocus value="' + esc(c.phone || '') + '">' +
+      '<label>الاسم</label><input id="cn" value="' + esc(c.name || '') + '"><div class="actions">' + (o.customer ? '<button class="btn ghost" id="crm">شيل العميل</button>' : '<button class="btn ghost" data-close>رجوع</button>') + '<button class="btn primary" id="cok">حفظ</button></div>');
+    sh.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'crm') { setCustomer(null); closeModal(); }
+      if (b.id === 'cok') { var ph = $('#cp', sh).value.replace(/\D/g, ''); if (ph && ph.length < 10) { toast('رقم الموبايل ناقص', 'err'); return; } setCustomer(ph ? { phone: ph, name: $('#cn', sh).value.trim() } : null); closeModal(); }
+    });
+  }
+  function custForm(c) {
+    c = c || {};
+    var sh = modal('<h2>' + (c.id ? 'تعديل بيانات العميل' : 'عميل جديد') + '</h2><div class="row"><div><label>الموبايل</label><input id="fp" inputmode="tel" dir="ltr" autofocus value="' + esc(c.phone || '') + '"></div><div><label>الاسم</label><input id="fn" value="' + esc(c.name || '') + '"></div></div>' +
+      '<div class="row"><div><label>تاريخ الميلاد (هدية نقاط)</label><input id="fb" type="date" value="' + esc(c.birthday || '') + '"></div><div><label>ملاحظة</label><input id="fo" value="' + esc(c.note || '') + '" placeholder="بيحب التحميص الغامق"></div></div>' +
+      (c.id ? '' : addrFields({}, 'na')) +
+      '<div class="actions"><button class="btn ghost" data-close>رجوع</button><button class="btn primary" id="fok">حفظ</button></div>', true);
+    $('#fok', sh).onclick = function () {
+      var body = { id: c.id || 0, phone: $('#fp', sh).value, name: $('#fn', sh).value, birthday: $('#fb', sh).value, note: $('#fo', sh).value };
+      if (!c.id) { var a = addrRead(sh, 'na'); if (a.street || a.area || a.lat) body.address = a; }
+      api('customer_save', body).then(function (r) { if (!r.ok) { toast(r.error, 'err'); return; } setCustomer(r.customer); custCard(r.customer); toast('اتحفظ العميل', 'ok'); }).catch(function () { toast('مفيش نت', 'err'); });
+    };
+  }
+  function addrFields(a, k) {
+    return '<fieldset class="af"><legend>عنوان التوصيل</legend><div class="row"><div><label>اسم العنوان</label><input id="' + k + 'l" value="' + esc(a.label || 'البيت') + '"></div><div><label>المنطقة</label><input id="' + k + 'a" value="' + esc(a.area || '') + '"></div></div>' +
+      '<label>الشارع</label><input id="' + k + 's" value="' + esc(a.street || '') + '"><div class="row"><div><label>العمارة</label><input id="' + k + 'b" value="' + esc(a.building || '') + '"></div><div><label>الدور</label><input id="' + k + 'f" value="' + esc(a.floor || '') + '"></div><div><label>الشقة</label><input id="' + k + 'p" value="' + esc(a.apt || '') + '"></div></div>' +
+      '<div class="row"><div><label>علامة مميزة</label><input id="' + k + 'm" value="' + esc(a.landmark || '') + '"></div><div><label>موبايل تاني</label><input id="' + k + 't" inputmode="tel" dir="ltr" value="' + esc(a.phone2 || '') + '"></div></div>' +
+      '<label>لينك اللوكيشن من واتساب أو جوجل ماب (اختياري)</label><input id="' + k + 'g" dir="ltr" placeholder="https://maps.google.com/?q=30.0,31.2" value="' + (a.lat ? a.lat + ',' + a.lng : '') + '"></fieldset>';
+  }
+  function addrRead(sh, k) {
+    var g = ($('#' + k + 'g', sh).value || '').match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/) || ($('#' + k + 'g', sh).value || '').match(/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/);
+    return { label: $('#' + k + 'l', sh).value, area: $('#' + k + 'a', sh).value, street: $('#' + k + 's', sh).value, building: $('#' + k + 'b', sh).value, floor: $('#' + k + 'f', sh).value,
+      apt: $('#' + k + 'p', sh).value, landmark: $('#' + k + 'm', sh).value, phone2: $('#' + k + 't', sh).value, lat: g ? +g[1] : null, lng: g ? +g[2] : null };
+  }
+  function custCard(c) {
+    var o = cur(), red = c.redeem || {};
+    var sh = modal('<div class="ccard"><div class="ccard-h"><i>' + esc((c.name || c.phone).slice(0, 1)) + '</i><div><h2>' + esc(c.name || 'بدون اسم') + '</h2><span dir="ltr">' + esc(c.phone) + '</span>' + (c.member ? ' <em class="tag">عضو الموقع</em>' : '') + '</div>' +
+      '<div class="ccard-p"><b>' + c.points + '</b><small>نقطة' + (red.value ? ' = ' + money(c.points * red.value) : '') + '</small></div></div>' +
+      '<div class="ccard-s"><span><small>المستوى</small><b>' + esc(c.tier || '—') + (c.mult > 1 ? ' ×' + c.mult : '') + '</b></span><span><small>المشتريات</small><b>' + money(c.total_spent) + '</b></span><span><small>الطلبات</small><b>' + c.orders_count + '</b></span>' +
+      (c.next ? '<span><small>للمستوى ' + esc(c.next.name) + '</small><b>' + money(c.next.left) + '</b></span>' : '') + '</div>' +
+      (c.note ? '<div class="info-box">' + esc(c.note) + '</div>' : '') +
+      '<h3>العناوين</h3><div class="alist">' + (c.addresses || []).map(function (a) {
+        return '<div class="aitem' + (o.address_id === a.id ? ' on' : '') + '"><b>' + esc(a.label) + (a.is_default ? ' · الأساسي' : '') + '</b><span>' + esc(a.text) + '</span><div>' +
+          '<button data-ause="' + a.id + '">توصيل للعنوان ده</button>' + (a.map ? '<a href="' + esc(a.map) + '" target="_blank" rel="noopener">الخريطة</a>' : '') + '<button data-aed="' + a.id + '">تعديل</button></div></div>';
+      }).join('') + '<button class="aitem add" data-aed="0">+ عنوان جديد</button></div>' +
+      '<h3>خلطات البن</h3><div class="alist">' + (c.recipes || []).map(function (r) {
+        return '<div class="aitem"><b>' + esc(r.name) + ' <small>' + money(r.kg_price) + '/كجم · اتطلبت ' + r.times + '</small></b><span>' + esc(recipeDesc(r)) + '</span><div><button data-radd="' + r.id + '">إضافة للطلب</button><button data-red="' + r.id + '">تعديل</button><button data-rdel="' + r.id + '">مسح</button></div></div>';
+      }).join('') + '<button class="aitem add" data-rnew="1">+ خلطة جديدة</button></div>' +
+      ((c.last || []).length ? '<h3>آخر الطلبات</h3><div class="kv">' + c.last.map(function (x) { return '<span>' + esc(x.code) + ' · ' + esc(x.created_at.slice(0, 10)) + '</span><span>' + money(x.total) + '</span>'; }).join('') + '</div>' : '') +
+      '</div><div class="actions"><button class="btn ghost" id="cedit">تعديل البيانات</button>' + (!c.member ? '<button class="btn ghost" id="cclaim">كود تفعيل حساب الموقع</button>' : '') +
+      '<button class="btn ghost" id="crm2">شيل العميل</button><button class="btn primary" data-close>تمام</button></div>', true);
+    sh.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'crm2') { setCustomer(null); closeModal(); }
+      if (b.id === 'cedit') custForm(c);
+      if (b.id === 'cclaim') api('claim_code', { customer_id: c.id }).then(function (r) { if (r.ok) modal('<h2>كود التفعيل</h2><p class="sub">الزبون يكتب الكود ده وهو بيعمل حساب على الموقع بنفس الرقم، عشان نقاطه وطلباته تتنقل.</p><div class="big-num" dir="ltr">' + r.code + '</div><div class="actions"><button class="btn primary" data-close>تمام</button></div>'); });
+      if (b.dataset.ause) { var a = c.addresses.filter(function (x) { return x.id === +b.dataset.ause; })[0]; if (a) { o.fulfil = 'delivery'; o.address = a.text; o.address_id = a.id; persist(); renderCart(); closeModal(); toast('الطلب هيتوصل لـ ' + a.label, 'ok'); } }
+      if (b.dataset.aed != null) addrModal(c, +b.dataset.aed);
+      if (b.dataset.radd) { var r = c.recipes.filter(function (x) { return x.id === +b.dataset.radd; })[0]; if (r) recipeSizeModal(r); }
+      if (b.dataset.red) { var r2 = c.recipes.filter(function (x) { return x.id === +b.dataset.red; })[0]; if (r2) blendEdit(c, r2); }
+      if (b.dataset.rnew) blendModal(null);
+      if (b.dataset.rdel && confirm('مسح الخلطة؟')) api('recipe_save', { customer_id: c.id, id: +b.dataset.rdel, delete: 1 }).then(function (r) { if (r.ok) { setCustomer(r.customer); custCard(r.customer); } });
+    });
+  }
+  function blendEdit(c, r) {
+    // edit = rebuild in the blend modal then overwrite the saved recipe
+    blendModal(r);
+    var sh = $('#sheet'), ok = $('#bok', sh), keep = $('#bs', sh);
+    if (keep) keep.closest('label').innerHTML = '<input type="checkbox" id="bs" checked> حفظ التعديل على نفس الخلطة';
+    ok.addEventListener('click', function (ev) {
+      if (!$('#bs', sh) || !$('#bs', sh).checked) return;
+      ev.stopImmediatePropagation();
+      var parts = []; sh.querySelectorAll('.bp-row').forEach(function (row) { parts.push({ id: +row.querySelector('select').value, pct: parseFloat(row.querySelector('input').value) || 0 }); });
+      var ex = []; sh.querySelectorAll('[data-x].on').forEach(function (x) { ex.push(x.dataset.x); });
+      api('recipe_save', { customer_id: c.id, id: r.id, name: $('#bn', sh).value || r.name, parts: parts, roast: $('#br', sh).value, grind: $('#bg', sh).value, extras: ex, g: r.g }).then(function (x) {
+        if (!x.ok) { toast(x.error, 'err'); return; } setCustomer(x.customer); custCard(x.customer); toast('اتعدلت الخلطة', 'ok');
+      });
+    }, true);
+  }
+  function addrModal(c, id) {
+    var a = (c.addresses || []).filter(function (x) { return x.id === id; })[0] || {};
+    var sh = modal('<h2>' + (id ? 'تعديل العنوان' : 'عنوان جديد') + ' · ' + esc(c.name || c.phone) + '</h2>' + addrFields(a, 'ad') + '<label class="chk"><input type="checkbox" id="add"' + (a.is_default || !id ? ' checked' : '') + '> العنوان الأساسي</label>' +
+      '<div class="actions">' + (id ? '<button class="btn ghost" id="adel">مسح</button>' : '') + '<button class="btn ghost" id="aback">رجوع</button><button class="btn primary" id="aok">حفظ</button></div>', true);
+    sh.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'aback') custCard(c);
+      if (b.id === 'adel' && confirm('مسح العنوان؟')) api('address_save', { customer_id: c.id, id: id, delete: 1 }).then(function (r) { if (r.ok) { setCustomer(r.customer); custCard(r.customer); } });
+      if (b.id === 'aok') {
+        var body = addrRead(sh, 'ad'); body.customer_id = c.id; body.id = id; body.is_default = $('#add', sh).checked ? 1 : 0;
+        api('address_save', body).then(function (r) { if (!r.ok) { toast(r.error, 'err'); return; } setCustomer(r.customer); custCard(r.customer); toast('اتحفظ العنوان', 'ok'); }).catch(function () { toast('مفيش نت', 'err'); });
       }
     });
+  }
+  function fulfilModal() {
+    var o = cur(), c = o.customer, f = o.fulfil || 'counter';
+    var sh = modal('<h2>الاستلام</h2><div class="seg"><button data-f="counter"' + (f === 'counter' ? ' class="on"' : '') + '>في المحل</button><button data-f="pickup"' + (f === 'pickup' ? ' class="on"' : '') + '>يستلم بعدين</button><button data-f="delivery"' + (f === 'delivery' ? ' class="on"' : '') + '>توصيل</button></div>' +
+      '<div id="fd"></div><div class="actions"><button class="btn primary" id="fok2">تمام</button></div>');
+    function paint() {
+      $('#fd', sh).innerHTML = f !== 'delivery' ? '' : (c && (c.addresses || []).length ? '<label>عنوان العميل</label><div class="alist">' + c.addresses.map(function (a) { return '<button class="aitem' + (o.address_id === a.id ? ' on' : '') + '" data-aid="' + a.id + '"><b>' + esc(a.label) + '</b><span>' + esc(a.text) + '</span></button>'; }).join('') + '</div>' : '') +
+        '<label>أو اكتب العنوان</label><textarea id="fa">' + esc(o.address_id ? '' : (o.address || '')) + '</textarea>' + (!c ? '<p class="sub">اختار العميل الأول عشان تستخدم عناوينه المحفوظة.</p>' : '');
+    }
+    sh.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.f) { f = b.dataset.f; sh.querySelectorAll('[data-f]').forEach(function (x) { x.classList.toggle('on', x === b); }); paint(); }
+      if (b.dataset.aid) { var a = c.addresses.filter(function (x) { return x.id === +b.dataset.aid; })[0]; o.address = a.text; o.address_id = a.id; paint(); }
+      if (b.id === 'fok2') {
+        var t = $('#fa', sh) ? $('#fa', sh).value.trim() : '';
+        if (t) { o.address = t; o.address_id = null; }
+        if (f === 'delivery' && !o.address) { toast('اختار أو اكتب العنوان', 'err'); return; }
+        o.fulfil = f; if (f !== 'delivery') { o.address = ''; o.address_id = null; }
+        persist(); renderCart(); closeModal();
+      }
+    });
+    paint();
   }
   function noteModal() {
     var o = cur();
@@ -866,6 +1169,7 @@
       '<button data-m="scale">' + (S.scale.port ? 'الميزان متوصل ✓' : 'توصيل الميزان') + '</button>' +
       '<button data-m="refresh">تحديث الأصناف والأسعار</button>' +
       '<button data-m="theme">الوضع النهاري / الليلي</button>' +
+      ((S.boot.settings.warehouses || []).length > 1 ? '<button data-m="wh">البيع من: ' + esc(((S.boot.settings.warehouses || []).filter(function (x) { return x.id === curWh(); })[0] || {}).name || '') + '</button>' : '') +
       '<button data-m="test">طباعة إيصال تجربة</button>' +
       ((can('reports.view') || can('products.edit') || can('stock.manage')) ? '<a href="../admin/">لوحة الإدارة</a>' : '') +
       '<a href="../admin/logout.php" id="lo">تسجيل خروج</a></div>');
@@ -877,11 +1181,13 @@
       if (m === 'clock') clockModal();
       if (m === 'handover') closeShiftModal(true);
       if (m === 'rw') { var order = ['58', '80', 'a4'], c0 = load('kj_rw', '') || S.boot.settings.receipt_width || '80'; save('kj_rw', order[(order.indexOf(c0) + 1) % 3]); menuModal(); return; }
+      if (m === 'wh') { var ws = S.boot.settings.warehouses, i = ws.map(function (x) { return x.id; }).indexOf(curWh()); save('kj_wh', ws[(i + 1) % ws.length].id); closeModal();
+        api('boot').then(function (b2) { if (b2.ok) { S.boot = b2; save(LS.boot, b2); renderAll(); renderWh(); toast('البيع دلوقتي من ' + ws[(i + 1) % ws.length].name, 'ok'); } }).catch(function () { toast('مفيش نت', 'err'); }); return; }
       if (m === 'close') closeShiftModal();
       if (m === 'open') openShiftModal();
       if (m === 'scale') { closeModal(); connectScale(); }
       if (m === 'refresh') { closeModal(); api('boot').then(function (b2) { if (b2.ok) { S.boot = b2; save(LS.boot, b2); renderAll(); toast('اتحدثت الأصناف', 'ok'); } }).catch(function () { toast('مفيش نت', 'err'); }); }
-      if (m === 'theme') { var d = document.documentElement; d.dataset.theme = d.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.kjTheme = d.dataset.theme; } catch (x) { } }
+      if (m === 'theme') { var d = document.documentElement; d.dataset.theme = d.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.kjPosTheme = d.dataset.theme; } catch (x) { } }
       if (m === 'test') printReceipt({ code: 'TEST', created_at: stamp(), cashier: S.boot.user.name, lines: [{ name: 'برازيلي وسط', unit: 'kg', qty: 0.25, price: 82000, discount: 0 }], totals: { gross: 20500, lineDisc: 0, sub: 20500, disc: 0, total: 20500 }, payments: [{ method: 'cash', amount: 20500 }], change: 0 });
     });
   }

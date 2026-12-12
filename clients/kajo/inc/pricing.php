@@ -42,13 +42,15 @@ function offers_active(string $channel): array
  * Cart-level offer. $lines = priced lines (product_id,total). Returns ['offer'=>row|null,'discount'=>int,'free_delivery'=>bool,'coupon_error'=>?string].
  * The best automatic offer applies, a valid coupon replaces it when it gives more.
  */
-function apply_offers(array $lines, string $channel, string $coupon = ''): array
+function apply_offers(array $lines, string $channel, string $coupon = '', int $promoDisc = 0, bool $member = false): array
 {
     $coupon = strtoupper(trim($coupon));
-    $sub = array_sum(array_column($lines, 'total'));
+    $sub = array_sum(array_column($lines, 'total')) - $promoDisc;
     $best = ['offer' => null, 'discount' => 0, 'free_delivery' => false, 'coupon_error' => null];
     $couponFound = false;
     foreach (offers_active($channel) as $o) {
+        if (in_array($o['kind'], ['bundle', 'bxgy', 'mix'], true)) continue;
+        if ((int)($o['members_only'] ?? 0) && !$member) continue;
         $isCoupon = (string)$o['code'] !== '';
         if ($isCoupon && strtoupper($o['code']) !== $coupon) continue;
         if ($isCoupon) $couponFound = true;
@@ -56,7 +58,7 @@ function apply_offers(array $lines, string $channel, string $coupon = ''): array
         if ($o['kind'] === 'free_delivery') { $best['free_delivery'] = true; continue; }
         $base = 0;
         foreach ($lines as $l) {
-            if ($o['scope'] === 'all') $base += $l['total'];
+            if ($o['scope'] === 'all') $base += $l['total'] - (int)round($promoDisc * ($l['total'] / max(1, $sub + $promoDisc)));
             elseif ($o['scope'] === 'product' && (int)$l['product_id'] === (int)$o['target_id']) $base += $l['total'];
             elseif ($o['scope'] === 'cat' && $l['product_id'] && (int)qv('SELECT cat_id FROM products WHERE id=?', [$l['product_id']]) === (int)$o['target_id']) $base += $l['total'];
         }
@@ -75,6 +77,8 @@ function offers_public(string $channel): array
         'id' => (int)$o['id'], 'name' => $o['name_ar'], 'name_en' => $o['name_en'], 'kind' => $o['kind'], 'value' => (float)$o['value'],
         'scope' => $o['scope'], 'target' => (int)$o['target_id'], 'min' => (int)$o['min_total'], 'coupon' => (string)$o['code'] !== '', 'banner' => (int)$o['show_banner'],
         'code' => $channel === 'pos' ? (string)$o['code'] : null,
+        'rules' => json_decode($o['rules'] ?? '{}', true) ?: new stdClass(), 'desc' => (string)($o['desc_ar'] ?? ''), 'desc_en' => (string)($o['desc_en'] ?? ''),
+        'image' => (string)($o['image'] ?? ''), 'members' => (int)($o['members_only'] ?? 0), 'ends' => (string)($o['ends'] ?? ''),
     ], offers_active($channel));
 }
 

@@ -18,7 +18,10 @@ $fields = [
     'hours_ar' => ['مواعيد العمل', 'text'], 'hours_en' => ['المواعيد بالإنجليزي', 'text'], 'receipt_footer' => ['آخر سطر في الإيصال', 'text'], 'tax_reg' => ['رقم التسجيل الضريبي', 'text'],
     'instapay_handle' => ['عنوان InstaPay', 'text'], 'vfcash_number' => ['رقم فودافون كاش', 'text'],
     'delivery_fee' => ['رسوم التوصيل (ج.م)', 'money'], 'online_min' => ['أقل طلب أونلاين (ج.م)', 'money'], 'online_open' => ['استقبال طلبات الموقع', 'bool'],
-    'points_per_egp' => ['نقاط لكل 1 ج.م (0.1 = نقطة كل 10 ج.م)', 'num'], 'point_value' => ['قيمة النقطة بالقرش', 'num'],
+    'stock_online' => ['الموقع: لما الصنف يخلص من المخزن', ['soldout' => 'يفضل ظاهر ومكتوب عليه «خلصان»', 'hide' => 'يختفي من الموقع', 'allow' => 'يتطلب عادي (بالحجز)']],
+    'stock_pos' => ['الكاشير: لما الكمية متكفيش', ['warn' => 'تنبيه والكاشير يكمل', 'block' => 'منع البيع (المدير يقدر يسمح)', 'allow' => 'بيع عادي من غير تنبيه']],
+    'stock_low' => ['يتكتب «باقي كمية قليلة» لما الرصيد أقل من (كجم أو قطعة)', 'num'], 'stock_show_qty' => ['إظهار الكمية المتاحة للزبون على الموقع', 'bool'],
+    'stock_reserve' => ['حجز الكمية لطلبات الموقع اللي لسه متسلمتش', 'bool'],
     'scale_prefixes' => ['بادئة باركود ميزان خارجي (مثال: 20,21)', 'list'], 'scale_mode' => ['باركود الميزان الخارجي فيه', 'mode'], 'max_discount_default' => ['حد الخصم الافتراضي للكاشير الجديد %', 'num'],
     'receipt_width' => ['مقاس الإيصال', ['58' => 'حراري 58 مم', '80' => 'حراري 80 مم', 'a4' => 'A4 (طابعة عادية)']], 'receipt_qr' => ['QR الفاتورة الإلكترونية على الإيصال', 'bool'], 'logo_receipt' => ['اللوجو على الإيصال', 'bool'],
     'scale_label_mode' => ['باركود ستيكر محطة الميزان', ['serial' => 'رقم ستيكر فريد (موصى به: بيتتبع ويتباع مرة واحدة)', 'weight' => 'كود الصنف + الوزن (21)', 'price' => 'كود الصنف + السعر (22)']],
@@ -38,6 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 layout_head('الإعدادات', 'settings.php');
 ?>
+<div class="card" id="stock"><p class="help" style="margin:0">المخزن اللي كل قناة بتبيع منه في <a href="stock.php?tab=wh">المخازن</a>. النقاط والمستويات في <a href="loyalty.php">الولاء والنقاط</a>. الفيديوهات في <a href="media.php">فيديو الموقع</a>. الخلطات في <a href="recipes.php">وصفات البن</a>.</p></div>
 <form method="post" class="card"><?= csrf_field() ?><div class="grid2">
 <?php foreach ($fields as $k => [$l, $type]): $v = setting($k); ?>
   <div><label><?= e($l) ?></label>

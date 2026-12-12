@@ -2,34 +2,50 @@
 // Back-office layout (RTL, Kajo & Bon brand, day/night).
 declare(strict_types=1);
 
-function nav_items(): array
+function nav_groups(): array
 {
     return [
-        ['index.php', 'الرئيسية', null, 'M3 12l9-8 9 8M5 10v10h14V10'],
-        ['../pos/', 'شاشة الكاشير', 'pos.sell', 'M3 5h18v11H3zM8 20h8M12 16v4'],
-        ['online.php', 'طلبات الموقع', 'online.manage', 'M3 6h18l-2 9H5zM8 20a1 1 0 100-2 1 1 0 000 2zM17 20a1 1 0 100-2 1 1 0 000 2z'],
-        ['orders.php', 'الفواتير', 'orders.view', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'],
-        ['products.php', 'الأصناف والأسعار', 'products.edit', 'M4 7l8-4 8 4-8 4zM4 7v10l8 4 8-4V7'],
-        ['stock.php', 'المخزون والدفعات', 'stock.manage', 'M3 7h18M5 7v13h14V7M9 11h6'],
-        ['roast.php', 'التحميص والتعبئة', 'roast.manage', 'M12 3c4 3 4 15 0 18M12 3c-4 3-4 15 0 18M6 8c3 2 9 2 12 0'],
-        ['offers.php', 'العروض والكوبونات', 'offers.manage', 'M20 12l-8 8-9-9V3h8zM7 7h.01'],
-        ['../scale/', 'محطة الميزان', 'scale.use', 'M5 20h14l-2-11H7zM12 9V5M9 5h6'],
-        ['labels.php', 'الطباعة والستيكرات', 'stock.manage', 'M4 4h16v10l-6 6H4zM14 20v-6h6'],
-        ['reports.php', 'التقارير والأرباح', 'reports.view', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
-        ['finance.php', 'المالية والحسابات', 'finance.view', 'M3 6h18v12H3zM3 10h18M7 15h4'],
-        ['hr.php', 'الموظفين والرواتب', 'hr.manage', 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11h5M19.5 8.5v5'],
-        ['shifts.php', 'الورديات والدرج', 'shifts.manage', 'M12 7v5l3 2M12 21a9 9 0 110-18 9 9 0 010 18z'],
-        ['customers.php', 'العملاء والنقاط', 'customers.manage', 'M16 11a4 4 0 10-8 0 4 4 0 008 0zM4 21c1-4 5-6 8-6s7 2 8 6'],
-        ['users.php', 'المستخدمين والصلاحيات', 'users.manage', 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z'],
-        ['settings.php', 'الإعدادات', 'settings.manage', 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-2-4-2 1-2-2V4h-4v2L9 8 7 7 5 11l2 1v0l-2 1 2 4 2-1 2 2v2h4v-2l2-2 2 1 2-4z'],
-        ['audit.php', 'سجل الحركات', 'audit.view', 'M4 6h16M4 12h16M4 18h10'],
+        'البيع' => [
+            ['index.php', 'الرئيسية', null, 'M3 12l9-8 9 8M5 10v10h14V10'],
+            ['../pos/', 'شاشة الكاشير', 'pos.sell', 'M3 5h18v11H3zM8 20h8M12 16v4'],
+            ['online.php', 'طلبات الموقع', 'online.manage', 'M3 6h18l-2 9H5zM8 20a1 1 0 100-2 1 1 0 000 2zM17 20a1 1 0 100-2 1 1 0 000 2z'],
+            ['orders.php', 'الفواتير', 'orders.view', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'],
+            ['shifts.php', 'الورديات والدرج', 'shifts.manage', 'M12 7v5l3 2M12 21a9 9 0 110-18 9 9 0 010 18z'],
+        ],
+        'المنيو' => [
+            ['products.php', 'الأصناف والأسعار', 'products.edit', 'M4 7l8-4 8 4-8 4zM4 7v10l8 4 8-4V7'],
+            ['offers.php', 'العروض والباقات', 'offers.manage', 'M20 12l-8 8-9-9V3h8zM7 7h.01'],
+            ['recipes.php', 'وصفات البن', 'customers.manage', 'M5 8h12v5a6 6 0 01-12 0zM17 9h2a2 2 0 010 4h-2M8 3v2M11 3v2M14 3v2'],
+            ['media.php', 'فيديو الموقع', 'products.edit', 'M3 6h13v12H3zM16 10l5-3v10l-5-3'],
+        ],
+        'المخزون' => [
+            ['stock.php', 'المخازن والمخزون', 'stock.manage', 'M3 9l9-6 9 6v12H3zM8 21v-7h8v7'],
+            ['roast.php', 'التحميص والتعبئة', 'roast.manage', 'M12 3c4 3 4 15 0 18M12 3c-4 3-4 15 0 18M6 8c3 2 9 2 12 0'],
+            ['../scale/', 'محطة الميزان', 'scale.use', 'M5 20h14l-2-11H7zM12 9V5M9 5h6'],
+            ['labels.php', 'الطباعة والستيكرات', 'stock.manage', 'M4 4h16v10l-6 6H4zM14 20v-6h6'],
+        ],
+        'الزبائن' => [
+            ['customers.php', 'العملاء', 'customers.manage', 'M16 11a4 4 0 10-8 0 4 4 0 008 0zM4 21c1-4 5-6 8-6s7 2 8 6'],
+            ['loyalty.php', 'الولاء والنقاط', 'customers.manage', 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z'],
+        ],
+        'الإدارة' => [
+            ['reports.php', 'التقارير والأرباح', 'reports.view', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
+            ['finance.php', 'المالية والحسابات', 'finance.view', 'M3 6h18v12H3zM3 10h18M7 15h4'],
+            ['hr.php', 'الموظفين والرواتب', 'hr.manage', 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11h5M19.5 8.5v5'],
+            ['users.php', 'المستخدمين والصلاحيات', 'users.manage', 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z'],
+            ['settings.php', 'الإعدادات', 'settings.manage', 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-2-4-2 1-2-2V4h-4v2L9 8 7 7 5 11l2 1v0l-2 1 2 4 2-1 2 2v2h4v-2l2-2 2 1 2-4z'],
+            ['audit.php', 'سجل الحركات', 'audit.view', 'M4 6h16M4 12h16M4 18h10'],
+        ],
     ];
 }
+function nav_items(): array { return array_merge(...array_values(nav_groups())); }
 
 function layout_head(string $title, string $active = ''): void
 {
     $u = user();
     $base = kj_base_path();
+    $group = '';
+    foreach (nav_groups() as $g => $items) foreach ($items as $it) if ($it[0] === $active) $group = $g;
     ?><!doctype html>
 <html lang="ar" dir="rtl" data-theme="light">
 <head>
@@ -43,21 +59,31 @@ function layout_head(string $title, string $active = ''): void
 <body>
 <?php if ($u): ?>
 <aside class="side">
-  <a class="side-logo" href="<?= $base ?>admin/"><img src="<?= $base ?>assets/brand/logo-light.svg" alt="كاچو و بن"></a>
+  <div class="side-head"><a class="side-logo" href="<?= $base ?>admin/"><img src="<?= $base ?>assets/brand/logo.svg" class="lg-l" alt="كاچو و بن"><img src="<?= $base ?>assets/brand/logo-light.svg" class="lg-d" alt=""></a><span class="side-tag">لوحة الإدارة</span></div>
   <nav>
-    <?php foreach (nav_items() as [$href, $label, $perm, $icon]):
-        if ($perm && !can($perm)) continue; ?>
-      <a href="<?= $href ?>" class="<?= $active === $href ? 'on' : '' ?>"><svg viewBox="0 0 24 24"><path d="<?= $icon ?>"/></svg><span><?= e($label) ?></span></a>
+    <?php foreach (nav_groups() as $g => $items):
+        $vis = array_filter($items, fn($it) => !$it[2] || can($it[2]));
+        if (!$vis) continue; ?>
+      <div class="nav-g"><span><?= e($g) ?></span>
+      <?php foreach ($vis as [$href, $label, $perm, $icon]): ?>
+        <a href="<?= $href ?>" class="<?= $active === $href ? 'on' : '' ?>"><svg viewBox="0 0 24 24"><path d="<?= $icon ?>"/></svg><span><?= e($label) ?></span></a>
+      <?php endforeach; ?></div>
     <?php endforeach; ?>
   </nav>
-  <div class="side-user">
-    <b><?= e($u['name']) ?></b><small><?= e(KJ_ROLES[$u['role']][0] ?? $u['role']) ?></small>
-    <div class="side-actions"><a href="account.php">حسابي</a><button type="button" class="theme-t" onclick="kjTheme()">نهاري/ليلي</button><a href="logout.php">خروج</a></div>
-  </div>
 </aside>
 <?php endif; ?>
 <main class="<?= $u ? 'main' : 'main solo' ?>">
-<?php if ($u): ?><header class="top"><button class="menu-t" onclick="document.body.classList.toggle('nav-open')" aria-label="القائمة">☰</button><h1><?= e($title) ?></h1></header><?php endif; ?>
+<?php if ($u): ?><header class="top">
+  <button class="menu-t" onclick="document.body.classList.toggle('nav-open')" aria-label="القائمة"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <div class="crumb"><?php if ($group): ?><small><?= e($group) ?></small><?php endif; ?><h1><?= e($title) ?></h1></div>
+  <div class="top-act">
+    <a class="ico" href="../pos/" title="الكاشير"><svg viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg></a>
+    <a class="ico" href="../" target="_blank" title="الموقع"><svg viewBox="0 0 24 24"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></a>
+    <button class="ico" type="button" onclick="kjTheme()" title="نهاري / ليلي"><svg viewBox="0 0 24 24"><path d="M20 14A8 8 0 0110 4a8 8 0 1010 10z"/></svg></button>
+    <details class="me"><summary><i><?= e(mb_substr($u['name'], 0, 1)) ?></i><span><b><?= e($u['name']) ?></b><small><?= e(KJ_ROLES[$u['role']][0] ?? $u['role']) ?></small></span></summary>
+      <div><a href="account.php">حسابي وكلمة السر</a><a href="logout.php">خروج</a></div></details>
+  </div>
+</header><?php endif; ?>
 <?php
     if (!empty($_SESSION['flash'])) {
         foreach ($_SESSION['flash'] as [$type, $msg]) echo '<div class="flash ' . e($type) . '">' . e($msg) . '</div>';
@@ -68,6 +94,7 @@ function layout_head(string $title, string $active = ''): void
 function layout_foot(): void
 { ?>
 </main>
+<div class="nav-scrim" onclick="document.body.classList.remove('nav-open')"></div>
 <script>
 function kjTheme(){var d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'light':'dark';try{localStorage.kjTheme=d.dataset.theme}catch(e){}}
 document.querySelectorAll('form[data-confirm]').forEach(function(f){f.addEventListener('submit',function(ev){if(!confirm(f.dataset.confirm))ev.preventDefault()})});

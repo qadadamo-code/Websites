@@ -82,6 +82,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'sale_price' => to_cents(post('sale_price')), 'sale_from' => preg_match('/^\d{4}-\d\d-\d\d$/', (string)post('sale_from')) ? post('sale_from') : null,
             'sale_to' => preg_match('/^\d{4}-\d\d-\d\d$/', (string)post('sale_to')) ? post('sale_to') : null,
             'badge' => mb_substr(trim((string)post('badge')), 0, 20), 'note_hint' => mb_substr(trim((string)post('note_hint')), 0, 80),
+            'avail' => in_array(post('avail'), ['', 'always', 'hide', 'show', 'allow'], true) ? post('avail') : '', 'blendable' => post('blendable') ? 1 : 0,
+            'video' => preg_match('~^(https://|uploads/)[^\s"<>]{3,300}$~', trim((string)post('video'))) ? trim((string)post('video')) : '',
         ];
         $tiers = [];
         foreach ((array)($_POST['tier_min'] ?? []) as $i => $tm) {
@@ -128,7 +130,7 @@ $catOpts = ['' => '—'] + array_column($cats, 'name_ar', 'id');
 if ($tab === 'edit') {
     $id = (int)($_GET['id'] ?? 0);
     $p = $id ? product($id) : ['id' => 0, 'cat_id' => $_GET['cat'] ?? '', 'kind' => 'product', 'name_ar' => '', 'name_en' => '', 'desc_ar' => '', 'desc_en' => '', 'sku' => '', 'barcode' => '', 'plu' => '', 'unit' => 'kg',
-        'price' => 0, 'cost' => 0, 'origin' => '', 'roast' => '', 'presets' => '[100,250,500,1000]', 'components' => '[]', 'track' => 1, 'reorder' => 5, 'shelf_days' => 30, 'pos' => 1, 'online' => 1, 'featured' => 0, 'sort' => 0, 'active' => 1, 'image' => '', 'sale_price' => 0, 'sale_from' => '', 'sale_to' => '', 'tiers' => '[]', 'options' => '[]', 'badge' => '', 'note_hint' => ''];
+        'price' => 0, 'cost' => 0, 'origin' => '', 'roast' => '', 'presets' => '[100,250,500,1000]', 'components' => '[]', 'track' => 1, 'reorder' => 5, 'shelf_days' => 30, 'pos' => 1, 'online' => 1, 'featured' => 0, 'sort' => 0, 'active' => 1, 'image' => '', 'sale_price' => 0, 'sale_from' => '', 'sale_to' => '', 'tiers' => '[]', 'options' => '[]', 'badge' => '', 'note_hint' => '', 'avail' => '', 'video' => '', 'blendable' => 0];
     if (!$p) redirect('products.php');
     $comps = json_decode($p['components'] ?: '[]', true) ?: [];
     $allP = qall("SELECT id, name_ar, unit FROM products WHERE active=1 AND id<>? ORDER BY sort", [$id]);
@@ -167,6 +169,12 @@ if ($tab === 'edit') {
         <div><label>الترتيب</label><input name="sort" inputmode="numeric" value="<?= (int)$p['sort'] ?>"></div>
         <div><label>صورة (للموقع)</label><input type="file" name="image" accept="image/jpeg,image/png,image/webp"><?php if ($p['image']): ?><div class="help">الحالية: <a href="../<?= e($p['image']) ?>" target="_blank">عرض</a></div><?php endif; ?></div>
         <?php if (!$p['id']): ?><div><label>رصيد أول المدة</label><input name="opening_qty" inputmode="decimal" placeholder="0"></div><?php endif; ?>
+      </div>
+      <h3 style="margin-top:22px">التوفر والفيديو والخلطات</h3>
+      <div class="row">
+        <div><label>لما الكمية تخلص</label><select name="avail"><?= sel(['' => 'حسب إعداد المحل العام', 'show' => 'يفضل ظاهر ويتكتب «خلصان»', 'hide' => 'يختفي من الموقع والكاشير', 'allow' => 'يتباع عادي حتى لو الرصيد صفر', 'always' => 'متاح دايمًا (مايتابعش المخزون)'], $p['avail'] ?? '') ?></select><div class="help">الإعداد العام في <a href="settings.php#stock">الإعدادات ← التوفر</a>.</div></div>
+        <div><label>فيديو قصير للصنف (رابط mp4 أو من صفحة الفيديو)</label><input name="video" dir="ltr" value="<?= e($p['video'] ?? '') ?>" placeholder="uploads/media/....mp4"></div>
+        <div><label class="chk" style="margin-top:38px"><input type="checkbox" name="blendable" value="1"<?= !empty($p['blendable']) ? ' checked' : '' ?>> يدخل في خلطات البن (وصفات الزبائن)</label></div>
       </div>
       <h3 style="margin-top:22px">العروض والسعر المخفض</h3>
       <div class="row">
