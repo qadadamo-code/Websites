@@ -16,7 +16,16 @@ export type Op =
   | { t: 'src'; nid: number; url: string }
   | { t: 'insert'; nid: number; html: string }
   // a style that applies only on tablets and phones (tablet: up to 1024px wide) or only on phones (up to 767px)
-  | { t: 'rstyle'; nid: number; bp: 'tablet' | 'mobile'; key: string; style: StyleMap };
+  | { t: 'rstyle'; nid: number; bp: 'tablet' | 'mobile'; key: string; style: StyleMap }
+  // how an element looks while the pointer is over it, while it has keyboard focus, or while it is pressed
+  | { t: 'sstyle'; nid: number; state: State; key: string; style: StyleMap }
+  // page-wide base styles (design tokens) for the whole text, headings, buttons or links
+  | { t: 'gstyle'; target: GTarget; style: StyleMap };
+
+export const STATES = ['hover', 'focus', 'active'] as const;
+export type State = (typeof STATES)[number];
+export const GTARGETS = ['body', 'headings', 'buttons', 'links'] as const;
+export type GTarget = (typeof GTARGETS)[number];
 
 /** Ready entrance animations for any element (played once when it scrolls into view; off for visitors who ask for less motion). */
 export const ANIMS = ['', 'fade-up', 'fade', 'zoom', 'slide-start', 'slide-end'] as const;
@@ -142,7 +151,7 @@ export function annotate(html: string): string {
   return out + html.slice(at);
 }
 
-const PROPS = new Set(['color', 'background-color', 'background', 'font-size', 'font-weight', 'font-family', 'padding', 'margin', 'border-radius', 'text-align', 'letter-spacing', 'line-height', 'border', 'box-shadow', 'opacity', 'gap', 'max-width', 'width', 'height', 'display', 'justify-content', 'align-items', 'flex-direction', 'grid-template-columns', 'transition', 'transform']);
+const PROPS = new Set(['color', 'background-color', 'background', 'font-size', 'font-weight', 'font-family', 'padding', 'margin', 'border-radius', 'text-align', 'letter-spacing', 'line-height', 'border', 'box-shadow', 'opacity', 'gap', 'max-width', 'width', 'height', 'display', 'justify-content', 'align-items', 'flex-direction', 'grid-template-columns', 'transition', 'transform', 'border-color', 'outline', 'text-decoration']);
 /** Only plain values: no url(), expressions, imports, or anything that leaves the declaration. */
 export function cleanStyle(style: StyleMap): StyleMap {
   const out: StyleMap = {};
@@ -196,6 +205,56 @@ function upsertResp(html: string, bp: 'tablet' | 'mobile', key: string, st: Styl
   return head < 0 ? block + html : html.slice(0, head) + block + '\n' + html.slice(head);
 }
 
+function decls(body: string): Map<string, string> {
+  const mp = new Map<string, string>();
+  for (const d of body.split(';')) { const c = d.indexOf(':'); if (c > 0) mp.set(d.slice(0, c).trim(), d.slice(c + 1).replace(/\s*!important\s*$/, '').trim()); }
+  return mp;
+}
+function merge(cur: Map<string, string>, st: StyleMap) { for (const [k, v] of Object.entries(st)) { if (v === '') cur.delete(k); else cur.set(k, v.replace(/"/g, "'")); } }
+function putBlock(html: string, m: RegExpExecArray | null, block: string): string {
+  if (m) return html.slice(0, m.index) + block + html.slice(m.index + m[0].length);
+  const head = html.search(/<\/head>/i);
+  return head < 0 ? block + html : html.slice(0, head) + block + '\n' + html.slice(head);
+}
+
+const STATE_SEL: Record<State, string> = { hover: 'hover', focus: 'focus-visible', active: 'active' };
+const STATE_RE = /<style id="najm-state">([\s\S]*?)<\/style>/i;
+/** Adds or updates one element's look for one interaction state (hover, keyboard focus, pressed). */
+function upsertState(html: string, state: State, key: string, st: StyleMap): string {
+  const m = STATE_RE.exec(html);
+  const rules = new Map<string, Map<string, string>>();
+  if (m) for (const line of m[1].split('\n')) {
+    const r = /^\[data-nr="([a-z0-9]+)"\]:(hover|focus-visible|active)\{([^}]*)\}$/.exec(line.trim());
+    if (!r) continue;
+    const stt = (Object.keys(STATE_SEL) as State[]).find((k) => STATE_SEL[k] === r[2])!;
+    rules.set(stt + '|' + r[1], decls(r[3]));
+  }
+  const id = state + '|' + key, cur = rules.get(id) || new Map<string, string>();
+  merge(cur, st); rules.set(id, cur);
+  // hover, then focus, then pressed: the later state wins while both apply
+  const rank = (x: string) => STATES.indexOf(x.split('|')[0] as State);
+  const lines = [...rules.entries()].filter(([, mp]) => mp.size).sort(([a], [b]) => rank(a) - rank(b))
+    .map(([rid, mp]) => { const [sn, k] = rid.split('|') as [State, string]; return `[data-nr="${k}"]:${STATE_SEL[sn]}{${[...mp].map(([p, v]) => `${p}:${v} !important`).join(';')}}`; });
+  return putBlock(html, m, `<style id="najm-state">\n${lines.join('\n')}\n</style>`);
+}
+
+const GSEL: Record<GTarget, string> = { body: 'body', headings: 'h1,h2,h3,h4,h5,h6', buttons: 'button,.btn,[type="submit"]', links: 'a' };
+const GLOBAL_RE = /<style id="najm-global">([\s\S]*?)<\/style>/i;
+/** Page-wide base styles, kept in one block at the end of <head> so they follow the page's own styles. */
+function upsertGlobal(html: string, target: GTarget, st: StyleMap): string {
+  const m = GLOBAL_RE.exec(html);
+  const rules = new Map<GTarget, Map<string, string>>();
+  if (m) for (const line of m[1].split('\n')) {
+    const r = /^([^{}]+)\{([^}]*)\}$/.exec(line.trim());
+    const tg = r && (GTARGETS as readonly string[]).find((g) => GSEL[g as GTarget] === r[1].trim());
+    if (r && tg) rules.set(tg as GTarget, decls(r[2]));
+  }
+  const cur = rules.get(target) || new Map<string, string>();
+  merge(cur, st); rules.set(target, cur);
+  const lines = GTARGETS.filter((g) => rules.get(g)?.size).map((g) => `${GSEL[g]}{${[...rules.get(g)!].map(([p, v]) => `${p}:${v}`).join(';')}}`);
+  return putBlock(html, m, `<style id="najm-global">\n${lines.join('\n')}\n</style>`);
+}
+
 /** Applies one operation to the source. Returns the same string when the target is not found. */
 export function applyOp(html: string, op: Op): string {
   if (op.t === 'var') {
@@ -206,6 +265,11 @@ export function applyOp(html: string, op: Op): string {
     let done = false;
     const out = html.replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, (blk) => blk.replace(re, (m, a) => { done = true; return a + value; }));
     return done ? out : html;
+  }
+  if (op.t === 'gstyle') {
+    const st = cleanStyle(op.style);
+    if (!Object.keys(st).length || !(GTARGETS as readonly string[]).includes(op.target)) return html;
+    return upsertGlobal(html, op.target, st);
   }
   const nodes = parseTree(html);
   if (op.t === 'insert') {
@@ -236,6 +300,14 @@ export function applyOp(html: string, op: Op): string {
       const key = have && /^[a-z0-9]{6,12}$/.test(have) ? have : op.key;
       const marked = have === key ? html : html.slice(0, nd.start) + setAttr(tag, 'data-nr', key) + html.slice(nd.openEnd);
       return upsertResp(marked, op.bp, key, st);
+    }
+    case 'sstyle': {
+      const st = cleanStyle(op.style);
+      if (!Object.keys(st).length || !/^[a-z0-9]{6,12}$/.test(op.key) || !(STATES as readonly string[]).includes(op.state)) return html;
+      const have = getAttr(tag, 'data-nr');
+      const key = have && /^[a-z0-9]{6,12}$/.test(have) ? have : op.key;
+      const marked = have === key ? html : html.slice(0, nd.start) + setAttr(tag, 'data-nr', key) + html.slice(nd.openEnd);
+      return upsertState(marked, op.state, key, st);
     }
     case 'hide': return html.slice(0, nd.start) + setStyle(tag, { display: 'none' }) + html.slice(nd.openEnd);
     case 'show': return html.slice(0, nd.start) + setStyle(tag, { display: '' }) + html.slice(nd.openEnd);
@@ -322,6 +394,7 @@ export function cleanOps(ops: unknown): Op[] {
     const x = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>;
     const t = String(x.t);
     if (t === 'var') { out.push({ t: 'var', name: String(x.name || '').slice(0, 60), value: String(x.value || '').slice(0, 80) }); continue; }
+    if (t === 'gstyle') { const g = String(x.target); if ((GTARGETS as readonly string[]).includes(g)) out.push({ t: 'gstyle', target: g as GTarget, style: cleanStyle((x.style || {}) as StyleMap) }); continue; }
     if (t === 'insert') {
       const anchor = Math.floor(Number(x.nid));
       if (typeof x.html === 'string' && x.html.length <= 60000 && out.filter((o) => o.t === 'insert').length < 6) out.push({ t: 'insert', nid: Number.isFinite(anchor) && anchor >= 0 && anchor <= 100000 ? anchor : -1, html: x.html });
@@ -331,6 +404,7 @@ export function cleanOps(ops: unknown): Op[] {
     if (!Number.isFinite(nid) || nid < 0 || nid > 100000) continue;
     if (t === 'style') out.push({ t: 'style', nid, style: cleanStyle((x.style || {}) as StyleMap) });
     else if (t === 'rstyle') { const bp = x.bp === 'mobile' ? 'mobile' : x.bp === 'tablet' ? 'tablet' : null; const key = String(x.key || ''); if (bp && /^[a-z0-9]{6,12}$/.test(key)) out.push({ t: 'rstyle', nid, bp, key, style: cleanStyle((x.style || {}) as StyleMap) }); }
+    else if (t === 'sstyle') { const stt = String(x.state); const key = String(x.key || ''); if ((STATES as readonly string[]).includes(stt) && /^[a-z0-9]{6,12}$/.test(key)) out.push({ t: 'sstyle', nid, state: stt as State, key, style: cleanStyle((x.style || {}) as StyleMap) }); }
     else if (['delete', 'duplicate', 'up', 'down', 'hide', 'show'].includes(t)) out.push({ t: t as 'delete', nid });
     else if (t === 'move') { const to = Math.floor(Number(x.to)); if (Number.isFinite(to) && to >= 0 && to <= 100000) out.push({ t: 'move', nid, to, pos: x.pos === 'after' ? 'after' : 'before' }); }
     else if (t === 'anim') { const a = String(x.anim ?? ''); if ((ANIMS as readonly string[]).includes(a)) out.push({ t: 'anim', nid, anim: a as Anim }); }
@@ -347,7 +421,7 @@ function target(e){var t=e.target;while(t&&t.nodeType===1&&!t.hasAttribute('data
 function info(el){var cs=getComputedStyle(el),chain=[],p=el;while(p&&p.nodeType===1&&p.hasAttribute&&p.hasAttribute('data-nid')){chain.unshift({nid:+p.getAttribute('data-nid'),tag:p.tagName.toLowerCase()});p=p.parentElement}
 return{najmPick:1,y:window.scrollY||0,anim:el.getAttribute('data-najm-anim')||'',hover:el.getAttribute('data-najm-hover')||'',src:el.tagName==='IMG'?(el.getAttribute('src')||''):'',nid:+el.getAttribute('data-nid'),tag:el.tagName.toLowerCase(),text:(el.innerText||'').replace(/\\s+/g,' ').trim().slice(0,140),html:el.outerHTML.replace(/\\sdata-nid="\\d+"/g,'').slice(0,1800),chain:chain.slice(-6),style:{color:cs.color,'background-color':cs.backgroundColor,'font-size':cs.fontSize,'font-weight':cs.fontWeight,padding:cs.padding,margin:cs.margin,'border-radius':cs.borderRadius,'text-align':cs.textAlign,'line-height':cs.lineHeight,opacity:cs.opacity,'font-family':cs.fontFamily,'letter-spacing':cs.letterSpacing,'box-shadow':cs.boxShadow,border:cs.borderTopWidth+' '+cs.borderTopStyle+' '+cs.borderTopColor,display:cs.display,'flex-direction':cs.flexDirection,'justify-content':cs.justifyContent,'align-items':cs.alignItems,gap:cs.columnGap,width:cs.width,'max-width':cs.maxWidth,height:cs.height}}}
 document.addEventListener('mouseover',function(e){if(!on)return;hov=target(e);place(hov)},true);
-document.addEventListener('click',function(e){if(!on)return;var el=target(e);if(!el)return;e.preventDefault();e.stopPropagation();parent.postMessage(info(el),'*')},true);
+document.addEventListener('click',function(e){if(!on)return;var el=target(e);if(!el)return;e.preventDefault();e.stopPropagation();var o=info(el);o.add=!!(e.shiftKey||e.metaKey||e.ctrlKey);parent.postMessage(o,'*')},true);
 window.addEventListener('scroll',function(){if(on&&hov)place(hov)},true);
 window.addEventListener('message',function(e){var d=e.data||{};if(d.najmPickMode!==undefined){on=!!d.najmPickMode;if(!on)place(null)}if(d.najmSelect!==undefined){var el=document.querySelector('[data-nid="'+d.najmSelect+'"]');if(el){el.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(function(){place(el);parent.postMessage(info(el),'*')},250)}}});
 })()</script>`;
