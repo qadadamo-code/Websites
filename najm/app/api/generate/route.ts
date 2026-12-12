@@ -167,7 +167,9 @@ export async function POST(req: Request) {
   if (blocked) return blocked;
   // One build at a time per project, and at most two at once per paying account: the balance check above covers
   // one build, so parallel requests could otherwise run several premium builds for the price of one.
-  const fresh = (t: string | null | undefined) => !!t && Date.now() - new Date(t).getTime() < 10 * 60_000;
+  // A run can last up to maxDuration, so the lock must outlive it: with a shorter lock a second request started while
+  // the first was still writing, and its end looked like a stop to the first (work thrown away, stars charged).
+  const fresh = (t: string | null | undefined) => !!t && Date.now() - new Date(t).getTime() < (maxDuration + 40) * 1000;
   if (fresh(project.building_since)) return Response.json({ error: 'BUSY', message: 'Najm is still working on this project. Wait for it to finish, or stop it first.' }, { status: 409 });
   if (!freeFix) {
     const { data: running } = await s.from('najm_projects').select('id,building_since').eq('owner', project.owner).not('building_since', 'is', null);
