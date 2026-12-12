@@ -14,7 +14,9 @@ export type Op =
   | { t: 'anim'; nid: number; anim: Anim }
   | { t: 'hover'; nid: number; hover: Hover }
   | { t: 'src'; nid: number; url: string }
-  | { t: 'insert'; nid: number; html: string };
+  | { t: 'insert'; nid: number; html: string }
+  // a style that applies only on tablets and phones (tablet: up to 1024px wide) or only on phones (up to 767px)
+  | { t: 'rstyle'; nid: number; bp: 'tablet' | 'mobile'; key: string; style: StyleMap };
 
 /** Ready entrance animations for any element (played once when it scrolls into view; off for visitors who ask for less motion). */
 export const ANIMS = ['', 'fade-up', 'fade', 'zoom', 'slide-start', 'slide-end'] as const;
@@ -168,6 +170,32 @@ function setStyle(tag: string, add: StyleMap): string {
   return without.replace(/^(<[a-zA-Z][a-zA-Z0-9-]*)/, `$1 style="${val}"`);
 }
 
+const BP_MAX = { tablet: 1024, mobile: 767 } as const;
+const RESP_RE = /<style id="najm-resp">([\s\S]*?)<\/style>/i;
+/** Adds or updates one element's rules for one screen size in the page's responsive style block (made once, in <head>). */
+function upsertResp(html: string, bp: 'tablet' | 'mobile', key: string, st: StyleMap): string {
+  const m = RESP_RE.exec(html);
+  const rules = new Map<string, Map<string, string>>();
+  if (m) for (const line of m[1].split('\n')) {
+    const r = /^@media \(max-width:(\d+)px\)\{\[data-nr="([a-z0-9]+)"\]\{([^}]*)\}\}$/.exec(line.trim());
+    if (!r) continue;
+    const mp = new Map<string, string>();
+    for (const d of r[3].split(';')) { const c = d.indexOf(':'); if (c > 0) mp.set(d.slice(0, c).trim(), d.slice(c + 1).replace(/\s*!important\s*$/, '').trim()); }
+    rules.set((r[1] === String(BP_MAX.mobile) ? 'mobile' : 'tablet') + '|' + r[2], mp);
+  }
+  const id = bp + '|' + key, cur = rules.get(id) || new Map<string, string>();
+  for (const [k, v] of Object.entries(st)) { if (v === '') cur.delete(k); else cur.set(k, v.replace(/"/g, "'")); }
+  rules.set(id, cur);
+  // tablet rules first, so a phone rule for the same element wins on phones
+  const lines = [...rules.entries()].filter(([, mp]) => mp.size)
+    .sort(([a], [b]) => (a.startsWith('tablet') ? 0 : 1) - (b.startsWith('tablet') ? 0 : 1))
+    .map(([rid, mp]) => { const [b, k] = rid.split('|') as ['tablet' | 'mobile', string]; return `@media (max-width:${BP_MAX[b]}px){[data-nr="${k}"]{${[...mp].map(([p, v]) => `${p}:${v} !important`).join(';')}}}`; });
+  const block = `<style id="najm-resp">\n${lines.join('\n')}\n</style>`;
+  if (m) return html.slice(0, m.index) + block + html.slice(m.index + m[0].length);
+  const head = html.search(/<\/head>/i);
+  return head < 0 ? block + html : html.slice(0, head) + block + '\n' + html.slice(head);
+}
+
 /** Applies one operation to the source. Returns the same string when the target is not found. */
 export function applyOp(html: string, op: Op): string {
   if (op.t === 'var') {
@@ -200,6 +228,14 @@ export function applyOp(html: string, op: Op): string {
       const st = cleanStyle(op.style);
       if (!Object.keys(st).length) return html;
       return html.slice(0, nd.start) + setStyle(tag, st) + html.slice(nd.openEnd);
+    }
+    case 'rstyle': {
+      const st = cleanStyle(op.style);
+      if (!Object.keys(st).length || !/^[a-z0-9]{6,12}$/.test(op.key)) return html;
+      const have = getAttr(tag, 'data-nr');
+      const key = have && /^[a-z0-9]{6,12}$/.test(have) ? have : op.key;
+      const marked = have === key ? html : html.slice(0, nd.start) + setAttr(tag, 'data-nr', key) + html.slice(nd.openEnd);
+      return upsertResp(marked, op.bp, key, st);
     }
     case 'hide': return html.slice(0, nd.start) + setStyle(tag, { display: 'none' }) + html.slice(nd.openEnd);
     case 'show': return html.slice(0, nd.start) + setStyle(tag, { display: '' }) + html.slice(nd.openEnd);
@@ -294,6 +330,7 @@ export function cleanOps(ops: unknown): Op[] {
     const nid = Math.floor(Number(x.nid));
     if (!Number.isFinite(nid) || nid < 0 || nid > 100000) continue;
     if (t === 'style') out.push({ t: 'style', nid, style: cleanStyle((x.style || {}) as StyleMap) });
+    else if (t === 'rstyle') { const bp = x.bp === 'mobile' ? 'mobile' : x.bp === 'tablet' ? 'tablet' : null; const key = String(x.key || ''); if (bp && /^[a-z0-9]{6,12}$/.test(key)) out.push({ t: 'rstyle', nid, bp, key, style: cleanStyle((x.style || {}) as StyleMap) }); }
     else if (['delete', 'duplicate', 'up', 'down', 'hide', 'show'].includes(t)) out.push({ t: t as 'delete', nid });
     else if (t === 'move') { const to = Math.floor(Number(x.to)); if (Number.isFinite(to) && to >= 0 && to <= 100000) out.push({ t: 'move', nid, to, pos: x.pos === 'after' ? 'after' : 'before' }); }
     else if (t === 'anim') { const a = String(x.anim ?? ''); if ((ANIMS as readonly string[]).includes(a)) out.push({ t: 'anim', nid, anim: a as Anim }); }
@@ -308,7 +345,7 @@ export const PREVIEW_PICK = `<script>(function(){var on=false,box=null,hov=null;
 function place(el){if(!el){if(box)box.style.display='none';return}ensure();var r=el.getBoundingClientRect();box.style.display='block';box.style.left=r.left+'px';box.style.top=r.top+'px';box.style.width=r.width+'px';box.style.height=r.height+'px'}
 function target(e){var t=e.target;while(t&&t.nodeType===1&&!t.hasAttribute('data-nid'))t=t.parentElement;return t&&t.nodeType===1?t:null}
 function info(el){var cs=getComputedStyle(el),chain=[],p=el;while(p&&p.nodeType===1&&p.hasAttribute&&p.hasAttribute('data-nid')){chain.unshift({nid:+p.getAttribute('data-nid'),tag:p.tagName.toLowerCase()});p=p.parentElement}
-return{najmPick:1,y:window.scrollY||0,anim:el.getAttribute('data-najm-anim')||'',hover:el.getAttribute('data-najm-hover')||'',src:el.tagName==='IMG'?(el.getAttribute('src')||''):'',nid:+el.getAttribute('data-nid'),tag:el.tagName.toLowerCase(),text:(el.innerText||'').replace(/\\s+/g,' ').trim().slice(0,140),html:el.outerHTML.replace(/\\sdata-nid="\\d+"/g,'').slice(0,1800),chain:chain.slice(-6),style:{color:cs.color,'background-color':cs.backgroundColor,'font-size':cs.fontSize,'font-weight':cs.fontWeight,padding:cs.padding,margin:cs.margin,'border-radius':cs.borderRadius,'text-align':cs.textAlign,'line-height':cs.lineHeight,opacity:cs.opacity}}}
+return{najmPick:1,y:window.scrollY||0,anim:el.getAttribute('data-najm-anim')||'',hover:el.getAttribute('data-najm-hover')||'',src:el.tagName==='IMG'?(el.getAttribute('src')||''):'',nid:+el.getAttribute('data-nid'),tag:el.tagName.toLowerCase(),text:(el.innerText||'').replace(/\\s+/g,' ').trim().slice(0,140),html:el.outerHTML.replace(/\\sdata-nid="\\d+"/g,'').slice(0,1800),chain:chain.slice(-6),style:{color:cs.color,'background-color':cs.backgroundColor,'font-size':cs.fontSize,'font-weight':cs.fontWeight,padding:cs.padding,margin:cs.margin,'border-radius':cs.borderRadius,'text-align':cs.textAlign,'line-height':cs.lineHeight,opacity:cs.opacity,'font-family':cs.fontFamily,'letter-spacing':cs.letterSpacing,'box-shadow':cs.boxShadow,border:cs.borderTopWidth+' '+cs.borderTopStyle+' '+cs.borderTopColor,display:cs.display,'flex-direction':cs.flexDirection,'justify-content':cs.justifyContent,'align-items':cs.alignItems,gap:cs.columnGap,width:cs.width,'max-width':cs.maxWidth,height:cs.height}}}
 document.addEventListener('mouseover',function(e){if(!on)return;hov=target(e);place(hov)},true);
 document.addEventListener('click',function(e){if(!on)return;var el=target(e);if(!el)return;e.preventDefault();e.stopPropagation();parent.postMessage(info(el),'*')},true);
 window.addEventListener('scroll',function(){if(on&&hov)place(hov)},true);
