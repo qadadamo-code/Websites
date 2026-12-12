@@ -15,6 +15,7 @@ import { findImgRefs, genImage, hashKey, pool, signedUrl, IMG_CREDITS } from '@/
 import { cleanAttachments, material, attachmentFooter, findLinks } from '@/lib/attach';
 import { directionById } from '@/lib/directions';
 import { keepHistory } from '@/lib/brain';
+import { flagOn, pausedResponse } from '@/lib/flags';
 import { cleanBrain, understand, ledgerBlock, lessonsBlock, pickModel, canUseModel, reviewerFor, mentionsLogo, type Lesson } from '@/lib/brain';
 
 export const maxDuration = 800;
@@ -92,6 +93,8 @@ export async function POST(req: Request) {
     ? { data: (await s.rpc('najm_payer', { p_project: project.id })).data as { credits: number; phone?: string | null; plan: string; plan_expires_at: string | null; is_admin: boolean } | null }
     : await s.from('najm_profiles').select('credits,phone,plan,plan_expires_at,is_admin').eq('id', uid).single();
 
+  // the platform owner can pause new builds from the admin console (for example during an AI provider outage)
+  if (!profile?.is_admin && await flagOn('builds_paused')) return pausedResponse();
   const isEdit = !!project.html;
   // Draft mode: the edit is saved beside the live site and replaces it only when the owner applies it.
   // While a draft waits, every new edit refines that draft. A reported defect is always fixed on the live site.

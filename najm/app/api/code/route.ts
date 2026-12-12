@@ -1,4 +1,5 @@
 import { sbServer } from '@/lib/supabase/server';
+import { flagOn, pausedResponse } from '@/lib/flags';
 import { serverChecks } from '@/lib/sitecheck';
 
 export const dynamic = 'force-dynamic';
@@ -13,6 +14,7 @@ export async function POST(req: Request) {
   if (!/<html[\s>]/i.test(html) || !/<\/html>/i.test(html)) return Response.json({ error: 'NOT_HTML' }, { status: 422 });
   const s = await sbServer();
   const { data: auth } = await s.auth.getUser();
+  if (await flagOn('studio_paused')) return pausedResponse();
   if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
   const uid = auth.user.id;
   const [{ data: p }, { data: prof }] = await Promise.all([
