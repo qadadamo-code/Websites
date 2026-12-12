@@ -31,6 +31,8 @@ export function FilesBox({ projectId }: { projectId: string }) {
   const [diff, setDiff] = useState(false);
   const [run, setRun] = useState(0);
   const upRef = useRef<HTMLInputElement>(null);
+  const dirRef = useRef<HTMLInputElement>(null);
+  const [upDir, setUpDir] = useState('');
   const dirtyOthers = () => Object.entries(bufs.current).some(([p, b]) => p !== cur && b.code !== b.orig);
   const [hist, setHist] = useState<{ id: number; saved_at: string }[] | null>(null);
   const [newName, setNewName] = useState(''); const [rename, setRename] = useState<string | null>(null);
@@ -131,6 +133,31 @@ export function FilesBox({ projectId }: { projectId: string }) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([code], { type: 'text/plain;charset=utf-8' }));
     a.download = cur.split('/').pop() || 'file.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  /** A whole folder at once: text files keep their sub-folders (the top folder's own name is dropped); others are skipped. */
+  async function uploadDir(list: FileList | null) {
+    if (!list || !list.length || upDir) return;
+    const pick: { path: string; f: File }[] = []; const skipped: string[] = [];
+    for (const f of Array.from(list)) {
+      const rel = ((f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name).split('/').slice(1).join('/') || f.name;
+      const path = rel.trim().toLowerCase().replace(/\s+/g, '-');
+      if (/(^|\/)\./.test(rel) || /(^|\/)(node_modules|\.git)\//.test(rel)) continue;
+      if (!PATH.test(path) || path === 'index.html' || f.size > 400 * 1024) { skipped.push(rel); continue; }
+      pick.push({ path, f });
+    }
+    if (!pick.length) return say('', t('لم أجد في المجلد ملفات نصية يمكن رفعها (html وcss وjs وjson وtxt وsvg وxml وmd، حتى 400 كيلوبايت للملف).', 'The folder has no text files that can be uploaded (html, css, js, json, txt, svg, xml, md, up to 400 KB each).'));
+    if (pick.length > 60) return say('', t(`في المجلد ${pick.length} ملفاً، والحد 60 في المرة الواحدة. ارفعه على أجزاء.`, `The folder has ${pick.length} files; the limit is 60 at a time. Upload it in parts.`));
+    const clash = pick.filter((x) => files?.some((y) => y.path === x.path)).length;
+    if (!window.confirm(t(`سأرفع ${pick.length} ملفاً${clash ? `، منها ${clash} تستبدل ملفات موجودة (تبقى نسخها الحالية في السجل)` : ''}${skipped.length ? `، وأتجاوز ${skipped.length} لا يمكن رفعها` : ''}. أتابع؟`, `Upload ${pick.length} files${clash ? `, ${clash} replacing existing files (their current copies stay in history)` : ''}${skipped.length ? `, skipping ${skipped.length} that cannot be uploaded` : ''}?`))) return;
+    let ok = 0; const failed: string[] = [];
+    for (let i = 0; i < pick.length; i++) {
+      setUpDir(`${i + 1}/${pick.length}`);
+      const x = pick[i];
+      const r = await fetch('/api/files', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, path: x.path, content: await x.f.text() }) }).catch(() => null);
+      if (r && r.ok) { ok++; delete bufs.current[x.path]; } else failed.push(x.path);
+    }
+    setUpDir(''); await load();
+    say(t(`رُفع ${ok} ملفاً.`, `${ok} files uploaded.`) + (failed.length ? ' ' + t(`تعذّر رفع: ${failed.slice(0, 5).join('، ')}${failed.length > 5 ? '…' : ''}`, `Failed: ${failed.slice(0, 5).join(', ')}${failed.length > 5 ? '…' : ''}`) : '') + (skipped.length ? ' ' + t(`تجاوزت ${skipped.length} ملفاً ليس نصياً أو أكبر من الحد.`, `Skipped ${skipped.length} files that are not text or are too large.`) : ''));
   }
   async function upload(f: File | undefined) {
     if (!f) return;
@@ -262,6 +289,8 @@ export function FilesBox({ projectId }: { projectId: string }) {
           <div className="fx-new"><input className="input" dir="ltr" placeholder="about.html / css/site.css" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn btn-ghost sm" onClick={create}><Plus size={14} /></button></div>
           <button className="btn btn-ghost sm fx-up" onClick={() => upRef.current?.click()}><FileUp size={14} />{t('ارفع ملفاً من جهازك', 'Upload a file')}</button>
           <input ref={upRef} type="file" hidden accept=".html,.css,.js,.json,.txt,.svg,.xml,.md" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
+          <button className="btn btn-ghost sm fx-up" disabled={!!upDir} onClick={() => dirRef.current?.click()}><Upload size={14} />{upDir ? t(`جارٍ الرفع ${upDir}`, `Uploading ${upDir}`) : t('ارفع مجلداً كاملاً', 'Upload a folder')}</button>
+          <input ref={dirRef} type="file" hidden multiple {...({ webkitdirectory: '', directory: '' } as Record<string, string>)} onChange={(e) => { uploadDir(e.target.files); e.target.value = ''; }} />
         </div>
         <div className="fx-e">
           {tabs.length > 1 && (

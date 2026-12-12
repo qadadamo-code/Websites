@@ -273,3 +273,13 @@
 .mb-perms label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .mb-perms input{accent-color:var(--text);width:16px;height:16px}
 .dm-find:has(.mb-perms),.dm-list li:has(.mb-perms){flex-wrap:wrap}
+/* service keys (secrets) */
+.sx h3{display:flex;align-items:center;gap:6px}
+.sx-list{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.sx-it{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.sx-h{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sx-code{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:6px 8px;border-radius:8px;background:rgba(91,46,255,.08);overflow-x:auto;white-space:nowrap}
+.sx-form{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.sx-form label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.sx-form label.sx-chk,.sx-chk{flex-direction:row;align-items:center;gap:6px;display:inline-flex}
+.sx-m{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px}

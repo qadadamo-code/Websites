@@ -23,6 +23,22 @@
     try { return post('/api/track', { slug: slug, type: type, data: data || {}, total: typeof total === 'number' ? total : null }).catch(function () {}); } catch (e) {}
   };
 
+  // Outside services with the owner's saved keys: najm.call('WEATHER_KEY', {path:'/current', query:{q:'Cairo'}}).
+  // Najm adds the key on its server, so it never appears in the page. Resolves with the parsed reply; rejects with
+  // an Error whose .status is the HTTP status when the call fails.
+  najm.call = function (name, opts) {
+    opts = opts || {};
+    return fetch('/s/' + slug + '/najm-call/' + encodeURIComponent(String(name || '')), { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path: opts.path || '', method: opts.method || 'GET', query: opts.query || null, body: opts.body === undefined ? undefined : opts.body }) })
+      .then(function (r) {
+        var ct = r.headers.get('content-type') || '';
+        return (ct.indexOf('json') >= 0 ? r.json() : r.text()).catch(function () { return null; }).then(function (d) {
+          if (!r.ok) { var e = new Error((d && d.error) || ('HTTP ' + r.status)); e.status = r.status; e.data = d; throw e; }
+          return d;
+        });
+      });
+  };
+
   // Fallback capture: any WhatsApp hand-off that the site did not track explicitly
   function waText(href) {
     try { var u = new URL(href, location.href); if (!/wa\.me|whatsapp\.com/.test(u.hostname)) return null; return u.searchParams.get('text') || ''; } catch (e) { return null; }

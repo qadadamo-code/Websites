@@ -27,6 +27,7 @@ import { CustomersBox } from '@/components/hub/CustomersBox';
 import { StatsBox } from '@/components/hub/StatsBox';
 import { IntegrationsBox } from '@/components/IntegrationsBox';
 import { ConnectionsBox } from '@/components/hub/ConnectionsBox';
+import { SecretsBox } from '@/components/hub/SecretsBox';
 import { ReqsBox } from '@/components/hub/ReqsBox';
 import { SupportAccessBox } from '@/components/hub/SupportAccessBox';
 import { FilesBox } from '@/components/hub/FilesBox';
@@ -261,6 +262,7 @@ export default function BusinessHub() {
         {tab === 'pay' && p && <PayBox projectId={p.id} slug={p.slug} published={p.published} />}
         {tab === 'integrations' && p && <IntegrationsBox projectId={p.id} />}
         {tab === 'integrations' && p && <ConnectionsBox projectId={p.id} />}
+        {tab === 'integrations' && p && <SecretsBox projectId={p.id} />}
 
         {tab === 'ask' && (
           <div className="card hub-chat">
