@@ -1,5 +1,6 @@
 import { sbAnon } from '@/lib/supabase/server';
-import { ACCT_COOKIE, ACCT_DAYS, SLUG_RE, readSession, cookieFrom, cookieOpts, readToken, signSession, googleReady } from '@/lib/siteAccount';
+import { ACCT_COOKIE, ACCT_DAYS, SLUG_RE, cookieOpts, readToken, signSession, googleReady } from '@/lib/siteAccount';
+import { sessionCustomer, logAccount } from '@/lib/siteSession';
 import { NextResponse } from 'next/server';
 
 // "My orders" page of a published site: the signed-in customer's orders, bookings and online payments.
@@ -66,6 +67,13 @@ const pwLogin = (slug: string) => `<form class="card" style="display:flex;flex-d
 const twoStep = (slug: string, sec: { password?: boolean; two_step?: boolean } | null) => !sec?.password ? '' : `<div class="card" style="display:flex;align-items:center;gap:12px;justify-content:space-between"><div><b style="display:block">التحقق بخطوتين</b><small style="color:#6B6283">${sec.two_step ? 'مفعّل: نرسل رمزاً إلى هاتفك أو بريدك بعد كلمة المرور في كل دخول.' : 'نرسل رمزاً إلى هاتفك أو بريدك بعد كلمة المرور في كل دخول.'}</small><small class="m2" style="display:block;color:#B42318"></small></div><button class="btn gh" type="button" onclick="var b=this,m=b.parentNode.querySelector('.m2');fetch('/s/${esc(slug)}/account/api',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({action:'two_step',on:${sec.two_step ? 'false' : 'true'}})}).then(function(r){return r.json()}).then(function(j){if(j.ok)location.reload();else m.textContent=j.error==='channel'?'إرسال الرموز غير متاح في هذا الموقع الآن.':'تعذّر الحفظ.'})">${sec.two_step ? 'إيقاف' : 'تفعيل'}</button></div>`;
 /** Continue with Google (shown once Najm's Google sign-in keys are set). */
 const googleBtn = (slug: string) => `<a class="card btn gh" style="display:flex;align-items:center;justify-content:center;gap:10px;text-align:center" href="/s/${esc(slug)}/account/google"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C1 16.5 0 20.1 0 24s1 7.5 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>المتابعة بحساب Google</a>`;
+type AcctEv = { kind: string; device: string; at: string };
+const EV: Record<string, string> = { signin_code: 'دخول برمز', signin_password: 'دخول بكلمة المرور', signin_google: 'دخول بحساب Google', signout: 'تسجيل خروج', signout_all: 'خروج من كل الأجهزة', password_set: 'تغيير كلمة المرور', two_step_on: 'تفعيل التحقق بخطوتين', two_step_off: 'إيقاف التحقق بخطوتين', owner_signout_all: 'خروج من كل الأجهزة بطلب صاحب الموقع', suspended: 'إيقاف الحساب', unsuspended: 'إعادة تفعيل الحساب' };
+/** The account's recent sign-ins and security changes, and signing out on every device. */
+const sessions = (slug: string, evs: AcctEv[]) => `<details class="card"><summary style="cursor:pointer;font-weight:700">الأجهزة ونشاط الحساب</summary>
+<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">${evs.length ? evs.slice(0, 15).map((e) => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:14px;border-bottom:1px solid #F0ECF8;padding:6px 0"><span>${esc(EV[e.kind] || e.kind)}<small style="display:block;color:#6B6283" dir="auto">${esc(e.device)}</small></span><time style="color:#6B6283;font-size:13px">${esc(when(e.at))}</time></div>`).join('') : '<small style="color:#6B6283">لا يوجد نشاط مسجّل بعد.</small>'}</div>
+<p style="margin:12px 0 6px;color:#6B6283;font-size:13px">إن رأيت دخولاً لا تعرفه، سجّل الخروج من كل الأجهزة ثم غيّر كلمة المرور.</p>
+<button class="btn gh" type="button" onclick="if(!confirm('سيُسجَّل خروجك من كل الأجهزة، ومنها هذا الجهاز. هل تتابع؟'))return;fetch('/s/${esc(slug)}/account/api',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({action:'signout_all'})}).then(function(){location.reload()})">تسجيل الخروج من كل الأجهزة</button></details>`;
 /** Set or change the password of the signed-in customer. */
 const pwSet = (slug: string) => `<details class="card"><summary style="cursor:pointer;font-weight:700">كلمة المرور</summary><form style="display:flex;flex-direction:column;gap:10px;margin-top:10px" onsubmit="event.preventDefault();var f=this,m=f.querySelector('.m');fetch('/s/${esc(slug)}/account/api',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({action:'set_password',password:f.pw.value})}).then(function(r){return r.json()}).then(function(j){m.style.color=j.ok?'#0B7A57':'#B42318';m.textContent=j.ok?'حُفظت كلمة المرور. تستطيع الدخول بها في المرة القادمة.':(j.error==='weak'?'استخدم 8 أحرف أو أكثر فيها حروف وأرقام.':'تعذّر الحفظ.');if(j.ok)f.reset()})">
 <small style="color:#6B6283">أنشئ كلمة مرور لتدخل بها دون انتظار رمز في المرة القادمة.</small>
@@ -90,10 +98,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   if (gt) {
     const h = readToken<{ s: string; i: number }>('g-hand', gt);
     const res = NextResponse.redirect(new URL(`/s/${slug}/account`, req.url), 302);
-    if (h && h.s === slug && Number.isInteger(h.i)) res.cookies.set(ACCT_COOKIE, signSession(slug, h.i), cookieOpts(slug, ACCT_DAYS * 86400));
+    if (h && h.s === slug && Number.isInteger(h.i)) { res.cookies.set(ACCT_COOKIE, signSession(slug, h.i), cookieOpts(slug, ACCT_DAYS * 86400)); await logAccount(req, slug, h.i, 'signin_google'); }
     return res;
   }
-  const id = readSession(slug, cookieFrom(req, ACCT_COOKIE));
+  const id = await sessionCustomer(req, slug);
   const me = id ? ((await rpc.rpc('najm_site_customer_get', { p_secret: SECRET, p_slug: slug, p_id: id })).data as Customer | null) : null;
   const head = `<div class="top"><div class="in"><a href="${back}">العودة إلى ${esc(name || 'الموقع')}</a><h1>طلباتي</h1><p>طلباتك وحجوزاتك في ${esc(name)} وحالة كل منها.</p></div></div>`;
   if (!me) {
@@ -101,6 +109,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   }
   const { data: o } = await rpc.rpc('najm_site_customer_orders', { p_secret: SECRET, p_slug: slug, p_id: me.id });
   const sec = ((await rpc.rpc('najm_site_customer_security', { p_secret: SECRET, p_slug: slug, p_id: me.id })).data || null) as { password?: boolean; two_step?: boolean } | null;
+  const { data: evs } = await rpc.rpc('najm_site_my_events', { p_secret: SECRET, p_slug: slug, p_id: me.id });
   const list = (o || { events: [], payments: [] }) as { events: Ev[]; payments: Pay[] };
   const rows: { at: string; html: string }[] = [];
   for (const e of list.events || []) {
@@ -116,7 +125,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const who = me.name || me.phone && '+' + me.phone || me.email || '';
   const body = `${head}<div class="wrap">
 <div class="card me"><span class="av">${esc((me.name || '•').trim().charAt(0) || '•')}</span><div><b dir="auto">${esc(who)}</b><small dir="ltr">${esc(me.phone ? '+' + me.phone : me.email || '')}</small></div><button class="btn gh" type="button" onclick="window.najm&&najm.account&&najm.account.signOut().then(function(){location.reload()})">تسجيل الخروج</button></div>
-${pwSet(slug)}${twoStep(slug, sec)}
+${pwSet(slug)}${twoStep(slug, sec)}${sessions(slug, (evs || []) as AcctEv[])}
 <h2>السجل</h2>
 ${rows.length ? rows.map((r) => r.html).join('') : `<div class="card empty">لا توجد طلبات أو حجوزات مرتبطة بحسابك بعد. اطلب أو احجز من الموقع باستخدام ${me.phone ? 'رقم الهاتف نفسه' : 'البريد نفسه'} وستظهر هنا.<br><a class="btn pri" style="margin-top:12px" href="${back}">تصفّح الموقع</a></div>`}
 <div class="by">مدعوم من نجم</div></div>`;
