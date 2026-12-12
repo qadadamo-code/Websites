@@ -269,6 +269,10 @@ export default function Builder() {
         else { setPlanBlock(['PLAN_REQUIRED', 'PLAN_MODEL', 'SITE_LIMIT'].includes(j?.error) ? j.error : ''); setModal('credits'); }
         setBusy(false); load(); return;
       }
+      if (res.status === 503) {
+        const j = await res.json().catch(() => ({}));
+        if (j?.error === 'PAUSED') { setMsgs((x) => [...x, { role: 'assistant', content: t('البناء متوقف مؤقتاً لأعمال صيانة في نجم، ولم يُخصم شيء من رصيدك. أعد المحاولة بعد قليل.', 'Building is paused for maintenance in Najm, and nothing was charged. Try again shortly.') }]); setBusy(false); load(); return; }
+      }
       if (res.status === 409 || res.status === 429) {
         const j = await res.json().catch(() => ({}));
         setMsgs((x) => [...x, { role: 'assistant', content: j?.error === 'BUSY'
@@ -602,7 +606,7 @@ export default function Builder() {
     setStuBusy(false);
     if (!r || !r.ok) {
       const e = j?.error;
-      setStuNote(e === 'CHANGED' ? t('تغيّر الموقع أثناء التعديل. ألغِ وأعد المحاولة.', 'The site changed while you edited. Cancel and try again.') : e === 'BUSY' ? t('المشروع قيد البناء الآن.', 'The project is building now.') : e === 'CRITICAL' ? t('هذا التعديل يسبب مشكلة تمنع النشر في موقعك المنشور.', 'This edit causes a problem that blocks publishing on your live site.') : e === 'EDITORS_ONLY' ? t('صلاحيتك في هذا المشروع لا تسمح بالتعديل.', 'Your role on this project cannot edit.') : t('تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Try again.'));
+      setStuNote(e === 'CHANGED' ? t('تغيّر الموقع أثناء التعديل. ألغِ وأعد المحاولة.', 'The site changed while you edited. Cancel and try again.') : e === 'BUSY' ? t('المشروع قيد البناء الآن.', 'The project is building now.') : e === 'PAUSED' ? t('الحفظ متوقف مؤقتاً لأعمال صيانة. أعد المحاولة بعد قليل.', 'Saving is paused for maintenance. Try again shortly.') : e === 'CRITICAL' ? t('هذا التعديل يسبب مشكلة تمنع النشر في موقعك المنشور.', 'This edit causes a problem that blocks publishing on your live site.') : e === 'EDITORS_ONLY' ? t('صلاحيتك في هذا المشروع لا تسمح بالتعديل.', 'Your role on this project cannot edit.') : t('تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Try again.'));
       return;
     }
     studio.reset(); studio.setOn(false); await load(); testAfter.current = true;

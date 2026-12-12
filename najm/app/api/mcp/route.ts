@@ -4,6 +4,7 @@ import { isAccessToken, sha256hex } from '@/lib/mcp/oauth';
 import { authenticate, mcpConfigured } from '@/lib/mcp/db';
 import { listTools, callTool } from '@/lib/mcp/tools';
 import { allow, visitorKey } from '@/lib/rateLimit';
+import { flagOn } from '@/lib/flags';
 
 // Najm's remote MCP server (Streamable HTTP, stateless JSON answers). Claude connects here with an OAuth access
 // token approved by the owner on /account/claude. Builds started from a tool keep running after the answer.
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
     payload = JSON.parse(raw);
   } catch { return json(rpcError(null, RPC.PARSE, 'Parse error'), 400); }
 
+  if (await flagOn('mcp_paused')) return json(rpcError(null, RPC.INTERNAL, 'Najm is paused for maintenance, retry shortly'), 503, { 'retry-after': '300' });
   const auth = await authenticate(sha256hex(token), mcpResource(req), toolCallCount(payload));
   if (auth.status === 'unavailable') return json(rpcError(null, RPC.INTERNAL, 'Najm is unavailable, retry shortly'), 503, { 'retry-after': '10' });
   if (auth.status === 'rate') return json(rpcError(null, RPC.INVALID_REQUEST, 'Rate limit: 60 tool calls a minute'), 429, { 'retry-after': String(auth.retry || 30) });

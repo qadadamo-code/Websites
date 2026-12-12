@@ -1,4 +1,5 @@
 import { sbServer } from '@/lib/supabase/server';
+import { flagOn, pausedResponse } from '@/lib/flags';
 import { safeFetch, readCapped } from '@/lib/safeFetch';
 import { findLogos, findIdentity } from '@/lib/attach';
 
@@ -62,6 +63,7 @@ export async function POST(req: Request) {
   const s = await sbServer();
   const { data: auth } = await s.auth.getUser();
   if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
+  if (await flagOn('imports_paused')) return pausedResponse();
   const b = (await req.json().catch(() => ({}))) as { url?: string };
   let raw = String(b.url || '').trim().slice(0, 500);
   if (!raw) return Response.json({ error: 'BAD_URL' }, { status: 400 });

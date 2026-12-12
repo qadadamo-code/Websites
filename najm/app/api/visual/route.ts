@@ -1,4 +1,5 @@
 import { sbServer } from '@/lib/supabase/server';
+import { flagOn, pausedResponse } from '@/lib/flags';
 import { applyOps, cleanOps } from '@/lib/visualEdit';
 import { serverChecks } from '@/lib/sitecheck';
 
@@ -16,6 +17,7 @@ export async function POST(req: Request) {
   const s = await sbServer();
   const { data: auth } = await s.auth.getUser();
   if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
+  if (await flagOn('studio_paused')) return pausedResponse();
   const uid = auth.user.id;
   const [{ data: p }, { data: payer }] = await Promise.all([
     s.from('najm_projects').select('id,owner,html,building_since,published').eq('id', b.projectId).single(),
