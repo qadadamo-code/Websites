@@ -36,9 +36,11 @@ export type Leaf =
   /** Ask AI to write a short text from the event; later steps use it as {{ai}} (or the name in "save"). Paid in stars. */
   | { type: 'ai'; prompt: string; save: string }
   /** Stop here until the owner approves inside Najm (top level only); a rejection or 7 days with no answer ends the run. */
-  | { type: 'approve'; title: string };
+  | { type: 'approve'; title: string }
+  /** Call an outside service with one of the owner's saved keys (Integrations, service keys); the reply is kept for later steps under "save". */
+  | { type: 'api'; secret: string; method: string; path: string; body: string; save: string };
 /** A step that does something once (no wait, no repeat, no AI, no approval). */
-export type SendLeaf = Exclude<Leaf, { type: 'wait' } | { type: 'repeat' } | { type: 'ai' } | { type: 'approve' }>;
+export type SendLeaf = Exclude<Leaf, { type: 'wait' } | { type: 'repeat' } | { type: 'ai' } | { type: 'approve' } | { type: 'api' }>;
 /** A fork: if the conditions hold, run "then", otherwise "else" (one level deep, no fork inside a fork). */
 export type Branch = { type: 'branch'; conditions: Cond[]; then: Leaf[]; else: Leaf[] };
 export type Action = Leaf | Branch;
@@ -51,7 +53,7 @@ type Targets = { project: Project; owner_email: string | null; owner_phone: stri
 const MAX_ACTIONS = 8; // top-level steps
 const MAX_LEAVES = 12; // all sending steps, inside forks included
 const MAX_BRANCHES = 3;
-const MAX_WAITS = 2, MAX_WAIT_MIN = 7 * 24 * 60, MAX_REPEAT = 20, MAX_AI = 2, MAX_APPROVALS = 2;
+const MAX_WAITS = 2, MAX_WAIT_MIN = 7 * 24 * 60, MAX_REPEAT = 20, MAX_AI = 2, MAX_APPROVALS = 2, MAX_API = 3;
 /** Stars for one AI step in an automation run (paid by the owner). */
 export const FLOW_AI_CREDITS = 20;
 const CUSTOMER_MAIL_TRIGGERS = new Set<TriggerType>(['order', 'booking', 'contact', 'review', 'payment', 'record']);
@@ -106,7 +108,7 @@ export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
       default: return null;
     }
   };
-  let waits = 0, ais = 0, approvals = 0;
+  let waits = 0, ais = 0, approvals = 0, apis = 0;
   const leaf = (a: unknown, top = false): Leaf | null => {
     const x = (a || {}) as Record<string, unknown>;
     if (x.type === 'approve') {
@@ -119,6 +121,14 @@ export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
       if (!prompt || ais >= MAX_AI || !/^[a-z_]{1,20}$/.test(save)) return null;
       ais++;
       return { type: 'ai', prompt, save };
+    }
+    if (x.type === 'api') {
+      const secret = s(x.secret, 40).trim().toUpperCase(), method = s(x.method, 6).toUpperCase(), save = s(x.save, 20).trim() || 'api';
+      if (apis >= MAX_API || !/^[A-Z][A-Z0-9_]{1,39}$/.test(secret) || !['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method) || !/^[a-z_]{1,20}$/.test(save)) return null;
+      const path = s(x.path, 300).trim();
+      if (path && !path.startsWith('/')) return null;
+      apis++;
+      return { type: 'api', secret, method, path, body: method === 'GET' || method === 'DELETE' ? '' : s(x.body, 3000), save };
     }
     if (x.type === 'wait') {
       const m = Math.round(Number(x.minutes));
@@ -319,10 +329,46 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
       steps.push({ i, type: 'ai', ok: false, note: 'AI did not answer; stars returned (' + String((e as Error)?.message || e).slice(0, 60) + ')' });
     }
   };
+  // An outside service with the owner's saved key: the key is added here, only under the address the owner set.
+  // Values from the event go into the path URL-encoded, so a visitor's text cannot change where the call goes.
+  const doApi = async (a: Extract<Leaf, { type: 'api' }>, i: number) => {
+    if (ctx.test) { data[a.save] = {}; steps.push({ i, type: 'api', ok: true, skipped: true, note: `test: would call ${a.secret} ${a.method} ${a.path || '/'}` }); return; }
+    try {
+      const { secretUse, targetUrl, withKey } = await import('@/lib/secrets');
+      const { assertPublicUrl, pinnedFetch, readCapped } = await import('@/lib/safeFetch');
+      const sx = await secretUse({ project: ctx.project.id }, a.secret);
+      if (!sx) { data[a.save] = null; steps.push({ i, type: 'api', ok: false, note: `no saved key named ${a.secret}` }); return; }
+      if (!sx.methods.includes(a.method as typeof sx.methods[number])) { data[a.save] = null; steps.push({ i, type: 'api', ok: false, note: `${a.method} is not allowed for ${a.secret}` }); return; }
+      const path = a.path.replace(/\{\{\s*([A-Za-z0-9_.]+)\s*\}\}/g, (_, k: string) => encodeURIComponent(asText(getField(data, k)).slice(0, 200)));
+      const u = targetUrl(sx.base_url, path);
+      if (!u) { data[a.save] = null; steps.push({ i, type: 'api', ok: false, note: 'the path leaves the saved address' }); return; }
+      const headers: Record<string, string> = { 'user-agent': 'Najm-Flows/1.0', accept: 'application/json, text/plain, */*' };
+      let body: string | undefined;
+      if (a.body) {
+        body = fill(a.body, data, 3000);
+        let isJson = true; try { JSON.parse(body); } catch { isJson = false; }
+        headers['content-type'] = isJson ? 'application/json' : 'text/plain; charset=utf-8';
+        headers['content-length'] = String(Buffer.byteLength(body));
+      }
+      withKey(sx, u, headers);
+      await assertPublicUrl(u.href);
+      const r = await pinnedFetch(u, { method: a.method, headers, body, signal: AbortSignal.timeout(15000) });
+      const raw = (await readCapped(r, 200_000));
+      const text = sx.value.length >= 6 ? raw.split(sx.value).join('[hidden]') : raw;
+      let out: unknown = text.slice(0, 4000);
+      try { const j = JSON.parse(text); out = JSON.stringify(j).length <= 20000 ? j : text.slice(0, 4000); } catch { /* plain text */ }
+      data[a.save] = out;
+      steps.push({ i, type: 'api', ok: r.status >= 200 && r.status < 300, note: `${a.secret} ${a.method} ${u.pathname} → HTTP ${r.status}` });
+    } catch (e) {
+      data[a.save] = null;
+      steps.push({ i, type: 'api', ok: false, note: /BLOCKED/.test(String((e as Error).message)) ? 'blocked address' : 'the service did not answer' });
+    }
+  };
   // one step, or one step per item of a list
   const runLeaf = async (l: Leaf) => {
     if (l.type === 'wait' || l.type === 'approve') return; // only at the top level, handled below
     if (l.type === 'ai') return doAi(l, n++);
+    if (l.type === 'api') return doApi(l, n++);
     if (l.type !== 'repeat') return doLeaf(l, n++);
     const list = getField(data, l.field);
     const items = Array.isArray(list) ? list.slice(0, l.max) : [];

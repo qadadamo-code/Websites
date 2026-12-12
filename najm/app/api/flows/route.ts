@@ -86,6 +86,8 @@ export async function POST(req: Request) {
     const cost = ACTION_CREDITS.chat;
     if (!prof || (prof.credits ?? 0) < cost) return Response.json({ error: 'NO_CREDITS' }, { status: 402 });
     const { data: colls } = await s.from('najm_collections').select('name').eq('project_id', p.id);
+    const { data: sec } = await s.rpc('najm_secrets_list', { p_project: p.id });
+    const keys = ((sec || []) as { name: string; base_url: string; methods: string[] }[]).map((x) => `${x.name} (${x.base_url}, ${x.methods.join('/')})`).join('; ');
     try {
       const { text } = await generateText({
         model: FAST_MODEL,
@@ -108,11 +110,12 @@ actions (1 to 8, in order; use a branch only when the owner asks for different s
 - {"type":"wait","minutes":60} wait, then carry on with the next steps (top level only, at most 2, up to 10080 minutes = 7 days). Use it for follow-ups like "a day after the order, email the customer".
 - {"type":"ai","prompt":"...","save":"ai"} ask AI to write a short text from the event (for example a thank-you or a reply to a review); later steps use it as {{ai}}. Costs the owner 20 stars per run. At most 2.
 - {"type":"approve","title":"..."} stop until the owner approves inside Najm (top level only, at most 2). Use it when the owner wants to check before something is sent.
+- {"type":"api","secret":"KEY_NAME","method":"GET"|"POST"|"PUT"|"PATCH"|"DELETE","path":"/relative/path/{{field}}","body":"JSON text with {{field}} placeholders, only for POST/PUT/PATCH","save":"api"} call an outside service with one of the owner's saved keys (listed below); later steps use the reply as {{api}} or {{api.field}}. Only with a key from the list, never invent one. At most 3.
 - {"type":"repeat","field":"items","max":10,"step":{one of the steps above}} run one step for each item of a list in the event (such as the order items); inside that step {{item.name}}, {{item.qty}}, {{index}} and {{count}} are available. At most 20 items.
 - {"type":"branch","conditions":[...same shape as above...],"then":[steps],"else":[steps]} a fork: "then" runs when the conditions hold, "else" otherwise. Its steps are any of the above except wait and another branch. At most 3 forks and 12 sending steps in all.
 Text may use {{field}} placeholders from the event: name, phone, email, items, total, service, date, time, rating, message, site, and any table field.
 Write texts in the owner's language. Never invent addresses, prices or promises. If the description cannot be done with these parts, return {"error":"one short sentence why, in the owner's language"}.`,
-        prompt: `Project: ${p.name}\nTables: ${(colls || []).map((x) => x.name).join(', ') || '(none)'}\nOwner wants: """${description}"""`,
+        prompt: `Project: ${p.name}\nTables: ${(colls || []).map((x) => x.name).join(', ') || '(none)'}\nSaved service keys: ${keys || '(none)'}\nOwner wants: """${description}"""`,
       });
       const m = text.match(/\{[\s\S]*\}/);
       const j = m ? JSON.parse(m[0]) : null;
