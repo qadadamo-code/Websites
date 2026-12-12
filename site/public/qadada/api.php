@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 102;
+const DATA_VERSION = 103;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1690,6 +1690,13 @@ function migrate(array &$t): void {
                 if (!$moved) { $nid = $par . '_' . ($k + 1); if (!$has($nid)) $M[] = ['id' => $nid, 'parent' => $par, 'name' => $n, 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة']; }
             }
         }
+    }
+    if ($v < 103) {
+        // 2026-12-12 (طلب الوالد): لقب «الحاج» لخليل بن غطاس (g5)
+        foreach ($M as &$x) if (($x['id'] ?? '') === 'g5') {
+            $tt = trim((string)($x['title'] ?? ''));
+            if (strpos($tt, 'الحاج') === false) $x['title'] = trim('الحاج ' . $tt);
+        } unset($x);
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
