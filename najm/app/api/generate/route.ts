@@ -258,6 +258,11 @@ export async function POST(req: Request) {
       const ac = new AbortController();
       curAc = ac;
       const timer = setTimeout(() => { timedOut = true; ac.abort(); }, Math.max(1000, deadline - Date.now()));
+      // Some models think for minutes before the first word, and the owner sees nothing meanwhile. A model that has
+      // written nothing after 75 seconds is dropped and the next one in the chain takes the request (the last one is left alone).
+      const chain = modelChain(chosen);
+      let stalled = false;
+      const slow = m === chain[chain.length - 1] ? null : setTimeout(() => { if (!text && !cancelled) { stalled = true; ac.abort(); } }, 75_000);
       try {
         const result = streamText({ model: m, system: SYSTEM, messages, maxOutputTokens: starter ? 9000 : 48000, abortSignal: ac.signal });
         for await (const part of result.fullStream) {
@@ -267,8 +272,9 @@ export async function POST(req: Request) {
           else if (part.type === 'finish') { usage = (part as unknown as { totalUsage?: typeof usage }).totalUsage || null; }
         }
       } catch (e) { lastErr = e; failed = true; }
-      clearTimeout(timer);
+      clearTimeout(timer); if (slow) clearTimeout(slow);
       if (cancelled) { await stopNow(m, text, usage, 0); return; }
+      if (stalled) { console.error('najm model silent for 75s, moving on', m); lastErr = new Error('SILENT'); continue; }
       if (timedOut) console.error('najm build hit time limit', m, text.length);
       if (failed && !timedOut && text.length < 200) { console.error('najm model failed', m, String((lastErr as Error)?.message || lastErr).slice(0, 300)); continue; }
       let { note, suggest, html, plan } = extract(text);
