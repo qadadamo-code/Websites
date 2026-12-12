@@ -229,15 +229,15 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
         const to = a.to === 'customer' ? asText(getField(d, 'email')).trim() : ctx.ownerEmail || '';
         if (!EMAIL_RE.test(to)) { steps.push({ i, type: a.type, ok: false, note: a.to === 'customer' ? 'no customer email in the event' : 'owner has no email' }); return; }
         if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: `test: would email the ${a.to}` }); return; }
-        // the owner's own Resend account (mail from their domain) when connected, otherwise Najm's mailbox
-        const { connection, sendResend } = await import('@/lib/connections');
-        const rs = await connection<{ key: string; from: string }>(ctx.project.id, 'resend');
+        // the owner's own email sender (Resend, SendGrid or Mailgun: mail from their domain) when connected, otherwise Najm's mailbox
+        const { ownerMailer } = await import('@/lib/connections');
+        const rs = await ownerMailer(ctx.project.id);
         if (!rs && !mailReady()) { steps.push({ i, type: a.type, ok: false, note: 'email is not set up yet' }); return; }
         if (a.to === 'customer' && !(await allow('flowmail:' + ctx.project.id, 86400, 200))) { steps.push({ i, type: a.type, ok: false, note: 'daily customer email limit reached' }); return; }
         const body = fill(a.body, d);
         const subj = fill(a.subject, d, 150);
         const r = rs
-          ? await retry(async () => ({ ok: await sendResend(rs.key, rs.from, to, subj, mailHtml(body, ctx.project.name), body + `\n\n${ctx.project.name}`, ctx.project.name) }), 2)
+          ? await retry(async () => ({ ok: await rs(to, subj, mailHtml(body, ctx.project.name), body + `\n\n${ctx.project.name}`, ctx.project.name) }), 2)
           : await retry(() => sendMail(to, subj, mailHtml(body, ctx.project.name), body + `\n\n${ctx.project.name} · Najm`), 2);
         steps.push({ i, type: a.type, ok: r.ok, tries: r.tries, note: r.ok ? `sent to the ${a.to}` : 'error' in r ? String(r.error) : 'failed' });
       } else if (a.type === 'whatsapp') {

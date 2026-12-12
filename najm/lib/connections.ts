@@ -1,9 +1,9 @@
 import { sbAnon } from '@/lib/supabase/server';
 
 // Outside services connected with the owner's own credentials. Each is checked against the service before saving.
-// Only fixed official hosts are called (api.telegram.org, hooks.slack.com, api.stripe.com, api.github.com, api.resend.com, api.twilio.com, api.hubapi.com); Odoo is the owner's own address, called only through the public-address guard.
+// Only fixed official hosts are called (api.telegram.org, hooks.slack.com, api.stripe.com, api.github.com, api.resend.com, api.sendgrid.com, api.mailgun.net, api.eu.mailgun.net, api.twilio.com, api.hubapi.com); Odoo is the owner's own address, called only through the public-address guard.
 
-export type Kind = 'telegram' | 'slack' | 'stripe' | 'github' | 'resend' | 'twilio' | 'hubspot' | 'odoo' | 'gitlab' | 'bitbucket';
+export type Kind = 'telegram' | 'slack' | 'stripe' | 'github' | 'resend' | 'twilio' | 'hubspot' | 'odoo' | 'gitlab' | 'bitbucket' | 'sendgrid' | 'mailgun';
 export const TG_TOKEN = /^\d{6,12}:[A-Za-z0-9_-]{30,50}$/;
 export const TG_CHAT = /^(-?\d{5,20}|@[A-Za-z0-9_]{5,32})$/;
 export const SLACK_URL = /^https:\/\/hooks\.slack\.com\/services\/[A-Z0-9]{8,12}\/[A-Z0-9]{8,12}\/[A-Za-z0-9]{20,30}$/;
@@ -105,6 +105,85 @@ export async function sendResend(key: string, from: string, to: string, subject:
     return r.ok;
   } catch { return false; }
 }
+
+// ---- SendGrid (email from the owner's own domain) ----
+export const SG_KEY = /^SG\.[A-Za-z0-9_-]{16,32}\.[A-Za-z0-9_-]{30,64}$/;
+export async function verifySendgrid(key: string, from: string): Promise<{ ok: true; info: Record<string, unknown> } | { ok: false; error: string }> {
+  if (!SG_KEY.test(key)) return { ok: false, error: 'SG_KEY' };
+  if (!FROM_EMAIL.test(from)) return { ok: false, error: 'FROM_EMAIL' };
+  try {
+    const r = await fetch('https://api.sendgrid.com/v3/scopes', { headers: { authorization: 'Bearer ' + key }, signal: timeout(8000), cache: 'no-store' });
+    if (r.status === 401 || r.status === 403) return { ok: false, error: 'SG_KEY' };
+    if (!r.ok) return { ok: false, error: 'UNREACHABLE' };
+    const sc = ((await r.json()) as { scopes?: string[] }).scopes || [];
+    if (!sc.includes('mail.send')) return { ok: false, error: 'SG_SCOPE' };
+    // the sender must be verified in SendGrid (a single sender or the domain); it is checked when the key can read it
+    const dom = from.split('@')[1].toLowerCase();
+    if (sc.includes('whitelabel.read') || sc.includes('verified_senders.read')) {
+      const [d, v] = await Promise.all([
+        sc.includes('whitelabel.read') ? fetch('https://api.sendgrid.com/v3/whitelabel/domains', { headers: { authorization: 'Bearer ' + key }, signal: timeout(8000), cache: 'no-store' }).then((x) => (x.ok ? x.json() : [])).catch(() => []) : [],
+        sc.includes('verified_senders.read') ? fetch('https://api.sendgrid.com/v3/verified_senders', { headers: { authorization: 'Bearer ' + key }, signal: timeout(8000), cache: 'no-store' }).then((x) => (x.ok ? x.json() : {})).catch(() => ({})) : {},
+      ]);
+      const doms = (Array.isArray(d) ? d : []) as { domain?: string; valid?: boolean }[];
+      const snd = (((v as { results?: { from_email?: string; verified?: boolean }[] }).results) || []);
+      const okDom = doms.some((x) => x.valid && dom.endsWith(String(x.domain || '').toLowerCase()));
+      const okSnd = snd.some((x) => x.verified && String(x.from_email || '').toLowerCase() === from.toLowerCase());
+      if (!okDom && !okSnd) return { ok: false, error: 'SG_SENDER' };
+      return { ok: true, info: { from, domain: dom, checked: true } };
+    }
+    return { ok: true, info: { from, domain: dom, checked: false } };
+  } catch { return { ok: false, error: 'UNREACHABLE' }; }
+}
+export async function sendSendgrid(key: string, from: string, to: string, subject: string, html: string, text: string, name = ''): Promise<boolean> {
+  if (!SG_KEY.test(key) || !FROM_EMAIL.test(from) || !FROM_EMAIL.test(to)) return false;
+  try {
+    const r = await fetch('https://api.sendgrid.com/v3/mail/send', { method: 'POST', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' }, signal: timeout(10000),
+      body: JSON.stringify({ personalizations: [{ to: [{ email: to }] }], from: name ? { email: from, name: name.replace(/["<>]/g, '').slice(0, 60) } : { email: from }, subject: subject.slice(0, 200), content: [{ type: 'text/plain', value: text || ' ' }, { type: 'text/html', value: html }] }) });
+    return r.status === 202 || r.ok;
+  } catch { return false; }
+}
+
+// ---- Mailgun (email from the owner's own domain) ----
+export const MG_KEY = /^[A-Za-z0-9-]{20,100}$/;
+export const MG_DOMAIN = /^([A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,24}$/;
+const mgHost = (region: string) => (region === 'eu' ? 'https://api.eu.mailgun.net' : 'https://api.mailgun.net');
+const mgAuth = (key: string) => 'Basic ' + Buffer.from('api:' + key).toString('base64');
+export async function verifyMailgun(key: string, domain: string, region: string, from: string): Promise<{ ok: true; info: Record<string, unknown> } | { ok: false; error: string }> {
+  if (!MG_KEY.test(key)) return { ok: false, error: 'MG_KEY' };
+  if (!MG_DOMAIN.test(domain)) return { ok: false, error: 'MG_DOMAIN' };
+  if (!FROM_EMAIL.test(from) || (!from.toLowerCase().endsWith('@' + domain.toLowerCase()) && !from.toLowerCase().endsWith('.' + domain.toLowerCase()))) return { ok: false, error: 'MG_FROM' };
+  try {
+    const r = await fetch(`${mgHost(region)}/v3/domains/${encodeURIComponent(domain)}`, { headers: { authorization: mgAuth(key) }, signal: timeout(8000), cache: 'no-store' });
+    if (r.status === 401 || r.status === 403) return { ok: false, error: 'MG_KEY' };
+    if (r.status === 404) return { ok: false, error: 'MG_DOMAIN' };
+    if (!r.ok) return { ok: false, error: 'UNREACHABLE' };
+    const d = ((await r.json()) as { domain?: { state?: string } }).domain;
+    if (d?.state !== 'active') return { ok: false, error: 'MG_UNVERIFIED' };
+    return { ok: true, info: { from, domain, region: region === 'eu' ? 'eu' : 'us', checked: true } };
+  } catch { return { ok: false, error: 'UNREACHABLE' }; }
+}
+export async function sendMailgun(key: string, domain: string, region: string, from: string, to: string, subject: string, html: string, text: string, name = ''): Promise<boolean> {
+  if (!MG_KEY.test(key) || !MG_DOMAIN.test(domain) || !FROM_EMAIL.test(from) || !FROM_EMAIL.test(to)) return false;
+  try {
+    const body = new URLSearchParams({ from: name ? `${name.replace(/["<>]/g, '').slice(0, 60)} <${from}>` : from, to, subject: subject.slice(0, 200), html, text: text || ' ' });
+    const r = await fetch(`${mgHost(region)}/v3/${encodeURIComponent(domain)}/messages`, { method: 'POST', headers: { authorization: mgAuth(key) }, body, signal: timeout(10000) });
+    return r.ok;
+  } catch { return false; }
+}
+
+export type Mailer = (to: string, subject: string, html: string, text: string, name?: string) => Promise<boolean>;
+/** The owner's own email sender for a project (Resend, then SendGrid, then Mailgun), or null when none is connected. */
+async function pickMailer(get: <T>(kind: Kind) => Promise<T | null>): Promise<Mailer | null> {
+  const rs = await get<{ key: string; from: string }>('resend');
+  if (rs) return (to, su, h, tx, n) => sendResend(rs.key, rs.from, to, su, h, tx, n);
+  const sg = await get<{ key: string; from: string }>('sendgrid');
+  if (sg) return (to, su, h, tx, n) => sendSendgrid(sg.key, sg.from, to, su, h, tx, n);
+  const mg = await get<{ key: string; domain: string; region: string; from: string }>('mailgun');
+  if (mg) return (to, su, h, tx, n) => sendMailgun(mg.key, mg.domain, mg.region, mg.from, to, su, h, tx, n);
+  return null;
+}
+export const ownerMailer = (projectId: string) => pickMailer((k) => connection(projectId, k));
+export const ownerMailerBySlug = (slug: string) => pickMailer((k) => connectionBySlug(slug, k));
 
 // ---- Twilio (SMS) ----
 export const TW_SID = /^AC[0-9a-f]{32}$/;

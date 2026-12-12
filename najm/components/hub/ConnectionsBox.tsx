@@ -3,14 +3,14 @@ import { useEffect, useState } from 'react';
 import { useUI } from '@/components/providers';
 import './hub.css';
 
-type Conn = { kind: 'telegram' | 'slack' | 'stripe' | 'github' | 'resend' | 'twilio' | 'hubspot' | 'odoo' | 'gitlab' | 'bitbucket'; info: Record<string, unknown>; verified_at: string };
+type Conn = { kind: 'telegram' | 'slack' | 'stripe' | 'github' | 'resend' | 'twilio' | 'hubspot' | 'odoo' | 'gitlab' | 'bitbucket' | 'sendgrid' | 'mailgun'; info: Record<string, unknown>; verified_at: string };
 
 /** Telegram, Slack and Stripe with the owner's own accounts. Credentials are checked with the service before saving and are never shown again. */
 export function ConnectionsBox({ projectId }: { projectId: string }) {
   const { t } = useUI();
   const [list, setList] = useState<Conn[] | null>(null); const [off, setOff] = useState(false);
   const [tg, setTg] = useState({ token: '', chat: '' }); const [sl, setSl] = useState(''); const [st, setSt] = useState(''); const [gh, setGh] = useState({ token: '', repo: '', branch: 'main' });
-  const [rs, setRs] = useState({ key: '', from: '' }); const [tw, setTw] = useState({ sid: '', token: '', from: '' }); const [hs, setHs] = useState(''); const [od, setOd] = useState({ url: '', db: '', user: '', key: '' }); const [gl, setGl] = useState({ token: '', repo: '', branch: 'main' }); const [bb, setBb] = useState({ token: '', repo: '', branch: 'main' });
+  const [rs, setRs] = useState({ key: '', from: '' }); const [sg, setSg] = useState({ key: '', from: '' }); const [mg, setMg] = useState({ key: '', domain: '', region: 'us', from: '' }); const [tw, setTw] = useState({ sid: '', token: '', from: '' }); const [hs, setHs] = useState(''); const [od, setOd] = useState({ url: '', db: '', user: '', key: '' }); const [gl, setGl] = useState({ token: '', repo: '', branch: 'main' }); const [bb, setBb] = useState({ token: '', repo: '', branch: 'main' });
   const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
   async function load() {
     const r = await fetch('/api/connections?project=' + projectId, { cache: 'no-store' });
@@ -43,6 +43,13 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
     GL_REPO: ['لم أجد المستودع على GitLab أو الفرع غير صالح. اكتبه مثل group/project.', 'Repository not found on GitLab or the branch is not valid. Write it like group/project.'],
     GL_PUSH: ['الرمز لا يملك صلاحية الكتابة في المستودع.', 'The token cannot write to the repository.'],
     HS_TOKEN: ['رمز HubSpot غير صحيح أو لا يملك صلاحية جهات الاتصال.', 'The HubSpot token is not valid or cannot reach contacts.'],
+    SG_KEY: ['مفتاح SendGrid غير صحيح.', 'The SendGrid key is not valid.'],
+    SG_SCOPE: ['مفتاح SendGrid لا يملك صلاحية Mail Send. أنشئ مفتاحاً بهذه الصلاحية.', 'The SendGrid key cannot send mail. Create a key with Mail Send.'],
+    SG_SENDER: ['عنوان المُرسِل غير موثّق في SendGrid. وثّق النطاق أو المُرسِل هناك ثم أعد المحاولة.', 'The sender is not verified in SendGrid. Verify the domain or sender there and try again.'],
+    MG_KEY: ['مفتاح Mailgun غير صحيح، أو اخترت المنطقة الخطأ.', 'The Mailgun key is not valid, or the region is wrong.'],
+    MG_DOMAIN: ['لم أجد هذا النطاق في حسابك على Mailgun.', 'This domain is not in your Mailgun account.'],
+    MG_UNVERIFIED: ['النطاق غير مفعّل بعد في Mailgun. أكمل توثيقه هناك.', 'The domain is not active yet in Mailgun. Finish verifying it there.'],
+    MG_FROM: ['عنوان المُرسِل يجب أن يكون على نطاق Mailgun نفسه.', 'The sender address must be on the Mailgun domain.'],
     NO_PHONE: ['أضف رقم جوالك بالصيغة الدولية في حسابك لتصلك رسالة الاختبار.', 'Add your mobile number in international format to your account to get the test.'],
   };
   async function post(body: Record<string, unknown>) {
@@ -54,7 +61,7 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
     const r = await post({ action: 'save', kind, ...body });
     setBusy('');
     if (!r.ok) { const e = E[r.j.error || ''] || ['تعذّر الحفظ. حاول مرة أخرى.', 'Could not save. Try again.']; setErr(t(e[0], e[1])); return; }
-    setMsg(t('تم الربط بعد التحقق.', 'Connected after checking.')); setTg({ token: '', chat: '' }); setSl(''); setSt(''); setGh({ token: '', repo: '', branch: 'main' }); setRs({ key: '', from: '' }); setTw({ sid: '', token: '', from: '' }); setHs(''); setOd({ url: '', db: '', user: '', key: '' }); setGl({ token: '', repo: '', branch: 'main' }); setBb({ token: '', repo: '', branch: 'main' }); load();
+    setMsg(t('تم الربط بعد التحقق.', 'Connected after checking.')); setTg({ token: '', chat: '' }); setSl(''); setSt(''); setGh({ token: '', repo: '', branch: 'main' }); setRs({ key: '', from: '' }); setSg({ key: '', from: '' }); setMg({ key: '', domain: '', region: 'us', from: '' }); setTw({ sid: '', token: '', from: '' }); setHs(''); setOd({ url: '', db: '', user: '', key: '' }); setGl({ token: '', repo: '', branch: 'main' }); setBb({ token: '', repo: '', branch: 'main' }); load();
   }
   async function test(kind: Conn['kind']) { setBusy('t' + kind); setErr(''); setMsg(''); const r = await post({ action: 'test', kind }); setBusy(''); r.j.ok ? setMsg(t('أُرسلت رسالة الاختبار.', 'Test message sent.')) : setErr(t('لم تصل رسالة الاختبار.', 'The test message did not go through.')); }
   async function remove(kind: Conn['kind']) { if (!window.confirm(t('إلغاء الربط؟ تتوقف خطوات الأتمتة التي تستخدمه.', 'Disconnect? Automation steps using it will stop.'))) return; await post({ action: 'remove', kind }); load(); }
@@ -71,7 +78,7 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
             {k === 'telegram' && <span dir="auto">@{String(i.bot)} → {String(i.chat)}</span>}
             {k === 'slack' && <span dir="ltr">{String(i.hint)}</span>}
             {k === 'github' && <span dir="ltr">{String(i.repo)} · {String(i.branch)}{i.private ? ' · private' : ''}</span>}
-            {k === 'resend' && <span dir="ltr">{String(i.from)}</span>}
+            {(k === 'resend' || k === 'sendgrid' || k === 'mailgun') && <span dir="ltr">{String(i.from)}{i.checked === false ? ' · ' + t('يُتحقق من المُرسِل عند أول رسالة', 'sender checked on the first email') : ''}</span>}
             {k === 'twilio' && <span dir="auto">{String(i.name || '')} · {String(i.from)}</span>}
             {k === 'hubspot' && <span dir="ltr">HubSpot {String(i.hint || '')}</span>}
             {k === 'bitbucket' && <span dir="ltr">{String(i.repo || '')} · {String(i.branch || '')}</span>}
@@ -109,6 +116,12 @@ export function ConnectionsBox({ projectId }: { projectId: string }) {
       </Row>
       <Row k="resend" title={t('بريد من نطاقك (Resend)', 'Email from your domain (Resend)')} desc={t('رسائل البريد للعملاء وأكواد الدخول لمستخدمي موقعك تخرج من عنوانك أنت، مثل orders@نطاقك. أنشئ مفتاحاً من Resend ووثّق نطاقك هناك.', 'Customer emails and sign-in codes for your site users go out from your own address. Create a key in Resend and verify your domain there.')}>
         <div className="cn-f"><input className="input" dir="ltr" placeholder="re_…" value={rs.key} onChange={(e) => setRs({ ...rs, key: e.target.value })} autoComplete="off" /><input className="input" dir="ltr" placeholder="orders@yourdomain.com" value={rs.from} onChange={(e) => setRs({ ...rs, from: e.target.value })} autoComplete="off" /><button className="btn btn-primary sm" disabled={!!busy || !rs.key || !rs.from} onClick={() => save('resend', rs)}>{busy === 'resend' ? '…' : t('اربط', 'Connect')}</button></div>
+      </Row>
+      <Row k="sendgrid" title={t('بريد من نطاقك (SendGrid)', 'Email from your domain (SendGrid)')} desc={t('بديل لـResend: رسائل العملاء وأكواد الدخول من عنوانك عبر SendGrid. أنشئ مفتاح API بصلاحية Mail Send، ووثّق النطاق أو المُرسِل هناك. إن ربطت أكثر من خدمة بريد تُستخدم Resend أولاً ثم SendGrid ثم Mailgun.', 'An alternative to Resend: customer emails and sign-in codes from your address through SendGrid. Create an API key with Mail Send and verify the domain or sender there. With more than one email service, Resend is used first, then SendGrid, then Mailgun.')}>
+        <div className="cn-f"><input className="input" dir="ltr" placeholder="SG.…" value={sg.key} onChange={(e) => setSg({ ...sg, key: e.target.value })} autoComplete="off" /><input className="input" dir="ltr" placeholder="orders@yourdomain.com" value={sg.from} onChange={(e) => setSg({ ...sg, from: e.target.value })} autoComplete="off" /><button className="btn btn-primary sm" disabled={!!busy || !sg.key || !sg.from} onClick={() => save('sendgrid', sg)}>{busy === 'sendgrid' ? '…' : t('تحقق واربط', 'Check and connect')}</button></div>
+      </Row>
+      <Row k="mailgun" title={t('بريد من نطاقك (Mailgun)', 'Email from your domain (Mailgun)')} desc={t('بديل آخر: البريد من نطاقك عبر Mailgun. اكتب مفتاح API الخاص ونطاق الإرسال الموثّق ومنطقة الحساب.', 'Another alternative: email from your domain through Mailgun. Enter the private API key, the verified sending domain and the account region.')}>
+        <div className="cn-f"><input className="input" dir="ltr" placeholder="Private API key" value={mg.key} onChange={(e) => setMg({ ...mg, key: e.target.value })} autoComplete="off" /><input className="input" dir="ltr" placeholder="mg.yourdomain.com" value={mg.domain} onChange={(e) => setMg({ ...mg, domain: e.target.value })} autoComplete="off" /><select className="input" style={{ maxWidth: 110 }} value={mg.region} onChange={(e) => setMg({ ...mg, region: e.target.value })} aria-label={t('المنطقة', 'Region')}><option value="us">US</option><option value="eu">EU</option></select><input className="input" dir="ltr" placeholder="orders@mg.yourdomain.com" value={mg.from} onChange={(e) => setMg({ ...mg, from: e.target.value })} autoComplete="off" /><button className="btn btn-primary sm" disabled={!!busy || !mg.key || !mg.domain || !mg.from} onClick={() => save('mailgun', mg)}>{busy === 'mailgun' ? '…' : t('تحقق واربط', 'Check and connect')}</button></div>
       </Row>
       <Row k="twilio" title={t('رسائل SMS (Twilio)', 'Text messages (Twilio)')} desc={t('رسائل نصية لك أو لعملائك من الأتمتة، وأكواد الدخول لمستخدمي موقعك برسالة نصية عندما لا يكون واتساب مفعّلاً.', 'Text messages to you or your customers from automations, and sign-in codes for your site users by SMS when WhatsApp is not set up.')}>
         <div className="cn-f"><input className="input" dir="ltr" placeholder="AC…" value={tw.sid} onChange={(e) => setTw({ ...tw, sid: e.target.value })} autoComplete="off" /><input className="input" dir="ltr" placeholder="Auth token" value={tw.token} onChange={(e) => setTw({ ...tw, token: e.target.value })} autoComplete="off" /><input className="input" dir="ltr" placeholder="+1… / MG…" value={tw.from} onChange={(e) => setTw({ ...tw, from: e.target.value })} autoComplete="off" /><button className="btn btn-primary sm" disabled={!!busy || !tw.sid || !tw.token || !tw.from} onClick={() => save('twilio', tw)}>{busy === 'twilio' ? '…' : t('اربط', 'Connect')}</button></div>

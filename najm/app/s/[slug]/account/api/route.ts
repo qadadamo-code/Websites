@@ -3,7 +3,7 @@ import { sbAnon } from '@/lib/supabase/server';
 import { waOtp } from '@/lib/wa';
 import { sendMail } from '@/lib/mail';
 import { normPhone, latinDigits, newCode } from '@/lib/otp';
-import { connectionBySlug, sendResend, sendSms } from '@/lib/connections';
+import { connectionBySlug, ownerMailerBySlug, sendSms } from '@/lib/connections';
 import { ACCT_COOKIE, ACCT_DAYS, SLUG_RE, acctChannels, signSession, readSession, siteCodeHash, cleanEmail, cookieOpts, cookieFrom, maskTarget } from '@/lib/siteAccount';
 
 // Customer accounts of one published site (sites origin). The session cookie is scoped to /s/{slug}.
@@ -143,7 +143,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
 async function channelsFor(slug: string) {
   const ch = acctChannels();
   if (ch.wa && ch.email) return ch;
-  const [tw, rs] = await Promise.all([ch.wa ? null : connectionBySlug(slug, 'twilio'), ch.email ? null : connectionBySlug(slug, 'resend')]);
+  const [tw, rs] = await Promise.all([ch.wa ? null : connectionBySlug(slug, 'twilio'), ch.email ? null : ownerMailerBySlug(slug)]);
   return { ...ch, wa: ch.wa || !!tw, email: ch.email || !!rs };
 }
 
@@ -168,8 +168,8 @@ async function sendCode(req: Request, slug: string, channel: 'wa' | 'email', tar
     }
   } else {
     const site = (r.name || '').slice(0, 80);
-    const rs = await connectionBySlug<{ key: string; from: string }>(slug, 'resend');
-    const sendVia = rs ? async (to: string, subject: string, html: string, text: string) => ({ ok: await sendResend(rs.key, rs.from, to, subject, html, text, site) }) : sendMail;
+    const own = await ownerMailerBySlug(slug); // the owner's own Resend, SendGrid or Mailgun, otherwise Najm's mailbox
+    const sendVia = own ? async (to: string, subject: string, html: string, text: string) => ({ ok: await own(to, subject, html, text, site) }) : sendMail;
     const m = await sendVia(target, `رمز الدخول ${code}${site ? ' · ' + site : ''}`,
       `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;color:#1A0B3D;font-size:15px;line-height:1.8"><p>رمز الدخول إلى حسابك${site ? ' في ' + esc(site) : ''}:</p><p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:8px 0" dir="ltr">${code}</p><p style="color:#6b6385">صالح لمدة عشر دقائق. إن لم تطلب هذا الرمز فتجاهل الرسالة.</p></div>`,
       `رمز الدخول إلى حسابك${site ? ' في ' + site : ''}: ${code}\nصالح لمدة عشر دقائق. إن لم تطلب هذا الرمز فتجاهل الرسالة.`);

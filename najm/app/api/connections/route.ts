@@ -1,7 +1,7 @@
 import { sbServer, sbAnon } from '@/lib/supabase/server';
 import { verifyGitlab } from '@/lib/gitlab';
 import { verifyBitbucket } from '@/lib/bitbucket';
-import { connection, sendSlack, sendTelegram, sendResend, sendSms, SLACK_URL, verifyGithub, verifyStripe, verifyTelegram, verifyResend, verifyTwilio, verifyHubspot, verifyOdoo, odooUrl, type Kind } from '@/lib/connections';
+import { connection, sendSlack, sendTelegram, sendResend, sendSms, SLACK_URL, verifyGithub, verifyStripe, verifyTelegram, verifyResend, verifyTwilio, verifyHubspot, verifyOdoo, odooUrl, verifySendgrid, verifyMailgun, sendSendgrid, sendMailgun, type Kind } from '@/lib/connections';
 import { allow } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   const c = await access(b.project);
   if (c instanceof Response) return c;
   const kind = b.kind as Kind;
-  if (!['telegram', 'slack', 'stripe', 'github', 'resend', 'twilio', 'hubspot', 'odoo', 'gitlab', 'bitbucket'].includes(kind)) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
+  if (!['telegram', 'slack', 'stripe', 'github', 'resend', 'twilio', 'hubspot', 'odoo', 'gitlab', 'bitbucket', 'sendgrid', 'mailgun'].includes(kind)) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
   const secret = process.env.NAJM_CRON_SECRET;
   if (!secret) return Response.json({ error: 'NOT_CONFIGURED' }, { status: 503 });
   if (!(await allow('conn:' + c.uid, 600, 20))) return Response.json({ error: 'RATE' }, { status: 429 });
@@ -45,10 +45,12 @@ export async function POST(req: Request) {
     const msg = `اختبار من نجم: هذا المشروع «${c.p.name}» متصل الآن، وستصلك هنا التنبيهات التي تختارها في الأتمتة.`;
     if (kind === 'telegram') { const k = await connection<{ token: string; chat: string }>(c.p.id, 'telegram'); return Response.json({ ok: !!k && (await sendTelegram(k.token, k.chat, msg)) }); }
     if (kind === 'slack') { const k = await connection<{ url: string }>(c.p.id, 'slack'); return Response.json({ ok: !!k && (await sendSlack(k.url, msg)) }); }
-    if (kind === 'resend' || kind === 'twilio') {
+    if (kind === 'resend' || kind === 'twilio' || kind === 'sendgrid' || kind === 'mailgun') {
       const { data: me } = await c.s.from('najm_profiles').select('phone').eq('id', c.uid).maybeSingle();
       const { data: au } = await c.s.auth.getUser();
       if (kind === 'resend') { const k = await connection<{ key: string; from: string }>(c.p.id, 'resend'); const to = au.user?.email || ''; return Response.json({ ok: !!k && !!to && (await sendResend(k.key, k.from, to, 'اختبار من نجم', `<p dir="rtl">${msg}</p>`, msg, c.p.name)) }); }
+      if (kind === 'sendgrid') { const k = await connection<{ key: string; from: string }>(c.p.id, 'sendgrid'); const to = au.user?.email || ''; return Response.json({ ok: !!k && !!to && (await sendSendgrid(k.key, k.from, to, 'اختبار من نجم', `<p dir="rtl">${msg}</p>`, msg, c.p.name)) }); }
+      if (kind === 'mailgun') { const k = await connection<{ key: string; domain: string; region: string; from: string }>(c.p.id, 'mailgun'); const to = au.user?.email || ''; return Response.json({ ok: !!k && !!to && (await sendMailgun(k.key, k.domain, k.region, k.from, to, 'اختبار من نجم', `<p dir="rtl">${msg}</p>`, msg, c.p.name)) }); }
       const k = await connection<{ sid: string; token: string; from: string }>(c.p.id, 'twilio'); const to = String(me?.phone || '').replace(/[^+\d]/g, '');
       return Response.json({ ok: !!k && /^\+\d{8,15}$/.test(to) && (await sendSms(k.sid, k.token, k.from, to, msg)), error: /^\+\d{8,15}$/.test(to) ? undefined : 'NO_PHONE' });
     }
@@ -76,6 +78,16 @@ export async function POST(req: Request) {
     const v = await verifyResend(key, from);
     if (!v.ok) return Response.json({ error: v.error }, { status: 400 });
     value = { key, from }; info = v.info;
+  } else if (kind === 'sendgrid') {
+    const key = String(b.key || '').trim(), from = String(b.from || '').trim().toLowerCase();
+    const v = await verifySendgrid(key, from);
+    if (!v.ok) return Response.json({ error: v.error }, { status: 400 });
+    value = { key, from }; info = v.info;
+  } else if (kind === 'mailgun') {
+    const key = String(b.key || '').trim(), domain = String(b.domain || '').trim().toLowerCase(), region = b.region === 'eu' ? 'eu' : 'us', from = String(b.from || '').trim().toLowerCase();
+    const v = await verifyMailgun(key, domain, region, from);
+    if (!v.ok) return Response.json({ error: v.error }, { status: 400 });
+    value = { key, domain, region, from }; info = v.info;
   } else if (kind === 'twilio') {
     const sid = String(b.sid || '').trim(), token = String(b.token || '').trim(), from = String(b.from || '').trim();
     const v = await verifyTwilio(sid, token, from);
