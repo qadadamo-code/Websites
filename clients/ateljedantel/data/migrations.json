@@ -309,5 +309,12 @@
   "booking_drop_days": [
    "6"
   ]
+ },
+ {
+  "id": "2026-12-11-booking-lengths",
+  "booking_type_min": {
+   "brud": 60,
+   "herr": 30
+  }
  }
 ]

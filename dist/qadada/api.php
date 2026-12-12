@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 95;
+const DATA_VERSION = 99;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1626,6 +1626,40 @@ function migrate(array &$t): void {
             unset($M[$j]['title']);
             if (($i = find_index($M, 'j90_1')) >= 0) $M[$i]['parent'] = 'k95_m';
         }
+    }
+    if ($v < 96) {
+        // 2026-12-10: أبناء خضر بن خليل بن محمود بن عبدالسلام: محمد، زكي، إبراهيم (من رسالة الوالد)
+        $nz = fn($x) => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', ' '], ['ا', 'ا', 'ا', 'ه', 'ي', ''], trim((string)$x));
+        $p = 'm1'; $ok = true;
+        foreach (['عبدالسلام', 'محمود', 'خليل', 'خضر'] as $n) { $f = null;
+            foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) { $f = $x['id']; break; }
+            if (!$f) { $ok = false; break; } $p = $f; }
+        if ($ok) { $q = 0;
+            foreach (['محمد', 'زكي', 'إبراهيم'] as $n) { $has = false;
+                foreach ($M as $x) if (($x['parent'] ?? '') === $p && $nz($x['name']) === $nz($n)) { $has = true; break; }
+                if (!$has) $add(['id' => 'z96_' . (++$q), 'parent' => $p, 'name' => $n]); }
+        }
+    }
+    if ($v < 97) {
+        // 2026-12-10: بهاء بن خليل بن غطاس → بهاء الدين (طلب محمد)
+        foreach ($M as $i => $x) if (($x['parent'] ?? '') === 'g5' && trim((string)$x['name']) === 'بهاء') { $M[$i]['name'] = 'بهاء الدين'; break; }
+    }
+    if ($v < 98) {
+        // 2026-12-11 (طلب الوالد): أبناء وأحفاد «عبدالسلام» (y52_1 → محمود y52_2) ينقلون تحت محمود بن مصطفى فرع غزة (k95_d)،
+        // وتحذف عقدتا عبدالسلام ومحمود المكرّرتان. وكلمة «المرحوم» لأحمد ومحمود ابنَي غطاس.
+        foreach ($M as $i => $x) {
+            if (($x['parent'] ?? '') === 'y52_2') $M[$i]['parent'] = 'k95_d';
+            if (in_array($x['id'] ?? '', ['g1', 'g2'], true) && empty($x['title'])) $M[$i]['title'] = 'المرحوم';
+        }
+        $M = array_values(array_filter($M, fn($x) => !in_array($x['id'] ?? '', ['y52_1', 'y52_2'], true)));
+    }
+    if ($v < 99) {
+        // 2026-12-11 (تصحيح الوالد): محمود بن مصطفى (k95_d) → عبدالسلام → محمود → سعد الدين وخليل (y52_3) وأولاد خليل وأحفاده
+        $has = fn($id) => (bool)array_filter($M, fn($x) => ($x['id'] ?? '') === $id);
+        if (!$has('y99_1')) $M[] = ['id' => 'y99_1', 'parent' => 'k95_d', 'name' => 'عبدالسلام', 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة'];
+        if (!$has('y99_2')) $M[] = ['id' => 'y99_2', 'parent' => 'y99_1', 'name' => 'محمود', 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة'];
+        if (!$has('y99_3')) $M[] = ['id' => 'y99_3', 'parent' => 'y99_2', 'name' => 'سعد الدين', 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة'];
+        foreach ($M as $i => $x) if (($x['id'] ?? '') === 'y52_3') $M[$i]['parent'] = 'y99_2';
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
