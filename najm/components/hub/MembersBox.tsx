@@ -5,7 +5,7 @@ import { sb } from '@/lib/supabase/client';
 import './hub.css';
 
 type Role = 'editor' | 'orders' | 'viewer' | 'data' | 'analyst' | 'custom';
-type M = { id: number; email: string; role: Role; perms: string[] | null; created_at: string };
+type M = { id: number; email: string; role: Role; perms: string[] | null; created_at: string; via_agency?: boolean };
 const PERM_LABELS: [string, string, string][] = [['edit', 'تعديل الموقع', 'Edit the site'], ['orders', 'الطلبات والحجوزات', 'Orders and bookings'], ['data', 'جداول البيانات', 'Data tables'], ['analytics', 'التحليلات', 'Analytics']];
 export const ROLES: [Role, string, string, string, string][] = [
   ['editor', 'محرّر', 'Editor', 'يعدّل الموقع في المنشئ بالمحادثة أو مباشرة، وتُخصم النجوم من رصيدك.', 'Edits the site in the builder; stars come from your balance.'],
@@ -36,6 +36,8 @@ export function MembersBox({ projectId }: { projectId: string }) {
   const [edit, setEdit] = useState<Record<number, string[]>>({});
   const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
+    const r0 = await sb().from('najm_members').select('id,email,role,perms,created_at,via_agency').eq('project_id', projectId).order('id');
+    if (!r0.error) { setList((r0.data as unknown as M[]) || []); return; }
     const { data, error } = await sb().from('najm_members').select('id,email,role,perms,created_at').eq('project_id', projectId).order('id');
     if (error) { const { data: d2 } = await sb().from('najm_members').select('id,email,created_at').eq('project_id', projectId).order('id'); setList(((d2 || []) as M[]).map((m) => ({ ...m, role: 'editor', perms: null }))); return; }
     setList((data as M[]) || []);
@@ -76,7 +78,7 @@ export function MembersBox({ projectId }: { projectId: string }) {
       {msg && <div className="ok">{msg}</div>}
       {err && <div className="err">{err}</div>}
       {list.length > 0 ? (
-        <ul className="dm-list">{list.map((m) => <li key={m.id}><b dir="ltr">{m.email}</b>
+        <ul className="dm-list">{list.map((m) => <li key={m.id}><b dir="ltr">{m.email}</b>{m.via_agency ? <span className="muted" style={{ fontSize: 12 }}> · {t('وكالتك', 'Your agency')}</span> : null}
           <select className="mb-role" value={m.role} onChange={(e) => change(m, e.target.value as Role)} aria-label={t('الدور', 'Role')}>{ROLES.map(([k, ar, en]) => <option key={k} value={k}>{t(ar, en)}</option>)}</select>
           {m.role === 'custom' && <PermPick value={edit[m.id] ?? m.perms ?? []} onChange={(v) => { setEdit((x) => ({ ...x, [m.id]: v })); change(m, 'custom', v); }} />}
           <span className="dm-st">{t('أُضيف في', 'Added')} {new Date(m.created_at).toLocaleDateString('en-GB')}</span>
