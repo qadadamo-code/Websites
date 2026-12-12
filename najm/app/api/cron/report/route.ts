@@ -5,6 +5,7 @@ import { mailReady, sendMail } from '@/lib/mail';
 import { expiryMail, lowStarsMail, reportMail } from '@/lib/ownerMail';
 import { LOW_DEFAULT } from '@/lib/lowStars';
 import { sweepStripe } from '@/lib/stripePay';
+import { sweepPaypal } from '@/lib/paypalPay';
 import { siteUrl } from '@/lib/env';
 
 export const maxDuration = 300;
@@ -48,10 +49,11 @@ export async function GET(req: Request) {
   const flows = await scheduledFlows(secret);
   const agents = await scheduledAgents(secret);
   const stripe = await sweepStripe(); // Stripe orders whose customer never came back to the order page
+  const paypal = await sweepPaypal(); // the same for PayPal: approved orders are captured here
   const carts = mail ? await cartReminders(secret) : 0;
   // one health sample for the status history even when nobody opens the status page
   await fetch(new URL('/api/status', req.url), { cache: 'no-store' }).catch(() => null);
-  return Response.json({ ok: true, reports: done, whatsapp: waSent, emails: mailed, archived, expiry, alerts, backups: backedUp, flows, agents, stripe, carts });
+  return Response.json({ ok: true, reports: done, whatsapp: waSent, emails: mailed, archived, expiry, alerts, backups: backedUp, flows, agents, stripe, paypal, carts });
 }
 
 /** Low-balance and plan-expiry emails, each once per occasion (claimed before sending, released if sending fails). */

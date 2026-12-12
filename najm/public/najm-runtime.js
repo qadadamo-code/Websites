@@ -155,7 +155,7 @@
 
   // Online payments (Paymob, the owner's own account). najm.pay.checkout(items[, customer]) opens a checkout
   // sheet, then sends the visitor to Paymob's secure page. Buttons with data-najm-pay work with no code.
-  var payOn = me.getAttribute('data-pay') === '1', codOn = me.getAttribute('data-cod') === '1', stripeOn = me.getAttribute('data-stripe') === '1', shopOn = payOn || codOn || stripeOn;
+  var payOn = me.getAttribute('data-pay') === '1', codOn = me.getAttribute('data-cod') === '1', stripeOn = me.getAttribute('data-stripe') === '1', paypalOn = me.getAttribute('data-paypal') === '1', shopOn = payOn || codOn || stripeOn || paypalOn;
   var CUR = /^[A-Z]{3}$/.test(me.getAttribute('data-cur') || '') ? me.getAttribute('data-cur') : 'EGP', remindOn = me.getAttribute('data-remind') === '1';
   var pcss = document.createElement('style');
   pcss.textContent = (shopOn ? '' : '[data-najm-pay]{display:none!important}') +
@@ -180,26 +180,27 @@
   }
   function startPay(items, customer, extra) {
     extra = extra || {};
-    return payCall({ items: items, customer: customer, coupon: extra.coupon || '', zone: extra.zone || '', method: extra.method || (payOn ? 'card' : stripeOn ? 'stripe' : 'cod') }).then(function (j) {
+    return payCall({ items: items, customer: customer, coupon: extra.coupon || '', zone: extra.zone || '', method: extra.method || (payOn ? 'card' : stripeOn ? 'stripe' : paypalOn ? 'paypal' : 'cod') }).then(function (j) {
       location.href = j.url || j.order; return j;
     });
   }
   najm.pay = {
-    enabled: shopOn, card: payOn, cod: codOn, stripe: stripeOn, currency: CUR,
+    enabled: shopOn, card: payOn, cod: codOn, stripe: stripeOn, paypal: paypalOn, currency: CUR,
     quote: function (items, coupon, zone) { return payCall({ action: 'quote', items: items, coupon: coupon || '', zone: zone || '' }); },
     checkout: function (items, customer) {
       if (!shopOn) return Promise.reject(new Error('OFF'));
       items = (Array.isArray(items) ? items : [items]).map(function (i) { var x = { name: i.name || i.title, price: Number(i.price), qty: Math.max(1, parseInt(i.qty || i.quantity || 1, 10)) }; var v = String(i.variant || i.option || '').trim(); if (v) x.variant = v.slice(0, 60); return x; });
       if (customer && customer.name && customer.phone && customer.method) return startPay(items, customer, customer);
       return new Promise(function (resolve, reject) {
-        var total = items.reduce(function (a, i) { return a + i.price * i.qty; }, 0), q = null, method = payOn ? 'card' : stripeOn ? 'stripe' : 'cod';
+        var total = items.reduce(function (a, i) { return a + i.price * i.qty; }, 0), q = null, method = payOn ? 'card' : stripeOn ? 'stripe' : paypalOn ? 'paypal' : 'cod';
         var M = [];
         if (payOn) M.push(['card', T('بطاقة أو محفظة', 'Card or wallet')]);
         if (stripeOn) M.push(['stripe', payOn ? T('بطاقة دولية', 'International card') : T('بطاقة', 'Card')]);
+        if (paypalOn) M.push(['paypal', 'PayPal']);
         if (codOn) M.push(['cod', T('الدفع عند الاستلام', 'Cash on delivery')]);
         try { localStorage.removeItem('najm-buyer'); } catch (e) {}
         var o = document.createElement('div'); o.className = 'nj-pay';
-        o.innerHTML = '<form novalidate><h3>' + T('إتمام الطلب', 'Checkout') + (payOn || stripeOn ? ' <span class="nj-lock">🔒 ' + T('دفع آمن', 'Secure') + '</span>' : '') + '</h3>' +
+        o.innerHTML = '<form novalidate><h3>' + T('إتمام الطلب', 'Checkout') + (payOn || stripeOn || paypalOn ? ' <span class="nj-lock">🔒 ' + T('دفع آمن', 'Secure') + '</span>' : '') + '</h3>' +
           '<div class="nj-li"><div class="nj-lines">' + items.map(function (i) { return '<div class="nj-row"><span>' + esc2(i.name) + (i.variant ? ' <small>(' + esc2(i.variant) + ')</small>' : '') + ' <small>× ' + i.qty + '</small></span><b dir="ltr">' + money(i.price * i.qty) + '</b></div>'; }).join('') + '</div>' +
           '<div class="nj-extra"></div><div class="nj-row nj-tot"><span>' + T('الإجمالي', 'Total') + '</span><span dir="ltr" class="nj-t">' + money(total) + ' ' + CUR + '</span></div></div>' +
           '<select name="zone" hidden></select>' +
@@ -210,7 +211,7 @@
           '<input name="address" autocomplete="street-address" dir="auto" placeholder="' + T('العنوان (للتوصيل)', 'Address (for delivery)') + '">' +
           '<textarea name="notes" rows="2" dir="auto" placeholder="' + T('ملاحظات (اختياري)', 'Notes (optional)') + '"></textarea>' +
           (M.length > 1 ? '<div class="nj-mt">' + M.map(function (m, k) { return '<label' + (k ? '' : ' class="on"') + '><input type="radio" name="m" value="' + m[0] + '"' + (k ? '' : ' checked') + '>' + m[1] + '</label>'; }).join('') + '</div>' : '') +
-          (remindOn && (payOn || stripeOn) ? '<label class="nj-rm" style="display:flex;gap:8px;align-items:center;font-size:13px;color:#6B6283"><input type="checkbox" name="remind" style="width:auto"> ' + T('ذكّرني مرة واحدة بالبريد إن لم أكمل الدفع', 'Email me once if I do not finish paying') + '</label>' : '') +
+          (remindOn && (payOn || stripeOn || paypalOn) ? '<label class="nj-rm" style="display:flex;gap:8px;align-items:center;font-size:13px;color:#6B6283"><input type="checkbox" name="remind" style="width:auto"> ' + T('ذكّرني مرة واحدة بالبريد إن لم أكمل الدفع', 'Email me once if I do not finish paying') + '</label>' : '') +
           '<div class="nj-er"></div><button class="nj-go"></button>' +
           '<div class="nj-pm"></div><button type="button" class="nj-x2">' + T('إلغاء', 'Cancel') + '</button></form>';
         document.body.appendChild(o);
@@ -218,7 +219,7 @@
         var F = function (n) { return f.querySelector('[name="' + n + '"]'); }, fn = F('name'), fp = F('phone'), fa = F('address'), fo = F('notes'), fz = F('zone'), fc = F('coupon');
         function label() {
           var t = q ? q.total : total; go.innerHTML = (method === 'cod' ? T('أكّد الطلب ', 'Place order ') : T('ادفع ', 'Pay ')) + '<span dir="ltr">' + money(t) + ' ' + CUR + '</span>';
-          o.querySelector('.nj-pm').textContent = method === 'card' ? T('بطاقة · محفظة إلكترونية · عبر Paymob', 'Card · mobile wallet · via Paymob') : method === 'stripe' ? T('بطاقة · عبر Stripe', 'Card · via Stripe') : T('الدفع نقداً عند الاستلام', 'Pay in cash on delivery');
+          o.querySelector('.nj-pm').textContent = method === 'card' ? T('بطاقة · محفظة إلكترونية · عبر Paymob', 'Card · mobile wallet · via Paymob') : method === 'stripe' ? T('بطاقة · عبر Stripe', 'Card · via Stripe') : method === 'paypal' ? T('حساب PayPal أو بطاقة · عبر PayPal', 'PayPal account or card · via PayPal') : T('الدفع نقداً عند الاستلام', 'Pay in cash on delivery');
           var rm = o.querySelector('.nj-rm'); if (rm) rm.style.display = method === 'cod' ? 'none' : 'flex';
         }
         function show() {
