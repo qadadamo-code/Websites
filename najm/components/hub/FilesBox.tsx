@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FileCode2, Plus, Save, Trash2, History, ExternalLink, Pencil, GitBranch, Upload, Download, X, GitCompare, FileUp } from 'lucide-react';
 import { useUI } from '@/components/providers';
 import { CodeEditor, langOf } from '@/components/CodeEditor';
+import { ConsolePanel } from '@/components/ConsolePanel';
 import { checkCode, formatCode, type Issue } from '@/lib/codeTools';
 import { siteUrl } from '@/lib/env';
 import { useLive } from '@/lib/useLive';
@@ -28,6 +29,7 @@ export function FilesBox({ projectId }: { projectId: string }) {
   const [tabs, setTabs] = useState<string[]>([]);
   const bufs = useRef<Record<string, { code: string; orig: string }>>({});
   const [diff, setDiff] = useState(false);
+  const [run, setRun] = useState(0);
   const upRef = useRef<HTMLInputElement>(null);
   const dirtyOthers = () => Object.entries(bufs.current).some(([p, b]) => p !== cur && b.code !== b.orig);
   const [hist, setHist] = useState<{ id: number; saved_at: string }[] | null>(null);
@@ -284,6 +286,7 @@ export function FilesBox({ projectId }: { projectId: string }) {
               <button className="btn btn-ghost sm" onClick={() => { try { setCode(formatCode(code, langOf(cur))); setIssues(null); } catch { setIssues([{ line: 1, level: 'error', ar: 'تعذّر التنسيق: في الكود خطأ يمنع قراءته.', en: 'Could not format: the code has an error.' }]); } }}>{t('تنسيق الكود', 'Format code')}</button>
               <button className="btn btn-ghost sm" onClick={() => setIssues(checkCode(code, langOf(cur)))}>{t('افحص الكود', 'Check code')}</button>
               <button className="btn btn-ghost sm" disabled={code === orig && !diff} onClick={() => setDiff(!diff)}><GitCompare size={13} />{diff ? t('أخفِ المقارنة', 'Hide changes') : t('قارن بالمحفوظ', 'Compare with saved')}</button>
+              {/\.html$/.test(cur) && <button className="btn btn-ghost sm" onClick={() => setRun((n) => n + 1)}>{t('شغّل وافحص الأخطاء', 'Run and check errors')}</button>}
               <button className="btn btn-ghost sm" onClick={download}><Download size={13} />{t('نزّل الملف', 'Download file')}</button>
               <small className="muted">{t('بحث واستبدال: Ctrl/⌘+F و Ctrl/⌘+H', 'Find and replace: Ctrl/⌘+F, Ctrl/⌘+H')}</small>
             </div>
@@ -291,7 +294,8 @@ export function FilesBox({ projectId }: { projectId: string }) {
               <pre className="fx-diff" dir="ltr">{lineDiff(orig, code).map((l, k) => l.k === ' ' ? null : <div key={k} className={l.k === '+' ? 'add' : 'del'}>{l.k} {l.t}</div>)}</pre>))}
             {issues && (issues.length === 0 ? <div className="ok">{t('لم أجد مشاكل في هذا الملف.', 'No problems found in this file.')}</div>
               : <ul className="fx-issues">{issues.map((x, k) => <li key={k} className={x.level}><b dir="ltr">{t('سطر', 'Line')} {x.line}</b> <span dir="auto">{t(x.ar, x.en)}</span></li>)}</ul>)}
-            <CodeEditor value={code} onChange={setCode} onSave={save} path={cur} height={520} />
+            {run > 0 && /\.html$/.test(cur) && <ConsolePanel key={cur + run} html={code} onClose={() => setRun(0)} />}
+            <CodeEditor value={code} onChange={setCode} onSave={save} path={cur} height={520} assist={projectId} />
             <small className="muted" dir="ltr">{Math.round(code.length / 1024)} KB{code !== orig ? ' · ' + t('غير محفوظ', 'unsaved') : ''} · Ctrl/⌘+S</small>
           </>}
         </div>
