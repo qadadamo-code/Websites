@@ -130,7 +130,7 @@ export function PromoVideo({ name: name0, brand, link, logo }: { name: string; b
   }
 
   return (
-    <div className="pv-wrap">
+    <div className="pmv-wrap">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <p className="hx-note">{t('هذا ليس فيديو مولَّداً بالذكاء الاصطناعي، بل إعلان متحرك قصير (8 ثوانٍ، مقاس الستوري والريلز 9:16) يُرسم داخل متصفحك من صورك ونصك، ثم تسجّله وتنزّله ملف فيديو. مجاني بلا نجوم، وصورك لا تُرفع إلى أي خادم.', 'This is not an AI generated video. It is a short animated promo (8 seconds, 9:16 for Stories and Reels) drawn in your browser from your photos and words, which you record and download as a video file. Free, no stars, and your photos are not uploaded anywhere.')}</p>
         <label className="field">{t('اسم النشاط', 'Business name')}<input className="input" dir="auto" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} /></label>
@@ -139,7 +139,7 @@ export function PromoVideo({ name: name0, brand, link, logo }: { name: string; b
         <label className="field">{t('رقم أو رابط', 'Phone or link')}<input className="input" dir="ltr" maxLength={50} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="01012345678" /></label>
         <div className="lg-cols"><span className="muted" style={{ fontSize: 14 }}>{t('لون العلامة', 'Brand colour')}</span><input type="color" value={color} onChange={(e) => setColor(e.target.value)} /></div>
         <div className="field">{t('الصور (حتى ثلاث صور للمنتج أو المكان)', 'Photos (up to three of the product or place)')}
-          <div className="pv-ph">{photos.map((p, i) => <span key={p.url}><img src={p.url} alt="" /><button type="button" aria-label="x" onClick={() => setPhotos((x) => x.filter((_, k) => k !== i))}>×</button></span>)}
+          <div className="pmv-ph">{photos.map((p, i) => <span key={p.url}><img src={p.url} alt="" /><button type="button" aria-label="x" onClick={() => setPhotos((x) => x.filter((_, k) => k !== i))}>×</button></span>)}
             {photos.length < 3 && <label className="btn btn-ghost sm" style={{ alignSelf: 'center' }}>{t('أضف صوراً', 'Add photos')}<input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => { addPhotos(e.target.files); e.target.value = ''; }} /></label>}</div></div>
         <div className="hx-acts">
           <button className="btn btn-mint" onClick={record} disabled={!!rec || !name.trim()}>{rec ? t(`جارٍ التسجيل… ${rec} من 8`, `Recording… ${rec} of 8`) : t('سجّل الفيديو', 'Record the video')}</button>
@@ -148,7 +148,7 @@ export function PromoVideo({ name: name0, brand, link, logo }: { name: string; b
         {out?.ext === 'webm' && <small className="muted">{t('صيغة WebM تُرفع مباشرة إلى فيسبوك ويوتيوب وتيك توك. بعض أجهزة آيفون لا تعرضها، فحوّلها إلى MP4 إن احتجت.', 'WebM uploads directly to Facebook, YouTube and TikTok. Some iPhones cannot play it; convert it to MP4 if needed.')}</small>}
         {err && <div className="err">{err}</div>}
       </div>
-      <div className="pv-stage"><canvas ref={cv} width={W} height={H} /></div>
+      <div className="pmv-stage"><canvas ref={cv} width={W} height={H} /></div>
     </div>
   );
 }
