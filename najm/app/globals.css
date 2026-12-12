@@ -1775,3 +1775,14 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 
 /* the kind of work Najm understood from the message: plain text, no button */
 .mode-auto{flex:none;font-size:12.5px;font-weight:500;color:var(--muted);padding-inline:4px;white-space:nowrap;align-self:center}
+
+/* draft compare: what was wrong before and what the draft solves */
+.dr-sum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 4px}
+.dr-sum>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
+.dr-sum b{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:4px}
+.dr-sum ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.dr-sum li,.dr-sum p{margin:0;font-size:13px;line-height:1.6;color:var(--text);padding-inline-start:16px;position:relative}
+.dr-sum li::before,.dr-sum p::before{content:'';position:absolute;inset-inline-start:2px;top:.62em;width:7px;height:7px;border-radius:50%;background:var(--line-2)}
+.dr-sum .ok::before{background:#22a06b}
+.dr-sum .bad::before{background:#e5484d}
+@media (max-width:640px){.dr-sum{grid-template-columns:1fr}}

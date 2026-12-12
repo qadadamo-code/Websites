@@ -83,3 +83,31 @@ export function mergeReport(html: string, runs: BrowserRun[]): CheckReport {
     browser: runs.length > 0, at: new Date().toISOString(),
   };
 }
+
+export type Problem = { id: string; ar: string; en: string };
+/** Problems a visitor would feel, found from the code alone (no AI): dead scripts, links to nowhere, images with no source. */
+export function visitorProblems(html: string): Problem[] {
+  const out: Problem[] = [];
+  for (const c of serverChecks(html)) {
+    if (c.id === 'syntax') out.push({ id: 'syntax', ar: 'الأزرار والقوائم لا تستجيب: في الصفحة سكربت معطّل', en: 'Buttons and menus do not respond: a script on the page is broken' });
+    else if (c.id === 'cut' || c.id === 'empty') out.push({ id: c.id, ar: c.ar, en: c.en });
+  }
+  const ids = new Set([...html.matchAll(/\sid=["']([^"']+)["']/g)].map((m) => m[1]));
+  const dead = [...new Set([...html.matchAll(/<a\b[^>]*\shref=["']#([^"']+)["']/gi)].map((m) => m[1]))].filter((x) => !ids.has(x));
+  if (dead.length) out.push({ id: 'anchors', ar: `${dead.length} رابط داخلي لا يوصل إلى أي قسم`, en: `${dead.length} in-page link(s) lead nowhere` });
+  const noSrc = [...html.matchAll(/<img\b(?![^>]*\ssrc=["'][^"']+["'])[^>]*>/gi)].length;
+  if (noSrc) out.push({ id: 'img', ar: `${noSrc} صورة بلا مصدر فلا تظهر`, en: `${noSrc} image(s) have no source and do not show` });
+  return out;
+}
+
+/** Simple counts used to say what changed between two versions. */
+export function pageFacts(html: string) {
+  const text = html.replace(/<(script|style|svg)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  return {
+    sections: (html.match(/<section\b/gi) || []).length,
+    images: (html.match(/<img\b/gi) || []).length,
+    buttons: (html.match(/<button\b/gi) || []).length,
+    forms: (html.match(/<form\b/gi) || []).length,
+    words: text ? text.split(' ').length : 0,
+  };
+}

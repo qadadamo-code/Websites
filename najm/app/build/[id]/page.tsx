@@ -180,6 +180,15 @@ export default function Builder() {
   const [draftMode, setDraftModeState] = useState(false);
   const draftModeRef = useRef(false);
   const [cmpView, setCmpView] = useState<'slider' | 'side' | 'draft' | 'live'>('slider');
+  // What the draft really changes compared with the current site (facts from the code, free).
+  type Prob = { id: string; ar: string; en: string };
+  const [cmpSum, setCmpSum] = useState<{ before: Prob[]; fixed: Prob[]; remaining: Prob[]; added: Prob[]; same: boolean; changes: { sections: number; images: number; buttons: number; forms: number; words: number; wordsBefore: number } } | null>(null);
+  useEffect(() => {
+    if (!draft) { setCmpSum(null); return; }
+    let off = false;
+    fetch('/api/check/diff?project=' + id).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!off) setCmpSum(j && Array.isArray(j.before) ? j : null); }).catch(() => {});
+    return () => { off = true; };
+  }, [draft?.updated_at, id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cmpPos, setCmpPos] = useState(50);
   const [cmpDrag, setCmpDrag] = useState(false);
   const [wide, setWide] = useState(false);
@@ -1193,6 +1202,34 @@ export default function Builder() {
                 </div>
               </div>
               {draftNote && <p className="dr-note" role="status">{draftNote}</p>}
+              {cmpSum && (() => {
+                const c = cmpSum.changes; const sign = (n: number) => (n > 0 ? '+' + n : String(n));
+                const ch: string[] = [];
+                if (c.sections) ch.push(t(`${sign(c.sections)} قسم`, `${sign(c.sections)} section(s)`));
+                if (c.images) ch.push(t(`${sign(c.images)} صورة`, `${sign(c.images)} image(s)`));
+                if (c.buttons) ch.push(t(`${sign(c.buttons)} زر`, `${sign(c.buttons)} button(s)`));
+                if (c.forms) ch.push(t(`${sign(c.forms)} نموذج`, `${sign(c.forms)} form(s)`));
+                const pct = c.wordsBefore ? Math.round((c.words / c.wordsBefore) * 100) : 0;
+                if (Math.abs(pct) >= 3) ch.push(t(`النص ${pct > 0 ? 'أكثر' : 'أقل'} بـ ${Math.abs(pct)}%`, `${Math.abs(pct)}% ${pct > 0 ? 'more' : 'less'} text`));
+                return (
+                  <div className="dr-sum" role="status">
+                    <div>
+                      <b>{t('الحالي', 'Current')}</b>
+                      {cmpSum.before.length ? <ul>{cmpSum.before.map((x) => <li key={x.id} className="bad">{t(x.ar, x.en)}</li>)}</ul> : <p>{t('لم أجد فيه مشكلة تعطّل الزائر.', 'No problem found that blocks a visitor.')}</p>}
+                    </div>
+                    <div>
+                      <b>{t('المسودة', 'Draft')}</b>
+                      {cmpSum.same ? <p className="bad">{t('مطابقة للحالي تماماً: لم يتغيّر شيء.', 'Identical to the current site: nothing changed.')}</p> : (
+                        <ul>
+                          {cmpSum.fixed.map((x) => <li key={'f' + x.id} className="ok">{t('حُلّت: ', 'Solved: ') + t(x.ar, x.en)}</li>)}
+                          {cmpSum.remaining.map((x) => <li key={'r' + x.id} className="bad">{t('ما زالت: ', 'Still there: ') + t(x.ar, x.en)}</li>)}
+                          {cmpSum.added.map((x) => <li key={'a' + x.id} className="bad">{t('مشكلة جديدة: ', 'New problem: ') + t(x.ar, x.en)}</li>)}
+                          {ch.length > 0 && <li>{t('التغيير: ', 'Change: ') + ch.join(t('، ', ', '))}</li>}
+                          {!cmpSum.fixed.length && !cmpSum.remaining.length && !cmpSum.added.length && !ch.length && <li>{t('تعديل في النصوص أو الشكل دون تغيير في البنية.', 'A change in copy or look, with the same structure.')}</li>}
+                        </ul>)}
+                    </div>
+                  </div>);
+              })()}
               <div className="md-sw dr-views" role="radiogroup" aria-label={t('طريقة المقارنة', 'Compare view')}>
                 {(['slider', 'side', 'draft', 'live'] as const).filter((v) => v !== 'side' || wide).map((v) => (
                   <button key={v} type="button" role="radio" aria-checked={view === v} className={view === v ? 'on' : ''} onClick={() => setCmpView(v)}>
