@@ -119,7 +119,7 @@ export default function Builder() {
   const [livePreview, setLivePreview] = useState('');
   const [device, setDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [tab, setTab] = useState<'chat' | 'preview'>('chat');
-  const [modal, setModal] = useState<'' | 'publish' | 'live' | 'review' | 'tools' | 'data' | 'help' | 'credits' | 'issue' | 'versions' | 'code' | 'scan' | 'test'>('');
+  const [modal, setModal] = useState<'' | 'publish' | 'live' | 'review' | 'tools' | 'data' | 'help' | 'credits' | 'issue' | 'versions' | 'code' | 'scan' | 'test' | 'setup'>('');
   const modalRef = useRef(''); modalRef.current = modal;
   const [code, setCode] = useState('');
   const [codeNote, setCodeNote] = useState('');
@@ -623,6 +623,23 @@ export default function Builder() {
     window.addEventListener('message', on);
     return () => window.removeEventListener('message', on);
   }, []);
+  // A project started from a ready template: one short form makes it the owner's own (name, number, colour, logo).
+  const [su, setSu] = useState({ name: '', phone: '', color: '' });
+  useEffect(() => { if (sp.get('setup') === '1') setModal('setup'); }, []); // eslint-disable-line
+  function applySetup() {
+    const pts: string[] = [];
+    if (su.name.trim()) pts.push(t(`اسم المشروع «${su.name.trim()}»: ضعه مكان الاسم الحالي في كل مكان يظهر فيه (عنوان الصفحة والترويسة والتذييل والنصوص).`, `Business name "${su.name.trim()}": use it everywhere the current name appears (page title, header, footer, copy).`));
+    if (su.phone.trim()) pts.push(t(`رقم الواتساب والهاتف ${su.phone.trim()}: ضعه في كل أزرار وروابط التواصل والطلب.`, `WhatsApp and phone number ${su.phone.trim()}: use it in every contact and order button and link.`));
+    if (su.color) pts.push(t(`اللون المميز ${su.color}: استخدمه بدل لون القالب في الأزرار والعناوين البارزة مع الحفاظ على وضوح القراءة.`, `Accent colour ${su.color}: use it instead of the template colour for buttons and highlights, keeping text readable.`));
+    const files = atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size }));
+    if (files.length) pts.push(t('الشعار المرفق: ضعه مكان الاسم المكتوب في الترويسة والتذييل.', 'The attached logo: use it in place of the text wordmark in the header and footer.'));
+    if (!pts.length) { setModal(''); return; }
+    brandRef.current = atts.filter((a) => a.url && a.brand && a.colors?.length).map((a) => ({ url: a.url!, name: a.name, colors: a.colors! }));
+    setAtts([]); setModal('');
+    // the project carries the owner's business name from now on
+    if (su.name.trim()) sb().from('najm_projects').update({ name: su.name.trim().slice(0, 60) }).eq('id', id).then(() => {});
+    run(t('هذا قالب جاهز، اجعله موقعي بهذه البيانات فقط دون تغيير أي شيء آخر في التصميم أو الأقسام:\n', 'This is a ready template. Make it mine with these details only, changing nothing else in the design or sections:\n') + pts.map((x, i) => `${i + 1}. ${x}`).join('\n'), files);
+  }
   // A control in the preview that still waits for something from the owner says so when it is clicked.
   const [need, setNeed] = useState<{ text: string; label: string } | null>(null);
   useEffect(() => {
@@ -1377,6 +1394,28 @@ export default function Builder() {
               {testFor === 'publish' && tester.result && !tester.running && tester.result.critical === 0 && <div><button type="button" className="btn btn-dark" onClick={() => publish(true)}>{t('انشر الآن', 'Publish now')}</button></div>}
               <div><button className="btn btn-ghost sm" onClick={() => setModal('')}>{t('إغلاق', 'Close')}</button></div>
             </>)}
+            {modal === 'setup' && (<div className="ts">
+              <h3>{t('اجعل القالب موقعك', 'Make this template yours')}</h3>
+              <p className="muted">{t('الموقع كامل وجاهز أمامك. اكتب بياناتك هنا فيضعها نجم في كل مكان تلزم فيه. كل الحقول اختيارية ويمكنك تغييرها لاحقاً.', 'The site is complete and in front of you. Enter your details and Najm puts them everywhere they belong. Every field is optional and can be changed later.')}</p>
+              <label>{t('اسم مشروعك', 'Your business name')}<input className="input" dir="auto" maxLength={60} value={su.name} onChange={(e) => setSu({ ...su, name: e.target.value })} placeholder={t('مثال: مطعم النخبة', 'e.g. Nokhba Restaurant')} /></label>
+              <label>{t('رقم الواتساب أو الهاتف', 'WhatsApp or phone number')}<input className="input" dir="ltr" inputMode="tel" maxLength={24} value={su.phone} onChange={(e) => setSu({ ...su, phone: e.target.value.replace(/[^0-9+ ]/g, '') })} placeholder="+20 10 0000 0000" /></label>
+              <label>{t('لون هويتك', 'Your brand colour')}
+                <span className="ts-col">
+                  <button type="button" className={'none' + (!su.color ? ' on' : '')} title={t('ألوان القالب كما هي', 'Keep the template colours')} onClick={() => setSu({ ...su, color: '' })} />
+                  {['#5B2EFF', '#2456E6', '#12B886', '#2F9E44', '#C8A04A', '#E0752D', '#E03131', '#D6336C', '#111111'].map((c) => <button key={c} type="button" className={su.color === c ? 'on' : ''} style={{ background: c }} title={c} onClick={() => setSu({ ...su, color: c })} />)}
+                  <input type="color" value={su.color || '#5B2EFF'} onChange={(e) => setSu({ ...su, color: e.target.value })} aria-label={t('لون آخر', 'Another colour')} />
+                </span>
+              </label>
+              <label>{t('شعارك', 'Your logo')}
+                <span className="ts-col"><button type="button" className="btn btn-ghost sm" onClick={() => fileRef.current?.click()}>{t('ارفع الشعار', 'Upload the logo')}</button>{atts.length > 0 && <small className="muted">{uploading ? t('جارٍ الرفع…', 'Uploading…') : atts.map((a) => a.name).join('، ')}</small>}</span>
+              </label>
+              <small className="muted">{t('لتبديل أي صورة أو نص أو فيديو: اضغط «تصميم» أعلى المعاينة، ثم اضغط العنصر واختر البديل من جهازك أو مكتبتك.', 'To swap any image, text or video: press Design above the preview, then click the element and choose a replacement from your device or library.')}</small>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button className="btn btn-dark" disabled={uploading || busy} onClick={applySetup}>{t('طبّق على موقعي', 'Apply to my site')}</button>
+                <button className="btn btn-ghost" onClick={() => { setModal(''); studio.setOn(true); }}>{t('بدّل الصور الآن', 'Swap images now')}</button>
+                <button className="btn btn-ghost" onClick={() => setModal('')}>{t('لاحقاً', 'Later')}</button>
+              </div>
+            </div>)}
             {modal === 'issue' && (<>
               <h3>{t('الإبلاغ عن خطأ', 'Report a problem')}</h3>
               <p className="muted">{t('إذا ظهر في آخر نسخة خطأ في التصميم أو الكود أو المعلومات، صفه هنا واختر: نصلحه مجاناً، أو تُعاد إليك النجوم التي خُصمت على هذه النسخة.', 'If the latest version has a design, code or content error, describe it and choose: a free fix, or the stars charged for that version back.')}</p>

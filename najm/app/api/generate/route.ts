@@ -31,6 +31,17 @@ async function sharedLessons(s: Awaited<ReturnType<typeof sbServer>>): Promise<L
   return lessonCache.list;
 }
 
+// Added to the brief when Najm's admin builds one of the ready templates.
+const TEMPLATE_RULE = `
+
+THIS BUILD IS A READY TEMPLATE that many owners will start from and then make their own with a few clicks. Build it as a COMPLETE, real-looking site for one believable sample business of this trade, never an empty frame:
+- Invent a tasteful sample business name that fits the trade and use it as a text wordmark (no drawn logo).
+- Every section is full: real, specific, well-written content in Arabic with a complete English version behind the language switch; realistic menu/products/services with prices; no lorem ipsum, no "your text here", no empty cards.
+- Photos everywhere they belong (hero, every item card, gallery, about, team): each one a vivid, true-to-life photograph of this trade described precisely, never an illustration, an icon or a grey box. At least 14 photos.
+- Every control works fully (cart, filters, tabs, booking form, language and theme switch).
+- Mark everything a new owner must make their own with data-najm-needs (business name and logo, WhatsApp or phone, address and map, social links, real prices, opening hours), each with one short Arabic sentence.
+- Keep every image as an <img> element (not a CSS background) so the owner can swap it with one click.`;
+
 const STARTER_RULE = `
 
 FREE STARTER PREVIEW (strict, overrides the section list above): build ONLY the general look so the owner sees the direction: (1) sticky header with logo wordmark and nav links, (2) a complete, beautiful hero with headline, subline and the two main buttons, (3) ONE short teaser section of max 3 cards, (4) a slim footer. NO other sections, NO working features (no cart, booking, forms, calculators, search, dashboards, language/theme toggles or JS logic beyond the mobile menu); buttons may link to #. Max 2 images. Keep the whole page under 350 lines.
@@ -120,6 +131,8 @@ export async function POST(req: Request) {
   if (!paid && project.html) return Response.json({ error: 'PLAN_REQUIRED' }, { status: 402 });
   if (!profile) return Response.json({ error: 'NO_CREDITS' }, { status: 402 });
   const starter = !paid && !isEdit;
+  // A ready template is a real site that Najm's own admin builds once (slug tpl-<id>); it costs the admin no stars.
+  const tplBuild = !!profile.is_admin && project.owner === uid && /^tpl-[a-z0-9-]+$/.test(project.slug || '');
 
   const userText = (message || '').trim() || project.prompt || (atts.length ? 'استخدم المرفقات' : '');
   if (!userText) return Response.json({ error: 'EMPTY' }, { status: 400 });
@@ -166,7 +179,7 @@ export async function POST(req: Request) {
   const freeFix = !!(issueId && isEdit && (await s.rpc('najm_issue_claim', { p_issue: issueId, p_project: project.id })).data === true);
   // Minimum balance to start = half the model's listed price (the real charge is usage based), so a build never runs far past the balance.
   const cost = Math.max(30, Math.round(creditsFor(chosenKey) * 0.5));
-  const blocked = freeFix ? null : guest
+  const blocked = freeFix || tplBuild ? null : guest
     ? (profile.credits < cost ? Response.json({ error: 'NO_CREDITS', credits: profile.credits ?? 0 }, { status: 402 }) : null)
     : await creditGuard(s, uid, cost);
   if (blocked) return blocked;
@@ -176,7 +189,7 @@ export async function POST(req: Request) {
   // the first was still writing, and its end looked like a stop to the first (work thrown away, stars charged).
   const fresh = (t: string | null | undefined) => !!t && Date.now() - new Date(t).getTime() < (maxDuration + 40) * 1000;
   if (fresh(project.building_since)) return Response.json({ error: 'BUSY', message: 'Najm is still working on this project. Wait for it to finish, or stop it first.' }, { status: 409 });
-  if (!freeFix) {
+  if (!freeFix && !tplBuild) {
     const { data: running } = await s.from('najm_projects').select('id,building_since').eq('owner', project.owner).not('building_since', 'is', null);
     const live = (running || []).filter((r) => r.id !== project.id && fresh(r.building_since)).length;
     if (live >= 2) return Response.json({ error: 'BUSY', message: 'Two builds are already running on this account. Wait for one to finish.' }, { status: 429 });
@@ -192,7 +205,7 @@ export async function POST(req: Request) {
   const mem = memoryBlock(project.memory);
   const brief0 = isEdit
     ? `${playbookFor(project.kind)}\n\nCurrent website HTML:\n${baseHtml}\n${mem}${project.kind === 'system' ? SYSTEM_DB_DOC : ''}\n${freeFix ? 'The owner REPORTED A DEFECT in the current page. Find its root cause and fix it completely without changing anything else. Defect report:' : 'Requested change from the owner:'}\n"""${userText}"""`
-    : briefMessage(userText, project.kind, profile.phone, project.memory) + (starter ? STARTER_RULE : '');
+    : briefMessage(userText, project.kind, profile.phone, project.memory) + (starter ? STARTER_RULE : '') + (tplBuild ? TEMPLATE_RULE : '');
   // Keys the owner saved and opened to the site: the page may call those services through najm.call (names only).
   let SECRETS = '';
   try {
@@ -246,7 +259,7 @@ export async function POST(req: Request) {
     const inTok = usage?.inputTokens || Math.round((SYSTEM.length + brief.length) / 3.6);
     const outTok = usage?.outputTokens || Math.round(text.length / 3.6);
     const { data: bal } = guest ? { data: (await s.rpc('najm_payer', { p_project: project.id })).data as { credits: number } | null } : await s.from('najm_profiles').select('credits').eq('id', uid).single();
-    const charge = freeFix || !text ? 0 : Math.min(usageCost(modelKey, inTok, outTok) + imgCount * IMG_CREDITS, Math.max(0, bal?.credits ?? 0));
+    const charge = freeFix || tplBuild || !text ? 0 : Math.min(usageCost(modelKey, inTok, outTok) + imgCount * IMG_CREDITS, Math.max(0, bal?.credits ?? 0));
     if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: false });
     if (!priv) await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', ...inChat, content: 'أُوقف الطلب بناءً على رغبتك، ولم يتغيّر موقعك.' + (charge ? `\n\nكلفة ما أُنجز قبل الإيقاف: ${charge.toLocaleString('en-US')} نجمة` : '\n\nلم تُخصم أي نجوم.') });
     if (charge) await chargeStars(s, project.id, charge, 'stopped ' + project.id + ' ' + m + (guest ? ' member' : ''), payKey);
@@ -417,7 +430,7 @@ export async function POST(req: Request) {
       const outTok = u?.outputTokens || Math.round(text.length / 3.6);
       // No cap: the owner pays exactly what was used (limited only by the balance left).
       const { data: bal } = guest ? { data: (await s.rpc('najm_payer', { p_project: project.id })).data as { credits: number } | null } : await s.from('najm_profiles').select('credits').eq('id', uid).single();
-      const charge = freeFix ? 0 : Math.min(usageCost(modelKey, inTok, outTok) + imgCount * IMG_CREDITS, Math.max(0, bal?.credits ?? 0));
+      const charge = freeFix || tplBuild ? 0 : Math.min(usageCost(modelKey, inTok, outTok) + imgCount * IMG_CREDITS, Math.max(0, bal?.credits ?? 0));
       if (patched) console.log('najm patch edit', project.id, patched, charge);
       if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: true });
       const costLine = freeFix ? '\n\nإصلاح البلاغ مجاني، ولم تُخصم أي نجوم.' : `\n\n${isEdit ? "كلفة هذا التعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} نجمة${imgCount ? ` (منها ${imgCount} صورة مولّدة خصيصاً)` : ''}`;

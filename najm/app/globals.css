@@ -1757,3 +1757,18 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .nd-pop>div{display:flex;gap:8px;flex-wrap:wrap}
 .nd-pop button{border:0;border-radius:99px;padding:8px 16px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .nd-pop button.go{background:#fff;color:#1A0B3D}.nd-pop button.no{background:rgba(255,255,255,.14);color:#fff}
+/* A built template shown as the real site, scaled down on its card. */
+.tpl-live{position:relative;height:190px;overflow:hidden;background:var(--card-2);pointer-events:none}
+.tpl-live iframe{position:absolute;top:0;left:0;width:1280px;height:960px;border:0;transform-origin:0 0;background:#fff}
+.tpl-real{display:inline-block;font-style:normal;font-size:11px;font-weight:600;color:var(--mint)}
+/* Make a started template yours: name, number, colour, logo. */
+.ts{display:flex;flex-direction:column;gap:12px}.ts label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
+.ts .ts-col{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ts .ts-col button:not(.btn){width:28px;height:28px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}.ts .ts-col button.on{border-color:var(--text);box-shadow:0 0 0 2px var(--bg) inset}
+.ts .ts-col button.none{background:repeating-linear-gradient(45deg,var(--line) 0 4px,transparent 4px 8px)}
+.ts small{font-size:12px;line-height:1.7}
+/* Admin: build the ready templates. */
+.atp{display:flex;flex-direction:column;gap:14px}.atp-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.atp-i{display:flex;align-items:center;gap:10px;border:1px solid var(--line-2);border-radius:14px;padding:10px 12px;font-size:13.5px}
+.atp-i b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.atp-i em{font-style:normal;font-size:12px;white-space:nowrap}
+.atp-i em.ok{color:#1c8a5b}.atp-i em.run{color:var(--mint)}.atp-i em.bad{color:#c0392b}

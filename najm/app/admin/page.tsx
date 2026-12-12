@@ -505,6 +505,7 @@ export default function Admin() {
           )}
 
           {tab === 'projects' && <AdminGallery />}
+          {tab === 'projects' && <p style={{ margin: '4px 0 12px' }}><a className="btn btn-ghost sm" href="/admin/templates">{t('بناء القوالب الجاهزة', 'Build the ready templates')}</a></p>}
           {tab === 'projects' && (
             <div className="card">
               <div className="ad-tools"><input className="input" placeholder={t('ابحث باسم المشروع أو صاحبه…', 'Search project or owner…')} value={pq} onChange={(e) => setPq(e.target.value)} /><span className="muted">{projs.length} {t('مشروعاً', 'projects')} · {projs.filter((p) => p.published).length} {t('منشور', 'live')}</span></div>

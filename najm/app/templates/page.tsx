@@ -9,6 +9,9 @@ import { GalleryList } from '@/components/GalleryList';
 import { TplArt } from '@/components/TplArt';
 import { tplParts, tplPreviewHtml } from '@/lib/tplPreview';
 import { Monitor, Smartphone, X } from 'lucide-react';
+import { tplBuilt, tplSlug } from '@/lib/tplBuilt';
+import { TplLive } from '@/components/TplLive';
+import { SITES_ORIGIN } from '@/lib/env';
 
 export default function Templates() {
   const { t } = useUI(); const router = useRouter();
@@ -29,7 +32,18 @@ export default function Templates() {
     const words = normAr(q).split(/\s+/).filter(Boolean);
     return TEMPLATES.filter((x) => (cat === 'all' || x.cat === cat) && words.every((w) => normAr(`${x.ar} ${x.en} ${x.dAr} ${x.dEn} ${x.tags}`).includes(w)));
   }, [cat, q]);
-  function use(x: Template) {
+  const [starting, setStarting] = useState(false);
+  async function use(x: Template) {
+    // A built template opens at once as a complete site; the owner then makes it theirs. Otherwise Najm builds it from its brief.
+    if (tplBuilt(x.id)) {
+      setStarting(true);
+      try {
+        const r = await fetch('/api/templates/use', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: x.id }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.id) { router.push('/build/' + j.id + '?setup=1'); return; }
+      } catch { /* falls back to building from the brief */ }
+      setStarting(false);
+    }
     const prompt = ac ? `${x.prompt}\nاللون المميز للهوية: ${ac} (استخدمه للأزرار والعناوين البارزة بدل اللون المذكور أعلاه).` : x.prompt;
     try { localStorage.setItem('najm-pending', JSON.stringify({ prompt, kind: x.kind })); } catch { /* storage blocked */ }
     router.push('/new');
@@ -57,8 +71,8 @@ export default function Templates() {
           <div className="tpl-grid">
             {list.map((x) => (
               <button key={x.id} className="tpl" onClick={() => { setDev(typeof window !== 'undefined' && window.innerWidth < 720 ? 'phone' : 'pc'); setPv(x); }} aria-haspopup="dialog">
-                <TplArt x={x} label={t(x.ar, x.en)} ac={ac || undefined} />
-                <div className="tpl-b"><b>{t(x.ar, x.en)}</b><small>{t(x.dAr, x.dEn)}</small><em>{x.kind === 'system' ? t('نظام', 'System') : x.kind === 'landing' ? t('صفحة هبوط', 'Landing page') : t('موقع', 'Website')}</em></div>
+                {tplBuilt(x.id) ? <TplLive id={x.id} label={t(x.ar, x.en)} /> : <TplArt x={x} label={t(x.ar, x.en)} ac={ac || undefined} />}
+                <div className="tpl-b"><b>{t(x.ar, x.en)}</b>{tplBuilt(x.id) && <i className="tpl-real">{t('موقع كامل جاهز', 'Complete ready site')}</i>}<small>{t(x.dAr, x.dEn)}</small><em>{x.kind === 'system' ? t('نظام', 'System') : x.kind === 'landing' ? t('صفحة هبوط', 'Landing page') : t('موقع', 'Website')}</em></div>
               </button>
             ))}
           </div>
@@ -75,14 +89,14 @@ export default function Templates() {
                 </div>
                 <button type="button" className="tpv-x" onClick={() => setPv(null)} aria-label={t('إغلاق', 'Close')}><X size={18} /></button>
               </div>
-              <div className={'tpv-frame ' + dev}><iframe srcDoc={pvHtml} sandbox="" title={t('معاينة القالب', 'Template preview')} /></div>
+              <div className={'tpv-frame ' + dev}>{tplBuilt(pv.id) ? <iframe src={`${SITES_ORIGIN}/s/${tplSlug(pv.id)}`} sandbox="allow-scripts allow-same-origin allow-forms" title={t('معاينة القالب', 'Template preview')} /> : <iframe srcDoc={pvHtml} sandbox="" title={t('معاينة القالب', 'Template preview')} />}</div>
               <div className="tpv-info">
                 <b>{t('ماذا يتضمن', 'What it includes')}</b>
                 <ul>{tplParts(pv).map((p) => <li key={p}>{p}</li>)}</ul>
-                <small className="muted">{t('هذه معاينة لشكل القالب وترتيبه وألوانه. حين تبدأ به يكتب نجم المحتوى ويضيف الصور والمزايا الحقيقية باسم مشروعك.', 'This shows the template’s layout and colours. When you start, Najm writes the content and adds real photos and features for your business.')}</small>
+                <small className="muted">{tplBuilt(pv.id) ? t('هذا موقع كامل وحقيقي تجرّبه الآن كما سيراه زوارك. حين تبدأ به يصبح مشروعك فوراً، ثم تضع اسمك وشعارك ورقمك وألوانك وتبدّل أي صورة بضغطات قليلة.', 'This is a complete, real site you can try now as your visitors will see it. When you start, it becomes your project at once; then add your name, logo, number and colours and swap any image in a few clicks.') : t('هذه معاينة لشكل القالب وترتيبه وألوانه. حين تبدأ به يكتب نجم المحتوى ويضيف الصور والمزايا الحقيقية باسم مشروعك.', 'This shows the template’s layout and colours. When you start, Najm writes the content and adds real photos and features for your business.')}</small>
               </div>
               <div className="tpv-act">
-                <button type="button" className="btn btn-dark" onClick={() => use(pv)}>{t('ابدأ بهذا القالب', 'Start with this template')}</button>
+                <button type="button" className="btn btn-dark" disabled={starting} onClick={() => use(pv)}>{starting ? <span className="spin" /> : t('ابدأ بهذا القالب', 'Start with this template')}</button>
                 <button type="button" className="btn btn-ghost" onClick={() => setPv(null)}>{t('رجوع للقوالب', 'Back to templates')}</button>
               </div>
             </div>
