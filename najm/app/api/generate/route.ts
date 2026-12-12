@@ -136,7 +136,7 @@ export async function POST(req: Request) {
   const logoTalk = mentionsLogo(userText);
   const reread = !!brain.links?.length && (logoTalk || (!brain.logos?.length && !brain.tried));
   const [und, mat] = await Promise.all([
-    understand({ text: userText, kind: project.kind, isEdit, prev: brain.reqs || [], earlier, lessons, banned: [project.name || ''], timeoutMs: earlier.length ? 12_000 : 8_000 }),
+    understand({ text: userText, kind: project.kind, isEdit, prev: brain.reqs || [], earlier, lessons, banned: [project.name || ''], timeoutMs: earlier.length ? 16_000 : 12_000 }),
     material(atts, userText, brain.links || [], reread),
   ]);
   const extra = mat.parts;
