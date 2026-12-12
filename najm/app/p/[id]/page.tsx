@@ -23,6 +23,7 @@ import { HandoffBox } from '@/components/hub/HandoffBox';
 import { StoreBox } from '@/components/hub/StoreBox';
 import { HealthBox } from '@/components/hub/HealthBox';
 import { MembersBox } from '@/components/hub/MembersBox';
+import { ActivityBox } from '@/components/hub/ActivityBox';
 import { CustomersBox } from '@/components/hub/CustomersBox';
 import { StatsBox } from '@/components/hub/StatsBox';
 import { IntegrationsBox } from '@/components/IntegrationsBox';
@@ -346,7 +347,7 @@ export default function BusinessHub() {
           </div>
         )}
 
-        {tab === 'members' && <MembersBox projectId={id} />}
+        {tab === 'members' && <><MembersBox projectId={id} /><ActivityBox projectId={id} /></>}
         {tab === 'members' && <CustomersBox projectId={id} />}
         {tab === 'members' && <SupportAccessBox projectId={id} />}
         {tab === 'data' && <DataBox projectId={id} />}
