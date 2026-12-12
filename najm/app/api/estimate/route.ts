@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   const paid = prof.is_admin || (!!prof.plan && prof.plan !== 'free' && (!prof.plan_expires_at || new Date(prof.plan_expires_at) > new Date()));
   const scope: Understanding['scope'] = !isEdit || REBUILD.test(text) ? 'rebuild' : text.length < 90 ? 'small' : 'medium';
   const area: Understanding['area'] = p.kind === 'system' || LOGIC.test(text) ? 'logic' : CONTENT.test(text) ? 'content' : 'design';
-  const u: Understanding = { ok: true, restated: '', reqs: [], lessons: [], say: '', steps: [], area, scope, repeat: false, logo: false };
+  const u: Understanding = { ok: true, restated: '', reqs: [], lessons: [], say: '', steps: [], name: '', area, scope, repeat: false, logo: false };
   const key = pickModel({ kind: p.kind, isEdit, paid, plan: prof.plan, isAdmin: prof.is_admin, balance: prof.credits ?? 0, u, hasFiles: (b.files || 0) > 0, text });
   const inChars = SYSTEM.length + playbookFor(p.kind).length + (p.html || '').length + text.length + 6000;
   // output tokens: a whole page for a build, a patch for an edit

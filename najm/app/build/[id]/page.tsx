@@ -1,5 +1,5 @@
 'use client';
-import { withSafeHead, PREVIEW_NAV } from '@/lib/safeRuntime';
+import { withSafeHead, PREVIEW_NAV, PREVIEW_NEEDS, needsOf } from '@/lib/safeRuntime';
 import { rewriteImages } from '@/lib/images';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -12,9 +12,9 @@ import { sb } from '@/lib/supabase/client';
 import { creditsFor, liveCost } from '@/lib/models';
 import { AccountBar } from '@/components/AccountBar';
 import { LiveTogether } from '@/components/LiveTogether';
-import { ModelPicker } from '@/components/ModelPicker';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
+import { localPlan } from '@/lib/localPlan';
 import { VoiceButton } from '@/components/VoiceButton';
 import { Library, Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2, Lock, MessagesSquare, ChevronDown, Trash2, UserRound, FlaskConical, Smartphone, Tablet, Monitor, PenTool, Crosshair, Search } from 'lucide-react';
 import { readTable, toCsv, type Table } from '@/lib/sheet';
@@ -84,7 +84,6 @@ const fmtSize = (n: number) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : 
 const TOUR: TourStep[] = [
   { key: 'ask', titleAr: 'اطلب أي تعديل', titleEn: 'Ask for any change', ar: 'اكتب هنا ما تريد تغييره بكلماتك، مثل «غيّر الألوان إلى الأزرق» أو «أضف صفحة للعروض»، ثم اضغط إرسال.', en: 'Type the change you want in your own words, like "make the colours blue" or "add an offers page", then send.' },
   { key: 'plus', titleAr: 'المرفقات والأدوات', titleEn: 'Files and tools', ar: 'من زر + ترفع شعارك وصورك وملفات الأسعار، وتفتح سجل النسخ لترجع لأي نسخة سابقة مجاناً.', en: 'The + button adds your logo, photos and price files, and opens the version history to go back for free.' },
-  { key: 'model', titleAr: 'النموذج', titleEn: 'The model', ar: 'اتركه على «تلقائي» ليختار نجم الأنسب لكل طلب، أو اختر نموذجاً أقوى للطلبات الكبيرة.', en: 'Leave it on Automatic and Najm picks the best model for each request, or choose a stronger one for big requests.' },
   { key: 'preview', titleAr: 'المعاينة', titleEn: 'The preview', ar: 'جرّب موقعك على الهاتف والحاسوب، واضغط على أي نص لتعديله مباشرة.', en: 'Try your site on phone and desktop, and click any text to edit it in place.' },
   { key: 'business', titleAr: 'إدارة النشاط', titleEn: 'Your business', ar: 'هنا الطلبات والحجوزات والبيانات والأتمتة والمتجر، كلها في مكان واحد.', en: 'Orders, bookings, data, automations and the store, all in one place.' },
   { key: 'publish', titleAr: 'النشر', titleEn: 'Publishing', ar: 'حين يعجبك الموقع انشره برابط خاص بك، ويفحصه نجم قبل النشر.', en: 'When you like the site, publish it on your own link; Najm checks it before it goes live.' },
@@ -189,6 +188,7 @@ export default function Builder() {
   const draftFrame = useRef<HTMLIFrameElement>(null);
   const setDraftMode = useCallback((on: boolean) => { draftModeRef.current = on; setDraftModeState(on); try { localStorage.setItem('najm-draft-mode-' + id, on ? '1' : '0'); } catch { /* private mode */ } }, [id]);
   const busy = running || resuming;
+  const lastAsk = useMemo(() => { for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].role === 'user') return String(msgs[i].content || '').split('[[att]]')[0].split('\n\n[[att]]')[0].trim(); return project?.html ? '' : String(project?.prompt || ''); }, [msgs, project?.html, project?.prompt]);
   // Real-browser test of the page (phone, tablet, desktop), the quality gate before publishing, and self-repair.
   const prepDoc = useCallback((h: string) => withSafeHead(rewriteImages(h)).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV), []);
   const tester = useSiteTest(id, prepDoc);
@@ -205,6 +205,10 @@ export default function Builder() {
   const [queued, setQueued] = useState<{ v: string; atts: Att[] } | null>(null);
   // The waiting request survives a refresh or a closed tab: it is kept on this device until it is sent or removed.
   const queueKey = 'najm-queue-' + id; const queueFirst = useRef(true);
+  // What is typed in the box survives a refresh too.
+  const boxKey = 'najm-box-' + id; const boxFirst = useRef(true);
+  useEffect(() => { try { const v = localStorage.getItem(boxKey); if (v) setInput((x) => x || v); } catch { /* nothing kept */ } }, [boxKey]);
+  useEffect(() => { if (boxFirst.current) { boxFirst.current = false; return; } const id2 = setTimeout(() => { try { if (input.trim()) localStorage.setItem(boxKey, input); else localStorage.removeItem(boxKey); } catch { /* storage blocked */ } }, 400); return () => clearTimeout(id2); }, [input, boxKey]);
   useEffect(() => { try { const raw = localStorage.getItem(queueKey); if (raw) { const q = JSON.parse(raw) as { v?: string; atts?: Att[]; at?: number }; if (q && Date.now() - (q.at || 0) < 7 * 864e5 && (q.v || q.atts?.length)) setQueued({ v: String(q.v || ''), atts: Array.isArray(q.atts) ? q.atts.filter((a) => a.url) : [] }); } } catch { /* nothing kept */ } }, [queueKey]);
   useEffect(() => { if (queueFirst.current) { queueFirst.current = false; return; } try { if (queued) localStorage.setItem(queueKey, JSON.stringify({ ...queued, at: Date.now() })); else localStorage.removeItem(queueKey); } catch { /* storage full or blocked */ } }, [queued, queueKey]);
   // A request that stopped because the balance ran out: kept on this device and carried out by itself once stars arrive.
@@ -218,6 +222,8 @@ export default function Builder() {
   const [stopping, setStopping] = useState(false);
   const runOk = useRef(true);
   const stopAsked = useRef(false);
+  // a build that was found running after a refresh: when it lands, the waiting request is sent like after a normal run
+  const wasResuming = useRef(false);
   const msgsEnd = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
@@ -255,7 +261,8 @@ export default function Builder() {
     if (!guest && !prof?.is_admin && (prof?.plan || 'free') === 'free') { const { data: tr } = await s.rpc('najm_my_trial'); setTrial((tr as { project?: string | null; until?: string | null; days: number } | null) || null); }
     setSlug(p.slug || ''); setModel(p.model || 'fast');
     const since = (p as { building_since?: string | null }).building_since;
-    const live = !!since && Date.now() - new Date(since).getTime() < 6 * 60 * 1000;
+    const live = !!since && Date.now() - new Date(since).getTime() < 840 * 1000;
+    if (live) wasResuming.current = true;
     setResuming(live); if (live) setSince((x) => x || new Date(since!).getTime());
     return p as Project;
   }, [id, router]);
@@ -281,6 +288,12 @@ export default function Builder() {
       }
       if (res.status === 409 || res.status === 429) {
         const j = await res.json().catch(() => ({}));
+        if (j?.error === 'BUSY' && res.status === 409 && (message || files.length)) {
+          // Najm is still working on an earlier request (seen after a refresh or from another tab): this one waits its turn and is sent when that work lands
+          setMsgs((x) => x.slice(0, -1));
+          setQueued((q) => ({ v: q?.v ? q.v + '\n' + (message || '') : (message || ''), atts: [...(q?.atts || []), ...files.map((f): Att => ({ key: f.url, ...f }))] }));
+          wasResuming.current = true; setBusy(false); setResuming(true); setSince((x) => x || Date.now()); load(); return;
+        }
         setMsgs((x) => [...x, { role: 'assistant', content: j?.error === 'BUSY'
           ? (res.status === 409 ? t('نجم ما زال يعمل على هذا المشروع. انتظر حتى ينتهي أو أوقفه أولاً.', 'Najm is still working on this project. Wait for it to finish, or stop it first.')
             : t('هناك عمليتا بناء جاريتان في حسابك. انتظر حتى تنتهي إحداهما.', 'Two builds are already running on your account. Wait for one to finish.'))
@@ -347,7 +360,8 @@ export default function Builder() {
     setStopping(false); setSince(0);
     if (!queued) return;
     const q = queued;
-    if (stopAsked.current || !runOk.current) {
+    const landed = runOk.current || wasResuming.current; wasResuming.current = false;
+    if (stopAsked.current || !landed) {
       // back to the box, never dropped: when the box already holds other text, the waiting request stays on its chip
       if (taRef.current?.value.trim()) return;
       setQueued(null); setInput(q.v); setAtts((x) => (x.length ? x : q.atts)); return;
@@ -609,6 +623,21 @@ export default function Builder() {
     window.addEventListener('message', on);
     return () => window.removeEventListener('message', on);
   }, []);
+  // A control in the preview that still waits for something from the owner says so when it is clicked.
+  const [need, setNeed] = useState<{ text: string; label: string } | null>(null);
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      if (!frameRef.current || e.source !== frameRef.current.contentWindow) return;
+      const d = (e.data as { najmNeeds?: { text?: unknown; label?: unknown } } | null)?.najmNeeds;
+      if (!d || typeof d.text !== 'string' || !d.text.trim()) return;
+      setNeed({ text: d.text.replace(/[<>]/g, '').slice(0, 240), label: typeof d.label === 'string' ? d.label.slice(0, 60) : '' });
+    };
+    window.addEventListener('message', on);
+    return () => window.removeEventListener('message', on);
+  }, []);
+  useEffect(() => { if (busy) setNeed(null); }, [busy]);
+  const needs = useMemo(() => needsOf(project?.html), [project?.html]);
+  function answerNeed(text: string) { setNeed(null); setTab('chat'); setInput((x) => (x.trim() ? x : text.replace(/[.،؛:]+$/, '') + ': ')); setTimeout(() => { const ta = taRef.current; if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 40); }
   async function saveStudio() {
     if (!project || stuBusy || !studio.ops.length) return;
     setStuBusy(true); setStuNote('');
@@ -917,13 +946,13 @@ export default function Builder() {
   useEffect(() => { if (modal === 'tools' && acct === null && !acctOff) loadAcct(); }, [modal]); // eslint-disable-line
   const rawHtml = livePreview || project?.html || '';
   const stuOn = studio.on && !livePreview && !!studio.doc;
-  const frameHtml = rawHtml ? withSafeHead(rewriteImages(stuOn ? studio.doc : rawHtml)).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV + (stuOn ? PREVIEW_PICK : PREVIEW_EDIT)) : '';
+  const frameHtml = rawHtml ? withSafeHead(rewriteImages(stuOn ? studio.doc : rawHtml)).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV + PREVIEW_NEEDS + (stuOn ? PREVIEW_PICK : PREVIEW_EDIT)) : '';
 
   return (
     <div>
       {!member && <GuidedTour id="build" steps={TOUR} ready={!!project?.html && !busy} />}
       <div className="b-top">
-        <Link href="/dashboard" className="chip" aria-label="back">
+        <Link href="/dashboard" className="chip" aria-label={t('العودة إلى مشاريعي', 'Back to my projects')}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ transform: 'var(--flip, none)' }}><path d="M15 18l-6-6 6-6" /></svg>
         </Link>
         {project && <input className="name" defaultValue={project.name} readOnly={member} onBlur={(e) => { if (!member) saveName(e.target.value); }} />}
@@ -1009,7 +1038,14 @@ export default function Builder() {
                 {summary.edits > 0 && <span>{t('التعديلات', 'Edits')}<b>{summary.edits}</b></span>}
                 {summary.imgs > 0 && <span>{t('الصور', 'Images')}<b>{summary.imgs}</b></span>}
               </div>)}
-            {busy && <LivePlan stream={stream} resuming={resuming && !running} t={t} cost={running ? liveCost(model, 30000 + (project?.html?.length || 0), stream.length) : 0} />}
+            {!busy && needs.length > 0 && (
+              <div className="nd-box" dir="auto">
+                <b>{t('ليعمل موقعك بالكامل، ما زال يحتاج منك:', 'To make your site fully real, it still needs from you:')}</b>
+                {needs.map((x) => <button key={x} type="button" onClick={() => answerNeed(x)}><i aria-hidden="true" /><span>{x}</span><em>{t('أضفه الآن', 'Add it now')}</em></button>)}
+                <small className="muted">{t('اضغط على أي بند واكتب المعلومة، فيضعها نجم في كل مكان تلزم فيه.', 'Tap an item and type the detail. Najm puts it everywhere it belongs.')}</small>
+              </div>
+            )}
+            {busy && <LivePlan stream={stream} ask={lastAsk} isEdit={!!project?.html} resuming={resuming && !running} t={t} cost={running && stream ? liveCost(model, 30000 + (project?.html?.length || 0), stream.length) : 0} />}
             <div ref={msgsEnd} />
           </div>
           {planText && !busy && !talking && (
@@ -1081,7 +1117,6 @@ export default function Builder() {
                     {plusMenu}
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />
                     {modeSw}
-                    {plan === 'admin' && <span data-tour="model" style={{ display: 'inline-flex' }}><ModelPicker auto value={pick} onChange={setPick} disabled={busy} free={false} /></span>}
                     <button data-voice-send className={'btn sm ' + (canQueue ? 'btn-dark' : 'btn-mint')} onClick={send} disabled={(busy && !canQueue) || talking || uploading || (!input.trim() && !atts.some((a) => a.url))}>{talking ? <span className="spin" /> : canQueue ? t('أرسله بعد الانتهاء', 'Send when done') : talk && canTalk ? t('خطّط', 'Plan') : t('إرسال', 'Send')}</button>
                   </div>
                 </div>
@@ -1107,7 +1142,7 @@ export default function Builder() {
             <button className="chip" onClick={() => plan === 'free' ? (setPlanBlock('PLAN_REQUIRED'), setModal('credits')) : download()} disabled={!project?.html} aria-label="download" title={t('تنزيل الكود', 'Download code')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg></button>
           </div>
           {busy ? (
-            <BuildStage stream={stream} kind={project?.kind} resuming={resuming && !running} stopping={stopping} onStop={stopBuild} />
+            <BuildStage stream={stream} ask={lastAsk} isEdit={!!project?.html} kind={project?.kind} resuming={resuming && !running} stopping={stopping} onStop={stopBuild} />
           ) : draft && project?.html ? (
             <div className="pv-stage dr-stage">
               <div className="dr-bar" role="region" aria-label={t('مسودة بانتظار الاعتماد', 'Draft waiting for approval')}>
@@ -1154,6 +1189,13 @@ export default function Builder() {
           ) : frameHtml ? (
             <div className="pv-stage">
               <iframe ref={frameRef} onLoad={() => { syncFrame(editMode); if (stuOn) studio.sync(); }} className={'pv-frame ' + device} srcDoc={frameHtml} sandbox="allow-scripts allow-popups allow-forms" title="preview" />
+              {need && !stuOn && !editMode && (
+                <div className="nd-pop" role="status" dir="auto">
+                  <small>{t('هذا الجزء يعمل، ويحتاج منك معلومة ليصبح حقيقياً', 'This part works, and needs one detail from you to become real')}{need.label ? ' · ' + need.label : ''}</small>
+                  <p>{need.text}</p>
+                  <div><button type="button" className="go" onClick={() => answerNeed(need.text)}>{t('أضفه الآن', 'Add it now')}</button><button type="button" className="no" onClick={() => setNeed(null)}>{t('لاحقاً', 'Later')}</button></div>
+                </div>
+              )}
               {stuOn && <StudioPanel studio={studio} t={t} device={device} saving={stuBusy} note={stuNote} onSave={saveStudio} onAsk={(p) => { setAim(p); studio.setSel(null); setTab('chat'); setTimeout(() => taRef.current?.focus(), 50); }} />}
               {editMode && (
                 <div className="te" role="dialog" aria-label={t('تعديل النص', 'Edit text')}>
@@ -1374,8 +1416,15 @@ export default function Builder() {
   );
 }
 
-function LivePlan({ stream, resuming, t, cost }: { stream: string; resuming: boolean; t: (a: string, b: string) => string; cost: number }) {
-  const plan = parsePlan(stream);
+/** The owner's request as a plan, before the server answers. */
+function firstPlan(ask: string, isEdit: boolean): Plan | null {
+  if (!ask.trim()) return null;
+  const p = localPlan(ask, isEdit);
+  return { intro: p.say, steps: p.steps.map((x, i) => ({ id: 'step' + (i + 1), text: x })) };
+}
+function LivePlan({ stream, ask, isEdit, resuming, t, cost }: { stream: string; ask: string; isEdit: boolean; resuming: boolean; t: (a: string, b: string) => string; cost: number }) {
+  // until the server's plan arrives, the owner's own points are listed at once, so the request is never met with an empty wait
+  const plan = parsePlan(stream) || firstPlan(ask, isEdit);
   const code = stream.slice(Math.max(0, stream.search(/<!DOCTYPE html>/i)));
   const started = /<!DOCTYPE html>|<najm-patch>/i.test(stream);
   const finished = /<\/html>|<\/najm-patch>/i.test(stream);
@@ -1399,11 +1448,11 @@ function LivePlan({ stream, resuming, t, cost }: { stream: string; resuming: boo
           <ol className="lp-steps">
             {steps.map((s, i) => {
               const done = finished || (i < lastSeen) || (seen[i] && i < lastSeen);
-              const cur = !finished && started && (i === lastSeen || (lastSeen < 0 && i === 0));
+              const cur = !finished && (started ? (i === lastSeen || (lastSeen < 0 && i === 0)) : i === 0);
               return <li key={s.id + i} className={done ? 'done' : cur ? 'cur' : ''}><i>{done ? '✓' : cur ? '' : i + 1}</i><span>{s.text}</span>{cur && <em>{t('قيد التنفيذ', 'working')}</em>}</li>;
             })}
           </ol>
-          {!started && <span className="lp-think small">{t('بدأت كتابة الكود…', 'Starting to write the code…')}<i className="dots"><b /><b /><b /></i></span>}
+          {!started && <span className="lp-think small">{t('نجم يجهّز الكود، ويظهر أمامك في المعاينة فور بدء كتابته…', 'Najm is preparing the code. It appears in the preview as soon as writing starts…')}<i className="dots"><b /><b /><b /></i></span>}
           {cost > 0 && <span className="lp-cost">{t('الكلفة حتى الآن', 'Cost so far')}: <b>{cost.toLocaleString('en-US')}</b> {t('نجمة', 'stars')}</span>}
           {started && b.phase !== 'done' && (b.phase !== 'write' || idle >= 7) && <span className="lp-now"><i /><span><b>{now.title}</b><small>{now.sub}</small></span></span>}
           {qa && qa !== 'start' && <span className="lp-cost">{t('مراجعة الجودة', 'Quality review')}: <b>{qa.split('|')[0]}</b> {t('فحصاً', 'checks')}{Number(qa.split('|')[1]) ? t(`، أُصلحت ${qa.split('|')[1]} ملاحظة`, `, ${qa.split('|')[1]} fixed`) : t('، بلا ملاحظات', ', all clear')}</span>}

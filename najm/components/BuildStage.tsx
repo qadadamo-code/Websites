@@ -7,6 +7,8 @@ import { Star } from './Logo';
 import { useUI } from './providers';
 import { readBuild, useBuildClock, buildPct, buildNow } from './buildPhase';
 import { StopBtn } from './BuildBar';
+import { parsePlan } from '@/lib/extract';
+import { localPlan } from '@/lib/localPlan';
 
 // Live build view: the code being written on one side, the site assembling itself on the other.
 const SEC_NAMES: Record<string, [string, string]> = {
@@ -30,7 +32,7 @@ function paint(line: string) {
   });
 }
 
-export function BuildStage({ stream, kind, resuming, stopping, onStop }: { stream: string; kind?: string; resuming?: boolean; stopping?: boolean; onStop?: () => void }) {
+export function BuildStage({ stream, kind, resuming, stopping, onStop, ask, isEdit }: { stream: string; kind?: string; resuming?: boolean; stopping?: boolean; onStop?: () => void; ask?: string; isEdit?: boolean }) {
   const { t, lang } = useUI();
   const [frame, setFrame] = useState('');
   const [view, setView] = useState<'split' | 'site' | 'code'>('split');
@@ -95,11 +97,20 @@ export function BuildStage({ stream, kind, resuming, stopping, onStop }: { strea
   const mmss = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
 
   if (!code) {
+    const sp = parsePlan(stream);
+    const lp = !sp && ask?.trim() ? localPlan(ask, !!isEdit) : null;
+    const wp = sp ? { intro: sp.intro, steps: sp.steps.map((x) => x.text) } : lp ? { intro: lp.say, steps: lp.steps } : null;
     return (
       <div className="bs-wait">
         <div className="orbit-w"><div className="orbit" /><NajmChar size={64} mood="think" follow={false} /></div>
-        <h3>{resuming ? t('البناء مستمر على الخادم', 'Still building on the server') : t('نجم يخطط لمشروعك', 'Najm is planning your site')}</h3>
-        <p className="muted">{resuming ? t('لا داعي للانتظار في الصفحة، سيظهر المشروع هنا فور اكتماله.', 'No need to wait here, it will appear as soon as it is done.') : t('يحلل الطلب ويختار الأقسام والألوان والصور، ثم يبدأ كتابة الكود أمامك خلال ثوانٍ.', 'Reading the brief and choosing sections, colors and images… code starts in a few seconds.')}</p>
+        <h3>{resuming ? t('البناء مستمر على الخادم', 'Still building on the server') : wp ? t('هذا ما سينفّذه نجم الآن', 'This is what Najm is doing now') : t('نجم يخطط لمشروعك', 'Najm is planning your site')}</h3>
+        {wp ? (
+          <div className="bs-plan" dir="auto">
+            {wp.intro && <p>{wp.intro}</p>}
+            <ol>{wp.steps.map((s, i) => <li key={i} className={i === 0 ? 'cur' : ''}><i>{i + 1}</i><span>{s}</span></li>)}</ol>
+            <small className="muted">{sec < 40 ? t('يجهّز نجم الكود الآن، ويظهر هنا مع المعاينة الحية فور بدء كتابته.', 'Najm is preparing the code. It appears here with the live preview as soon as writing starts.') : t('الطلب كبير، فيأخذ نجم وقتاً أطول في التحضير قبل أول سطر. العمل مستمر ولا حاجة إلى أي إجراء منك.', 'This is a large request, so preparation takes longer before the first line. Work continues and nothing is needed from you.')}</small>
+          </div>
+        ) : <p className="muted">{resuming ? t('لا داعي للانتظار في الصفحة، سيظهر المشروع هنا فور اكتماله.', 'No need to wait here, it will appear as soon as it is done.') : t('يحلل الطلب ويختار الأقسام والألوان والصور، ثم يبدأ كتابة الكود أمامك خلال ثوانٍ.', 'Reading the brief and choosing sections, colors and images… code starts in a few seconds.')}</p>}
         <div className="bs-steps">{steps.map((s, i) => <span key={i} className={i === 0 ? 'cur' : ''}><i />{t(s.ar, s.en)}</span>)}</div>
         <small className="muted" dir="ltr">{sec}s</small>
         {onStop && <div className="bs-stop"><StopBtn onStop={onStop} stopping={!!stopping} t={t} /></div>}

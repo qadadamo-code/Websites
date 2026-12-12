@@ -8,11 +8,11 @@ import { AccountBar } from './AccountBar';
 import { Sun, Moon } from 'lucide-react';
 import { Announce } from './Announce';
 export function Toggles() {
-  const { lang, setLang, theme, setTheme } = useUI();
+  const { lang, setLang, theme, setTheme, t } = useUI();
   return (
     <div className="toggles">
       <button className="chip" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} aria-label="language">{lang === 'ar' ? 'EN' : 'ع'}</button>
-      <button className="chip" onClick={() => setTheme(theme === 'night' ? 'day' : 'night')} aria-label="theme">
+      <button className="chip" onClick={() => setTheme(theme === 'night' ? 'day' : 'night')} aria-label={theme === 'night' ? t('الوضع النهاري', 'Day mode') : t('الوضع الليلي', 'Night mode')}>
         {theme === 'night' ? <Sun size={16} /> : <Moon size={16} />}
       </button>
     </div>

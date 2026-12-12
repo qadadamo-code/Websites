@@ -28,7 +28,8 @@ export async function renderSite(req: Request, slug: string, page?: string) {
   }
   if (page && !file?.content) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const source: string = page ? String(file.content) : row.html;
-  let html: string = withSafeHead(rewriteImages(linkFiles(source, Array.isArray(pathList) ? pathList : [], slug)));
+  // notes for the owner about what a control still needs are for the builder only, never for visitors
+  let html: string = withSafeHead(rewriteImages(linkFiles(source, Array.isArray(pathList) ? pathList : [], slug))).replace(/\sdata-najm-needs=(?:"[^"]*"|'[^']*')/g, '');
   const kind = b?.kind || 'website';
   const chat = b?.memory?.chat_enabled === false ? '0' : '1';
   const head = `<link rel="manifest" href="/s/${slug}/manifest.webmanifest"><link rel="apple-touch-icon" href="/s/${slug}/icon"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="${esc(b?.name || 'najm')}">`;

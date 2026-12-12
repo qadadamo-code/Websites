@@ -16,7 +16,7 @@ import { cleanAttachments, material, attachmentFooter, findLinks } from '@/lib/a
 import { directionById } from '@/lib/directions';
 import { keepHistory } from '@/lib/brain';
 import { flagOn, pausedResponse } from '@/lib/flags';
-import { cleanBrain, understand, ledgerBlock, lessonsBlock, pickModel, canUseModel, reviewerFor, mentionsLogo, type Lesson } from '@/lib/brain';
+import { cleanBrain, understand, ledgerBlock, lessonsBlock, pickModel, canUseModel, reviewerFor, mentionsLogo, quickPlan, titleName, autoNamed, type Lesson } from '@/lib/brain';
 
 export const maxDuration = 800;
 
@@ -138,10 +138,15 @@ export async function POST(req: Request) {
   const lessons = await sharedLessons(s);
   const logoTalk = mentionsLogo(userText);
   const reread = !!brain.links?.length && (logoTalk || (!brain.logos?.length && !brain.tried));
-  const [und, mat] = await Promise.all([
+  // The full understanding can be slow on a long message, so a small separate call writes the plan the owner reads first.
+  const [und0, mat, qp] = await Promise.all([
     understand({ text: userText, kind: project.kind, isEdit, prev: brain.reqs || [], earlier, lessons, banned: [project.name || ''], timeoutMs: earlier.length ? 16_000 : 12_000 }),
     material(atts, userText, brain.links || [], reread),
+    quickPlan({ text: userText, kind: project.kind, isEdit, timeoutMs: 9000 }),
   ]);
+  const und = { ...und0, say: und0.steps.length ? und0.say || qp.say : qp.say, steps: und0.steps.length ? und0.steps : qp.steps, name: und0.name || qp.name };
+  // The project is named after the business, not after the wording of the first message.
+  const renamed = !priv && autoNamed(project.name, project.prompt) ? (isEdit ? titleName(baseHtml || '') : und.name) : '';
   const extra = mat.parts;
   brain.links = [...new Set([...mat.links, ...(brain.links || [])])].slice(0, 4);
   if (mat.logos.length) brain.logos = mat.logos;
@@ -179,7 +184,7 @@ export async function POST(req: Request) {
   }
 
   const chosen = chosenKey;
-  await s.from('najm_projects').update({ building_since: new Date().toISOString(), model: chosen, brain }).eq('id', project.id);
+  await s.from('najm_projects').update({ building_since: new Date().toISOString(), model: chosen, brain, ...(renamed ? { name: renamed } : {}) }).eq('id', project.id);
   const { data: userMsg } = priv ? { data: null as { id: number } | null } : await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'user', content: userText + attachmentFooter(atts), ...inChat }).select('id').single();
   // What this message taught about wording goes to the shared vocabulary (general expressions only, no customer data).
   if (und.lessons.length && !priv) after(async () => { try { await s.rpc('najm_learn', { p_secret: process.env.NAJM_CRON_SECRET || '', p_items: und.lessons }); } catch { /* optional */ } });
@@ -219,7 +224,7 @@ export async function POST(req: Request) {
 
   // The owner sees what Najm understood and the steps it will take the moment the request is accepted, before the
   // builder model writes its first word. The builder's own detailed plan replaces it on screen when it arrives.
-  if (und.say || und.steps.length) push(`<najm-plan>${und.say}\n${und.steps.map((x, i) => `step${i + 1}: ${x}`).join('\n')}</najm-plan>\n`);
+  push(`<najm-plan>${und.say}\n${und.steps.map((x, i) => `step${i + 1}: ${x}`).join('\n')}</najm-plan>\n`);
 
   // Stop the model a little before the platform limit so we can always save and clean up.
   const deadline = Date.now() + (maxDuration - 40) * 1000;
@@ -268,19 +273,22 @@ export async function POST(req: Request) {
       // written nothing after 45 seconds is dropped and the next one in the chain takes the request (the last one is left alone).
       const chain = modelChain(chosen);
       let stalled = false;
-      const slow = m === chain[chain.length - 1] ? null : setTimeout(() => { if (!text && !cancelled) { stalled = true; ac.abort(); } }, 45_000);
+      // Thinking counts as a sign of life: a model that is reasoning gets up to 150 seconds before its first word.
+      const t0 = Date.now(); let lastAct = t0;
+      const slow = m === chain[chain.length - 1] ? null : setInterval(() => { if (!text && !cancelled && (Date.now() - lastAct > 45_000 || Date.now() - t0 > 150_000)) { stalled = true; ac.abort(); } }, 5_000);
       try {
         const result = streamText({ model: m, system: SYSTEM, messages, maxOutputTokens: starter ? 9000 : 48000, abortSignal: ac.signal });
         for await (const part of result.fullStream) {
+          lastAct = Date.now();
           if (part.type === 'text-delta') { text += part.text; push(part.text); }
           else if (part.type === 'error') { lastErr = part.error; failed = true; break; }
           else if (part.type === 'abort') { failed = true; break; }
           else if (part.type === 'finish') { usage = (part as unknown as { totalUsage?: typeof usage }).totalUsage || null; }
         }
       } catch (e) { lastErr = e; failed = true; }
-      clearTimeout(timer); if (slow) clearTimeout(slow);
+      clearTimeout(timer); if (slow) clearInterval(slow);
       if (cancelled) { await stopNow(m, text, usage, 0); return; }
-      if (stalled) { console.error('najm model silent for 45s, moving on', m); lastErr = new Error('SILENT'); continue; }
+      if (stalled) { console.error('najm model silent, moving on', m, Math.round((Date.now() - t0) / 1000)); lastErr = new Error('SILENT'); continue; }
       if (timedOut) console.error('najm build hit time limit', m, text.length);
       if (failed && !timedOut && text.length < 200) { console.error('najm model failed', m, String((lastErr as Error)?.message || lastErr).slice(0, 300)); continue; }
       let { note, suggest, html, plan } = extract(text);
