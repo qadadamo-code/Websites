@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { sb } from '@/lib/supabase/client';
 import { useUI } from '@/components/providers';
+import { ResourcesBox } from '@/components/admin/ResourcesBox';
 
 type Flag = { key: string; enabled: boolean; note: string | null; updated_at: string };
 type Build = { id: string; name: string; owner: string; model: string | null; building_since: string; minutes: number };
@@ -53,6 +54,7 @@ export function OpsBox({ owner }: { owner: boolean }) {
   const stuck = (builds || []).filter((b) => b.minutes >= 10).length;
   return (
     <>
+      <ResourcesBox owner={owner} />
       <div className="card">
         <div className="ad-tools"><b>{t('مفاتيح التشغيل', 'Feature switches')}</b><button className="btn btn-ghost sm" onClick={load}>{t('حدّث', 'Refresh')}</button></div>
         <p className="muted">{on ? t(`${on} مفتاح مشغّل الآن، والجزء المرتبط به متوقف للعملاء.`, `${on} switch(es) on now; that part is paused for customers.`) : t('كل أجزاء نجم تعمل. استخدم هذه المفاتيح عند عطل لدى مزود أو أثناء صيانة. كل تغيير يُسجَّل في سجل الإجراءات.', 'Every part of Najm is running. Use these during a provider outage or maintenance. Every change is written to the action log.')}{!owner && ' ' + t('تغيير المفاتيح لمالك المنصة فقط.', 'Only the platform owner can change them.')}</p>
