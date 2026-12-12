@@ -17,7 +17,7 @@ import { cleanAttachments, material, attachmentFooter, findLinks } from '@/lib/a
 import { directionById } from '@/lib/directions';
 import { keepHistory } from '@/lib/brain';
 import { flagOn, pausedResponse } from '@/lib/flags';
-import { cleanBrain, understand, ledgerBlock, lessonsBlock, pickModel, canUseModel, reviewerFor, mentionsLogo, quickPlan, titleName, autoNamed, type Lesson } from '@/lib/brain';
+import { cleanBrain, understand, ledgerBlock, lessonsBlock, pickModel, canUseModel, reviewerFor, mentionsLogo, quickPlan, titleName, autoNamed, tradeLessons, tradeBlock, type Lesson } from '@/lib/brain';
 
 export const maxDuration = 800;
 
@@ -26,7 +26,7 @@ let lessonCache: { at: number; list: Lesson[] } = { at: 0, list: [] };
 async function sharedLessons(s: Awaited<ReturnType<typeof sbServer>>): Promise<Lesson[]> {
   if (Date.now() - lessonCache.at < 5 * 60_000) return lessonCache.list;
   try {
-    const { data } = await s.rpc('najm_lessons_get', { p_secret: process.env.NAJM_CRON_SECRET || '', p_limit: 200 });
+    const { data } = await s.rpc('najm_lessons_get', { p_secret: process.env.NAJM_CRON_SECRET || '', p_limit: 400 });
     lessonCache = { at: Date.now(), list: Array.isArray(data) ? (data as Lesson[]) : [] };
   } catch { lessonCache = { at: Date.now(), list: lessonCache.list }; }
   return lessonCache.list;
@@ -169,6 +169,7 @@ export async function POST(req: Request) {
   if (reread || mat.links.length) brain.tried = true;
   const prevReqs = brain.reqs;
   brain.reqs = und.reqs;
+  if (und.trade) brain.trade = und.trade;
   keepHistory(brain, prevReqs, 'najm');
   // the design direction the owner picked before the first build stays with the project
   if (!isEdit && directionById(direction)) brain.dir = String(direction);
@@ -202,7 +203,9 @@ export async function POST(req: Request) {
   await s.from('najm_projects').update({ building_since: new Date().toISOString(), model: chosen, brain, ...(renamed ? { name: renamed } : {}) }).eq('id', project.id);
   const { data: userMsg } = priv ? { data: null as { id: number } | null } : await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'user', content: userText + attachmentFooter(atts), ...inChat }).select('id').single();
   // What this message taught about wording goes to the shared vocabulary (general expressions only, no customer data).
-  if (und.lessons.length && !priv) after(async () => { try { await s.rpc('najm_learn', { p_secret: process.env.NAJM_CRON_SECRET || '', p_items: und.lessons }); } catch { /* optional */ } });
+  // The features asked for here are also remembered for the trade (feature names only), so the next owner in the same field gets them offered.
+  const learned = priv || tplBuild ? [] : [...und.lessons, ...tradeLessons(und, brain.trade || '', [project.name || ''])].slice(0, 8);
+  if (learned.length) after(async () => { try { await s.rpc('najm_learn', { p_secret: process.env.NAJM_CRON_SECRET || '', p_items: learned }); } catch { /* optional */ } });
 
   const mem = memoryBlock(project.memory);
   // A built site is made again only when the owner says so in clear words; every other request changes it in place.
@@ -249,7 +252,7 @@ export async function POST(req: Request) {
       }
     } catch (e) { console.error('najm archive failed', String((e as Error)?.message || e).slice(0, 160)); }
   }
-  const brief = brief0 + BRAND + SECRETS + ledgerBlock(und, brain) + lessonsBlock(lessons, userText) + ARCHIVE + MODE + BROKEN + KEEP_RULE;
+  const brief = brief0 + BRAND + SECRETS + ledgerBlock(und, brain) + lessonsBlock(lessons, userText) + tradeBlock(lessons, brain.trade || '', isEdit) + ARCHIVE + MODE + BROKEN + KEEP_RULE;
   const messages = [{ role: 'user' as const, content: [{ type: 'text' as const, text: brief }, ...extra] }];
 
   const enc = new TextEncoder();

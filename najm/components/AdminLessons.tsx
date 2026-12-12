@@ -27,7 +27,7 @@ export function AdminLessons() {
     <div className="card" style={{ overflowX: 'auto' }}>
       <div className="ad-tools">
         <b>{t('ما تعلّمه نجم', 'What Najm learned')}</b>
-        <span className="muted">{t('تعابير عامة فقط، بلا أسماء أو أرقام أو روابط. يُستخدم الدرس بعد اعتمادك، أو بعد وروده من حسابين مختلفين.', 'General expressions only, no names, numbers or links. A lesson is used after you approve it, or once two different accounts used it.')}</span>
+        <span className="muted">{t('تعابير عامة فقط، بلا أسماء أو أرقام أو روابط. يُستخدم الدرس بعد اعتمادك، أو بعد وروده من حسابين مختلفين.', 'General expressions only, no names, numbers or links. A lesson is used after you approve it, or once two different accounts used it.')} {t('«ميزة تخصص» = ميزة طلبها صاحب نشاط من تخصص معيّن، ويقترحها نجم على أصحاب التخصص نفسه.', '“Trade feature” = a feature an owner of a given trade asked for; Najm offers it to owners of the same trade.')}</span>
       </div>
       <div className="seg" style={{ margin: '0 12px 12px' }}>
         {([['all', 'الكل', 'All'], ['wait', 'بانتظار الاعتماد', 'Waiting'], ['on', 'مستخدَم', 'In use'], ['off', 'موقوف', 'Off']] as const).map(([k, ar, en]) => <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{t(ar, en)}</button>)}
@@ -36,7 +36,7 @@ export function AdminLessons() {
         <table className="table"><thead><tr><th>{t('النوع', 'Kind')}</th><th>{t('التعبير', 'Expression')}</th><th>{t('المعنى', 'Meaning')}</th><th>{t('اللغة', 'Lang')}</th><th>{t('مرات', 'Hits')}</th><th>{t('حسابات', 'Accounts')}</th><th>{t('الحالة', 'Status')}</th><th /></tr></thead>
           <tbody>{list.map((r) => (
             <tr key={r.id}>
-              <td>{KIND[r.kind] ? t(KIND[r.kind][0], KIND[r.kind][1]) : r.kind}</td>
+              <td>{r.phrase.startsWith('trade ') ? t('ميزة تخصص', 'Trade feature') : KIND[r.kind] ? t(KIND[r.kind][0], KIND[r.kind][1]) : r.kind}</td>
               <td dir="auto"><b>{r.phrase}</b></td>
               <td dir="auto">{r.meaning}</td>
               <td dir="ltr">{r.lang || '—'}</td>
