@@ -6,6 +6,25 @@ require_perm('products.edit');
 $tab = $_GET['tab'] ?? 'list';
 $lines = ['coffee' => 'بن (شريط بني)', 'nuts' => 'كاچو ومكسرات (شريط زيتوني)', 'honey' => 'عسل (شريط عسلي)', 'gifts' => 'هدايا', 'raw' => 'خامات (مش للبيع)'];
 
+// Export products for an external label scale (Rongta RLS etc.): one row per active product that has a PLU.
+if (($_GET['export'] ?? '') === 'scale') {
+    $pf = (array)(setting('scale_prefixes') ?: ['21']); $flag = in_array('21', $pf, true) ? '21' : (string)($pf[0] ?? '21');
+    $fmt = setting('scale_mode') === 'price' ? 'FF CCCCC PPPPP C (EAN-13, price in EGP)' : 'FF CCCCC WWWWW C (EAN-13, weight in grams)';
+    $rows = qall("SELECT p.*, c.name_ar cat FROM products p LEFT JOIN categories c ON c.id=p.cat_id WHERE p.kind<>'raw' AND p.active=1 AND p.plu IS NOT NULL AND p.plu<>'' ORDER BY p.plu");
+    audit('product.scale_export', 'product', null, ['count' => count($rows)]);
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="kajo-scale-plu-' . date('Ymd') . '.csv"');
+    $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
+    fputcsv($o, ['PLU No', 'Item Code', 'Name (AR)', 'Name (EN)', 'Unit Price (EGP)', 'Price Unit', 'Weigh Type', 'Shelf Life (days)', 'Barcode Flag', 'Barcode Format', 'Category']);
+    foreach ($rows as $r) {
+        $pr = (int)$r['sale_price'] > 0 && (int)$r['sale_price'] < (int)$r['price'] ? (int)$r['sale_price'] : (int)$r['price'];
+        $kg = $r['unit'] === 'kg';
+        fputcsv($o, [(int)$r['plu'], str_pad((string)$r['plu'], 5, '0', STR_PAD_LEFT), $r['name_ar'], $r['name_en'], number_format($pr / 100, 2, '.', ''),
+            $kg ? 'per kg' : 'per piece', $kg ? 'Weight' : 'Count', (int)$r['shelf_days'], $flag, $fmt, $r['cat']]);
+    }
+    fclose($o); exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $act = post('act');
     if ($act === 'cat_save') {
@@ -249,6 +268,7 @@ layout_head('الأصناف والأسعار', 'products.php');
 <div class="tabs-h"><a class="on" href="products.php">الأصناف</a><a href="?tab=cats">الفئات</a></div>
 <div class="bar-actions">
   <form method="get" class="row grow" style="flex:3"><select name="cat" onchange="this.form.submit()"><?= sel([0 => 'كل الفئات'] + array_column($cats, 'name_ar', 'id'), $catF) ?></select><input name="q" placeholder="بحث بالاسم أو الباركود" value="<?= e($qs) ?>"></form>
+  <a class="btn" href="?export=scale" title="ملف الأصناف بأكواد PLU وأسعارها لبرنامج الميزان (Rongta وغيره)">تصدير للميزان</a>
   <a class="btn primary" href="?tab=edit<?= $catF ? '&cat=' . $catF : '' ?>">+ صنف جديد</a>
 </div>
 <details class="card"><summary><b>تعديل أسعار جماعي</b> <span class="muted small">(زيادة أو تخفيض بنسبة لفئة كاملة)</span></summary>
