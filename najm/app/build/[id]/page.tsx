@@ -33,6 +33,7 @@ import { useStudio, StudioPanel, type Picked } from '@/components/Studio';
 import { PREVIEW_PICK } from '@/lib/visualEdit';
 import type { CheckItem } from '@/lib/sitecheck';
 import { CodeEditor } from '@/components/CodeEditor';
+import { ConsolePanel } from '@/components/ConsolePanel';
 import { GuidedTour, type TourStep } from '@/components/GuidedTour';
 import { memberHome, memberAccess } from '@/lib/memberHome';
 import { pickDirections } from '@/lib/directions';
@@ -124,6 +125,7 @@ export default function Builder() {
   const [code, setCode] = useState('');
   const [codeNote, setCodeNote] = useState('');
   const [codeBusy, setCodeBusy] = useState(false);
+  const [codeRun, setCodeRun] = useState(0);
   const [found, setFound] = useState<Finding[]>([]);
   const [vers, setVers] = useState<Ver[] | null>(null);
   const [vSel, setVSel] = useState<number | null>(null);
@@ -852,7 +854,7 @@ export default function Builder() {
 
   function openCode() {
     if (!['pro', 'business', 'admin'].includes(plan)) { setPlanBlock('PLAN_DOWNLOAD'); setModal('credits'); return; }
-    setCode(project?.html || ''); setCodeNote(''); setModal('code');
+    setCode(project?.html || ''); setCodeNote(''); setCodeRun(0); setModal('code');
   }
   async function saveCode() {
     if (!project || codeBusy) return;
@@ -1287,9 +1289,11 @@ export default function Builder() {
             {modal === 'code' && (<>
               <h3>{t('تعديل الكود', 'Edit code')}</h3>
               <p className="muted">{t('هذا كود الصفحة كاملاً. الحفظ لا يستهلك نجوماً ويُسجَّل في سجل النسخ، فتستطيع الرجوع عنه.', 'This is the full page code. Saving costs no stars and is recorded in version history, so you can undo it.')}</p>
-              <CodeEditor value={code} onChange={setCode} onSave={saveCode} path="index.html" height={460} />
+              <CodeEditor value={code} onChange={setCode} onSave={saveCode} path="index.html" height={460} assist={project?.id} />
+              {codeRun > 0 && <ConsolePanel key={codeRun} html={code} onClose={() => setCodeRun(0)} />}
               {codeNote && <p className="muted" role="status">{codeNote}</p>}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button className="btn btn-ghost" onClick={() => setCodeRun((n) => n + 1)}>{t('شغّل وافحص الأخطاء', 'Run and check errors')}</button>
                 <button className="btn btn-dark" onClick={saveCode} disabled={codeBusy || code === (project?.html || '')}>{codeBusy ? t('جارٍ الحفظ…', 'Saving…') : t('حفظ الكود', 'Save code')}</button>
                 <button className="btn btn-ghost" onClick={() => setModal('')}>{t('إلغاء', 'Cancel')}</button>
                 <span className="muted" style={{ fontSize: 13 }} dir="ltr">{Math.round(code.length / 1024)} KB</span>

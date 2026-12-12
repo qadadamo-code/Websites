@@ -1,5 +1,8 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Sparkles, Wand2, Bug, X, Copy } from 'lucide-react';
+import { useUI } from '@/components/providers';
+import { ACTION_CREDITS } from '@/lib/models';
 
 // A light code editor with no extra packages: line numbers, a light syntax colouring layer under the text,
 // Tab and Shift+Tab indentation, keeping the indent on Enter, Ctrl/Cmd+S to save, find and replace (Ctrl/Cmd+F, Ctrl/Cmd+H)
@@ -36,7 +39,14 @@ function paint(code: string, lang: Lang) {
   return out + esc(code.slice(at));
 }
 
-export function CodeEditor({ value, onChange, onSave, path = 'index.html', readOnly = false, height = 460 }: { value: string; onChange: (v: string) => void; onSave?: () => void; path?: string; readOnly?: boolean; height?: number }) {
+type AiMode = 'explain' | 'refactor' | 'bugs';
+type AiState = { mode: AiMode; busy: boolean; range: [number, number]; base: string; note?: string; code?: string | null; err?: string };
+
+/** `assist` is the project id: with it, Najm can explain the selected code (or the whole file), suggest a cleaner version, or look for bugs. */
+export function CodeEditor({ value, onChange, onSave, path = 'index.html', readOnly = false, height = 460, assist }: { value: string; onChange: (v: string) => void; onSave?: () => void; path?: string; readOnly?: boolean; height?: number; assist?: string }) {
+  const { t, lang: ui } = useUI();
+  const [sel, setSel] = useState<[number, number]>([0, 0]);
+  const [ai, setAi] = useState<AiState | null>(null);
   const ta = useRef<HTMLTextAreaElement>(null), pre = useRef<HTMLPreElement>(null), nums = useRef<HTMLDivElement>(null), fq = useRef<HTMLInputElement>(null);
   const lang = langOf(path);
   const lines = useMemo(() => value.split('\n').length, [value]);
@@ -71,6 +81,33 @@ export function CodeEditor({ value, onChange, onSave, path = 'index.html', readO
     if (!find || readOnly || !hits.length) return;
     try { onChange(value.replace(new RegExp(find.rx ? find.q : find.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), find.cs ? 'g' : 'gi'), find.rx ? find.r : find.r.replace(/\$/g, '$$$$'))); } catch { /* bad pattern */ }
   }
+  function track() { if (ta.current) setSel([ta.current.selectionStart, ta.current.selectionEnd]); }
+  async function runAi(mode: AiMode) {
+    if (!assist || ai?.busy) return;
+    const whole = sel[0] === sel[1] || sel[1] > value.length;
+    const range: [number, number] = whole ? [0, value.length] : [sel[0], sel[1]];
+    const piece = value.slice(range[0], range[1]);
+    if (piece.trim().length < 3) { setAi({ mode, busy: false, range, base: value, err: t('حدّد جزءاً من الكود أولاً، أو اترك التحديد فارغاً ليقرأ نجم الملف كله.', 'Select some code first, or leave nothing selected so Najm reads the whole file.') }); return; }
+    setAi({ mode, busy: true, range, base: value });
+    const r = await fetch('/api/code-ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: assist, mode, code: piece, path, lang, whole, ui }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (!r || !r.ok) {
+      const e = j?.error;
+      const err = e === 'NO_CREDITS' ? t('رصيد النجوم لا يكفي لهذا الطلب.', 'Not enough stars for this.') : e === 'PLAN_REQUIRED' ? t('مساعد الكود متاح في الباقات المدفوعة.', 'The code assistant is part of paid plans.')
+        : e === 'EDIT_ONLY' ? t('صلاحيتك في هذا المشروع لا تسمح بتعديل الكود.', 'Your role on this project cannot edit code.') : e === 'TOO_LARGE' ? t('الجزء أكبر من الحد. حدّد جزءاً أصغر من الكود.', 'That is too much code. Select a smaller part.')
+        : e === 'RATE' ? t('طلبات كثيرة في دقيقة واحدة. انتظر قليلاً.', 'Too many requests in a minute. Wait a moment.') : e === 'PAUSED' ? t('المساعد متوقف مؤقتاً لأعمال صيانة.', 'The assistant is paused for maintenance.')
+        : t('تعذّر الرد الآن، ولم يُخصم شيء. حاول مرة أخرى.', 'No answer right now, and nothing was charged. Try again.');
+      setAi({ mode, busy: false, range, base: value, err }); return;
+    }
+    setAi({ mode, busy: false, range, base: value, note: String(j.note || ''), code: j.code || null });
+  }
+  function applyAi() {
+    if (!ai?.code) return;
+    if (value !== ai.base) { setAi({ ...ai, err: t('تغيّر الكود بعد الطلب، فلم أستبدل شيئاً. أعد الطلب على الكود الحالي.', 'The code changed after you asked, so nothing was replaced. Ask again on the current code.') }); return; }
+    const next = value.slice(0, ai.range[0]) + ai.code + value.slice(ai.range[1]);
+    setAi(null); edit(next, ai.range[0], ai.range[0] + ai.code.length);
+  }
+  const selLines = sel[0] !== sel[1] ? value.slice(sel[0], sel[1]).split('\n').length : 0;
   function key(e: KeyboardEvent<HTMLTextAreaElement>) {
     const el = e.currentTarget, s = el.selectionStart, en = el.selectionEnd, v = el.value, mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); onSave?.(); return; }
@@ -140,9 +177,36 @@ export function CodeEditor({ value, onChange, onSave, path = 'index.html', readO
         <div className="ce-w">
           <pre className="ce-p" ref={pre} aria-hidden dangerouslySetInnerHTML={{ __html: html }} />
           <textarea ref={ta} className="ce-t" value={value} readOnly={readOnly} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off"
-            onChange={(e) => onChange(e.target.value)} onScroll={sync} onKeyDown={key} aria-label={path} />
+            onChange={(e) => onChange(e.target.value)} onScroll={sync} onKeyDown={key} onSelect={track} aria-label={path} />
         </div>
       </div>
+      {assist && !readOnly && (
+        <div className="ce-ai">
+          <div className="ce-ai-bar">
+            <span className="ce-ai-scope">{selLines ? t(`نجم على الجزء المحدد (${selLines} سطر)`, `Najm on the selection (${selLines} lines)`) : t('نجم على الملف كله', 'Najm on the whole file')}</span>
+            <button type="button" onClick={() => runAi('explain')} disabled={!!ai?.busy} title={t(`${ACTION_CREDITS.chat} نجمة`, `${ACTION_CREDITS.chat} stars`)}><Sparkles size={13} />{t('اشرح الكود', 'Explain')}</button>
+            <button type="button" onClick={() => runAi('refactor')} disabled={!!ai?.busy} title={t(`${ACTION_CREDITS.ask} نجمة`, `${ACTION_CREDITS.ask} stars`)}><Wand2 size={13} />{t('حسّن الكود', 'Refactor')}</button>
+            <button type="button" onClick={() => runAi('bugs')} disabled={!!ai?.busy} title={t(`${ACTION_CREDITS.ask} نجمة`, `${ACTION_CREDITS.ask} stars`)}><Bug size={13} />{t('ابحث عن الأخطاء', 'Find bugs')}</button>
+            <span className="ce-ai-cost">{t(`الشرح ${ACTION_CREDITS.chat} نجمة، والتحسين والفحص ${ACTION_CREDITS.ask}`, `Explain ${ACTION_CREDITS.chat} stars, refactor and bugs ${ACTION_CREDITS.ask}`)}</span>
+          </div>
+          {ai && (
+            <div className="ce-ai-out" role="status">
+              <button type="button" className="ce-ai-x" onClick={() => setAi(null)} aria-label={t('إغلاق', 'Close')}><X size={14} /></button>
+              {ai.busy ? <p className="muted">{t('نجم يقرأ الكود…', 'Najm is reading the code…')}</p> : (<>
+                {ai.err && <p className="ce-ai-err">{ai.err}</p>}
+                {ai.note && <div className="ce-ai-note" dir="auto">{ai.note}</div>}
+                {ai.code && (<>
+                  <div className="ce-ai-h">{t('النسخة المقترحة (لم تُطبَّق بعد)', 'Suggested version (not applied yet)')}</div>
+                  <pre className="ce-ai-code" dir="ltr">{ai.code}</pre>
+                  <div className="ce-ai-acts">
+                    <button type="button" className="go" onClick={applyAi}>{ai.range[0] === 0 && ai.range[1] === ai.base.length ? t('استبدل الملف بها', 'Replace the file') : t('استبدل الجزء المحدد بها', 'Replace the selection')}</button>
+                    <button type="button" onClick={() => navigator.clipboard?.writeText(ai.code || '')}><Copy size={13} />{t('انسخ', 'Copy')}</button>
+                    <span className="muted">{t('الاستبدال يغيّر المحرر فقط، ولا يُحفظ حتى تضغط حفظ.', 'Replacing changes the editor only. Nothing is saved until you press Save.')}</span>
+                  </div>
+                </>)}
+              </>)}
+            </div>)}
+        </div>)}
     </div>
   );
 }
