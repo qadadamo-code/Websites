@@ -4,10 +4,12 @@ declare(strict_types=1);
 require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/pricing.php';
 require_once __DIR__ . '/finance.php';
+require_once __DIR__ . '/phase3.php';
 
 const KJ_MOVE_TYPES = [
     'sale' => 'بيع', 'refund' => 'مرتجع', 'purchase' => 'استلام', 'roast_in' => 'ناتج تحميص', 'roast_out' => 'خامة تحميص',
     'adjust' => 'تسوية جرد', 'waste' => 'هالك', 'pack_in' => 'تعبئة (ناتج)', 'pack_out' => 'تعبئة (خامة)', 'opening' => 'رصيد أول المدة',
+    'transfer_out' => 'تحويل (خارج)', 'transfer_in' => 'تحويل (داخل)',
 ];
 const KJ_ORDER_STATUS = [
     'paid' => 'مدفوعة', 'void' => 'لاغية', 'refunded' => 'مرتجعة', 'refund' => 'مستند مرتجع',
@@ -16,14 +18,24 @@ const KJ_ORDER_STATUS = [
 
 function product(int $id): ?array { return q1('SELECT * FROM products WHERE id=?', [$id]); }
 
-function stock_of(int $productId): float
+/** Stock of a product: all warehouses, or one ($wh). */
+function stock_of(int $productId, ?int $wh = null): float
 {
-    return round((float)qv('SELECT COALESCE(SUM(qty),0) FROM stock_moves WHERE product_id=?', [$productId]), 3);
+    return round((float)($wh ? qv('SELECT COALESCE(SUM(qty),0) FROM stock_moves WHERE product_id=? AND wh_id=?', [$productId, $wh])
+        : qv('SELECT COALESCE(SUM(qty),0) FROM stock_moves WHERE product_id=?', [$productId])), 3);
 }
-function stock_map(): array
+function stock_map(?int $wh = null): array
 {
     $m = [];
-    foreach (qall('SELECT product_id, ROUND(SUM(qty),3) s FROM stock_moves GROUP BY product_id') as $r) $m[(int)$r['product_id']] = (float)$r['s'];
+    $rows = $wh ? qall('SELECT product_id, ROUND(SUM(qty),3) s FROM stock_moves WHERE wh_id=? GROUP BY product_id', [$wh]) : qall('SELECT product_id, ROUND(SUM(qty),3) s FROM stock_moves GROUP BY product_id');
+    foreach ($rows as $r) $m[(int)$r['product_id']] = (float)$r['s'];
+    return $m;
+}
+/** [product_id => [wh_id => qty]] */
+function stock_grid(): array
+{
+    $m = [];
+    foreach (qall('SELECT product_id, wh_id, ROUND(SUM(qty),3) s FROM stock_moves GROUP BY product_id, wh_id') as $r) $m[(int)$r['product_id']][(int)$r['wh_id']] = (float)$r['s'];
     return $m;
 }
 
@@ -33,19 +45,20 @@ function stock_in(int $productId, float $qty, int $unitCost, string $type, array
     $p = product($productId);
     if (!$p || $qty <= 0) throw new RuntimeException('كمية غير صحيحة');
     $have = max(0.0, stock_of($productId));
-    if ($unitCost > 0) {
+    $wh = (int)($opt['wh'] ?? wh_for('pos'));
+    if ($unitCost > 0 && empty($opt['keep_avg'])) {
         $avg = $have > 0 ? (int)round(($have * (int)$p['cost'] + $qty * $unitCost) / ($have + $qty)) : $unitCost;
         q('UPDATE products SET cost=?, updated_at=? WHERE id=?', [$avg, now(), $productId]);
-    } else {
+    } elseif ($unitCost <= 0) {
         $unitCost = (int)$p['cost'];
     }
     $made = $opt['made_on'] ?? today();
     $exp = $opt['expires_on'] ?? ((int)$p['shelf_days'] > 0 ? date('Y-m-d', strtotime($made . ' +' . (int)$p['shelf_days'] . ' days')) : null);
     $lot = insert('lots', [
-        'product_id' => $productId, 'code' => $opt['lot_code'] ?? lot_code($productId), 'qty_in' => $qty, 'qty_left' => $qty, 'unit_cost' => $unitCost,
+        'product_id' => $productId, 'wh_id' => $wh, 'code' => $opt['lot_code'] ?? lot_code($productId), 'qty_in' => $qty, 'qty_left' => $qty, 'unit_cost' => $unitCost,
         'made_on' => $made, 'expires_on' => $exp, 'source' => $type, 'note' => $opt['note'] ?? '', 'created_at' => now(),
     ]);
-    insert('stock_moves', ['product_id' => $productId, 'lot_id' => $lot, 'qty' => $qty, 'unit_cost' => $unitCost, 'type' => $type,
+    insert('stock_moves', ['product_id' => $productId, 'lot_id' => $lot, 'wh_id' => $wh, 'qty' => $qty, 'unit_cost' => $unitCost, 'type' => $type,
         'ref_type' => $opt['ref_type'] ?? null, 'ref_id' => $opt['ref_id'] ?? null, 'note' => $opt['note'] ?? '', 'user_id' => $opt['user_id'] ?? user()['id'] ?? null, 'at' => $opt['at'] ?? now()]);
     return $lot;
 }
@@ -71,18 +84,19 @@ function stock_out(int $productId, float $qty, string $type, array $opt = []): i
     $left = $qty;
     $cost = 0;
     $uid = $opt['user_id'] ?? (user()['id'] ?? null);
-    $lots = qall('SELECT * FROM lots WHERE product_id=? AND qty_left>0 ORDER BY COALESCE(expires_on,"9999"), id', [$productId]);
+    $wh = (int)($opt['wh'] ?? wh_for('pos'));
+    $lots = qall('SELECT * FROM lots WHERE product_id=? AND wh_id=? AND qty_left>0 ORDER BY COALESCE(expires_on,"9999"), id', [$productId, $wh]);
     foreach ($lots as $l) {
         if ($left <= 0.0000001) break;
         $take = min($left, (float)$l['qty_left']);
         q('UPDATE lots SET qty_left=ROUND(qty_left-?,4) WHERE id=?', [$take, $l['id']]);
-        insert('stock_moves', ['product_id' => $productId, 'lot_id' => $l['id'], 'qty' => -$take, 'unit_cost' => (int)$l['unit_cost'], 'type' => $type,
+        insert('stock_moves', ['product_id' => $productId, 'lot_id' => $l['id'], 'wh_id' => $wh, 'qty' => -$take, 'unit_cost' => (int)$l['unit_cost'], 'type' => $type,
             'ref_type' => $opt['ref_type'] ?? null, 'ref_id' => $opt['ref_id'] ?? null, 'note' => $opt['note'] ?? '', 'user_id' => $uid, 'at' => $opt['at'] ?? now()]);
         $cost += (int)round($take * (int)$l['unit_cost']);
         $left -= $take;
     }
     if ($left > 0.0000001) { // sold more than recorded stock: keep the sale, stock goes negative until the next count
-        insert('stock_moves', ['product_id' => $productId, 'lot_id' => null, 'qty' => -$left, 'unit_cost' => (int)$p['cost'], 'type' => $type,
+        insert('stock_moves', ['product_id' => $productId, 'lot_id' => null, 'wh_id' => $wh, 'qty' => -$left, 'unit_cost' => (int)$p['cost'], 'type' => $type,
             'ref_type' => $opt['ref_type'] ?? null, 'ref_id' => $opt['ref_id'] ?? null, 'note' => trim(($opt['note'] ?? '') . ' (بدون دفعة)'), 'user_id' => $uid, 'at' => $opt['at'] ?? now()]);
         $cost += (int)round($left * (int)$p['cost']);
     }
@@ -90,8 +104,9 @@ function stock_out(int $productId, float $qty, string $type, array $opt = []): i
 }
 
 /** Roast (or pack) X kg of an input into Y kg of an output. Records loss %, output lot with roast date and true unit cost. */
-function do_roast(int $inId, float $inQty, int $outId, float $outQty, string $level, string $note, string $kind = 'roast'): array
+function do_roast(int $inId, float $inQty, int $outId, float $outQty, string $level, string $note, string $kind = 'roast', ?int $wh = null): array
 {
+    $wh = $wh ?: wh_for('roast');
     if ($inQty <= 0 || $outQty <= 0) throw new RuntimeException('اكتب الوزن الداخل والخارج');
     if ($outQty > $inQty * 1.02 && $kind === 'roast') throw new RuntimeException('الوزن بعد التحميص لازم يكون أقل من قبل التحميص');
     $pdo = db();
@@ -99,10 +114,10 @@ function do_roast(int $inId, float $inQty, int $outId, float $outQty, string $le
     try {
         $code = ($kind === 'roast' ? 'R' : 'P') . date('ymd') . '-' . ((int)qv('SELECT COUNT(*) FROM roasts WHERE at>=?', [today()]) + 1);
         $rid = insert('roasts', ['code' => $code, 'kind' => $kind, 'in_product_id' => $inId, 'in_qty' => $inQty, 'out_product_id' => $outId, 'out_qty' => $outQty,
-            'loss_pct' => round((1 - $outQty / $inQty) * 100, 2), 'level' => $level, 'note' => $note, 'user_id' => user()['id'] ?? null, 'at' => now()]);
-        $inCost = stock_out($inId, $inQty, $kind === 'roast' ? 'roast_out' : 'pack_out', ['ref_type' => 'roast', 'ref_id' => $rid, 'note' => $code]);
+            'loss_pct' => round((1 - $outQty / $inQty) * 100, 2), 'level' => $level, 'note' => $note, 'user_id' => user()['id'] ?? null, 'at' => now(), 'wh_id' => $wh]);
+        $inCost = stock_out($inId, $inQty, $kind === 'roast' ? 'roast_out' : 'pack_out', ['ref_type' => 'roast', 'ref_id' => $rid, 'note' => $code, 'wh' => $wh]);
         $unit = (int)round($inCost / $outQty);
-        $lot = stock_in($outId, $outQty, $unit, $kind === 'roast' ? 'roast_in' : 'pack_in', ['ref_type' => 'roast', 'ref_id' => $rid, 'note' => $code, 'lot_code' => $code]);
+        $lot = stock_in($outId, $outQty, $unit, $kind === 'roast' ? 'roast_in' : 'pack_in', ['ref_type' => 'roast', 'ref_id' => $rid, 'note' => $code, 'lot_code' => $code, 'wh' => $wh]);
         q('UPDATE roasts SET unit_cost=?, lot_id=? WHERE id=?', [$unit, $lot, $rid]);
         $pdo->commit();
         audit($kind, 'roast', $rid, ['in' => $inId, 'in_qty' => $inQty, 'out' => $outId, 'out_qty' => $outQty]);
@@ -113,16 +128,16 @@ function do_roast(int $inId, float $inQty, int $outId, float $outQty, string $le
     }
 }
 
-function upsert_customer(?string $name, ?string $phone): ?int
+function upsert_customer(?string $name, ?string $phone, string $source = 'pos'): ?int
 {
-    $phone = preg_replace('/\D+/', '', (string)$phone);
+    $phone = norm_phone($phone);
     if (strlen($phone) < 8) return null;
     $c = q1('SELECT id, name FROM customers WHERE phone=?', [$phone]);
     if ($c) {
-        if ($name && !$c['name']) q('UPDATE customers SET name=? WHERE id=?', [$name, $c['id']]);
+        if ($name && !$c['name']) q('UPDATE customers SET name=?, updated_at=? WHERE id=?', [$name, now(), $c['id']]);
         return (int)$c['id'];
     }
-    return insert('customers', ['name' => $name ?: null, 'phone' => $phone, 'created_at' => now()]);
+    return insert('customers', ['name' => $name ?: null, 'phone' => $phone, 'source' => $source, 'created_at' => now(), 'updated_at' => now()]);
 }
 
 /** Normalise and price order lines. When $trustPrices is false (website), prices come from the catalogue. */
@@ -134,6 +149,18 @@ function build_lines(array $lines, bool $trustPrices): array
         $p = $pid ? product($pid) : null;
         $qty = round((float)($l['qty'] ?? 0), 3);
         if ($qty <= 0) continue;
+        if (!$p && !empty($l['parts'])) { // coffee recipe / blend line
+            $parts = is_array($l['parts']) ? $l['parts'] : (json_decode((string)$l['parts'], true) ?: []);
+            try { $parts = recipe_parts($parts); } catch (Throwable $e) { if (!$trustPrices) continue; }
+            $kg = $trustPrices ? (int)($l['price'] ?? 0) : recipe_kg_price($parts, (array)($l['extras'] ?? []));
+            if ($kg <= 0) $kg = recipe_kg_price($parts);
+            $gross = (int)round($kg * $qty);
+            $disc = $trustPrices ? min($gross, max(0, (int)($l['discount'] ?? 0))) : 0;
+            $out[] = ['product_id' => null, 'recipe_id' => (int)($l['recipe_id'] ?? 0) ?: null, 'name' => mb_substr((string)($l['name'] ?? 'خلطة'), 0, 80), 'unit' => 'kg', 'qty' => $qty,
+                'price' => $kg, 'discount' => $disc, 'total' => $gross - $disc, 'note' => mb_substr((string)($l['note'] ?? ''), 0, 200),
+                'parts' => json_encode(array_map(fn($x) => ['id' => (int)$x['id'], 'pct' => (float)$x['pct']], $parts))];
+            continue;
+        }
         if (!$p && !$trustPrices) continue;
         $unit = $p['unit'] ?? ($l['unit'] ?? 'pc');
         if ($trustPrices) {
@@ -144,7 +171,7 @@ function build_lines(array $lines, bool $trustPrices): array
             [$price, $gross, $disc] = price_line($p, $qty);
         }
         $out[] = ['product_id' => $p ? (int)$p['id'] : null, 'name' => $p ? $p['name_ar'] : mb_substr((string)($l['name'] ?? 'صنف'), 0, 80),
-            'unit' => $unit, 'qty' => $qty, 'price' => $price, 'discount' => min($disc, $gross), 'total' => $gross - min($disc, $gross), 'note' => mb_substr((string)($l['note'] ?? ''), 0, 120)];
+            'unit' => $unit, 'qty' => $qty, 'price' => $price, 'discount' => min($disc, $gross), 'total' => $gross - min($disc, $gross), 'note' => mb_substr((string)($l['note'] ?? ''), 0, 160), 'recipe_id' => null, 'parts' => null];
     }
     return $out;
 }
@@ -169,7 +196,9 @@ function save_pos_order(array $o, array $u): array
     $status = ($o['status'] ?? 'paid') === 'void' || !$lines ? 'void' : 'paid';
     $subtotal = array_sum(array_column($lines, 'total'));
     $discount = min($subtotal, max(0, (int)($o['discount'] ?? 0)));
-    $total = $subtotal - $discount;
+    $ptsWanted = max(0, (int)($o['points'] ?? 0));
+    $ptsValue = min($subtotal - $discount, max(0, (int)($o['points_value'] ?? 0)));
+    $total = $subtotal - $discount - $ptsValue;
     $pays = [];
     foreach (($o['payments'] ?? []) as $p) {
         $m = (string)($p['method'] ?? 'cash');
@@ -186,20 +215,25 @@ function save_pos_order(array $o, array $u): array
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $cid = upsert_customer($o['customer']['name'] ?? null, $o['customer']['phone'] ?? null);
+        $cid = (int)($o['customer']['id'] ?? 0) ?: null;
+        if ($cid && !q1('SELECT id FROM customers WHERE id=?', [$cid])) $cid = null;
+        $cid = $cid ?: upsert_customer($o['customer']['name'] ?? null, $o['customer']['phone'] ?? null);
+        $whPos = (int)($o['wh'] ?? 0) ?: wh_for('pos');
         $oid = insert('orders', [
             'uuid' => $uuid, 'code' => mb_substr((string)($o['code'] ?? 'POS'), 0, 30), 'source' => 'pos', 'status' => $status,
             'customer_id' => $cid, 'customer_name' => $o['customer']['name'] ?? null, 'customer_phone' => $o['customer']['phone'] ?? null,
             'cashier_id' => $u['id'], 'shift_id' => $shiftId, 'device' => mb_substr((string)($o['device'] ?? ''), 0, 20),
             'subtotal' => $subtotal, 'discount' => $discount, 'total' => $status === 'paid' ? $total : 0, 'paid' => $status === 'paid' ? $paid : 0,
             'change_due' => $status === 'paid' ? max(0, $paid - $total) : 0, 'note' => mb_substr((string)($o['note'] ?? ''), 0, 300),
-            'pay_method' => $pays ? (count($pays) > 1 ? 'split' : $pays[0]['method']) : null, 'void_reason' => $status === 'void' ? ($o['void_reason'] ?? ($lines ? 'إلغاء من الكاشير' : 'طلب بدون أصناف')) : null,
+            'pay_method' => $pays ? (count($pays) > 1 ? 'split' : $pays[0]['method']) : null, 'wh_id' => $whPos,
+            'fulfil' => in_array($o['fulfil'] ?? '', ['counter', 'delivery', 'pickup'], true) ? $o['fulfil'] : 'counter', 'address' => mb_substr((string)($o['address'] ?? ''), 0, 300) ?: null,
+            'address_id' => (int)($o['address_id'] ?? 0) ?: null, 'promos' => !empty($o['promos']) ? json_encode(array_slice((array)$o['promos'], 0, 10), JSON_UNESCAPED_UNICODE) : null, 'void_reason' => $status === 'void' ? ($o['void_reason'] ?? ($lines ? 'إلغاء من الكاشير' : 'طلب بدون أصناف')) : null,
             'created_at' => $at, 'paid_at' => $status === 'paid' ? $at : null, 'updated_at' => now(),
         ]);
         $cost = 0;
         foreach ($lines as $l) {
             $lc = 0;
-            if ($status === 'paid' && $l['product_id']) $lc = stock_out($l['product_id'], $l['qty'], 'sale', ['ref_type' => 'order', 'ref_id' => $oid, 'user_id' => $u['id'], 'at' => $at]);
+            if ($status === 'paid') $lc = line_stock_out($l, ['ref_type' => 'order', 'ref_id' => $oid, 'user_id' => $u['id'], 'at' => $at, 'wh' => $whPos]);
             $cost += $lc;
             insert('order_lines', $l + ['order_id' => $oid, 'cost' => $lc]);
         }
@@ -211,7 +245,14 @@ function save_pos_order(array $o, array $u): array
                 insert('payments', ['order_id' => $oid, 'method' => $p['method'], 'amount' => $amt, 'ref' => $p['ref'], 'shift_id' => $shiftId, 'at' => $at]);
             }
             q('UPDATE orders SET cost=? WHERE id=?', [$cost, $oid]);
-            if ($cid) customer_earn($cid, $total);
+            if ($cid && $ptsWanted > 0) {
+                [$used, $val] = loyalty_redeem($cid, $ptsWanted, $subtotal - $discount, $oid);
+                if ($val !== $ptsValue) { // balance changed while offline: keep the sale, book the difference as discount
+                    $discount += max(0, $ptsValue - $val);
+                }
+                q('UPDATE orders SET points_used=?, points_value=?, discount=? WHERE id=?', [$used, $val, $discount, $oid]);
+            }
+            if ($cid) loyalty_order_paid($cid, $oid, $total, 'pos');
             foreach (($o['lines'] ?? []) as $l) {
                 if (!empty($l['label'])) q("UPDATE scale_labels SET status='sold', order_id=?, used_at=? WHERE code=? AND status='printed'", [$oid, $at, (string)$l['label']]);
             }
@@ -228,10 +269,9 @@ function save_pos_order(array $o, array $u): array
     return ['id' => $oid, 'code' => $o['code'] ?? '', 'status' => $status];
 }
 
-function customer_earn(int $cid, int $total): void
+function customer_earn(int $cid, int $total, int $orderId = 0, string $channel = 'pos'): void
 {
-    $pts = (int)floor(($total / 100) * (float)setting('points_per_egp', 0.1));
-    q('UPDATE customers SET points=points+?, total_spent=total_spent+?, orders_count=orders_count+1 WHERE id=?', [$pts, $total, $cid]);
+    loyalty_order_paid($cid, $orderId, $total, $channel);
 }
 
 /** Full refund of a paid order: negative refund document, stock back to a fresh lot, cash out of the current shift. */
@@ -251,14 +291,11 @@ function refund_order(int $orderId, string $reason, string $method, ?int $shiftI
         ]);
         foreach (qall('SELECT * FROM order_lines WHERE order_id=?', [$orderId]) as $l) {
             insert('order_lines', ['order_id' => $rid, 'product_id' => $l['product_id'], 'name' => $l['name'], 'unit' => $l['unit'], 'qty' => -(float)$l['qty'],
-                'price' => $l['price'], 'discount' => -(int)$l['discount'], 'total' => -(int)$l['total'], 'cost' => -(int)$l['cost']]);
-            if ($l['product_id'] && (float)$l['qty'] > 0) {
-                $p = product((int)$l['product_id']);
-                $comps = json_decode($p['components'] ?? '[]', true) ?: [];
-                $targets = $comps ? array_map(fn($c) => [(int)$c['id'], (float)$c['qty'] * (float)$l['qty']], $comps) : [[(int)$l['product_id'], (float)$l['qty']]];
-                foreach ($targets as [$pid, $qq]) {
+                'price' => $l['price'], 'discount' => -(int)$l['discount'], 'total' => -(int)$l['total'], 'cost' => -(int)$l['cost'], 'recipe_id' => $l['recipe_id'], 'parts' => $l['parts']]);
+            if ((float)$l['qty'] > 0) {
+                foreach (line_parts($l) as [$pid, $qq]) {
                     $pp = product($pid);
-                    if ($pp && (int)$pp['track']) stock_in($pid, $qq, (int)$pp['cost'], 'refund', ['ref_type' => 'order', 'ref_id' => $rid, 'note' => 'مرتجع ' . $o['code']]);
+                    if ($pp && (int)$pp['track']) stock_in($pid, $qq, (int)$pp['cost'], 'refund', ['ref_type' => 'order', 'ref_id' => $rid, 'note' => 'مرتجع ' . $o['code'], 'wh' => (int)($o['wh_id'] ?: wh_for($o['source'] === 'online' ? 'online' : 'pos')), 'keep_avg' => true]);
                 }
             }
         }
@@ -266,8 +303,10 @@ function refund_order(int $orderId, string $reason, string $method, ?int $shiftI
         q("UPDATE orders SET status='refunded', updated_at=? WHERE id=?", [now(), $orderId]);
         journal_order($rid);
         if ($o['customer_id']) {
-            $pts = (int)floor(((int)$o['total'] / 100) * (float)setting('points_per_egp', 0.1));
-            q('UPDATE customers SET points=MAX(0,points-?), total_spent=total_spent-?, orders_count=MAX(0,orders_count-1) WHERE id=?', [$pts, (int)$o['total'], $o['customer_id']]);
+            $cid = (int)$o['customer_id'];
+            if ((int)$o['points_earned']) loyalty_add($cid, -(int)$o['points_earned'], 'refund', $rid, 'إلغاء نقاط ' . $o['code']);
+            if ((int)$o['points_used']) loyalty_add($cid, (int)$o['points_used'], 'refund', $rid, 'رجوع نقاط مستخدمة ' . $o['code']);
+            q('UPDATE customers SET total_spent=MAX(0,total_spent-?), orders_count=MAX(0,orders_count-1) WHERE id=?', [(int)$o['total'], $cid]);
         }
         $pdo->commit();
     } catch (Throwable $e) {
@@ -320,14 +359,14 @@ function complete_online_order(int $orderId, string $method, ?int $shiftId): voi
     try {
         $cost = 0;
         foreach (qall('SELECT * FROM order_lines WHERE order_id=?', [$orderId]) as $l) {
-            $lc = $l['product_id'] ? stock_out((int)$l['product_id'], (float)$l['qty'], 'sale', ['ref_type' => 'order', 'ref_id' => $orderId]) : 0;
+            $lc = line_stock_out($l, ['ref_type' => 'order', 'ref_id' => $orderId, 'wh' => (int)($o['wh_id'] ?: wh_for('online'))]);
             q('UPDATE order_lines SET cost=? WHERE id=?', [$lc, $l['id']]);
             $cost += $lc;
         }
         insert('payments', ['order_id' => $orderId, 'method' => $method, 'amount' => (int)$o['total'], 'ref' => $o['pay_proof'] ? 'إيصال مرفوع' : '', 'shift_id' => $shiftId, 'at' => now()]);
         q("UPDATE orders SET status='paid', paid=total, cost=?, pay_method=?, shift_id=COALESCE(shift_id,?), cashier_id=?, paid_at=?, updated_at=? WHERE id=?",
             [$cost, $method, $shiftId, user()['id'] ?? null, now(), now(), $orderId]);
-        if ($o['customer_id']) customer_earn((int)$o['customer_id'], (int)$o['total']);
+        if ($o['customer_id']) loyalty_order_paid((int)$o['customer_id'], $orderId, (int)$o['total'] - (int)$o['delivery_fee'], 'online');
         if ($o['offer_id']) q('UPDATE offers SET uses=uses+1 WHERE id=?', [(int)$o['offer_id']]);
         journal_order($orderId);
         $pdo->commit();
@@ -341,11 +380,15 @@ function complete_online_order(int $orderId, string $method, ?int $shiftId): voi
 /** Catalogue for POS and website. */
 function catalogue(bool $forPos): array
 {
-    $stock = stock_map();
+    $av = availability($forPos ? 'pos' : 'online');
+    $stock = stock_map(wh_for($forPos ? 'pos' : 'online'));
+    $showQty = $forPos || setting('stock_show_qty', false);
     $cats = qall('SELECT * FROM categories WHERE active=1 AND ' . ($forPos ? 'pos=1' : 'online=1') . ' ORDER BY sort, id');
     $prods = qall('SELECT * FROM products WHERE active=1 AND ' . ($forPos ? 'pos=1' : 'online=1') . " AND kind<>'raw' ORDER BY sort, id");
     $out = [];
     foreach ($prods as $p) {
+        $a = $av[(int)$p['id']] ?? ['qty' => null, 'out' => false, 'block' => false, 'hide' => false, 'low' => false];
+        if (!$forPos && $a['hide']) continue;
         $out[] = [
             'id' => (int)$p['id'], 'cat' => (int)$p['cat_id'], 'name' => $p['name_ar'], 'name_en' => $p['name_en'], 'desc' => $p['desc_ar'], 'desc_en' => $p['desc_en'],
             'unit' => $p['unit'], 'price' => (int)$p['price'], 'barcode' => (string)$p['barcode'], 'plu' => (string)$p['plu'], 'origin' => $p['origin'], 'roast' => $p['roast'],
@@ -354,7 +397,19 @@ function catalogue(bool $forPos): array
             'sale' => sale_active($p) ? (int)$p['sale_price'] : 0, 'sale_to' => sale_active($p) ? (string)$p['sale_to'] : '',
             'tiers' => json_decode($p['tiers'] ?: '[]', true) ?: [], 'options' => json_decode($p['options'] ?: '[]', true) ?: [],
             'badge' => (string)$p['badge'], 'hint' => (string)$p['note_hint'],
+            'avail' => $showQty ? $a['qty'] : null, 'out' => $a['out'] ? 1 : 0, 'block' => $a['block'] ? 1 : 0, 'low' => $a['low'] ? 1 : 0,
+            'video' => (string)$p['video'], 'blend' => (int)$p['blendable'],
         ];
+        if (!$forPos) unset($out[array_key_last($out)]['stock']);
     }
-    return ['offers' => offers_public($forPos ? 'pos' : 'online'), 'categories' => array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name_ar'], 'name_en' => $c['name_en'], 'line' => $c['line']], $cats), 'products' => $out];
+    $rc = recipe_cfg();
+    return ['offers' => offers_public($forPos ? 'pos' : 'online'),
+        'recipes' => array_map('recipe_public', qall('SELECT * FROM recipes WHERE customer_id IS NULL AND public=1 AND active=1 ORDER BY id')),
+        'recipe_cfg' => ['enabled' => (bool)$rc['enabled'], 'builder' => (bool)$rc['online_builder'], 'roasts' => $rc['roasts'], 'grinds' => $rc['grinds'], 'extras' => $rc['extras'],
+            'sizes' => $rc['sizes'], 'min_pct' => (float)$rc['min_pct'], 'max_parts' => (int)$rc['max_parts'], 'fee' => (int)round((float)$rc['fee_per_kg'] * 100)],
+        'loyalty' => (function () { $l = loyalty_cfg(); return ['enabled' => (bool)$l['enabled'], 'earn' => (float)$l['earn_per_egp'], 'value' => (int)$l['point_value'], 'min' => (int)$l['min_redeem'],
+            'max_pct' => (float)$l['max_redeem_pct'], 'tiers' => $l['tiers'], 'signup' => (int)$l['signup_bonus'], 'referral' => (int)$l['referral_bonus'], 'birthday' => (int)$l['birthday_bonus']]; })(),
+        'videos' => $forPos ? [] : videos_public(),
+        'stock_mode' => (string)setting($forPos ? 'stock_pos' : 'stock_online', $forPos ? 'warn' : 'soldout'),
+        'categories' => array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name_ar'], 'name_en' => $c['name_en'], 'line' => $c['line']], $cats), 'products' => $out];
 }

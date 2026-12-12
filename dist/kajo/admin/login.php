@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 layout_head('تسجيل الدخول');
 ?>
-<div class="login">
+<div class="login"><div class="login-pane">
   <img class="login-logo" src="../assets/brand/logo.svg" alt="كاچو و بن">
   <form method="post" class="card">
     <?= csrf_field() ?><input type="hidden" name="next" value="<?= e($next) ?>">
@@ -34,6 +34,6 @@ layout_head('تسجيل الدخول');
     <label>كلمة السر<input type="password" name="password" autocomplete="current-password" required></label>
     <button class="btn primary wide">دخول</button>
   </form>
-  <p class="muted small">كاچو و بن · نظام الكاشير والمخزون</p>
-</div>
+  <p class="muted small">كاچو و بن · الكاشير والمخزون والحسابات</p>
+</div><div class="login-art"><b>بن طازة.<br>محمّص النهارده.</b><span>كاچو · مكسرات · عسل</span></div></div>
 <?php layout_foot();

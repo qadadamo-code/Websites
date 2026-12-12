@@ -21,9 +21,27 @@ function manager_ok(array $in, string $perm): ?array
     return $ok && can($perm, $m) ? $m : null;
 }
 
+/** Customer card for the cashier: profile, tier, points, redeem rules, addresses, recipes, last orders. */
+function pos_customer(array $c): array
+{
+    $cfg = loyalty_cfg();
+    [, $tier, $next] = tier_of($c);
+    return ['id' => (int)$c['id'], 'name' => (string)$c['name'], 'phone' => $c['phone'], 'birthday' => (string)$c['birthday'], 'note' => (string)$c['note'], 'tags' => (string)$c['tags'],
+        'points' => (int)$c['points'], 'orders_count' => (int)$c['orders_count'], 'total_spent' => (int)$c['total_spent'], 'member' => $c['pin_hash'] ? 1 : 0,
+        'tier' => $tier['name'], 'mult' => (float)($tier['mult'] ?? 1), 'next' => $next ? ['name' => $next['name'], 'left' => max(0, (int)round((float)$next['min'] * 100) - (int)$c['total_spent'])] : null,
+        'redeem' => ['enabled' => (bool)$cfg['enabled'], 'min' => (int)$cfg['min_redeem'], 'max_pct' => (float)$cfg['max_redeem_pct'], 'value' => (int)$cfg['point_value']],
+        'addresses' => array_map(fn($a) => ['id' => (int)$a['id'], 'label' => $a['label'], 'text' => $a['text'], 'map' => $a['map'], 'lat' => $a['lat'], 'lng' => $a['lng'], 'is_default' => (int)$a['is_default'],
+            'area' => $a['area'], 'street' => $a['street'], 'building' => $a['building'], 'floor' => $a['floor'], 'apt' => $a['apt'], 'landmark' => $a['landmark'], 'phone2' => $a['phone2']], addresses_of((int)$c['id'])),
+        'recipes' => array_map('recipe_public', qall('SELECT * FROM recipes WHERE customer_id=? AND active=1 ORDER BY times DESC, id DESC', [$c['id']])),
+        'last' => qall("SELECT code, total, created_at FROM orders WHERE customer_id=? AND status='paid' ORDER BY id DESC LIMIT 5", [$c['id']]),
+    ];
+}
+
 try {
+    loyalty_daily();
     switch ($a) {
         case 'boot': {
+            if ((int)($_GET['wh'] ?? 0)) $GLOBALS['kj_wh_pos'] = (int)$_GET['wh'];
             $device = preg_replace('/[^A-Z0-9]/', '', strtoupper((string)($_GET['device'] ?? '')));
             if ($device === '') {
                 $n = (int)setting('device_seq', 0) + 1;
@@ -43,6 +61,8 @@ try {
                     'receipt_width' => (string)setting('receipt_width', '80'), 'receipt_qr' => (bool)setting('receipt_qr', true), 'denoms' => setting('denoms', [200, 100, 50, 20, 10, 5, 1]),
                     'label_mode' => (string)setting('scale_label_mode', 'serial'), 'logo_receipt' => (bool)setting('logo_receipt', true),
                     'expense_accounts' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name']], expense_accounts()),
+                    'warehouses' => array_map(fn($w) => ['id' => (int)$w['id'], 'name' => $w['name']], warehouses()), 'wh_pos' => wh_for('pos'),
+                    'delivery_fee' => (int)setting('delivery_fee', 0),
                 ],
                 'labels' => array_map(fn($l) => ['code' => $l['code'], 'pid' => (int)$l['product_id'], 'qty' => (float)$l['qty'], 'price' => (int)$l['unit_price'], 'discount' => (int)$l['discount'], 'total' => (int)$l['total'], 'note' => (string)$l['note']],
                     qall("SELECT * FROM scale_labels WHERE status='printed' AND printed_at>=? ORDER BY id DESC LIMIT 500", [date('Y-m-d H:i:s', time() - 3 * 86400)])),
@@ -157,6 +177,7 @@ try {
                 } elseif (isset($flow[$act])) {
                     if ($o['status'] === 'paid') json_out(['ok' => false, 'error' => 'الطلب اتسلم خلاص'], 409);
                     q('UPDATE orders SET status=?, void_reason=?, updated_at=? WHERE id=?', [$flow[$act], $act === 'cancel' ? mb_substr((string)($in['reason'] ?? ''), 0, 200) : $o['void_reason'], now(), $id]);
+                    if ($act === 'cancel' && (int)$o['points_used'] && $o['customer_id'] && $o['status'] !== 'cancelled') loyalty_add((int)$o['customer_id'], (int)$o['points_used'], 'refund', $id, 'رجوع نقاط طلب ملغي ' . $o['code']);
                     audit('online.' . $act, 'order', $id);
                 }
             }
@@ -198,10 +219,63 @@ try {
             json_out(['ok' => true, 'name' => $m['name'], 'max' => (float)$m['max_discount']]);
         }
 
-        case 'customer': {
-            $phone = preg_replace('/\D+/', '', (string)($_GET['phone'] ?? ''));
-            $c = strlen($phone) >= 8 ? q1('SELECT id, name, phone, points, orders_count, total_spent FROM customers WHERE phone=?', [$phone]) : null;
-            json_out(['ok' => true, 'customer' => $c]);
+        case 'customer': { // lookup by phone (legacy) or id: full card for the cashier
+            $id = (int)($_GET['id'] ?? 0);
+            $phone = norm_phone((string)($_GET['phone'] ?? ''));
+            $c = $id ? q1('SELECT * FROM customers WHERE id=?', [$id]) : (strlen($phone) >= 8 ? q1('SELECT * FROM customers WHERE phone=?', [$phone]) : null);
+            json_out(['ok' => true, 'customer' => $c ? pos_customer($c) : null]);
+        }
+
+        case 'customers': { // search by phone digits or name
+            $q = trim((string)($_GET['q'] ?? ''));
+            if (mb_strlen($q) < 2) json_out(['ok' => true, 'list' => []]);
+            $d = preg_replace('/\D+/', '', $q);
+            $rows = qall('SELECT id, name, phone, points, orders_count FROM customers WHERE blocked=0 AND (' . ($d !== '' && strlen($d) >= 3 ? 'phone LIKE ? OR ' : '') . 'name LIKE ?) ORDER BY orders_count DESC LIMIT 12',
+                $d !== '' && strlen($d) >= 3 ? ["%$d%", "%$q%"] : ["%$q%"]);
+            json_out(['ok' => true, 'list' => $rows]);
+        }
+
+        case 'customer_save': {
+            $in = json_in();
+            $id = (int)($in['id'] ?? 0);
+            $phone = norm_phone((string)($in['phone'] ?? ''));
+            if (!preg_match('/^\d{8,15}$/', $phone)) json_out(['ok' => false, 'error' => 'رقم الموبايل مش صحيح'], 422);
+            if (($ex = q1('SELECT id FROM customers WHERE phone=?', [$phone])) && (int)$ex['id'] !== $id) json_out(['ok' => false, 'error' => 'الرقم ده مسجل لعميل تاني'], 409);
+            $row = ['name' => trim(mb_substr((string)($in['name'] ?? ''), 0, 60)) ?: null, 'phone' => $phone,
+                'birthday' => preg_match('/^\d{4}-\d\d-\d\d$/', (string)($in['birthday'] ?? '')) ? $in['birthday'] : null,
+                'note' => trim(mb_substr((string)($in['note'] ?? ''), 0, 300)), 'updated_at' => now()];
+            if ($id) update('customers', $id, $row); else $id = insert('customers', $row + ['source' => 'pos', 'created_at' => now()]);
+            if (!empty($in['address']) && is_array($in['address'])) address_save($id, $in['address'], (int)($in['address']['id'] ?? 0));
+            audit($id ? 'customer.update' : 'customer.add', 'customer', $id);
+            json_out(['ok' => true, 'customer' => pos_customer(q1('SELECT * FROM customers WHERE id=?', [$id]))]);
+        }
+
+        case 'address_save': {
+            $in = json_in();
+            $cid = (int)($in['customer_id'] ?? 0);
+            if (!q1('SELECT id FROM customers WHERE id=?', [$cid])) json_out(['ok' => false, 'error' => 'العميل مش موجود'], 404);
+            if (!empty($in['delete'])) q('DELETE FROM customer_addresses WHERE id=? AND customer_id=?', [(int)$in['id'], $cid]);
+            else address_save($cid, $in, (int)($in['id'] ?? 0));
+            json_out(['ok' => true, 'customer' => pos_customer(q1('SELECT * FROM customers WHERE id=?', [$cid]))]);
+        }
+
+        case 'recipe_save': {
+            $in = json_in();
+            $cid = (int)($in['customer_id'] ?? 0) ?: null;
+            if ($cid && !q1('SELECT id FROM customers WHERE id=?', [$cid])) json_out(['ok' => false, 'error' => 'العميل مش موجود'], 404);
+            if (!empty($in['delete'])) { q('UPDATE recipes SET active=0 WHERE id=? AND customer_id IS ?', [(int)$in['id'], $cid]); $rid = 0; }
+            else $rid = recipe_save($cid, $in, (int)($in['id'] ?? 0), 'staff');
+            audit('recipe.save', 'recipe', $rid ?: (int)($in['id'] ?? 0), ['customer' => $cid]);
+            json_out(['ok' => true, 'id' => $rid, 'customer' => $cid ? pos_customer(q1('SELECT * FROM customers WHERE id=?', [$cid])) : null]);
+        }
+
+        case 'claim_code': { // activation code so an in-store customer can open a website account on the same number
+            $in = json_in();
+            $cid = (int)($in['customer_id'] ?? 0);
+            $code = (string)random_int(100000, 999999);
+            q('UPDATE customers SET claim_code=? WHERE id=?', [$code, $cid]);
+            audit('customer.claim_code', 'customer', $cid);
+            json_out(['ok' => true, 'code' => $code]);
         }
 
         case 'ping':

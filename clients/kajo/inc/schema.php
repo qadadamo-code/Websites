@@ -126,6 +126,19 @@ function kj_schema_steps(): array
         },
         // 4: phase 2: offers, scale labels, handover, accounting, HR, product photos/options
         fn(PDO $pdo) => kj_phase2($pdo),
+        // 5: phase 3: warehouses, availability, customer profiles + addresses, coffee recipes, loyalty ledger, bundle offers, site videos
+        fn(PDO $pdo) => kj_phase3($pdo),
+        // 6: sample site videos (hero + reels) until the shop uploads its own from the dashboard
+        function (PDO $pdo) {
+            if ((int)$pdo->query('SELECT COUNT(*) FROM videos')->fetchColumn()) return;
+            $v = $pdo->prepare('INSERT INTO videos(title_ar,title_en,src,poster,place,product_id,sort,created_at) VALUES(?,?,?,?,?,?,?,?)');
+            $now = date('Y-m-d H:i:s');
+            $pid = function (string $name) use ($pdo) { $st = $pdo->prepare('SELECT id FROM products WHERE name_ar=? LIMIT 1'); $st->execute([$name]); $x = $st->fetchColumn(); return $x ? (int)$x : null; };
+            $v->execute(['من المحمصة للكيس', 'From the roaster to the bag', 'assets/video/hero.mp4', 'assets/video/hero.webp', 'hero', null, 0, $now]);
+            $v->execute(['دفعة البن النهارده', "Today's coffee batch", 'assets/video/reel-coffee.mp4', 'assets/video/reel-coffee.webp', 'reel', $pid('برازيلي وسط'), 1, $now]);
+            $v->execute(['كاچو محمص على الهادي', 'Slow-roasted cashews', 'assets/video/reel-cashew.mp4', 'assets/video/reel-cashew.webp', 'reel', $pid('كاچو W240 محمص'), 2, $now]);
+            $v->execute(['عسل خام زي ما هو', 'Raw honey, as it is', 'assets/video/reel-honey.mp4', 'assets/video/reel-honey.webp', 'reel', $pid('عسل موالح خام 450 جم'), 3, $now]);
+        },
     ];
 }
 
@@ -320,5 +333,146 @@ function kj_phase2(PDO $pdo): void
         'scale_label_mode' => 'serial', 'scale_label_size' => '58x40', 'receipt_width' => '80', 'receipt_qr' => true,
         'receipt_footer' => 'شكرًا لزيارتك · تاريخ التحميص على كل كيس', 'denoms' => [200, 100, 50, 20, 10, 5, 1, 0.5, 0.25],
         'pay_accounts' => ['cash' => '1100', 'card' => '1150', 'instapay' => '1130', 'vfcash' => '1140'],
+    ] as $k => $v) $set->execute([$k, json_encode($v, JSON_UNESCAPED_UNICODE)]);
+}
+
+
+function kj_phase3(PDO $pdo): void
+{
+    $now = date('Y-m-d H:i:s');
+    $pdo->exec(<<<SQL
+    CREATE TABLE warehouses (
+        id INTEGER PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'store', address TEXT DEFAULT '',
+        sells INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, note TEXT DEFAULT '', created_at TEXT NOT NULL
+    );
+    ALTER TABLE lots ADD COLUMN wh_id INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE stock_moves ADD COLUMN wh_id INTEGER NOT NULL DEFAULT 1;
+    CREATE INDEX moves_wh ON stock_moves(wh_id, product_id);
+    CREATE INDEX lots_wh ON lots(wh_id, product_id, qty_left);
+    ALTER TABLE receipts_in ADD COLUMN wh_id INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE roasts ADD COLUMN wh_id INTEGER NOT NULL DEFAULT 1;
+    CREATE TABLE transfers (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL, from_wh INTEGER NOT NULL, to_wh INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'sent',
+        note TEXT DEFAULT '', value INTEGER NOT NULL DEFAULT 0, user_id INTEGER, received_by INTEGER, at TEXT NOT NULL, received_at TEXT
+    );
+    CREATE TABLE transfer_lines (id INTEGER PRIMARY KEY, transfer_id INTEGER NOT NULL, product_id INTEGER NOT NULL, qty REAL NOT NULL, received REAL, unit_cost INTEGER NOT NULL DEFAULT 0, lots TEXT DEFAULT '[]');
+    CREATE TABLE counts (
+        id INTEGER PRIMARY KEY, code TEXT NOT NULL, wh_id INTEGER NOT NULL, cat_id INTEGER, status TEXT NOT NULL DEFAULT 'open', blind INTEGER NOT NULL DEFAULT 0,
+        note TEXT DEFAULT '', value_diff INTEGER NOT NULL DEFAULT 0, user_id INTEGER, posted_by INTEGER, created_at TEXT NOT NULL, posted_at TEXT
+    );
+    CREATE TABLE count_lines (id INTEGER PRIMARY KEY, count_id INTEGER NOT NULL, product_id INTEGER NOT NULL, expected REAL NOT NULL DEFAULT 0, counted REAL, unit_cost INTEGER NOT NULL DEFAULT 0, UNIQUE(count_id, product_id));
+
+    ALTER TABLE products ADD COLUMN avail TEXT NOT NULL DEFAULT '';
+    ALTER TABLE products ADD COLUMN video TEXT NOT NULL DEFAULT '';
+    ALTER TABLE products ADD COLUMN blendable INTEGER NOT NULL DEFAULT 0;
+
+    ALTER TABLE customers ADD COLUMN pin_hash TEXT;
+    ALTER TABLE customers ADD COLUMN birthday TEXT;
+    ALTER TABLE customers ADD COLUMN tags TEXT NOT NULL DEFAULT '';
+    ALTER TABLE customers ADD COLUMN claim_code TEXT;
+    ALTER TABLE customers ADD COLUMN ref_code TEXT;
+    ALTER TABLE customers ADD COLUMN referred_by INTEGER;
+    ALTER TABLE customers ADD COLUMN ref_rewarded INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE customers ADD COLUMN last_order_at TEXT;
+    ALTER TABLE customers ADD COLUMN marketing INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE customers ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE customers ADD COLUMN source TEXT NOT NULL DEFAULT 'pos';
+    ALTER TABLE customers ADD COLUMN updated_at TEXT;
+    CREATE TABLE customer_addresses (
+        id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, label TEXT NOT NULL DEFAULT 'البيت', area TEXT DEFAULT '', street TEXT DEFAULT '',
+        building TEXT DEFAULT '', floor TEXT DEFAULT '', apt TEXT DEFAULT '', landmark TEXT DEFAULT '', lat REAL, lng REAL, phone2 TEXT DEFAULT '',
+        is_default INTEGER NOT NULL DEFAULT 0, note TEXT DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT
+    );
+    CREATE INDEX caddr_c ON customer_addresses(customer_id);
+    CREATE TABLE recipes (
+        id INTEGER PRIMARY KEY, customer_id INTEGER, name TEXT NOT NULL, parts TEXT NOT NULL DEFAULT '[]', roast TEXT DEFAULT '', grind TEXT DEFAULT '',
+        extras TEXT NOT NULL DEFAULT '[]', default_g INTEGER NOT NULL DEFAULT 250, note TEXT DEFAULT '', public INTEGER NOT NULL DEFAULT 0,
+        image TEXT DEFAULT '', times INTEGER NOT NULL DEFAULT 0, last_at TEXT, created_by TEXT NOT NULL DEFAULT 'staff', user_id INTEGER,
+        active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT
+    );
+    CREATE INDEX recipes_c ON recipes(customer_id);
+    CREATE TABLE loyalty (
+        id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, points INTEGER NOT NULL, type TEXT NOT NULL, order_id INTEGER, note TEXT DEFAULT '',
+        user_id INTEGER, at TEXT NOT NULL
+    );
+    CREATE INDEX loyalty_c ON loyalty(customer_id, at);
+    ALTER TABLE orders ADD COLUMN points_used INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE orders ADD COLUMN points_value INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE orders ADD COLUMN points_earned INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE orders ADD COLUMN address_id INTEGER;
+    ALTER TABLE orders ADD COLUMN lat REAL;
+    ALTER TABLE orders ADD COLUMN lng REAL;
+    ALTER TABLE orders ADD COLUMN promos TEXT;
+    ALTER TABLE orders ADD COLUMN wh_id INTEGER;
+    ALTER TABLE order_lines ADD COLUMN recipe_id INTEGER;
+    ALTER TABLE order_lines ADD COLUMN parts TEXT;
+
+    ALTER TABLE offers ADD COLUMN rules TEXT NOT NULL DEFAULT '{}';
+    ALTER TABLE offers ADD COLUMN stack INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE offers ADD COLUMN image TEXT NOT NULL DEFAULT '';
+    ALTER TABLE offers ADD COLUMN desc_ar TEXT NOT NULL DEFAULT '';
+    ALTER TABLE offers ADD COLUMN desc_en TEXT NOT NULL DEFAULT '';
+    ALTER TABLE offers ADD COLUMN members_only INTEGER NOT NULL DEFAULT 0;
+
+    CREATE TABLE videos (
+        id INTEGER PRIMARY KEY, title_ar TEXT NOT NULL DEFAULT '', title_en TEXT NOT NULL DEFAULT '', src TEXT NOT NULL, poster TEXT DEFAULT '',
+        place TEXT NOT NULL DEFAULT 'reel', product_id INTEGER, sort INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, views INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+    );
+    SQL);
+
+    $wh = $pdo->prepare('INSERT INTO warehouses(id,name,code,kind,sells,sort,created_at) VALUES(?,?,?,?,?,?,?)');
+    $wh->execute([1, 'المحل (رف البيع)', 'SHOP', 'store', 1, 1, $now]);
+    $wh->execute([2, 'المخزن الرئيسي', 'MAIN', 'warehouse', 0, 2, $now]);
+    $wh->execute([3, 'المحمصة', 'ROAST', 'production', 0, 3, $now]);
+
+    $pdo->exec("UPDATE products SET blendable=1 WHERE cat_id IN (SELECT id FROM categories WHERE line='coffee')");
+    $pdo->exec("UPDATE customers SET updated_at=created_at");
+    foreach ($pdo->query('SELECT id, points FROM customers WHERE points>0')->fetchAll(PDO::FETCH_ASSOC) as $c) {
+        $pdo->prepare('INSERT INTO loyalty(customer_id,points,type,note,at) VALUES(?,?,?,?,?)')->execute([$c['id'], $c['points'], 'opening', 'رصيد سابق', $now]);
+    }
+    foreach ($pdo->query("SELECT id, address FROM customers WHERE address IS NOT NULL AND address<>''")->fetchAll(PDO::FETCH_ASSOC) as $c) {
+        $pdo->prepare('INSERT INTO customer_addresses(customer_id,label,street,is_default,created_at) VALUES(?,?,?,1,?)')->execute([$c['id'], 'العنوان', $c['address'], $now]);
+    }
+
+    // Sample house blends (public recipes) built from the coffee catalogue.
+    $id = fn(string $plu) => (int)$pdo->query("SELECT id FROM products WHERE plu='$plu'")->fetchColumn();
+    $r = $pdo->prepare('INSERT INTO recipes(customer_id,name,parts,roast,grind,default_g,note,public,created_at) VALUES(NULL,?,?,?,?,?,?,1,?)');
+    $r->execute(['خلطة الصباح', json_encode([['id' => $id('00101'), 'pct' => 70], ['id' => $id('00102'), 'pct' => 30]]), 'وسط', 'فلتر / V60', 250, 'ناعمة ومتوازنة للفطار.', $now]);
+    $r->execute(['تركي العيلة', json_encode([['id' => $id('00205') ?: $id('00201'), 'pct' => 85], ['id' => $id('00203'), 'pct' => 15]]), 'وسط', 'تركي ناعم', 250, 'تركي محوّج على طريقة البيت.', $now]);
+    $r->execute(['إسبريسو قوي', json_encode([['id' => $id('00104'), 'pct' => 60], ['id' => $id('00101'), 'pct' => 40]]), 'غامق', 'إسبريسو', 500, 'كريما تقيلة.', $now]);
+
+    // Sample bundle offers.
+    $o = $pdo->prepare('INSERT INTO offers(name_ar,name_en,kind,value,scope,rules,stack,desc_ar,desc_en,pos,online,created_at) VALUES(?,?,?,?,?,?,1,?,?,1,1,?)');
+    $o->execute(['باقة الضيافة', 'Hospitality bundle', 'bundle', 850, 'all',
+        json_encode(['items' => [['pid' => $id('00101'), 'qty' => 0.5], ['pid' => $id('00302'), 'qty' => 0.5]]]),
+        'نص كيلو برازيلي + نص كيلو كاچو W320 بسعر خاص.', 'Half kilo Brazilian + half kilo cashew W320 at a special price.', $now]);
+    $catNuts = (int)$pdo->query("SELECT id FROM categories WHERE name_ar='مكسرات'")->fetchColumn();
+    $o->execute(['مكسرات: 2 كيلو + نص كيلو هدية', 'Nuts: buy 2 kg get 0.5 kg free', 'bxgy', 100, 'cat',
+        json_encode(['buy' => ['cat' => $catNuts, 'qty' => 2], 'get' => ['cat' => $catNuts, 'qty' => 0.5]]),
+        'اشتري 2 كيلو مكسرات وخد نص كيلو من الأرخص هدية.', 'Buy 2 kg of nuts, the cheapest half kilo is on us.', $now]);
+    $catHoney = (int)$pdo->query("SELECT id FROM categories WHERE name_ar='عسل'")->fetchColumn();
+    $o->execute(['أي 3 برطمانات عسل بـ 650', 'Any 3 honey jars for 650', 'mix', 650, 'cat',
+        json_encode(['pool' => ['cat' => $catHoney], 'qty' => 3]), 'اختار أي 3 برطمانات عسل وادفع 650 بس.', 'Pick any 3 honey jars for EGP 650.', $now]);
+
+    $set = $pdo->prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+    foreach ([
+        'wh_pos' => 1, 'wh_online' => 1, 'wh_receive' => 2, 'wh_roast' => 3,
+        'stock_online' => 'soldout', 'stock_pos' => 'warn', 'stock_low' => 2, 'stock_show_qty' => false, 'stock_reserve' => true,
+        'loyalty' => [
+            'enabled' => true, 'earn_per_egp' => 0.1, 'point_value' => 10, 'min_redeem' => 100, 'max_redeem_pct' => 30,
+            'expiry_days' => 365, 'signup_bonus' => 50, 'birthday_bonus' => 100, 'referral_bonus' => 100, 'channels' => ['pos' => true, 'online' => true],
+            'tiers' => [
+                ['name' => 'بن أخضر', 'name_en' => 'Green', 'min' => 0, 'mult' => 1],
+                ['name' => 'محمّص', 'name_en' => 'Roasted', 'min' => 3000, 'mult' => 1.25],
+                ['name' => 'إسبريسو', 'name_en' => 'Espresso', 'min' => 10000, 'mult' => 1.5],
+            ],
+        ],
+        'recipes' => [
+            'enabled' => true, 'fee_per_kg' => 0, 'min_pct' => 10, 'max_parts' => 4, 'online_builder' => true,
+            'roasts' => ['فاتح', 'وسط', 'غامق'], 'grinds' => ['حبوب كاملة', 'إسبريسو', 'فلتر / V60', 'فرنساوي', 'تركي ناعم'],
+            'extras' => [['name' => 'حبهان', 'name_en' => 'Cardamom', 'price' => 0], ['name' => 'محوّج', 'name_en' => 'Spiced', 'price' => 0], ['name' => 'مستكة', 'name_en' => 'Mastic', 'price' => 0]],
+            'sizes' => [250, 500, 1000],
+        ],
+        'site_video' => ['hero' => true, 'reels' => true, 'autoplay' => true],
     ] as $k => $v) $set->execute([$k, json_encode($v, JSON_UNESCAPED_UNICODE)]);
 }

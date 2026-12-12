@@ -2,7 +2,7 @@
 // Kajo & Bon «كاچو و بن» — core bootstrap: DB (SQLite via PDO), sessions, auth, permissions, audit, helpers.
 declare(strict_types=1);
 
-const KJ_VERSION = '2.0.0';
+const KJ_VERSION = '3.0.0';
 define('KJ_ROOT', dirname(__DIR__));
 define('KJ_STORAGE', KJ_ROOT . '/storage');
 

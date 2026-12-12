@@ -71,10 +71,12 @@
     var items = a4 ? '<table class="items"><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>خصم</th><th>الإجمالي</th></tr>' + rows + '</table>' : '<div class="hr"></div><table>' + rows + '</table>';
     var sums = '<div class="hr"></div><table>' +
       (t.disc ? '<tr><td>الإجمالي قبل الخصم</td><td class="r">' + money(t.sub, false) + '</td></tr><tr><td>خصم' + (v.offer ? ' (' + esc(v.offer) + ')' : '') + '</td><td class="r">-' + money(t.disc, false) + '</td></tr>' : '') +
+      (t.ptsValue ? '<tr><td>خصم النقاط (' + (t.ptsUsed || '') + ' نقطة)</td><td class="r">-' + money(t.ptsValue, false) + '</td></tr>' : '') +
       (t.delivery ? '<tr><td>توصيل</td><td class="r">' + money(t.delivery, false) + '</td></tr>' : '') +
       '<tr class="tot"><td>الإجمالي</td><td class="r">' + money(t.total) + '</td></tr>' +
       (v.payments || []).map(function (p) { return '<tr><td>' + esc(pm[p.method] || p.method) + '</td><td class="r">' + money(p.amount, false) + '</td></tr>'; }).join('') +
       (v.change ? '<tr><td>الباقي للعميل</td><td class="r">' + money(v.change, false) + '</td></tr>' : '') + '</table>' +
+      (v.points_line ? '<div class="c sm">نقاطك: ' + (v.points_line.earned ? '+' + v.points_line.earned + ' · ' : '') + 'الرصيد ' + v.points_line.balance + ' نقطة</div>' : '') +
       (v.saved ? '<div class="c sm">وفّرت ' + money(v.saved) + ' النهارده</div>' : '') +
       (v.note ? '<div class="hr"></div><div class="sm">ملاحظة: ' + esc(v.note) + '</div>' : '') +
       (v.url && (!st || st.receipt_qr !== false) ? '<div class="qr">' + qr(v.url) + '</div><div class="c sm">امسح الكود للفاتورة الإلكترونية</div>' : '');
