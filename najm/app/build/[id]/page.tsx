@@ -56,7 +56,10 @@ function lineDiff(cur: string, old: string) {
   const va = vis(cur), vb = vis(old);
   return { add: [...a].filter((l) => !b.has(l)).length, del: [...b].filter((l) => !a.has(l)).length, texts: [...va].filter((x) => !vb.has(x)).slice(0, 6) };
 }
-function parseMsg(content: string) {
+/** Older messages were stored with a mode instruction in front of the owner's words; only the owner's words are shown. */
+const MODE_PREFIX = /^(?:وضع (?:الإصلاح|التصميم|التحسين|الوكيل)|(?:Fix|Design|Optimize|Agent) mode):[^\n]*\n/;
+function parseMsg(content0: string) {
+  const content = (content0 || '').replace(MODE_PREFIX, '');
   let text = content; let atts: { url: string; name: string; type: string }[] = []; let sug: string[] = [];
   const a = text.indexOf('[[att]]'); if (a >= 0) { try { atts = JSON.parse(text.slice(a + 7)); } catch { /* ignore */ } text = text.slice(0, a); }
   const g = text.indexOf('[[sug]]'); if (g >= 0) { try { sug = JSON.parse(text.slice(g + 7)); } catch { /* ignore */ } text = text.slice(0, g); }
@@ -189,7 +192,7 @@ export default function Builder() {
   const draftFrame = useRef<HTMLIFrameElement>(null);
   const setDraftMode = useCallback((on: boolean) => { draftModeRef.current = on; setDraftModeState(on); try { localStorage.setItem('najm-draft-mode-' + id, on ? '1' : '0'); } catch { /* private mode */ } }, [id]);
   const busy = running || resuming;
-  const lastAsk = useMemo(() => { for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].role === 'user') return String(msgs[i].content || '').split('[[att]]')[0].split('\n\n[[att]]')[0].trim(); return project?.html ? '' : String(project?.prompt || ''); }, [msgs, project?.html, project?.prompt]);
+  const lastAsk = useMemo(() => { for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].role === 'user') return String(msgs[i].content || '').replace(MODE_PREFIX, '').split('[[att]]')[0].split('\n\n[[att]]')[0].trim(); return project?.html ? '' : String(project?.prompt || ''); }, [msgs, project?.html, project?.prompt]);
   // Real-browser test of the page (phone, tablet, desktop), the quality gate before publishing, and self-repair.
   const prepDoc = useCallback((h: string) => withSafeHead(rewriteImages(h)).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV), []);
   const tester = useSiteTest(id, prepDoc);
@@ -268,14 +271,14 @@ export default function Builder() {
     return p as Project;
   }, [id, router]);
 
-  const run = useCallback(async (message?: string, files: { url: string; name: string; type: string; size: number }[] = [], issueId?: number) => {
+  const run = useCallback(async (message?: string, files: { url: string; name: string; type: string; size: number }[] = [], issueId?: number, mode?: string) => {
     if (running) return;
     const t0 = Date.now(); setSummary(null);
     setBusy(true); setStream(''); setLivePreview(''); setTab('preview'); setSince(Date.now()); runOk.current = false; stopAsked.current = false;
     document.body.dataset.busy = '1';
     if (message || files.length) setMsgs((x) => [...x, { role: 'user', content: (message || '') + (files.length ? '[[att]]' + JSON.stringify(files) : '') }]);
     try {
-      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, attachments: files, issueId, brand: brandRef.current, chatId: chatRef.current || undefined, private: privRef.current || undefined, draft: draftModeRef.current, model: plan === 'admin' ? pickRef.current : 'auto', direction: dirRef.current || undefined }) });
+      const res = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: id, message, mode: mode || undefined, attachments: files, issueId, brand: brandRef.current, chatId: chatRef.current || undefined, private: privRef.current || undefined, draft: draftModeRef.current, model: plan === 'admin' ? pickRef.current : 'auto', direction: dirRef.current || undefined }) });
       brandRef.current = [];
       if (res.status === 402) {
         const j = await res.json().catch(() => ({}));
@@ -323,6 +326,8 @@ export default function Builder() {
         await load();
         setMsgs((x) => [...x, { role: 'assistant', content: errCode === 'GATEWAY_CREDIT'
           ? t('خدمة البناء متوقفة مؤقتاً من جهتنا. لم تُخصم منك أي نجوم، وفريقنا يعمل على الإصلاح. حاول بعد قليل.', 'The builder is temporarily paused on our side. No stars were used. Please try again shortly.')
+          : errCode === 'BROKEN'
+          ? t('جرّبتُ الإصلاح وفحصتُ النتيجة فوجدتها ما زالت لا تعمل، فلم أحفظها ولم تُخصم منك نجوم. موقعك بقي كما هو. أعد إرسال الطلب، وإن تكرر فاستعد نسخة سابقة من سجل النسخ.', 'I tried the fix and tested the result: it still did not run, so I did not save it and no stars were used. Your site is unchanged. Send the request again; if it repeats, restore an earlier version.')
           : errCode === 'TIMEOUT'
           ? t('الطلب أكبر من أن يكتمل بهذا النموذج في الوقت المتاح. لم تُخصم منك نجوم. قسّم الطلب إلى خطوتين وأعد المحاولة.', 'This request was too big to finish in time. No stars were used. Split it into two steps and try again.')
           : t('لم يكتمل البناء هذه المرة. لم تُخصم منك نجوم، حاول مجدداً.', 'The build did not finish. No stars were used. Please try again.') }]);
@@ -541,7 +546,7 @@ export default function Builder() {
     const base = v || (brandRef.current.length ? t('طبّق هوية الشعار المرفق على الموقع', 'Apply the attached logo’s brand to the site') : t('استخدم المرفقات', 'Use the attachments'));
     setInput(''); setAtts([]); const a = aim; setAim(null);
     const xm = (m === 'fix' || m === 'design' || m === 'optimize' || m === 'agent' ? m : '') as typeof xmode;
-    run(withMode(base, xm, a), files);
+    run(withMode(base, '', a), files, undefined, xm || undefined);
   }
   /** Mode and picked element turn into clear instructions for the builder. */
   function withMode(text: string, m: typeof xmode, a: Picked | null) {

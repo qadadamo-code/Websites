@@ -189,3 +189,66 @@ Answer ONLY JSON: {"fixes":[{"find":"exact substring copied from the HTML","repl
   if (!/<\/html>/i.test(html) && /<\/html>/i.test(input)) return { html: st.html, checks, fixed: st.fixed, left, unmet };
   return { html, checks, fixed, left, unmet };
 }
+
+
+/** Where a script stops parsing: the message and the 1-based line. */
+function locate(code: string): { msg: string; line: number } | null {
+  try { new vm.Script(code, { filename: 'page.js' }); return null; } catch (e) {
+    const st = String((e as Error).stack || '');
+    const line = Number(st.match(/page\.js:(\d+)/)?.[1] || 0);
+    return { msg: String((e as Error).message || e).slice(0, 160), line };
+  }
+}
+
+/** Scripts of the page that cannot run at all (one such script leaves every button on the page dead). */
+export function scriptErrors(html: string): { full: string; code: string; msg: string; line: number; excerpt: string }[] {
+  const out: { full: string; code: string; msg: string; line: number; excerpt: string }[] = [];
+  for (const sc of scripts(html)) {
+    const at = locate(sc.code);
+    if (!at) continue;
+    const lines = sc.code.split('\n');
+    const a = Math.max(0, at.line - 13), b = Math.min(lines.length, at.line + 12);
+    out.push({ ...sc, ...at, excerpt: lines.slice(a, b).map((l, i) => `${a + i + 1}: ${l.slice(0, 300)}`).join('\n') });
+  }
+  return out;
+}
+
+/**
+ * Really repair scripts that do not parse: the model gets the lines around the error, its answer replaces them, and the
+ * script is parsed again. Nothing is reported as fixed unless the whole script parses afterwards.
+ */
+export async function repairScripts(input: string, model: string, until: number): Promise<{ html: string; fixed: number; left: string[] }> {
+  let html = input; let fixed = 0; const left: string[] = [];
+  for (const b of scriptErrors(input).slice(0, 3)) {
+    let code = b.code; let ok = false; let span = 40;
+    for (let round = 0; round < 5 && !ok; round++) {
+      const at = locate(code);
+      if (!at) { ok = true; break; }
+      const ms = until - Date.now();
+      if (ms < 10_000) break;
+      const lines = code.split('\n');
+      const whole = lines.length < 8 || span >= lines.length;
+      if (whole && code.length > 70_000) break;
+      const a = whole ? 0 : Math.max(0, at.line - 1 - span), z = whole ? lines.length : Math.min(lines.length, at.line + span);
+      try {
+        const { text } = await generateText({
+          model, abortSignal: AbortSignal.timeout(Math.min(whole ? 120_000 : 60_000, ms)), maxOutputTokens: 30000,
+          system: 'You repair JavaScript that fails to parse. You get an excerpt of a file with its line numbers and the parser error. Return ONLY the corrected excerpt as plain code: the same lines, without line numbers, without markdown fences and without any explanation. Keep the behaviour identical and change as little as possible. If the cause is clearly outside the excerpt (for example a bracket or string that was opened earlier and never closed), answer with the single word NEED_MORE.',
+          prompt: `Parser error: ${at.msg} (line ${at.line})\nExcerpt, lines ${a + 1} to ${z}:\n${lines.slice(a, z).map((l, i) => `${a + i + 1}: ${l}`).join('\n')}`,
+        });
+        const ans = text.replace(/^```[a-z]*\n?|```\s*$/g, '').replace(/\s+$/, '');
+        if (!ans || /^NEED_MORE\b/.test(ans.trim())) { span *= 4; continue; }
+        // some models echo the line numbers: drop them only when every line carries its own number in order
+        let got = ans.split('\n');
+        if (got.length > 1 && got.every((l, k) => l.startsWith(`${a + k + 1}: `) || l === `${a + k + 1}:`)) got = got.map((l, k) => l.slice(String(a + k + 1).length + 1).replace(/^ /, ''));
+        const next = [...lines.slice(0, a), ...got, ...lines.slice(z)].join('\n');
+        const after = locate(next);
+        // keep the attempt only when it parses or moves the error further down the file
+        if (!after) { code = next; ok = true; } else if (after.line > at.line) { code = next; } else { span *= 4; }
+      } catch { span *= 2; }
+    }
+    if (ok || !locate(code)) { html = html.replace(b.full, () => b.full.replace(b.code, () => code)); fixed++; }
+    else left.push(`${b.msg} (line ${b.line})`);
+  }
+  return { html, fixed, left };
+}

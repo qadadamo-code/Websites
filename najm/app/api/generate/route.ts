@@ -1,5 +1,5 @@
 import { streamText } from 'ai';
-import { qualityReview } from '@/lib/qa';
+import { qualityReview, scriptErrors, repairScripts } from '@/lib/qa';
 import { serverChecks } from '@/lib/sitecheck';
 import { after } from 'next/server';
 import { createHash } from 'node:crypto';
@@ -67,7 +67,7 @@ function salvage(text: string): string {
 
 
 export async function POST(req: Request) {
-  const { projectId, message, attachments, issueId, brand, chatId, private: privRaw, draft: wantDraft, model: wantModel, direction } = (await req.json()) as { projectId: string; message?: string; attachments?: unknown; issueId?: number; brand?: unknown; chatId?: string; private?: boolean; draft?: boolean; model?: string; direction?: string };
+  const { projectId, message, attachments, issueId, brand, chatId, private: privRaw, draft: wantDraft, model: wantModel, direction, mode: wantMode } = (await req.json()) as { mode?: string; projectId: string; message?: string; attachments?: unknown; issueId?: number; brand?: unknown; chatId?: string; private?: boolean; draft?: boolean; model?: string; direction?: string };
   // a private chat changes the site but its text is never stored
   const priv = privRaw === true;
   const brandKit = (Array.isArray(brand) ? brand : []).slice(0, 2).map((b) => ({ name: String(b?.name || 'logo').slice(0, 80), url: String(b?.url || ''), colors: (Array.isArray(b?.colors) ? b.colors : []).filter((c: unknown) => typeof c === 'string' && /^#[0-9A-F]{6}$/i.test(c)).slice(0, 4) as string[] })).filter((b) => b.colors.length);
@@ -220,6 +220,23 @@ export async function POST(req: Request) {
   } catch { /* optional */ }
   // The archive: every saved version stays until the project is finished. When the owner asks for something that was
   // on the site before, Najm gets the fullest earlier version to copy the missing parts back from.
+  // The kind of work Najm understood from the message travels beside it, so the owner's own words stay as they wrote them.
+  const MODE_RULES: Record<string, string> = {
+    fix: 'FIX MODE: find the root cause of the problem the owner describes and fix only that, without changing the design, the copy or anything else. Before you answer, trace in the code why it happens; in <najm-note> name the real cause in one plain sentence. Never say it is fixed unless the code you return really removes that cause.',
+    design: 'DESIGN MODE: change the look only (colours, fonts, spacing, layout, motion); do not change copy, links, features or data.',
+    optimize: 'OPTIMIZE MODE: improve page speed, search visibility and accessibility (lighter and lazy images, unused code removed, titles and descriptions, alt text, contrast) without changing the look, copy or features.',
+    agent: 'AGENT MODE: carry this request out end to end without stopping to ask. Split it into steps, do each one, check that every part really works (links, buttons, forms, calculations), then list in <najm-note> what you did in each step and anything that needs the owner\'s decision.',
+  };
+  const MODE = isEdit && typeof wantMode === 'string' && MODE_RULES[wantMode] ? '\n\n' + MODE_RULES[wantMode] : '';
+  // A script that does not parse leaves every button dead. Najm is told the exact error instead of guessing.
+  let BROKEN = '';
+  if (isEdit) {
+    const bad = scriptErrors(baseHtml);
+    if (bad.length) {
+      BROKEN = `\n\nTHE CURRENT PAGE IS BROKEN: ${bad.length} of its scripts cannot be parsed by the browser, so nothing in that script runs and buttons, menus and forms do not respond. This is the first thing to repair, whatever else was asked.\n${bad.slice(0, 2).map((b) => `Parser error: ${b.msg} at line ${b.line} of the script. Lines around it:\n${b.excerpt}`).join('\n\n')}\nRepair it with <najm-patch> blocks so that the whole script parses. Your result is parsed on the server before it is saved; a result that still does not parse is thrown away.`;
+      console.log('najm base page has broken script', project.id, bad[0].msg, bad[0].line);
+    }
+  }
   let ARCHIVE = '';
   const baseRead = readable(baseHtml);
   if (isEdit && RESTORE_RE.test(userText)) {
@@ -232,7 +249,7 @@ export async function POST(req: Request) {
       }
     } catch (e) { console.error('najm archive failed', String((e as Error)?.message || e).slice(0, 160)); }
   }
-  const brief = brief0 + BRAND + SECRETS + ledgerBlock(und, brain) + lessonsBlock(lessons, userText) + ARCHIVE + KEEP_RULE;
+  const brief = brief0 + BRAND + SECRETS + ledgerBlock(und, brain) + lessonsBlock(lessons, userText) + ARCHIVE + MODE + BROKEN + KEEP_RULE;
   const messages = [{ role: 'user' as const, content: [{ type: 'text' as const, text: brief }, ...extra] }];
 
   const enc = new TextEncoder();
@@ -335,6 +352,18 @@ export async function POST(req: Request) {
       if (html && keepSite && !patched && readable(html) < baseRead * 0.8) {
         console.error('najm rewrite lost content, discarded', project.id, m, readable(html), baseRead);
         lastErr = new Error('SHRINK'); continue;
+      }
+      // A change is real only if the page still runs: scripts are parsed here, repaired when they fail,
+      // and a result that still cannot run is thrown away instead of being reported as done.
+      if (html && isEdit) {
+        const bad = scriptErrors(html);
+        if (bad.length) {
+          push('\n<najm-qa>start</najm-qa>');
+          const r = await repairScripts(html, m, Math.min(deadline - 60_000, Date.now() + 200_000));
+          html = r.html;
+          if (r.left.length) { console.error('najm result has a script that cannot run, discarded', project.id, m, r.left[0]); lastErr = new Error('BROKEN'); continue; }
+          console.log('najm repaired broken script', project.id, m, r.fixed);
+        }
       }
       if (!html && (timedOut || failed)) {
         html = salvage(text);
@@ -475,7 +504,7 @@ export async function POST(req: Request) {
     await s.from('najm_projects').update({ building_since: null }).eq('id', project.id);
     if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: false });
     const code = gatewayErrorCode(lastErr);
-    if (userMsg?.id) await s.from('najm_messages').delete().eq('id', userMsg.id);
+    // the owner's message stays in the conversation even when the run fails
     push(`\n<najm-error>${code}</najm-error>`);
     done();
   })();
