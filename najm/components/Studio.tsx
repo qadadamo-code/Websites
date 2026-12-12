@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
-import { ArrowUp, ArrowDown, Copy, EyeOff, Eye, Trash2, Undo2, Redo2, Wand2, X, Layers, Palette, MousePointer2, Bookmark, Plus, GripVertical, ImagePlus, ListTree } from 'lucide-react';
+import { ArrowUp, ArrowDown, Copy, EyeOff, Eye, Trash2, Undo2, Redo2, Wand2, X, Layers, Palette, MousePointer2, Bookmark, Plus, GripVertical, ImagePlus, ListTree, ClipboardCopy, ClipboardPaste, LayoutGrid, Smartphone, Tablet, Monitor } from 'lucide-react';
 import { annotate, applyOps, colorVars, parseTree, sectionsOf, type Anim, type Hover, type Op, type StyleMap } from '@/lib/visualEdit';
 import { READY_BLOCKS } from '@/lib/blocks';
 import { listAssets, saveBlock, type Asset } from '@/lib/library';
@@ -22,6 +22,11 @@ const TAGS: Record<string, [string, string]> = {
   section: ['قسم', 'Section'], header: ['الرأس', 'Header'], footer: ['التذييل', 'Footer'], nav: ['القائمة', 'Menu'], h1: ['عنوان رئيسي', 'Main heading'], h2: ['عنوان', 'Heading'], h3: ['عنوان فرعي', 'Subheading'],
   p: ['فقرة', 'Paragraph'], a: ['رابط', 'Link'], button: ['زر', 'Button'], img: ['صورة', 'Image'], div: ['صندوق', 'Box'], ul: ['قائمة', 'List'], li: ['عنصر قائمة', 'List item'], span: ['نص', 'Text'], form: ['نموذج', 'Form'], input: ['حقل', 'Field'],
 };
+// style properties that "copy style" carries from one element to another (layout and size stay with the element)
+const COPYABLE = ['color', 'background-color', 'font-size', 'font-weight', 'font-family', 'letter-spacing', 'line-height', 'padding', 'border-radius', 'box-shadow', 'border', 'text-align', 'opacity'];
+const CUSTOM_PROPS: [string, string, string][] = [['padding', 'المسافة الداخلية', 'Padding'], ['margin', 'الهامش الخارجي', 'Margin'], ['width', 'العرض', 'Width'], ['max-width', 'أقصى عرض', 'Max width'], ['height', 'الارتفاع', 'Height'], ['gap', 'المسافة بين العناصر', 'Gap'], ['font-size', 'حجم الخط', 'Font size'], ['line-height', 'ارتفاع السطر', 'Line height'], ['border-radius', 'الزوايا', 'Corners'], ['letter-spacing', 'تباعد الأحرف', 'Letter spacing']];
+const SAFE_VAL = /^[-0-9.a-z%(), #]{1,60}$/i;
+const newKey = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0');
 const toHex = (c: string) => {
   const m = String(c).match(/rgba?\(([^)]+)\)/); if (!m) return /^#[0-9a-f]{6}$/i.test(c) ? c : '#000000';
   const [r, g, b] = m[1].split(',').map((x) => parseInt(x)); return '#' + [r, g, b].map((x) => (x || 0).toString(16).padStart(2, '0')).join('');
@@ -53,9 +58,9 @@ export function useStudio(html: string, frame: RefObject<HTMLIFrameElement | nul
   return { on, setOn, ops, working, doc, sel, setSel, push, undo, again, reset, redoCount: redo.length, sync, select };
 }
 
-export function StudioPanel({ studio, t, saving, note, onSave, onAsk }: {
+export function StudioPanel({ studio, t, saving, note, onSave, onAsk, device = 'desktop' }: {
   studio: ReturnType<typeof useStudio>; t: (a: string, b: string) => string; saving: boolean; note: string;
-  onSave: () => void; onAsk: (p: Picked) => void;
+  onSave: () => void; onAsk: (p: Picked) => void; device?: 'desktop' | 'tablet' | 'mobile';
 }) {
   const { sel, push, working } = studio;
   const [tab, setTab] = useState<'el' | 'sections' | 'colors' | 'layers'>('el');
@@ -76,7 +81,15 @@ export function StudioPanel({ studio, t, saving, note, onSave, onAsk }: {
     }
     return out;
   }, [tab, working]);
-  const style = (st: StyleMap) => sel && push({ t: 'style', nid: sel.nid, style: st });
+  // on the desktop preview a change applies to every screen; on the tablet or phone preview it applies to that size and smaller only
+  const [scope, setScope] = useState<'all' | 'tablet' | 'mobile'>('all');
+  useEffect(() => { setScope(device === 'desktop' ? 'all' : device); }, [device]);
+  const style = (st: StyleMap) => sel && (scope === 'all' ? push({ t: 'style', nid: sel.nid, style: st }) : push({ t: 'rstyle', nid: sel.nid, bp: scope, key: newKey(), style: st }));
+  const [copied, setCopied] = useState<StyleMap | null>(null);
+  const [cProp, setCProp] = useState('padding'); const [cVal, setCVal] = useState(''); const [cErr, setCErr] = useState(false);
+  const [lay, setLay] = useState(false);
+  function copyStyle() { if (!sel) return; const st: StyleMap = {}; for (const k of COPYABLE) if (sel.style[k]) st[k] = sel.style[k]; setCopied(st); }
+  function custom() { const v = cVal.trim(); if (!SAFE_VAL.test(v)) { setCErr(true); return; } setCErr(false); style({ [cProp]: v }); setCVal(''); }
   const label = (tag: string) => { const x = TAGS[tag]; return x ? t(x[0], x[1]) : tag; };
   // sections: drag to reorder, save one to the library, add a ready or saved one
   const [dragI, setDragI] = useState<number | null>(null); const [overI, setOverI] = useState<number | null>(null);
@@ -113,6 +126,13 @@ export function StudioPanel({ studio, t, saving, note, onSave, onAsk }: {
         <div className="stu-el">
           <div className="stu-crumbs">{sel.chain.map((c, i) => <button key={c.nid} className={i === sel.chain.length - 1 ? 'on' : ''} onClick={() => studio.select(c.nid)}>{label(c.tag)}</button>)}</div>
           {sel.text && <small className="muted stu-txt" dir="auto">{sel.text}</small>}
+          <div className="stu-scope" role="radiogroup" aria-label={t('أين يطبَّق التعديل', 'Where the change applies')}>
+            <span>{t('يطبَّق على:', 'Applies to:')}</span>
+            <button role="radio" aria-checked={scope === 'all'} className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')}><Monitor size={13} />{t('كل الشاشات', 'All screens')}</button>
+            <button role="radio" aria-checked={scope === 'tablet'} className={scope === 'tablet' ? 'on' : ''} onClick={() => setScope('tablet')}><Tablet size={13} />{t('التابلت والجوال', 'Tablet and phone')}</button>
+            <button role="radio" aria-checked={scope === 'mobile'} className={scope === 'mobile' ? 'on' : ''} onClick={() => setScope('mobile')}><Smartphone size={13} />{t('الجوال فقط', 'Phone only')}</button>
+          </div>
+          {scope !== 'all' && <small className="muted">{t('غيّر حجم المعاينة من الأعلى لترى النتيجة على هذا الحجم. التعديلات هنا لا تغيّر شكل الكمبيوتر.', 'Switch the preview size above to see it at that size. Changes here leave the desktop look as it is.')}</small>}
           <div className="stu-grid">
             {isText && <label>{t('لون النص', 'Text colour')}<input type="color" value={toHex(sel.style.color)} onChange={(e) => style({ color: e.target.value })} /></label>}
             <label>{t('الخلفية', 'Background')}<input type="color" value={toHex(sel.style['background-color'])} onChange={(e) => style({ 'background-color': e.target.value })} /></label>
@@ -131,11 +151,32 @@ export function StudioPanel({ studio, t, saving, note, onSave, onAsk }: {
             <label>{t('عند مرور المؤشر', 'On hover')}<select value={sel.hover || ''} onChange={(e) => { const h = e.target.value as Hover; studio.setSel({ ...sel, hover: h }); push({ t: 'hover', nid: sel.nid, hover: h }); }}>{HOVER_NAMES.map(([k, ar, en]) => <option key={k} value={k}>{t(ar, en)}</option>)}</select></label>
             <label>{t('الشفافية', 'Opacity')}<input type="range" min={10} max={100} value={Math.round((parseFloat(sel.style.opacity) || 1) * 100)} onChange={(e) => { const v = String(Number(e.target.value) / 100); studio.setSel({ ...sel, style: { ...sel.style, opacity: v } }); style({ opacity: v }); }} /></label>
           </div>
+          <button className="stu-more" onClick={() => setLay(!lay)} aria-expanded={lay}><LayoutGrid size={14} />{t('التخطيط والحجم', 'Layout and size')}</button>
+          {lay && (
+            <div className="stu-grid">
+              <label>{t('طريقة العرض', 'Display')}<select value="" onChange={(e) => e.target.value && style({ display: e.target.value })}><option value="">{sel.style.display || '—'}</option><option value="block">{t('كتلة', 'Block')}</option><option value="flex">Flex</option><option value="grid">Grid</option><option value="inline-block">{t('ضمن السطر', 'Inline block')}</option></select></label>
+              <label>{t('الاتجاه', 'Direction')}<select value="" onChange={(e) => e.target.value && style({ display: 'flex', 'flex-direction': e.target.value })}><option value="">—</option><option value="row">{t('أفقي', 'Row')}</option><option value="column">{t('عمودي', 'Column')}</option><option value="row-reverse">{t('أفقي معكوس', 'Row reversed')}</option></select></label>
+              <label>{t('التوزيع', 'Justify')}<select value="" onChange={(e) => e.target.value && style({ 'justify-content': e.target.value })}><option value="">—</option><option value="flex-start">{t('بداية', 'Start')}</option><option value="center">{t('وسط', 'Centre')}</option><option value="flex-end">{t('نهاية', 'End')}</option><option value="space-between">{t('بينها مسافات', 'Space between')}</option><option value="space-around">{t('حولها مسافات', 'Space around')}</option></select></label>
+              <label>{t('المحاذاة العمودية', 'Align')}<select value="" onChange={(e) => e.target.value && style({ 'align-items': e.target.value })}><option value="">—</option><option value="flex-start">{t('أعلى', 'Top')}</option><option value="center">{t('وسط', 'Centre')}</option><option value="flex-end">{t('أسفل', 'Bottom')}</option><option value="stretch">{t('تمدد', 'Stretch')}</option></select></label>
+              <label>{t('المسافة بين العناصر', 'Gap')}<select value="" onChange={(e) => e.target.value && style({ gap: e.target.value })}><option value="">—</option>{['0', '8px', '16px', '24px', '40px', '64px'].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
+              <label>{t('أعمدة الشبكة', 'Grid columns')}<select value="" onChange={(e) => e.target.value && style({ display: 'grid', 'grid-template-columns': `repeat(${e.target.value}, minmax(0, 1fr))` })}><option value="">—</option>{['1', '2', '3', '4', '5', '6'].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
+              <label>{t('العرض', 'Width')}<select value="" onChange={(e) => e.target.value && style({ width: e.target.value })}><option value="">—</option>{['auto', '100%', '75%', '50%', 'fit-content'].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
+              <label>{t('أقصى عرض', 'Max width')}<select value="" onChange={(e) => e.target.value && style({ 'max-width': e.target.value })}><option value="">—</option>{['none', '480px', '720px', '960px', '1200px', '100%'].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
+              <label>{t('الارتفاع', 'Height')}<select value="" onChange={(e) => e.target.value && style({ height: e.target.value })}><option value="">—</option>{['auto', '200px', '320px', '480px', '60vh', '100vh'].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
+            </div>)}
+          <div className="stu-custom">
+            <select value={cProp} onChange={(e) => setCProp(e.target.value)} aria-label={t('الخاصية', 'Property')}>{CUSTOM_PROPS.map(([k, ar, en]) => <option key={k} value={k}>{t(ar, en)}</option>)}</select>
+            <input value={cVal} dir="ltr" placeholder={sel.style[cProp] || '24px'} onChange={(e) => { setCVal(e.target.value); setCErr(false); }} onKeyDown={(e) => e.key === 'Enter' && custom()} aria-label={t('قيمة دقيقة', 'Exact value')} />
+            <button className="chip" onClick={custom}>{t('طبّق', 'Apply')}</button>
+            {cErr && <small className="err">{t('قيمة غير صالحة. مثال: 24px أو 2rem أو 50%.', 'Not a valid value. For example 24px, 2rem or 50%.')}</small>}
+          </div>
           <div className="stu-acts">
+            <button className="chip" onClick={copyStyle} title={t('انسخ تنسيق هذا العنصر', 'Copy this element’s style')} aria-label="copy style"><ClipboardCopy size={14} /></button>
+            <button className="chip" disabled={!copied} onClick={() => copied && style(copied)} title={t('الصق التنسيق المنسوخ', 'Paste the copied style')} aria-label="paste style"><ClipboardPaste size={14} /></button>
             <button className="chip" onClick={() => push({ t: 'up', nid: sel.nid }, false)} title={t('حرّك للأعلى', 'Move up')} aria-label="up"><ArrowUp size={14} /></button>
             <button className="chip" onClick={() => push({ t: 'down', nid: sel.nid }, false)} title={t('حرّك للأسفل', 'Move down')} aria-label="down"><ArrowDown size={14} /></button>
             <button className="chip" onClick={() => push({ t: 'duplicate', nid: sel.nid }, false)} title={t('تكرار', 'Duplicate')} aria-label="duplicate"><Copy size={14} /></button>
-            <button className="chip" onClick={() => push({ t: 'hide', nid: sel.nid }, false)} title={t('إخفاء', 'Hide')} aria-label="hide"><EyeOff size={14} /></button>
+            <button className="chip" onClick={() => (scope === 'all' ? push({ t: 'hide', nid: sel.nid }, false) : style({ display: 'none' }))} title={scope === 'all' ? t('إخفاء', 'Hide') : scope === 'mobile' ? t('إخفاء على الجوال', 'Hide on phones') : t('إخفاء على التابلت والجوال', 'Hide on tablets and phones')} aria-label="hide"><EyeOff size={14} /></button>
             <button className="chip" onClick={() => push({ t: 'delete', nid: sel.nid }, false)} title={t('حذف', 'Delete')} aria-label="delete"><Trash2 size={14} /></button>
             {sel.tag === 'img' && <button className="btn btn-ghost sm" onClick={() => setLibImg(true)}><ImagePlus size={14} />{t('بدّل من مكتبتي', 'Swap from my library')}</button>}
             <button className="btn btn-ghost sm" onClick={() => onAsk(sel)}><Wand2 size={14} />{t('اطلب من نجم تعديله', 'Ask Najm to change it')}</button>

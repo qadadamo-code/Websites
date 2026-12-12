@@ -1139,7 +1139,7 @@ export default function Builder() {
           ) : frameHtml ? (
             <div className="pv-stage">
               <iframe ref={frameRef} onLoad={() => { syncFrame(editMode); if (stuOn) studio.sync(); }} className={'pv-frame ' + device} srcDoc={frameHtml} sandbox="allow-scripts allow-popups allow-forms" title="preview" />
-              {stuOn && <StudioPanel studio={studio} t={t} saving={stuBusy} note={stuNote} onSave={saveStudio} onAsk={(p) => { setAim(p); studio.setSel(null); setTab('chat'); setTimeout(() => taRef.current?.focus(), 50); }} />}
+              {stuOn && <StudioPanel studio={studio} t={t} device={device} saving={stuBusy} note={stuNote} onSave={saveStudio} onAsk={(p) => { setAim(p); studio.setSel(null); setTab('chat'); setTimeout(() => taRef.current?.focus(), 50); }} />}
               {editMode && (
                 <div className="te" role="dialog" aria-label={t('تعديل النص', 'Edit text')}>
                   {edit ? (<>
