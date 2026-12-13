@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('act') === 'refund') {
     redirect('orders.php?id=' . (int)post('id'));
 }
 
-$pm = setting('pay_methods', []);
+$pm = setting('pay_methods', []) + ['partner' => 'مدفوع عبر التطبيق', 'cod' => 'عند التسليم (مع المندوب)'];
 if ($id = (int)($_GET['id'] ?? 0)) {
     $o = q1('SELECT o.*, u.name cashier FROM orders o LEFT JOIN users u ON u.id=o.cashier_id WHERE o.id=?', [$id]);
     if (!$o) redirect('orders.php');
@@ -30,7 +30,10 @@ if ($id = (int)($_GET['id'] ?? 0)) {
         <tr><td>المصدر</td><td><?= $o['source'] === 'online' ? 'الموقع' : 'الكاشير · جهاز ' . e($o['device']) ?></td></tr>
         <tr><td>الوقت</td><td><?= e($o['created_at']) ?></td></tr><tr><td>الكاشير</td><td><?= e($o['cashier']) ?></td></tr>
         <tr><td>العميل</td><td><?= e(trim(($o['customer_name'] ?? '') . ' ' . ($o['customer_phone'] ?? ''))) ?: '—' ?></td></tr>
+        <?php if ($o['partner_id'] || ($o['channel'] && $o['channel'] !== 'store' && $o['channel'] !== 'site')): ?><tr><td>جاي من</td><td><?= e($o['partner_id'] ? (string)qv('SELECT name FROM delivery_partners WHERE id=?', [$o['partner_id']]) : (KJ_CHANNELS[$o['channel']] ?? $o['channel'])) ?><?= $o['ext_ref'] ? ' · رقم ' . e($o['ext_ref']) : '' ?><?= (int)$o['commission'] ? ' <span class="muted small">عمولة ' . money((int)$o['commission']) . '</span>' : '' ?></td></tr><?php endif; ?>
         <?php if ($o['address']): ?><tr><td>العنوان</td><td><?= e($o['address']) ?></td></tr><?php endif; ?>
+        <?php if ($o['fulfil'] === 'delivery'): $ev = qall('SELECT e.*, m.name emp FROM delivery_events e LEFT JOIN employees m ON m.id=e.emp_id WHERE e.order_id=? ORDER BY e.id', [$o['id']]); ?><tr><td>التوصيل</td><td><?= e(KJ_DLV_STATUS[$o['dlv_status'] ?: 'new'] ?? '') ?><?= $o['driver_id'] ? ' · ' . e((string)qv('SELECT name FROM employees WHERE id=?', [$o['driver_id']])) : '' ?><?= $o['courier_id'] ? ' · ' . e((string)qv('SELECT name FROM delivery_partners WHERE id=?', [$o['courier_id']])) : '' ?>
+          <?php foreach ($ev as $x) echo '<div class="small muted">' . e(substr($x['at'], 5, 11)) . ' · ' . e(KJ_DLV_STATUS[$x['status']] ?? $x['status']) . ($x['note'] ? ' · ' . e($x['note']) : '') . ($x['lat'] ? ' · <a target="_blank" href="' . e(map_link((float)$x['lat'], (float)$x['lng'])) . '">المكان</a>' : '') . '</div>'; ?></td></tr><?php endif; ?>
         <?php if ($o['note']): ?><tr><td>ملاحظة</td><td><?= e($o['note']) ?></td></tr><?php endif; ?>
         <tr><td>الدفع</td><td><?php foreach ($pays as $p) echo e($pm[$p['method']] ?? $p['method']) . ' ' . money($p['amount']) . ($p['ref'] ? ' <span class="muted small">(' . e($p['ref']) . ')</span>' : '') . '<br>'; ?><?= $o['change_due'] ? '<span class="muted small">الباقي للعميل ' . money($o['change_due']) . '</span>' : '' ?></td></tr>
         <?php if ($o['refund_of']): ?><tr><td>مرتجع من</td><td><a href="?id=<?= (int)$o['refund_of'] ?>">الفاتورة الأصلية</a></td></tr><?php endif; ?>

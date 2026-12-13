@@ -732,7 +732,7 @@
   }
 
   /* ---------------- done + tracking ---------------- */
-  var pollT = null, lastStatus = 'pending';
+  var pollT = null, lastStatus = 'pending', lastDriver = null;
   function stopPoll() { clearTimeout(pollT); pollT = null; }
   function doneView() {
     var o = store('kjLastOrder'); if (!o) return cartView();
@@ -743,6 +743,9 @@
       '<p class="muted" style="margin:6px 0 0">' + u('done_p') + '</p><div class="code" dir="ltr">' + esc(o.code) + '</div>' + (o.total ? '<p style="margin:0">' + money(o.total) + '</p>' : '') +
       (o.earn ? '<p><span class="earned"><svg style="width:14px;height:14px"><use href="#i-star"/></svg>' + esc(u('earned', { n: o.earn })) + '</span></p>' : '') + '<p class="muted small">' + u('done_hint') + '</p>' +
       '<div class="track">' + (['cancelled', 'void', 'refund'].indexOf(lastStatus) >= 0 ? '<div class="on"><i style="background:var(--danger);border-color:var(--danger)"></i>' + u('st_' + lastStatus) + '</div>' : steps.map(function (s, ix) { return '<div class="' + (ix <= cur ? 'on' : '') + '"><i></i>' + u('st_' + s) + '</div>'; }).join('')) + '</div>' +
+      (lastDriver && lastStatus === 'out' ? '<div class="driver-box"><b>' + esc((lang === 'en' ? 'Your driver: ' : 'المندوب: ') + lastDriver.name) + '</b>' +
+        (lastDriver.lat ? ' · <a target="_blank" rel="noopener" href="https://maps.google.com/?q=' + lastDriver.lat + ',' + lastDriver.lng + '">' + (lang === 'en' ? 'Where is he now' : 'مكانه دلوقتي') + '</a>' : '') +
+        (lastDriver.phone ? ' · <a dir="ltr" href="tel:' + esc(lastDriver.phone) + '">' + esc(lastDriver.phone) + '</a>' : '') + '</div>' : '') +
       (o.pay && o.pay !== 'cash' ? '<a class="btn ghost wide" target="_blank" rel="noopener" href="https://wa.me/' + esc(String(S.wa || '').replace(/\D+/g, '')) + '?text=' + encodeURIComponent(waTxt) + '">' + u('wa_send') + '</a>' : '') +
       '</div></div><div class="df"><button class="btn solid" data-dclose style="justify-content:center">' + u('new_order') + '</button></div>';
     $('#drawer').onclick = null;
@@ -751,7 +754,7 @@
   function poll() {
     var o = store('kjLastOrder'); if (!o || !o.k) return;
     fetch('api/shop.php?a=track&c=' + encodeURIComponent(o.code) + '&k=' + encodeURIComponent(o.k)).then(function (r) { return r.json(); }).then(function (j) {
-      if (j.ok && j.order.status !== lastStatus) { lastStatus = j.order.status; if (drawerView === doneView) doneView(); }
+      if (j.ok && (j.order.status !== lastStatus || JSON.stringify(j.order.driver) !== JSON.stringify(lastDriver))) { lastStatus = j.order.status; lastDriver = j.order.driver || null; if (drawerView === doneView) doneView(); }
     }).catch(function () { }).then(function () { pollT = drawerView === doneView && ['paid', 'cancelled', 'void', 'refund'].indexOf(lastStatus) < 0 ? setTimeout(poll, 15000) : null; });
   }
 
