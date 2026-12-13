@@ -140,6 +140,7 @@ export default function BusinessHub() {
     const m: Record<string, string> = {}; Object.entries(proj.memory || {}).forEach(([k, v]) => { m[k] = String(v ?? ''); }); setMem(m);
   }, [id, router]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('unpaid') === '1') { setTab('orders'); setFilter('unpaid'); } }, []);
   useEffect(() => { const q = new URLSearchParams(window.location.search).get('tab'); if (q === 'seo' || q === 'stats' || q === 'members' || q === 'data' || q === 'flows' || q === 'store' || q === 'agents' || q === 'handoff' || q === 'reqs') setTab(q); }, []);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [chat]);
 
@@ -154,7 +155,9 @@ export default function BusinessHub() {
   };
   const reviews = events.filter((e) => e.type === 'review');
   const avg = reviews.length ? (reviews.reduce((a, e) => a + (Number((e.data as { rating?: number }).rating) || 0), 0) / reviews.length).toFixed(1) : '–';
-  const shown = filter === 'all' ? real : real.filter((e) => e.type === filter);
+  const isUnpaid = (e: Ev) => e.type === 'order' && e.status !== 'done' && (e.data as Record<string, unknown> | null)?.paid !== true && (e.data as Record<string, unknown> | null)?.test !== true && Number(e.total) > 0;
+  const unpaidCount = real.filter(isUnpaid).length;
+  const shown = filter === 'all' ? real : filter === 'unpaid' ? real.filter(isUnpaid) : real.filter((e) => e.type === filter);
 
   const tests = events.filter((e) => e.type === 'order' && (e.data as Record<string, unknown> | null)?.test === true).length;
   async function clearTests() {
@@ -162,6 +165,19 @@ export default function BusinessHub() {
     const { error } = await sb().rpc('najm_clear_test_orders', { p_project: p.id });
     if (error) return setErr(t('تعذّر حذف الطلبات التجريبية.', 'Could not delete the test orders.'));
     setEvents((x) => x.filter((e) => !(e.type === 'order' && (e.data as Record<string, unknown> | null)?.test === true)));
+  }
+  async function markPaid(e: Ev, paid: boolean) {
+    setErr('');
+    const { error } = await sb().rpc('najm_event_mark_paid', { p_event: e.id, p_paid: paid, p_method: paid ? 'cash' : null });
+    if (error) return setErr(/CARD_PAID/.test(error.message) ? t('هذا الطلب مدفوع بالبطاقة ولا يمكن إلغاء دفعه.', 'This order was paid by card and cannot be marked unpaid.') : t('تعذّر تحديث حالة الدفع.', 'Could not update the payment.'));
+    setEvents((x) => x.map((y) => (y.id === e.id ? { ...y, data: { ...(y.data || {}), paid } } : y)));
+  }
+  async function setOverdue(v: string) {
+    if (!p) return; setErr('');
+    const memory = { ...p.memory, overdue_days: v };
+    const { error } = await sb().from('najm_projects').update({ memory }).eq('id', p.id);
+    if (error) return setErr(t('تعذّر الحفظ.', 'Could not save.'));
+    setP({ ...p, memory }); setMem((m) => ({ ...m, overdue_days: v }));
   }
   async function setStatus(e: Ev, status: string) { await sb().from('najm_events').update({ status }).eq('id', e.id); setEvents((x) => x.map((y) => (y.id === e.id ? { ...y, status } : y))); }
 
@@ -243,7 +259,12 @@ export default function BusinessHub() {
         {tab === 'orders' && (
           <div className="card">
             {tests > 0 && <div className="ok" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12 }}><span>{t(`لديك ${tests} طلب تجريبي من مفاتيح الدفع التجريبية.`, `You have ${tests} test orders from test payment keys.`)}</span><button className="btn btn-ghost sm" onClick={clearTests}>{t('احذف الطلبات التجريبية', 'Delete test orders')}</button></div>}
-            <div className="kinds" style={{ marginBottom: 16 }}>{['all', 'order', 'booking', 'review', 'whatsapp', 'contact'].map((k) => <button key={k} className={'kind' + (filter === k ? ' on' : '')} onClick={() => setFilter(k)}>{k === 'all' ? t('الكل', 'All') : t(TYPE_AR[k], k)}</button>)}</div>
+            <div className="kinds" style={{ marginBottom: 10 }}>{['all', 'order', 'unpaid', 'booking', 'review', 'whatsapp', 'contact'].map((k) => <button key={k} className={'kind' + (filter === k ? ' on' : '')} onClick={() => setFilter(k)}>{k === 'all' ? t('الكل', 'All') : k === 'unpaid' ? t(`لم تُدفع (${unpaidCount})`, `Unpaid (${unpaidCount})`) : t(TYPE_AR[k], k)}</button>)}</div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14, fontSize: 13 }}>
+              <label className="muted" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>{t('نبّهني عن الطلبات غير المدفوعة بعد', 'Notify me about unpaid orders after')}
+                <select className="mb-role" value={mem.overdue_days || ''} onChange={(e) => setOverdue(e.target.value)}>{[['', 'لا تنبيه', 'Off'], ['3', '3 أيام', '3 days'], ['7', '7 أيام', '7 days'], ['14', '14 يوماً', '14 days'], ['30', '30 يوماً', '30 days']].map(([v, a, b]) => <option key={v} value={v}>{t(a, b)}</option>)}</select></label>
+              <a className="btn btn-ghost sm" target="_blank" rel="noopener" href={`/p/${id}/report`}>{t('تقرير PDF', 'PDF report')}</a>
+            </div>
             {shown.length === 0 ? <p className="muted">{t('لا يوجد شيء بعد. سيظهر هنا أي طلب أو حجز يرسله عميل من موقعك.', 'Nothing yet. Orders and bookings from your site appear here.')}</p> : (
               <div style={{ overflowX: 'auto' }}><table className="table"><thead><tr><th>{t('النوع', 'Type')}</th><th>{t('التفاصيل', 'Details')}</th><th>{t('المبلغ', 'Total')}</th><th>{t('الوقت', 'Time')}</th><th>{t('الحالة', 'Status')}</th></tr></thead>
                 <tbody>{shown.map((e) => {
@@ -253,6 +274,7 @@ export default function BusinessHub() {
                     <td>{e.total ? Number(e.total).toLocaleString('en-US') : '–'}</td><td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{day(e.created_at, true)}</td>
                     <td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {e.status !== 'done' ? <button className="btn btn-ghost sm" onClick={() => setStatus(e, 'done')}>{t('تم', 'Done')}</button> : <span className="ok">{t('مكتمل', 'Done')}</span>}
+                      {e.type === 'order' && d.test !== true && (d.paid === true ? (d.verified !== true && <button className="btn btn-ghost sm" onClick={() => markPaid(e, false)}>{t('لم يُدفع', 'Unpaid')}</button>) : <button className="btn btn-ghost sm" onClick={() => markPaid(e, true)}>{t('دُفع', 'Paid')}</button>)}
                       {e.type === 'order' && <a className="btn btn-ghost sm" target="_blank" rel="noopener" href={`/p/${id}/invoice/${e.id}`}>{t('فاتورة', 'Invoice')}</a>}
                       {ph && <a className="btn btn-ghost sm" target="_blank" href={`https://wa.me/${ph}?text=${encodeURIComponent(e.type === 'booking' ? 'مرحباً، نؤكد حجزك لدينا. بانتظارك.' : 'مرحباً، استلمنا طلبك ونعمل على تجهيزه.')}`}>{t('رد', 'Reply')}</a>}
                     </div></td></tr>);
