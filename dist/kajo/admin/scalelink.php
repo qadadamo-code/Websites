@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/_init.php';
 require_perm('settings.manage');
 
-$def = ['token' => '', 'ip' => '192.168.1.87', 'name_lang' => 'en', 'codepage' => 1256, 'price_decimals' => 2, 'barcode_type' => 7, 'department' => 21, 'hotkeys' => 1, 'clear_first' => 1, 'interval' => 120];
+$def = ['token' => '', 'ip' => '192.168.1.87', 'name_lang' => 'en', 'codepage' => 1256, 'price_decimals' => 2, 'barcode_type' => 7, 'department' => 21, 'hotkeys' => 1, 'clear_first' => 1, 'poll' => 1];
 $cfg = array_merge($def, (array)setting('scale_link', []));
 if ($cfg['token'] === '') { $cfg['token'] = bin2hex(random_bytes(20)); set_setting('scale_link', $cfg); }
 
@@ -15,7 +15,7 @@ function bridge_config(array $cfg, string $base): string
 {
     return json_encode(['feed_url' => $base . '/api/scale_feed.php?v=1', 'token' => $cfg['token'], 'scale_ip' => $cfg['ip'], 'name_lang' => $cfg['name_lang'],
         'codepage' => (int)$cfg['codepage'], 'barcode_type' => (int)$cfg['barcode_type'], 'department' => (int)$cfg['department'], 'hotkeys' => (bool)$cfg['hotkeys'],
-        'clear_first' => (bool)$cfg['clear_first'], 'interval_sec' => (int)$cfg['interval']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        'clear_first' => (bool)$cfg['clear_first'], 'interval_sec' => (int)$cfg['poll']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 }
 
 $dl = $_GET['dl'] ?? '';
@@ -45,13 +45,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) { flash('اكتب IP صحيح للميزان، مثال 192.168.1.200', 'err'); redirect('scalelink.php'); }
         $cfg = array_merge($cfg, ['ip' => $ip, 'name_lang' => post('name_lang') === 'ar' ? 'ar' : 'en', 'price_decimals' => max(0, min(3, (int)post('price_decimals'))),
             'barcode_type' => max(0, min(99, (int)post('barcode_type'))), 'department' => max(0, min(99, (int)post('department'))),
-            'hotkeys' => post('hotkeys') ? 1 : 0, 'clear_first' => post('clear_first') ? 1 : 0, 'interval' => max(30, min(3600, (int)post('interval')))]);
+            'hotkeys' => post('hotkeys') ? 1 : 0, 'clear_first' => post('clear_first') ? 1 : 0, 'poll' => max(1, min(3600, (int)post('poll')))]);
         set_setting('scale_link', $cfg);
         $pf = (array)setting('scale_prefixes', ['20', '21']);
         $dd = str_pad((string)$cfg['department'], 2, '0', STR_PAD_LEFT);
         if (!in_array($dd, $pf, true)) { $pf[] = $dd; set_setting('scale_prefixes', array_values($pf)); }
         audit('scale_link.save', 'settings', null, array_diff_key($cfg, ['token' => 1]));
-        flash('اتحفظ. البرنامج على الجهاز بياخد الإعداد الجديد لحاله خلال دقيقتين، مش لازم تنزله من جديد.');
+        flash('اتحفظ. البرنامج على الجهاز بياخد الإعداد الجديد لحاله خلال ثواني، مش لازم تنزله من جديد.');
         redirect('scalelink.php');
     }
     if ($act === 'token') {
@@ -90,7 +90,7 @@ layout_head('ربط ميزان Rongta', 'scalelink.php');
   <div class="row">
     <div><label>رقم شكل الباركود على الميزان</label><input name="barcode_type" inputmode="numeric" dir="ltr" value="<?= (int)$cfg['barcode_type'] ?>"><div class="help">7 = بادئة + كود الصنف + الوزن (اللي الكاشير بيقراه). 2 = بادئة + كود + السعر.</div></div>
     <div><label>البادئة (القسم)</label><input name="department" inputmode="numeric" dir="ltr" value="<?= (int)$cfg['department'] ?>"><div class="help">أول رقمين في الباركود. الكاشير بيقبلها تلقائي.</div></div>
-    <div><label>كل كام ثانية يشيك على تغييرات</label><input name="interval" inputmode="numeric" dir="ltr" value="<?= (int)$cfg['interval'] ?>"></div>
+    <div><label>كل كام ثانية يشيك على تغييرات</label><input name="poll" inputmode="numeric" dir="ltr" value="<?= (int)$cfg['poll'] ?>"><div class="help">1 = الميزان بيتحدث خلال ثانية من الحفظ.</div></div>
   </div>
   <label class="chk"><input type="checkbox" name="hotkeys" value="1" <?= $cfg['hotkeys'] ? 'checked' : '' ?>> أزرار الميزان السريعة بنفس ترتيب الأصناف في السستم</label>
   <label class="chk"><input type="checkbox" name="clear_first" value="1" <?= $cfg['clear_first'] ? 'checked' : '' ?>> امسح أصناف الميزان القديمة قبل كل تحديث (عشان المحذوف يختفي)</label>
