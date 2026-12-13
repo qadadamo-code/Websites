@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 103;
+const DATA_VERSION = 104;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1697,6 +1697,19 @@ function migrate(array &$t): void {
             $tt = trim((string)($x['title'] ?? ''));
             if (strpos($tt, 'الحاج') === false) $x['title'] = trim('الحاج ' . $tt);
         } unset($x);
+    }
+    if ($v < 104) {
+        // 2026-12-13 (طلب الوالد): فرع جديد «عبد»، الابن الرابع لمحمد الجد الجامع (بعد مصطفى وعلي وسالم)
+        $has = function ($id) use (&$M) { foreach ($M as $x) if (($x['id'] ?? '') === $id) return true; return false; };
+        if ($has('m1')) {
+            foreach ([['z104_a', 'm1', 'عبد', 'فرع عبد'], ['z104_1', 'z104_a', 'محمد', ''], ['z104_2', 'z104_a', 'حسن', ''],
+                      ['z104_3', 'z104_1', 'علي', ''], ['z104_4', 'z104_2', 'خلف', ''], ['z104_5', 'z104_4', 'رضوان', '']] as [$id, $par, $n, $tt]) {
+                if ($has($id)) continue;
+                $row = ['id' => $id, 'parent' => $par, 'name' => $n, 'gender' => 'm', 'status' => 'confirmed'];
+                if ($tt !== '') $row['title'] = $tt;
+                $M[] = $row;
+            }
+        }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
