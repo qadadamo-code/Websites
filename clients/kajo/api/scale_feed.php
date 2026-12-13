@@ -14,6 +14,30 @@ if (($_GET['a'] ?? '') === 'status' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     json_out(['ok' => true]);
 }
 
+if (($_GET['a'] ?? '') === 'sales' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Weigh records pulled from the scale (rtscaleUploadSaleData JSON, one per printed sticker).
+    $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+    $added = 0;
+    foreach (array_slice((array)($in['records'] ?? []), 0, 500) as $r) {
+        if (!is_array($r)) continue;
+        $plu = str_pad((string)(int)($r['LFCode'] ?? 0), 5, '0', STR_PAD_LEFT);
+        $w = (float)($r['Weight'] ?? 0);
+        $grams = (int)round(($r['WeightUnit'] ?? 4) == 1 ? $w : $w * 1000);
+        if ($grams <= 0) continue;
+        $p = q1("SELECT * FROM products WHERE plu=? LIMIT 1", [$plu]);
+        $t = (string)($r['SaleTime'] ?? '');
+        $at = preg_match('/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)$/', $t, $m) ? "$m[1]-$m[2]-$m[3] $m[4]:$m[5]:$m[6]" : now();
+        $ext = md5(($in['ip'] ?? '') . '|' . $t . '|' . $plu . '|' . $grams . '|' . ($r['SerialNum'] ?? '') . '|' . ($r['UserID'] ?? '') . '|' . ($r['_n'] ?? ''));
+        if (qv('SELECT id FROM scale_weighs WHERE ext=?', [$ext])) continue;
+        $up = $p ? ((int)$p['sale_price'] > 0 && (int)$p['sale_price'] < (int)$p['price'] ? (int)$p['sale_price'] : (int)$p['price']) : (int)round((float)($r['UnitPrice'] ?? 0) * 100);
+        insert('scale_weighs', ['ext' => $ext, 'plu' => $plu, 'product_id' => $p ? (int)$p['id'] : null, 'name' => $p ? $p['name_ar'] : mb_substr((string)($r['PluName'] ?? ''), 0, 60),
+            'grams' => $grams, 'unit_price' => $up, 'total' => (int)round($up * $grams / 1000), 'weighed_at' => $at, 'received_at' => now(), 'status' => 'new',
+            'raw' => mb_substr(json_encode($r, JSON_UNESCAPED_UNICODE), 0, 1000)]);
+        $added++;
+    }
+    json_out(['ok' => true, 'added' => $added]);
+}
+
 $dec = max(0, min(3, (int)($cfg['price_decimals'] ?? 2)));
 $items = [];
 foreach (qall("SELECT p.* FROM products p LEFT JOIN categories c ON c.id=p.cat_id WHERE p.kind<>'raw' AND p.active=1 AND p.plu IS NOT NULL AND p.plu<>'' AND p.unit='kg' ORDER BY c.sort, p.sort, p.plu") as $p) {
@@ -27,7 +51,8 @@ if ($seen === '' || strtotime($seen) < time() - 60) set_setting('scale_link_seen
 // Live settings: the bridge applies these on every check, so saving the dashboard page is enough (no new download).
 $live = ['scale_ip' => (string)($cfg['ip'] ?? ''), 'name_lang' => (string)($cfg['name_lang'] ?? 'en'), 'codepage' => (int)($cfg['codepage'] ?? 1256),
     'barcode_type' => (int)($cfg['barcode_type'] ?? 7), 'department' => (int)($cfg['department'] ?? 21), 'hotkeys' => !empty($cfg['hotkeys'] ?? 1),
-    'clear_first' => !empty($cfg['clear_first'] ?? 1), 'interval_sec' => max(1, (int)($cfg['poll'] ?? 1))];
+    'clear_first' => !empty($cfg['clear_first'] ?? 1), 'interval_sec' => max(1, (int)($cfg['poll'] ?? 1)),
+    'pull_sales' => !empty($cfg['pull_sales'] ?? 1), 'sales_sec' => max(1, (int)($cfg['sales_sec'] ?? 2))];
 $hash = md5(json_encode([$items, $set, $live]));
 if (($_GET['a'] ?? '') === 'hash') json_out(['ok' => true, 'hash' => $hash]); // cheap check, polled every second
 json_out(['ok' => true, 'hash' => $hash, 'settings' => $live, 'items' => $items]);

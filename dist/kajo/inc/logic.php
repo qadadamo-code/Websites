@@ -255,6 +255,7 @@ function save_pos_order(array $o, array $u): array
             if ($cid) loyalty_order_paid($cid, $oid, $total, 'pos');
             foreach (($o['lines'] ?? []) as $l) {
                 if (!empty($l['label'])) q("UPDATE scale_labels SET status='sold', order_id=?, used_at=? WHERE code=? AND status='printed'", [$oid, $at, (string)$l['label']]);
+                if (!empty($l['weigh'])) q("UPDATE scale_weighs SET status='sold', order_id=? WHERE id=?", [$oid, (int)$l['weigh']]);
             }
             if (!empty($o['offer_id'])) q('UPDATE offers SET uses=uses+1 WHERE id=?', [(int)$o['offer_id']]);
             if (!empty($o['offer_id']) || !empty($o['coupon'])) q('UPDATE orders SET offer_id=?, coupon=? WHERE id=?', [(int)($o['offer_id'] ?? 0) ?: null, mb_substr((string)($o['coupon'] ?? ''), 0, 30) ?: null, $oid]);

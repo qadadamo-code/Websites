@@ -44,6 +44,12 @@ public static class KjRt {
     [DllImport("rtslabelscale.dll", CallingConvention = CallingConvention.StdCall)] public static extern int rtscaleClearPLUData(int connid);
     [DllImport("rtslabelscale.dll", CallingConvention = CallingConvention.StdCall)] public static extern int rtscaleDownLoadPLU(int connid, byte[] json, int ipack);
     [DllImport("rtslabelscale.dll", CallingConvention = CallingConvention.StdCall)] public static extern int rtscaleDownLoadHotkey(int connid, int[] table, int index);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Ansi)] public delegate void SaleCb(string json, int recNo, int count);
+    [DllImport("rtslabelscale.dll", CallingConvention = CallingConvention.StdCall, EntryPoint = "rtscaleUploadSaleData")] public static extern int UploadSale(int connid, bool clear, SaleCb cb);
+    public static System.Collections.Generic.List<string> Sales = new System.Collections.Generic.List<string>();
+    static SaleCb keep = new SaleCb(OnSale); // kept alive so the GC never frees the callback
+    static void OnSale(string json, int recNo, int count) { lock (Sales) { Sales.Add(json); } }
+    public static int PullSales(int connid) { lock (Sales) { Sales.Clear(); } return UploadSale(connid, true, keep); }
 }
 '@
 try { [void][KjRt]::SetDllDirectory($here) } catch { }
@@ -121,7 +127,45 @@ function Sync-Scale($feed) {
     return $items.Count
 }
 
+# Weighs printed on the scale since the last pull: read them (and clear them on the scale) and post them to the cashier.
+function Pull-Weighs {
+    if ($dry) { return 0 }
+    $conn = 0
+    $r = [KjRt]::rtscaleConnect([string]$cfg.scale_ip, 0, [ref]$conn)
+    if ($r -lt 0) { throw "could not connect to the scale at $($cfg.scale_ip) (code $r)" }
+    $recs = @()
+    try {
+        $n = [KjRt]::PullSales($conn)
+        if ($n -lt 0) { throw "scale refused the sales upload (code $n)" }
+        $i = 0
+        foreach ($j in [KjRt]::Sales) { try { $o = $j | ConvertFrom-Json; $o | Add-Member -NotePropertyName '_n' -NotePropertyValue $i -Force; $recs += $o; $i++ } catch { Log ('bad weigh record: ' + $j) } }
+    } finally { [void][KjRt]::rtscaleDisConnect($conn) }
+    if ($recs.Count -eq 0) { return 0 }
+    $wc = New-Object System.Net.WebClient
+    $wc.Encoding = [System.Text.Encoding]::UTF8
+    $wc.Headers.Add('X-Kajo-Token', [string]$cfg.token)
+    $wc.Headers.Add('Content-Type', 'application/json; charset=utf-8')
+    $body = @{ ip = [string]$cfg.scale_ip; stamp = (Get-Date -Format 'yyyyMMddHHmmssfff'); records = $recs } | ConvertTo-Json -Depth 4 -Compress
+    $spool = Join-Path $here 'weighs-pending.json'
+    try { [void]$wc.UploadString(([string]$cfg.feed_url) + '&a=sales', 'POST', $body) }
+    catch { Add-Content -Path $spool -Value $body -Encoding UTF8; throw "weighs saved locally, server unreachable: $($_.Exception.Message)" }
+    Log ("sent $($recs.Count) weighs to the cashier")
+    return $recs.Count
+}
+function Flush-Spool {
+    $spool = Join-Path $here 'weighs-pending.json'
+    if (-not (Test-Path $spool)) { return }
+    $lines = @(Get-Content $spool -Encoding UTF8 | Where-Object { $_.Trim() })
+    $left = @()
+    foreach ($b in $lines) {
+        try { $wc = New-Object System.Net.WebClient; $wc.Encoding = [System.Text.Encoding]::UTF8; $wc.Headers.Add('X-Kajo-Token', [string]$cfg.token); $wc.Headers.Add('Content-Type', 'application/json; charset=utf-8'); [void]$wc.UploadString(([string]$cfg.feed_url) + '&a=sales', 'POST', $b) }
+        catch { $left += $b }
+    }
+    if ($left.Count) { Set-Content -Path $spool -Value $left -Encoding UTF8 } else { Remove-Item $spool -ErrorAction SilentlyContinue }
+}
+
 $stateFile = Join-Path $here 'last-sync.txt'
+$lastPull = [DateTime]::MinValue
 Log ("Kajo scale bridge started. Scale " + $cfg.scale_ip + ", server " + ([uri]$cfg.feed_url).Host)
 $fails = 0
 while ($true) {
@@ -133,7 +177,7 @@ while ($true) {
             $feed = Get-Feed
             if ($feed.settings) {
                 # The dashboard is the source of truth: a new IP or option saved there applies here right away.
-                foreach ($k in 'scale_ip', 'name_lang', 'codepage', 'barcode_type', 'department', 'hotkeys', 'clear_first', 'interval_sec') {
+                foreach ($k in 'scale_ip', 'name_lang', 'codepage', 'barcode_type', 'department', 'hotkeys', 'clear_first', 'interval_sec', 'pull_sales', 'sales_sec') {
                     $v = $feed.settings.$k
                     if ($null -ne $v -and "$v" -ne '') {
                         if ($k -eq 'scale_ip' -and "$v" -ne "$($cfg.scale_ip)") { Log "scale IP changed from the dashboard: $v" }
@@ -148,6 +192,11 @@ while ($true) {
             Log "sent $n products to the scale."
             Send-Status $true "sent $n products" $n
             $Force = $false
+        }
+        if ($cfg.pull_sales -and ([DateTime]::Now - $lastPull).TotalSeconds -ge [Math]::Max(1, [int]$cfg.sales_sec)) {
+            $lastPull = [DateTime]::Now
+            Flush-Spool
+            [void](Pull-Weighs)
         }
         $fails = 0
     } catch {

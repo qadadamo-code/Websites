@@ -139,6 +139,15 @@ function kj_schema_steps(): array
             $v->execute(['كاچو محمص على الهادي', 'Slow-roasted cashews', 'assets/video/reel-cashew.mp4', 'assets/video/reel-cashew.webp', 'reel', $pid('كاچو W240 محمص'), 2, $now]);
             $v->execute(['عسل خام زي ما هو', 'Raw honey, as it is', 'assets/video/reel-honey.mp4', 'assets/video/reel-honey.webp', 'reel', $pid('عسل موالح خام 450 جم'), 3, $now]);
         },
+        // 7: weighs printed on the external Rongta scale, pulled by the bridge; the cashier adds them to any open invoice
+        <<<SQL
+        CREATE TABLE scale_weighs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, ext TEXT NOT NULL UNIQUE, plu TEXT, product_id INTEGER, name TEXT,
+            grams INTEGER NOT NULL DEFAULT 0, unit_price INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0,
+            weighed_at TEXT, received_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', taken_by TEXT, taken_at TEXT, order_id INTEGER, raw TEXT
+        );
+        CREATE INDEX scale_weighs_st ON scale_weighs(status, received_at);
+        SQL,
     ];
 }
 
