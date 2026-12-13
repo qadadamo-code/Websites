@@ -293,7 +293,10 @@ try {
             }
             $rows = qall("SELECT id, plu, product_id, name, grams, unit_price, total, weighed_at, status, taken_by FROM scale_weighs WHERE (status='new' AND received_at>=?) OR (status='taken' AND taken_at>=?) ORDER BY id DESC LIMIT 80",
                 [date('Y-m-d H:i:s', time() - 12 * 3600), date('Y-m-d H:i:s', time() - 3600)]);
-            json_out(['ok' => true, 'weighs' => $rows, 'new' => count(array_filter($rows, fn($r) => $r['status'] === 'new'))]);
+            $st = (array)setting('scale_link_status', []); $seen = (string)setting('scale_link_seen', '');
+            $live = $seen !== '' && strtotime($seen) > time() - 150; // the bridge checks in every second, writes at most once a minute
+            json_out(['ok' => true, 'weighs' => $rows, 'new' => count(array_filter($rows, fn($r) => $r['status'] === 'new')),
+                'link' => ['live' => $live, 'ok' => $live && !empty($st['ok']), 'msg' => (string)($st['msg'] ?? ''), 'at' => (string)($st['at'] ?? '')]]);
         }
         case 'ping':
             json_out(['ok' => true, 'pending' => can('online.manage', $u) ? (int)qv("SELECT COUNT(*) FROM orders WHERE source='online' AND status='pending'") : 0, 'time' => now()]);
