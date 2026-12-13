@@ -1,0 +1,138 @@
+﻿# Kajo & Bon scale bridge: keeps a Rongta RLS label scale (RLS1000/1100) in sync with the Kajo system.
+# Pulls the product list (PLU, name, price per kg, shelf life) from the Kajo server and downloads it to the
+# scale over the local network with Rongta's SDK (rtslabelscale.dll, 32-bit). Runs on the cashier PC (Windows).
+#   start.bat            = keep running, re-sync whenever a price or product changes
+#   start.bat -Once      = sync once and exit
+#   start.bat -Force     = send everything now even if nothing changed
+param([switch]$Once, [switch]$Force)
+$ErrorActionPreference = 'Stop'
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+Set-Location $here
+
+# The SDK is 32-bit: relaunch in 32-bit PowerShell when started from a 64-bit one.
+if ([IntPtr]::Size -ne 4 -and -not $env:KAJO_SCALE_DRYRUN) {
+    $ps32 = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
+    $argsList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $MyInvocation.MyCommand.Path)
+    if ($Once) { $argsList += '-Once' }
+    if ($Force) { $argsList += '-Force' }
+    & $ps32 @argsList
+    exit $LASTEXITCODE
+}
+
+$logFile = Join-Path $here 'kajo-scale.log'
+function Log([string]$m) {
+    $line = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '  ' + $m
+    Write-Host $line
+    Add-Content -Path $logFile -Value $line -Encoding UTF8
+}
+
+$cfgPath = Join-Path $here 'config.json'
+if (-not (Test-Path $cfgPath)) { Log 'config.json missing: download it from the dashboard (Scale link page) into this folder.'; exit 2 }
+$cfg = [System.IO.File]::ReadAllText($cfgPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+$interval = [int]$cfg.interval_sec; if ($interval -lt 30) { $interval = 120 }
+
+[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
+$env:PATH = "$here;$env:PATH"
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class KjRt {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SetDllDirectory(string p);
+    [DllImport("rtslabelscale.dll", CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Ansi)] public static extern int rtscaleLoadIniFile(string f);
+    [DllImport("rtslabelscale.dll", CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Ansi)] public static extern int rtscaleConnect(string addr, int baud, ref int connid);
+    [DllImport("rtslabelscale.dll", CallingConvention = CallingConvention.StdCall)] public static extern int rtscaleDisConnect(int connid);
+    [DllImport("rtslabelscale.dll", CallingConvention = CallingConvention.StdCall)] public static extern int rtscaleClearPLUData(int connid);
+    [DllImport("rtslabelscale.dll", CallingConvention = CallingConvention.StdCall)] public static extern int rtscaleDownLoadPLU(int connid, byte[] json, int ipack);
+    [DllImport("rtslabelscale.dll", CallingConvention = CallingConvention.StdCall)] public static extern int rtscaleDownLoadHotkey(int connid, int[] table, int index);
+}
+'@
+try { [void][KjRt]::SetDllDirectory($here) } catch { }
+
+# Names go to the scale as bytes in the code page its firmware prints (English = always safe; Arabic needs Arabic firmware).
+$enc = [System.Text.Encoding]::GetEncoding([int]$cfg.codepage)
+
+function Get-Feed {
+    $wc = New-Object System.Net.WebClient
+    $wc.Encoding = [System.Text.Encoding]::UTF8
+    $wc.Headers.Add('X-Kajo-Token', [string]$cfg.token)
+    return ($wc.DownloadString([string]$cfg.feed_url) | ConvertFrom-Json)
+}
+function Send-Status([bool]$ok, [string]$msg, [int]$count) {
+    try {
+        $wc = New-Object System.Net.WebClient
+        $wc.Encoding = [System.Text.Encoding]::UTF8
+        $wc.Headers.Add('X-Kajo-Token', [string]$cfg.token)
+        $wc.Headers.Add('Content-Type', 'application/json; charset=utf-8')
+        $body = @{ ok = $ok; msg = $msg; count = $count; pc = $env:COMPUTERNAME; ip = [string]$cfg.scale_ip } | ConvertTo-Json -Compress
+        [void]$wc.UploadString(([string]$cfg.feed_url) + '&a=status', 'POST', $body)
+    } catch { Log ('status report failed: ' + $_.Exception.Message) }
+}
+function Clean([string]$s) { if (-not $s) { return '' }; $s = ($s -replace '[\x00-\x1F"\\]', ' ').Trim(); if ($s.Length -gt 36) { $s = $s.Substring(0, 36) }; return $s }
+
+function Build-Pack($part) {
+            $chunk = @()
+            foreach ($it in @($part)) {
+                $nm = if ($cfg.name_lang -eq 'ar' -and $it.name_ar) { $it.name_ar } elseif ($it.name_en) { $it.name_en } else { 'PLU ' + $it.plu }
+                $nm = Clean $nm
+                $chunk += '{"PluName":"' + $nm + '","LFCode":' + [int]$it.plu + ',"Code":"' + $it.code + '","BarCode":' + [int]$cfg.barcode_type +
+                    ',"UnitPrice":' + [int]$it.unit_price + ',"WeightUnit":' + [int]$it.weight_unit + ',"Deptment":' + [int]$cfg.department +
+                    ',"Tare":0,"ShlefTime":' + [int]$it.shelf_days + ',"PackageType":0,"PackageWeight":0,"Tolerance":0,"Message1":0,"Message2":0,"MultiLabel":0,"Rebate":0,"Account":0,"QtyUnit":0}'
+            }
+            return '[' + ($chunk -join ',') + ']'
+}
+$dry = [bool]$env:KAJO_SCALE_DRYRUN   # test mode: write the packs to dry-run.txt instead of talking to the scale
+function Sync-Scale($feed) {
+    $items = @($feed.items)
+    if ($dry) {
+        $out = @()
+        for ($i = 0; $i -lt $items.Count; $i += 4) { $out += (Build-Pack $items[$i..([Math]::Min($i + 3, $items.Count - 1))]) }
+        [System.IO.File]::WriteAllLines((Join-Path $here 'dry-run.txt'), $out, [System.Text.Encoding]::UTF8)
+        return $items.Count
+    }
+    [void][KjRt]::rtscaleLoadIniFile((Join-Path $here 'SYSTEM.CFG'))
+    $conn = 0
+    $r = [KjRt]::rtscaleConnect([string]$cfg.scale_ip, 0, [ref]$conn)
+    if ($r -lt 0) { throw "could not connect to the scale at $($cfg.scale_ip) (code $r). Check the IP and that the scale and this PC are on the same network." }
+    try {
+        if ($cfg.clear_first) { [void][KjRt]::rtscaleClearPLUData($conn) }
+        $pack = 0
+        for ($i = 0; $i -lt $items.Count; $i += 4) {
+            $json = Build-Pack $items[$i..([Math]::Min($i + 3, $items.Count - 1))]
+            $bytes = $enc.GetBytes($json + [char]0)
+            $r = [KjRt]::rtscaleDownLoadPLU($conn, $bytes, $pack)
+            if ($r -ne 0) { throw "scale refused product pack $pack (code $r)" }
+            $pack++
+        }
+        if ($cfg.hotkeys) {
+            # Speed keys on the scale: products in the dashboard order, 84 keys per table, up to 3 tables.
+            for ($t = 0; $t -lt 3; $t++) {
+                $table = New-Object int[] 84
+                for ($k = 0; $k -lt 84; $k++) { $n = $t * 84 + $k; if ($n -lt $items.Count) { $table[$k] = [int]$items[$n].plu } }
+                if ($t * 84 -ge $items.Count -and $t -gt 0) { break }
+                [void][KjRt]::rtscaleDownLoadHotkey($conn, $table, $t)
+            }
+        }
+    } finally { [void][KjRt]::rtscaleDisConnect($conn) }
+    return $items.Count
+}
+
+$stateFile = Join-Path $here 'last-sync.txt'
+Log ("Kajo scale bridge started. Scale " + $cfg.scale_ip + ", server " + ([uri]$cfg.feed_url).Host)
+while ($true) {
+    try {
+        $feed = Get-Feed
+        $last = if (Test-Path $stateFile) { (Get-Content $stateFile -Raw).Trim() } else { '' }
+        if ($Force -or $feed.hash -ne $last) {
+            $n = Sync-Scale $feed
+            Set-Content -Path $stateFile -Value $feed.hash
+            Log "sent $n products to the scale."
+            Send-Status $true "sent $n products" $n
+            $Force = $false
+        }
+    } catch {
+        Log ('ERROR: ' + $_.Exception.Message)
+        Send-Status $false $_.Exception.Message 0
+    }
+    if ($Once) { break }
+    Start-Sleep -Seconds $interval
+}
