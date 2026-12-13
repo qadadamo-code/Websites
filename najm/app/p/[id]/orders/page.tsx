@@ -43,6 +43,12 @@ export default function MemberOrders() {
     if (error) { setErr(t('تعذّر تحديث الحالة.', 'Could not update the status.')); return; }
     setEvents((x) => (x || []).map((y) => (y.id === e.id ? { ...y, status } : y)));
   }
+  async function markPaid(e: Ev, paid: boolean) {
+    setErr('');
+    const { error } = await sb().rpc('najm_event_mark_paid', { p_event: e.id, p_paid: paid, p_method: paid ? 'cash' : null });
+    if (error) { setErr(t('تعذّر تحديث حالة الدفع.', 'Could not update the payment.')); return; }
+    setEvents((x) => (x || []).map((y) => (y.id === e.id ? { ...y, data: { ...(y.data || {}), paid } } : y)));
+  }
   const shown = (events || []).filter((e) => filter === 'all' || e.type === filter);
   return (
     <>
@@ -64,6 +70,7 @@ export default function MemberOrders() {
                   <td>{e.total ? Number(e.total).toLocaleString('en-US') : '–'}</td><td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{day(e.created_at, true)}</td>
                   <td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {e.status !== 'done' ? <button className="btn btn-ghost sm" onClick={() => setStatus(e, 'done')}>{t('تم', 'Done')}</button> : <button className="btn btn-ghost sm" onClick={() => setStatus(e, 'new')}>{t('أعده جديداً', 'Mark new')}</button>}
+                    {e.type === 'order' && d.test !== true && (d.paid === true ? (d.verified !== true && <button className="btn btn-ghost sm" onClick={() => markPaid(e, false)}>{t('لم يُدفع', 'Unpaid')}</button>) : <button className="btn btn-ghost sm" onClick={() => markPaid(e, true)}>{t('دُفع', 'Paid')}</button>)}
                     {ph && <a className="btn btn-ghost sm" target="_blank" rel="noopener" href={`https://wa.me/${ph}?text=${encodeURIComponent(e.type === 'booking' ? 'مرحباً، نؤكد حجزك لدينا. بانتظارك.' : 'مرحباً، استلمنا طلبك ونعمل على تجهيزه.')}`}>{t('رد', 'Reply')}</a>}
                   </div></td></tr>);
               })}</tbody></table></div>)}
