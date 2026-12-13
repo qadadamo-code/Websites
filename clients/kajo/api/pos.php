@@ -21,6 +21,15 @@ function manager_ok(array $in, string $perm): ?array
     return $ok && can($perm, $m) ? $m : null;
 }
 
+/** Shift report for the till: a blind close hides the expected cash and the difference from the cashier. */
+function pos_summary(int $sid, array $u, bool $x = false): array
+{
+    $z = shift_summary($sid);
+    $z['x'] = $x;
+    if (pos_ctl()['blind_close'] && !can('shifts.manage', $u)) { $z['blind'] = true; unset($z['expected_cash'], $z['diff'], $z['expected_now']); }
+    return $z;
+}
+
 /** Customer card for the cashier: profile, tier, points, redeem rules, addresses, recipes, last orders. */
 function pos_customer(array $c): array
 {
@@ -48,10 +57,14 @@ try {
                 set_setting('device_seq', $n);
                 $device = 'K' . $n;
             }
-            $shift = q1('SELECT * FROM shifts WHERE user_id=? AND closed_at IS NULL ORDER BY id DESC LIMIT 1', [$u['id']]);
+            $shift = q1('SELECT * FROM shifts WHERE user_id=? AND closed_at IS NULL ORDER BY id DESC LIMIT 1', [$u['id']])
+                ?: q1('SELECT * FROM shifts WHERE device=? AND closed_at IS NULL ORDER BY id DESC LIMIT 1', [$device]); // quick user switch keeps the drawer's shift
             json_out(['ok' => true, 'csrf' => csrf_token(), 'device' => $device, 'version' => KJ_VERSION,
                 'user' => ['id' => (int)$u['id'], 'name' => $u['name'], 'role' => $u['role'], 'max_discount' => (float)$u['max_discount'], 'must_change' => (int)$u['must_change']],
                 'perms' => user_perms($u),
+                'ctl' => (function () use ($u) { $c = pos_ctl(); return ['reasons' => approval_reasons(), 'limits' => role_limits((string)$u['role']), 'blind' => (bool)$c['blind_close'],
+                    'tolerance' => (int)$c['diff_tolerance'], 'remote_timeout' => (int)$c['remote_timeout'], 'line_rm' => (bool)$c['line_rm_approval'], 'refund_days' => (int)$c['refund_days'],
+                    'kinds' => array_map(fn($k) => ['label' => $k[0], 'perm' => $k[1]], KJ_APPROVAL_KINDS), 'pin' => $u['pin_hash'] ? 1 : 0]; })(),
                 'shift' => $shift ? ['uuid' => $shift['uuid'], 'opened_at' => $shift['opened_at'], 'opening_cash' => (int)$shift['opening_cash']] : null,
                 'settings' => [
                     'name' => setting('store_name_ar'), 'name_en' => setting('store_name_en'), 'tagline' => setting('tagline_ar'), 'phone' => setting('phone'),
@@ -65,7 +78,7 @@ try {
                     'delivery_fee' => (int)setting('delivery_fee', 0),
                     'channels' => ['store' => 'المحل', 'phone' => 'تليفون', 'whatsapp' => 'واتساب'],
                     'partners' => array_map(fn($p) => ['id' => (int)$p['id'], 'name' => $p['name'], 'kind' => $p['kind']], partners(true, ['orders', 'orders_delivery'])),
-                    'pay_extra' => ['partner' => 'مدفوع عبر التطبيق', 'cod' => 'عند التسليم (مع المندوب)'],
+                    'pay_extra' => ['partner' => 'مدفوع عبر التطبيق', 'cod' => 'عند التسليم (مع المندوب)', 'credit_note' => 'إشعار مرتجع (رصيد)'],
                     'weighs' => (function () { $c = (array)setting('scale_link', []); return !empty($c['token']) && !empty($c['pull_sales'] ?? 1); })(),
                 ],
                 'labels' => array_map(fn($l) => ['code' => $l['code'], 'pid' => (int)$l['product_id'], 'qty' => (float)$l['qty'], 'price' => (int)$l['unit_price'], 'discount' => (int)$l['discount'], 'total' => (int)$l['total'], 'note' => (string)$l['note']],
@@ -96,12 +109,14 @@ try {
                 if (!can('pos.drawer', $u)) { $res['errors'][] = 'مش عندك صلاحية حركة نقدية'; continue; }
                 $sid = (int)qv('SELECT id FROM shifts WHERE uuid=?', [$c['shift_uuid'] ?? '']);
                 if (!$sid) continue;
-                $type = in_array($c['type'] ?? '', ['in', 'out', 'nosale', 'expense'], true) ? $c['type'] : 'in';
+                $type = in_array($c['type'] ?? '', ['in', 'out', 'nosale', 'expense', 'drop'], true) ? $c['type'] : 'in';
                 $amt = $type === 'nosale' ? 0 : abs((int)($c['amount'] ?? 0));
                 $reason = mb_substr((string)($c['reason'] ?? ''), 0, 120);
                 try {
                 db()->beginTransaction();
-                $id = insert('cash_moves', ['uuid' => $uuid, 'shift_id' => $sid, 'type' => $type, 'amount' => $amt, 'reason' => $reason, 'user_id' => $u['id'], 'at' => $c['at'] ?? now()]);
+                $id = insert('cash_moves', ['uuid' => $uuid, 'shift_id' => $sid, 'type' => $type, 'amount' => $amt, 'reason' => $reason, 'user_id' => $u['id'], 'at' => $c['at'] ?? now(),
+                    'approval_id' => (int)($c['approval_id'] ?? 0) ?: null]);
+                if (!empty($c['approval_id'])) approvals_mark_used([(int)$c['approval_id']], 'cash#' . $id);
                 if ($type === 'expense') record_expense((int)($c['account_id'] ?? 0) ?: acc_id('6900'), $amt, acc_id('1100'), $reason . ' (من درج الكاشير)', null, $sid, $c['at'] ?? null);
                 else journal_cash_move($type, $amt, $reason, $id);
                 db()->commit();
@@ -131,9 +146,14 @@ try {
                 q('UPDATE shifts SET closed_at=?, expected_cash=?, counted_cash=?, diff=?, note=?, closed_by=?, denoms=? WHERE id=?',
                     [$c['closed_at'] ?? now(), $exp, $counted, $counted - $exp, mb_substr((string)($c['note'] ?? ''), 0, 300), $u['id'], json_encode($c['denoms'] ?? null), $s['id']]);
                 journal_shift_diff((int)$s['id'], $counted - $exp);
+                $ctl = pos_ctl();
+                if (abs($counted - $exp) > (int)$ctl['diff_tolerance']) { // a manager reviews it (and may charge a shortage to the cashier)
+                    try { approval_create($u, 'shift_diff', ['reason' => ($counted < $exp ? 'عجز' : 'زيادة') . ' في تقفيل الوردية', 'amount' => abs($counted - $exp), 'order_ref' => $s['uuid'],
+                        'note' => mb_substr((string)($c['note'] ?? ''), 0, 200), 'device' => $s['device'], 'detail' => ['expected' => $exp, 'counted' => $counted, 'shift_id' => (int)$s['id']]]); } catch (Throwable) { }
+                }
                 audit('shift.close', 'shift', (int)$s['id'], ['expected' => $exp, 'counted' => $counted]);
                 $res['closed'][] = $s['uuid'];
-                $res['summaries'][$s['uuid']] = shift_summary((int)$s['id']);
+                $res['summaries'][$s['uuid']] = pos_summary((int)$s['id'], $u);
             }
             json_out($res);
         }
@@ -163,7 +183,7 @@ try {
 
         case 'shift_summary': {
             $s = q1('SELECT id FROM shifts WHERE uuid=?', [$_GET['uuid'] ?? '']);
-            json_out(['ok' => (bool)$s, 'summary' => $s ? shift_summary((int)$s['id']) : null]);
+            json_out(['ok' => (bool)$s, 'summary' => $s ? pos_summary((int)$s['id'], $u) : null]);
         }
 
         case 'online': {
@@ -210,15 +230,112 @@ try {
             json_out(['ok' => true, 'orders' => $rows]);
         }
 
-        case 'refund': {
+        case 'refund': { // partial / full return, exchange (credit note) or return without receipt
             $in = json_in();
-            $approver = can('pos.refund', $u) ? $u : manager_ok($in, 'pos.refund');
-            if (!$approver) json_out(['ok' => false, 'error' => 'المرتجع محتاج موافقة مدير (اسم المستخدم وكلمة السر أو الـ PIN)', 'need_manager' => true], 403);
             $reason = trim((string)($in['reason'] ?? ''));
-            if ($reason === '') json_out(['ok' => false, 'error' => 'اكتب سبب المرتجع'], 422);
+            if ($reason === '') json_out(['ok' => false, 'error' => 'اختار سبب المرتجع'], 422);
             $sid = (int)qv('SELECT id FROM shifts WHERE uuid=?', [$in['shift_uuid'] ?? '']) ?: null;
-            $r = refund_order((int)($in['id'] ?? 0), $reason . ($approver['id'] !== $u['id'] ? ' (موافقة: ' . $approver['name'] . ')' : ''), (string)($in['method'] ?? 'cash'), $sid);
-            json_out(['ok' => true] + $r);
+            $o = null;
+            if ((int)($in['id'] ?? 0)) { $o = q1('SELECT * FROM orders WHERE id=?', [(int)$in['id']]); if (!$o) json_out(['ok' => false, 'error' => 'الفاتورة مش موجودة'], 404); }
+            $kind = $o ? 'refund' : 'refund_noreceipt';
+            $method = (string)($in['method'] ?? 'same');
+            $okMethods = array_keys((array)setting('pay_methods', [])) + [100 => 'same', 101 => 'credit_note'];
+            if (!in_array($method, $okMethods, true)) $method = 'same';
+            $items = array_slice((array)($in['items'] ?? []), 0, 80);
+            if (!$items && $o && !empty($in['all'])) foreach (qall('SELECT id, qty, returned_qty FROM order_lines WHERE order_id=? AND qty>0', [$o['id']]) as $l) $items[] = ['line_id' => $l['id'], 'qty' => (float)$l['qty'] - (float)$l['returned_qty'], 'action' => 'restock'];
+            $apId = (int)($in['approval_id'] ?? 0) ?: null;
+            $old = $o && pos_ctl()['refund_days'] > 0 && strtotime((string)$o['created_at']) < strtotime('-' . (int)pos_ctl()['refund_days'] . ' days');
+            $pdo = db();
+            $pdo->beginTransaction();
+            try {
+                $r = return_items($o, $items, $method, $reason, $sid, null);
+                $need = approval_needed($u, $kind, (int)$r['total']) || $old;
+                if ($need) {
+                    $ap = $apId ? q1("SELECT * FROM approvals WHERE id=? AND kind=? AND status='approved' AND used_at IS NULL", [$apId, $kind]) : null;
+                    if (!$ap || (int)$ap['amount'] < (int)$r['total']) {
+                        $pdo->rollBack();
+                        json_out(['ok' => false, 'need_approval' => true, 'kind' => $kind, 'amount' => (int)$r['total'], 'error' => $old ? 'الفاتورة أقدم من ' . (int)pos_ctl()['refund_days'] . ' يوم، المرتجع محتاج موافقة مدير' : 'المرتجع محتاج موافقة مدير'], 403);
+                    }
+                    approval_use($apId, $kind, $r['code']);
+                    q('UPDATE orders SET void_reason=? WHERE id=?', [$reason . ' (موافقة: ' . qv('SELECT name FROM users WHERE id=?', [$ap['approver_id']]) . ')', $r['id']]);
+                }
+                $pdo->commit();
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                throw $e;
+            }
+            json_out(['ok' => true, 'refund_id' => $r['id']] + $r);
+        }
+
+        case 'order_lines': { // a paid order with what is left to return per line
+            $o = q1('SELECT * FROM orders WHERE id=?', [(int)($_GET['id'] ?? 0)]);
+            if (!$o) json_out(['ok' => false, 'error' => 'الفاتورة مش موجودة'], 404);
+            $lines = qall('SELECT id, product_id, name, unit, qty, price, total, returned_qty FROM order_lines WHERE order_id=? AND qty>0', [$o['id']]);
+            $sub = (int)$o['subtotal']; $ratio = $sub > 0 ? ((int)$o['total'] - (int)$o['delivery_fee']) / $sub : 1;
+            foreach ($lines as &$l) { $l['net'] = (int)round((int)$l['total'] * $ratio); $l['left'] = round((float)$l['qty'] - (float)$l['returned_qty'], 3); }
+            $days = (int)pos_ctl()['refund_days'];
+            json_out(['ok' => true, 'order' => ['id' => (int)$o['id'], 'code' => $o['code'], 'status' => $o['status'], 'total' => (int)$o['total'], 'pay_method' => $o['pay_method'], 'created_at' => $o['created_at'],
+                'customer' => $o['customer_name'] ?: $o['customer_phone'], 'old' => $days > 0 && strtotime((string)$o['created_at']) < strtotime("-$days days")], 'lines' => $lines]);
+        }
+
+        case 'find_order': { // receipt lookup by code (any date) for returns
+            $code = trim((string)($_GET['code'] ?? ''));
+            $o = $code !== '' ? q1("SELECT id FROM orders WHERE code=? OR uuid=? ORDER BY id DESC LIMIT 1", [$code, $code]) : null;
+            json_out($o ? ['ok' => true, 'id' => (int)$o['id']] : ['ok' => false, 'error' => 'مفيش فاتورة بالرقم ده']);
+        }
+
+        case 'approval': { // ask for a manager: on this device (PIN / user+password) or remote (manager's phone)
+            $in = json_in();
+            $kind = (string)($in['kind'] ?? '');
+            if (!isset(KJ_APPROVAL_KINDS[$kind])) json_out(['ok' => false, 'error' => 'نوع غلط'], 422);
+            $amount = (int)($in['amount'] ?? 0); $pct = (float)($in['pct'] ?? 0);
+            if (!approval_needed($u, $kind, $amount, $pct))
+                json_out(['ok' => true, 'status' => 'approved', 'self' => true, 'id' => null, 'by' => $u['name']]);
+            if (($in['mode'] ?? 'device') === 'remote') {
+                $r = approval_create($u, $kind, $in);
+                json_out(['ok' => true] + $r);
+            }
+            $m = approver_by_credentials($in);
+            if (!$m) json_out(['ok' => false, 'error' => 'الرقم السري أو بيانات المدير مش صحيحة'], 403);
+            if (!can('pos.approve', $m) && $m['role'] !== 'owner') json_out(['ok' => false, 'error' => $m['name'] . ' ما عندوش صلاحية الموافقة'], 403);
+            $r = approval_create($u, $kind, $in, $m);
+            json_out(['ok' => true, 'max' => (float)$m['max_discount']] + $r);
+        }
+
+        case 'approval_status': {
+            $a = q1('SELECT a.*, u.name approver FROM approvals a LEFT JOIN users u ON u.id=a.approver_id WHERE a.id=? AND a.requested_by=?', [(int)($_GET['id'] ?? 0), $u['id']]);
+            if (!$a) json_out(['ok' => false, 'error' => 'الطلب مش موجود'], 404);
+            $ttl = (int)pos_ctl()['remote_timeout'];
+            if ($a['status'] === 'pending' && $ttl > 0 && strtotime((string)$a['created_at']) < time() - $ttl) { q("UPDATE approvals SET status='expired' WHERE id=?", [$a['id']]); $a['status'] = 'expired'; }
+            json_out(['ok' => true, 'id' => (int)$a['id'], 'status' => $a['status'], 'by' => $a['approver'], 'note' => $a['decision_note']]);
+        }
+
+        case 'approval_cancel': {
+            $in = json_in();
+            q("UPDATE approvals SET status='cancelled', decided_at=? WHERE id=? AND requested_by=? AND status='pending'", [now(), (int)($in['id'] ?? 0), $u['id']]);
+            json_out(['ok' => true]);
+        }
+
+        case 'switch': { // quick user switch / unlock by PIN (same drawer, same shift)
+            $in = json_in();
+            if (!rate_limit('pin:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 15, 300)) json_out(['ok' => false, 'error' => 'محاولات كتير، استنى شوية'], 429);
+            $m = user_by_pin((string)($in['pin'] ?? ''));
+            if (!$m || !can('pos.sell', $m)) json_out(['ok' => false, 'error' => 'الرقم السري مش صحيح'], 403);
+            if ((int)$m['must_change']) json_out(['ok' => false, 'error' => $m['name'] . ' لازم يغيّر كلمة السر من الإدارة الأول'], 403);
+            if ((int)$m['id'] !== (int)$u['id']) { login_user($m); audit('pos.switch', 'user', (int)$m['id'], ['from' => (int)$u['id'], 'device' => $in['device'] ?? '']); }
+            json_out(['ok' => true, 'id' => (int)$m['id'], 'name' => $m['name'], 'same' => (int)$m['id'] === (int)$u['id'], 'csrf' => csrf_token()]);
+        }
+
+        case 'xreport': { // mid-shift report, shift stays open
+            $s = q1('SELECT id FROM shifts WHERE uuid=?', [$_GET['uuid'] ?? '']);
+            if (!$s) json_out(['ok' => false, 'error' => 'الوردية لسه ما اتزامنتش'], 404);
+            audit('shift.x', 'shift', (int)$s['id']);
+            json_out(['ok' => true, 'summary' => pos_summary((int)$s['id'], $u, true)]);
+        }
+
+        case 'voucher': { // credit note (store credit) lookup
+            $c = credit_note_check((string)($_GET['code'] ?? ''));
+            json_out($c ? ['ok' => true, 'code' => $c['code'], 'left' => (int)$c['left_amount'], 'expires_on' => $c['expires_on']] : ['ok' => false, 'error' => 'الإشعار مش صحيح أو خلص أو انتهى']);
         }
 
         case 'approve': { // manager approval for a discount above the cashier's limit
