@@ -28,6 +28,7 @@ const SAMPLE: Record<string, Record<string, unknown>> = {
   payment: { name: 'عميل تجريبي', paid: true, total: 300, method: 'card', items: [{ name: 'منتج', qty: 2 }] },
   schedule: { weekday: new Date().getDay() },
   webhook: { name: 'تجربة', value: 'مثال' },
+  signup: { name: 'عميل تجريبي', phone: '01000000000', email: 'test@example.com', via: 'code' },
 };
 
 /** GET ?project=: the project's workflows, their last runs and the base address for incoming webhooks. */

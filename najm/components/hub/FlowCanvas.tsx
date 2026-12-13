@@ -6,7 +6,7 @@ import { Bell, Mail, MessageCircle, Send, Hash, Globe, Table2, GitBranch, Filter
 // palette onto any slot (or click it to add it at the end), drag nodes to reorder them, drop steps into the yes / no
 // paths of a fork, and edit the selected node on the side. Works without a mouse: every node can be moved with buttons.
 
-export type TT = 'order' | 'booking' | 'review' | 'contact' | 'payment' | 'record' | 'schedule' | 'webhook';
+export type TT = 'order' | 'booking' | 'review' | 'contact' | 'payment' | 'record' | 'schedule' | 'webhook' | 'signup';
 export type Cond = { field: string; op: string; value?: string };
 export type LeafType = 'notify' | 'email' | 'whatsapp' | 'telegram' | 'slack' | 'sms' | 'hubspot' | 'odoo' | 'webhook' | 'record' | 'wait' | 'repeat' | 'ai' | 'approve' | 'api';
 export type Leaf = { type: LeafType; title?: string; body?: string; to?: 'owner' | 'customer'; subject?: string; url?: string; collection?: string; fields?: Record<string, string>; minutes?: number; field?: string; max?: number; step?: Leaf; prompt?: string; save?: string; secret?: string; method?: string; path?: string };
@@ -15,7 +15,7 @@ export type Act = Leaf | Branch;
 export type Flow = { id?: number; name: string; enabled?: boolean; trigger: { type: TT; collection?: string; ops?: ('add' | 'update')[]; weekday?: number | null }; conditions: Cond[]; actions: Act[]; hook_token?: string };
 type T = (a: string, b: string) => string;
 
-export const TRIG: [TT, string, string][] = [['order', 'طلب جديد', 'New order'], ['booking', 'حجز جديد', 'New booking'], ['payment', 'دفعة مؤكدة', 'Confirmed payment'], ['contact', 'رسالة تواصل', 'Contact message'], ['review', 'تقييم جديد', 'New review'], ['record', 'سجل في جدول', 'Row in a table'], ['schedule', 'كل ليلة / أسبوع', 'Nightly / weekly'], ['webhook', 'استدعاء من نظام آخر', 'Call from another system']];
+export const TRIG: [TT, string, string][] = [['order', 'طلب جديد', 'New order'], ['booking', 'حجز جديد', 'New booking'], ['payment', 'دفعة مؤكدة', 'Confirmed payment'], ['contact', 'رسالة تواصل', 'Contact message'], ['review', 'تقييم جديد', 'New review'], ['signup', 'عميل جديد سجّل في موقعك', 'New customer account'], ['record', 'سجل في جدول', 'Row in a table'], ['schedule', 'كل ليلة / أسبوع', 'Nightly / weekly'], ['webhook', 'استدعاء من نظام آخر', 'Call from another system']];
 export const OPS: [string, string, string][] = [['eq', 'يساوي', 'equals'], ['neq', 'لا يساوي', 'is not'], ['gt', 'أكبر من', 'greater than'], ['lt', 'أصغر من', 'less than'], ['contains', 'يحتوي', 'contains'], ['exists', 'موجود', 'is filled'], ['empty', 'فارغ', 'is empty']];
 export const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const ACTS: [LeafType | 'branch', string, string, typeof Bell][] = [

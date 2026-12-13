@@ -11,7 +11,7 @@ import { FAST_MODEL } from '@/lib/models';
 // Every run is logged step by step; the same event runs a flow only once (run key); test runs are marked and send
 // nothing outside Najm. Actions only reach the site's owner, the customer who filled the form, or a URL the owner set.
 
-export const TRIGGERS = ['order', 'booking', 'review', 'contact', 'payment', 'record', 'schedule', 'webhook'] as const;
+export const TRIGGERS = ['order', 'booking', 'review', 'contact', 'payment', 'record', 'schedule', 'webhook', 'signup'] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
 export const OPS = ['eq', 'neq', 'gt', 'lt', 'contains', 'exists', 'empty'] as const;
 export type Cond = { field: string; op: (typeof OPS)[number]; value?: string };
@@ -56,7 +56,7 @@ const MAX_BRANCHES = 3;
 const MAX_WAITS = 2, MAX_WAIT_MIN = 7 * 24 * 60, MAX_REPEAT = 20, MAX_AI = 2, MAX_APPROVALS = 2, MAX_API = 3;
 /** Stars for one AI step in an automation run (paid by the owner). */
 export const FLOW_AI_CREDITS = 20;
-const CUSTOMER_MAIL_TRIGGERS = new Set<TriggerType>(['order', 'booking', 'contact', 'review', 'payment', 'record']);
+const CUSTOMER_MAIL_TRIGGERS = new Set<TriggerType>(['order', 'booking', 'contact', 'review', 'payment', 'record', 'signup']);
 const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i;
 const COLL_RE = /^[a-z0-9_]{1,40}$/;
 const s = (v: unknown, n: number) => String(v ?? '').slice(0, n);
