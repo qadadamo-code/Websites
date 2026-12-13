@@ -1,6 +1,8 @@
 // Search and share tags for a published site, added at serve time from the owner's SEO settings (project memory).
 // Nothing here overrides tags the page already has, except the robots tag when the owner hides the site from search.
 
+import { parseAlternates } from './siteRoutes';
+
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 const str = (m: Record<string, unknown>, k: string, n = 300) => (typeof m[k] === 'string' ? (m[k] as string).trim().slice(0, n) : '');
 const on = (v: unknown) => v === true || v === '1' || v === 'true';
@@ -14,6 +16,13 @@ export function siteSeoHead(html: string, m: Record<string, unknown>, o: { name:
   if (o.name && !has(/property=["']og:site_name["']/i)) head += `<meta property="og:site_name" content="${esc(o.name.slice(0, 80))}">`;
   const lang = (html.match(/<html[^>]+\blang=["']([a-z]{2})/i) || [])[1]?.toLowerCase();
   if (lang && !has(/property=["']og:locale["']/i)) head += `<meta property="og:locale" content="${lang === 'ar' ? 'ar_EG' : lang === 'en' ? 'en_US' : lang}">`;
+  // other-language versions the owner listed (hreflang), with this page and x-default when the page names its language
+  const alts = parseAlternates(m.seo_alt);
+  if (alts.length && o.url && !has(/hreflang=/i)) {
+    if (lang && !alts.some((a) => a.lang.split('-')[0] === lang)) head += `<link rel="alternate" hreflang="${lang}" href="${esc(o.url)}">`;
+    for (const a of alts) head += `<link rel="alternate" hreflang="${esc(a.lang)}" href="${esc(a.url)}">`;
+    head += `<link rel="alternate" hreflang="x-default" href="${esc(o.url)}">`;
+  }
   // the owner can hide a site from search engines (for example while testing it)
   if (on(m.seo_noindex)) { html = html.replace(/<meta[^>]+name=["']robots["'][^>]*>/gi, ''); head += `<meta name="robots" content="noindex,nofollow">`; }
   // business details as structured data, only when the page has none of its own

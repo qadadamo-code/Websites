@@ -9,7 +9,7 @@ type A = { at: string; who: string | null; action: string; detail: string | null
 const LABELS: Record<string, [string, string]> = {
   v_build: ['بنى الموقع', 'Built the site'], v_edit: ['عدّل بالمحادثة', 'Edited in chat'], v_fix: ['أصلح خطأ', 'Fixed an error'],
   v_visual: ['عدّل في الاستوديو', 'Edited in Studio'], v_manual: ['عدّل نصاً يدوياً', 'Edited text by hand'], v_code: ['عدّل الكود', 'Edited the code'],
-  v_restore: ['استرجع نسخة', 'Restored a version'], publish: ['نشر الموقع', 'Published the site'], unpublish: ['أوقف النشر', 'Unpublished the site'],
+  v_restore: ['استرجع نسخة', 'Restored a version'], v_draft: ['أنشأ مسودة', 'Made a draft'], publish: ['نشر الموقع', 'Published the site'], unpublish: ['أوقف النشر', 'Unpublished the site'],
   rename: ['غيّر الاسم إلى', 'Renamed to'], domain: ['غيّر النطاق', 'Changed the domain'], transfer: ['نقل الملكية', 'Transferred ownership'],
   archive: ['أرشف المشروع', 'Archived the project'], unarchive: ['أعاد المشروع من الأرشيف', 'Restored from archive'],
   member_add: ['أضاف عضواً', 'Added a member'], member_remove: ['أزال عضواً', 'Removed a member'], member_role: ['غيّر دور عضو', 'Changed a member role'],
@@ -43,7 +43,7 @@ export function ActivityBox({ projectId }: { projectId: string }) {
       </div>
       {shown.length ? (
         <ul className="dm-list">{shown.map((a, i) => {
-          const l = LABELS[a.action] || [a.action, a.action];
+          const l = LABELS[a.action] || (a.action.startsWith('v_') ? ['عدّل الموقع', 'Changed the site'] : [a.action, a.action]);
           return <li key={i} style={{ display: 'block' }}>
             <b>{t(l[0], l[1])}</b>{a.detail ? <span dir="auto"> · {a.detail}</span> : null}
             <div className="muted" style={{ fontSize: 12 }}><span dir="ltr">{a.who || t('تلقائي', 'Automatic')}</span> · {day(a.at, true)}</div>

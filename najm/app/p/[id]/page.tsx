@@ -341,6 +341,16 @@ export default function BusinessHub() {
                 return <label key={k} className="field">{PIXELS[k].ar}<input className="input" dir="ltr" placeholder={PIXELS[k].hint} value={mem[k] || ''} onChange={(e) => setMem({ ...mem, [k]: e.target.value.trim() })} />{bad && <small className="err">{t('الصيغة غير صحيحة، ولن يُضاف.', 'Wrong format; it will not be added.')}</small>}</label>;
               })}
             </div>
+            <div className="seo-biz">
+              <b>{t('تحويل الروابط القديمة (301)', 'Redirect old links (301)')}</b>
+              <small className="muted">{t('سطر لكل تحويل: الرابط القديم ثم مسافة ثم الجديد. الجديد صفحة في موقعك مثل /about.html أو / للرئيسية، أو رابط يبدأ بـ https://. يعمل فقط للروابط التي لا توجد في موقعك، حتى 100 سطر.', 'One per line: the old path, a space, then the new one. The new one is a page in your site such as /about.html or / for the home page, or an address starting with https://. Works only for paths your site does not have, up to 100 lines.')}</small>
+              <textarea className="input" dir="ltr" style={{ height: 'auto', minHeight: 90, padding: 12, fontFamily: 'ui-monospace,monospace' }} placeholder={'/old-offers /offers.html\n/menu-2025 /\n/shop https://shop.example.com'} value={mem.redirects || ''} onChange={(e) => setMem({ ...mem, redirects: e.target.value.slice(0, 8000) })} />
+            </div>
+            <div className="seo-biz">
+              <b>{t('نسخ الموقع بلغات أخرى (hreflang)', 'Other-language versions (hreflang)')}</b>
+              <small className="muted">{t('سطر لكل لغة: رمز اللغة ثم رابط تلك النسخة، مثل: en https://example.com/en. تُضاف كوسوم لمحركات البحث مع هذه الصفحة كنسخة افتراضية، حتى 10 لغات.', 'One per language: the language code, then the address of that version, such as: en https://example.com/en. Added as search engine tags with this page as the default, up to 10 languages.')}</small>
+              <textarea className="input" dir="ltr" style={{ height: 'auto', minHeight: 70, padding: 12, fontFamily: 'ui-monospace,monospace' }} placeholder={'en https://example.com/s/my-site-en\nfr https://example.com/fr'} value={mem.seo_alt || ''} onChange={(e) => setMem({ ...mem, seo_alt: e.target.value.slice(0, 2000) })} />
+            </div>
             <div className="seo-prev"><small className="muted">{t('المعاينة في نتائج البحث', 'Search preview')}</small><span dir="ltr">najm.theplanetco.com/s/{p?.slug || '…'}</span><b dir="auto">{mem.seo_title || p?.name}</b><p dir="auto">{mem.seo_desc || t('أضف وصفاً من جملة أو جملتين يشرح ما يقدمه نشاطك.', 'Add one or two sentences about what your business offers.')}</p></div>
             <button className="btn btn-mint" onClick={saveMemory}>{t('حفظ', 'Save')}</button>
             {saved && <div className="ok">{saved}</div>}
