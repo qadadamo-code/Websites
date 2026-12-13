@@ -49,7 +49,7 @@ function journal_order(int $orderId): void
     if (!$o || !in_array($o['status'], ['paid', 'refund'], true)) return;
     if (qv("SELECT id FROM journal WHERE ref_type='order' AND ref_id=?", [$orderId])) return;
     $lines = [];
-    foreach (qall('SELECT method, SUM(amount) a FROM payments WHERE order_id=? GROUP BY method', [$orderId]) as $p) $lines[] = [pay_account($p['method']), (int)$p['a'], 0];
+    foreach (qall('SELECT method, SUM(amount) a FROM payments WHERE order_id=? GROUP BY method', [$orderId]) as $p) $lines[] = [function_exists('order_pay_account') ? order_pay_account($p['method'], $o) : pay_account($p['method']), (int)$p['a'], 0];
     $fee = (int)$o['delivery_fee'];
     $net = (int)$o['total'] - $fee;
     if ($o['status'] === 'refund') $lines[] = [acc_id('4900'), -$net, 0];

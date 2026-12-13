@@ -97,10 +97,17 @@ try {
     }
 
     if ($a === 'track') {
-        $o = q1('SELECT id, code, status, total, delivery_fee, discount, points_used, points_value, points_earned, fulfil, pay_method, created_at, updated_at, customer_name FROM orders WHERE code=? AND track_key=?', [(string)($_GET['c'] ?? ''), (string)($_GET['k'] ?? '')]);
+        $o = q1('SELECT id, code, status, total, delivery_fee, discount, points_used, points_value, points_earned, fulfil, pay_method, created_at, updated_at, customer_name, driver_id, dlv_status FROM orders WHERE code=? AND track_key=?', [(string)($_GET['c'] ?? ''), (string)($_GET['k'] ?? '')]);
         if (!$o) json_out(['ok' => false, 'error' => 'not found'], 404);
         $o['lines'] = qall('SELECT name, unit, qty, total, note FROM order_lines WHERE order_id=?', [$o['id']]);
-        unset($o['id']);
+        $o['driver'] = null;
+        // While the order is out, the customer sees the driver's first name and last known spot (if the shop allows it).
+        if ($o['driver_id'] && $o['dlv_status'] === 'picked' && (setting('delivery', [])['show_driver'] ?? true)) {
+            $d = q1('SELECT name, phone, last_lat, last_lng, last_seen FROM employees WHERE id=?', [(int)$o['driver_id']]);
+            if ($d) $o['driver'] = ['name' => explode(' ', trim((string)$d['name']))[0], 'phone' => (setting('delivery', [])['show_driver_phone'] ?? false) ? $d['phone'] : null,
+                'lat' => $d['last_seen'] && strtotime($d['last_seen']) > time() - 600 ? (float)$d['last_lat'] : null, 'lng' => $d['last_seen'] && strtotime($d['last_seen']) > time() - 600 ? (float)$d['last_lng'] : null];
+        }
+        unset($o['id'], $o['driver_id']);
         json_out(['ok' => true, 'order' => $o]);
     }
 
@@ -158,7 +165,7 @@ try {
         $oid = insert('orders', [
             'uuid' => uuid4(), 'code' => $code, 'source' => 'online', 'status' => 'pending', 'customer_id' => $cid, 'customer_name' => $name, 'customer_phone' => $phone,
             'subtotal' => $q['sub'], 'discount' => $q['discount'], 'delivery_fee' => $q['fee'], 'total' => $total, 'offer_id' => $q['offer_id'], 'coupon' => $q['coupon'] ?: null,
-            'fulfil' => $fulfil, 'address' => $fulfil === 'delivery' ? $address : null, 'address_id' => $addrId, 'lat' => $lat, 'lng' => $lng, 'wh_id' => wh_for('online'),
+            'fulfil' => $fulfil, 'channel' => 'site', 'dlv_status' => $fulfil === 'delivery' ? 'new' : null, 'address' => $fulfil === 'delivery' ? $address : null, 'address_id' => $addrId, 'lat' => $lat, 'lng' => $lng, 'wh_id' => wh_for('online'),
             'promos' => $q['promos'] ? json_encode($q['promos'], JSON_UNESCAPED_UNICODE) : null,
             'note' => trim(mb_substr((string)($_POST['note'] ?? ''), 0, 300)), 'pay_method' => $method, 'pay_proof' => $proof, 'track_key' => $key,
             'created_at' => now(), 'updated_at' => now(),

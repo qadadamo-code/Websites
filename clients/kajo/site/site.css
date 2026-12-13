@@ -491,3 +491,4 @@ textarea.inp{height:auto;min-height:84px;padding:12px 14px;resize:vertical}
   .f2{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+.driver-box{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:rgba(200,137,46,.14);font-size:14px;line-height:1.7}

@@ -102,6 +102,8 @@
     if (!S.shift) openShiftModal();
     setInterval(sync, 6000); sync();
     if (can('online.manage')) { pollOnline(); setInterval(pollOnline, 15000); }
+    $('#weighBubble').onclick = weighModal;
+    if (b.settings.weighs) { $('#weighBubble').hidden = false; pollWeighs(); setInterval(pollWeighs, 3000); }
     window.addEventListener('online', function () { sync(); });
     window.addEventListener('offline', function () { setNet(false); });
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
@@ -171,7 +173,7 @@
     var pct = tierPct(prodById(l.pid), l.qty);
     return pct ? Math.round(g * pct / 100) : 0;
   }
-  function lineOut(l) { var g = Math.round(l.price * l.qty); return { product_id: l.pid, name: l.name, unit: l.unit, qty: l.qty, price: l.price, discount: lineDisc(l, g), note: l.note || '', label: l.label || '', recipe_id: l.rid || null, parts: l.parts || null }; }
+  function lineOut(l) { var g = Math.round(l.price * l.qty); return { product_id: l.pid, name: l.name, unit: l.unit, qty: l.qty, price: l.price, discount: lineDisc(l, g), note: l.note || '', label: l.label || '', weigh: l.weigh || null, recipe_id: l.rid || null, parts: l.parts || null }; }
   function savedOf(o, t) { var s = t.disc + t.lineDisc; o.lines.forEach(function (l) { if (!l.label && l.pid) { var p = prodById(l.pid); if (p && p.price > l.price) s += Math.round((p.price - l.price) * l.qty); } }); return s; }
 
   /** Qty of a product already in the open order (products, recipe parts). */
@@ -376,18 +378,19 @@
       : '<button id="btnCust" class="cchip add"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 10-8 0 4 4 0 008 0zM4 21c1-4 5-6 8-6s7 2 8 6"/></svg><span><b>عميل</b><small>نقاط وعناوين ووصفات · F3</small></span></button>') +
       '<div class="cust-tools"><button id="btnFul" class="' + (ful !== 'counter' ? 'on' : '') + '" title="استلام / توصيل">' + ({ counter: 'في المحل', pickup: 'استلام لاحقًا', delivery: 'توصيل' }[ful]) + '</button>' +
       '<button id="btnNote" class="' + (o.note ? 'on' : '') + '">ملاحظة</button><button id="btnCoupon" class="' + (o.coupon ? 'on' : '') + '">' + (o.coupon ? esc(o.coupon) : 'كوبون') + '</button></div>' +
-      (ful === 'delivery' && o.address ? '<div class="addr-line"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zM12 11a2 2 0 100-4 2 2 0 000 4z"/></svg>' + esc(o.address) + '</div>' : '');
+      (ful === 'delivery' && o.address ? '<div class="addr-line"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zM12 11a2 2 0 100-4 2 2 0 000 4z"/></svg>' + esc(o.address) + '</div>' : '') +
+      (srcLabel(o) ? '<div class="addr-line src-line"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H8l-4 4z"/></svg>المصدر: ' + esc(srcLabel(o)) + (o.ext_ref ? ' · رقم ' + esc(o.ext_ref) : '') + '</div>' : '');
     if (!o.lines.length) {
       $('#lines').innerHTML = '<div class="cart-empty"><div><img src="../assets/brand/icon.svg" alt=""><b>الطلب فاضي</b><div>اختار صنف أو امسح باركود</div></div></div>';
     } else {
       $('#lines').innerHTML = o.lines.map(function (l, i) {
         var g = Math.round(l.price * l.qty), d = lineDisc(l, g);
-        var auto = d && !l.disc && !l.label;
-        return '<div class="line' + (i === S.sel ? ' sel' : '') + (l.parts ? ' rline' : '') + '" data-line="' + i + '"><b>' + (l.label ? '<i class="lbl" title="ستيكر ميزان">⚖</i> ' : '') + esc(l.name) + '</b><span class="t">' + money(g - d) + '</span>' +
+        var auto = d && !l.disc && !l.label, fixed = l.label || l.weigh;
+        return '<div class="line' + (i === S.sel ? ' sel' : '') + (l.parts ? ' rline' : '') + '" data-line="' + i + '"><b>' + (fixed ? '<i class="lbl" title="' + (l.weigh ? 'وزنة من الميزان' : 'ستيكر ميزان') + '">⚖</i> ' : '') + esc(l.name) + '</b><span class="t">' + money(g - d) + '</span>' +
           '<span class="q">' + esc(qtyFmt(l.qty, l.unit)) + ' × ' + money(l.price, false) + (l.unit === 'kg' ? '/كجم' : '') + '</span><span></span>' +
           (l.note ? '<span class="n">' + esc(l.note) + '</span><span></span>' : '') +
           (d ? '<span class="d">' + (auto ? 'خصم كميات ' : (l.label ? 'خصم الستيكر ' : 'خصم ')) + money(d) + '</span>' : '') +
-          (i === S.sel ? '<div class="ctl">' + (l.label ? '' : (l.unit === 'pc' ? '<button data-act="minus">−</button><button data-act="plus">+</button>' : (l.parts ? '' : '<button data-act="weight">تعديل الوزن</button>'))) +
+          (i === S.sel ? '<div class="ctl">' + (fixed ? '' : (l.unit === 'pc' ? '<button data-act="minus">−</button><button data-act="plus">+</button>' : (l.parts ? '' : '<button data-act="weight">تعديل الوزن</button>'))) +
             '<button data-act="lnote">ملاحظة</button>' + (l.label ? '' : '<button data-act="ldisc">خصم</button>') + '<button data-act="rm" class="rm">حذف</button></div>' : '') + '</div>';
       }).join('');
     }
@@ -444,7 +447,7 @@
     if (!l) return;
     if (act === 'plus') l.qty += 1;
     if (act === 'minus') { l.qty -= 1; if (l.qty <= 0) { o.lines.splice(S.sel, 1); S.sel = -1; } }
-    if (act === 'rm') { o.lines.splice(S.sel, 1); S.sel = -1; }
+    if (act === 'rm') { releaseWeighs([l]); o.lines.splice(S.sel, 1); S.sel = -1; }
     if (act === 'weight') { weightModal(prodById(l.pid) || { id: l.pid, name: l.name, unit: 'kg', price: l.price, presets: [] }, S.sel); return; }
     if (act === 'ldisc') { discModal(S.sel); return; }
     if (act === 'lnote') { lineNoteModal(S.sel); return; }
@@ -614,18 +617,20 @@
   }
 
   function payModal() {
-    var o = cur(), t0 = totals(o), pays = [], method = 'cash', methods = S.boot.settings.pay_methods || { cash: 'كاش' };
+    var o = cur(), t0 = totals(o), pays = [], method = 'cash', methods = Object.assign({}, S.boot.settings.pay_methods || { cash: 'كاش' }), extra = S.boot.settings.pay_extra || {};
+    if (o.partner_id && srcLabel(o)) { methods.partner = 'مدفوع عبر ' + srcLabel(o); method = 'partner'; }
+    if (o.fulfil === 'delivery' && extra.cod) methods.cod = extra.cod;
     if (!o.lines.length) return;
     var c = o.customer, red = c && c.id && c.redeem && c.redeem.enabled ? c.redeem : null, pts = 0;
     var cap = red && c.points >= red.min ? Math.max(0, Math.min(c.points, Math.floor(t0.total * red.max_pct / 100 / Math.max(1, red.value)))) : 0;
     var t = Object.assign({}, t0);
     function applyPts(n) { pts = Math.max(0, Math.min(cap, Math.floor(n) || 0)); t = Object.assign({}, t0, { ptsUsed: pts, ptsValue: pts * (red ? red.value : 0) }); t.total = t0.total - t.ptsValue; }
     applyPts(0);
-    var icons = { cash: '💵', card: '💳', instapay: '⚡', vfcash: '📱' };
+    var icons = { cash: '💵', card: '💳', instapay: '⚡', vfcash: '📱', partner: '🛵', cod: '🤝' };
     var sh = modal('<h2>الدفع</h2><p class="sub" id="due">المطلوب ' + money(t.total) + '</p>' +
       (cap > 0 ? '<div class="redeem"><div><b>' + esc(c.name || c.phone) + '</b> معاه ' + c.points + ' نقطة · يقدر يستبدل لحد ' + cap + ' (' + money(cap * red.value) + ')</div><div class="redeem-c"><input id="rpts" inputmode="numeric" placeholder="عدد النقاط"><button class="chip" id="rmax">الكل</button><button class="chip" id="r0">بدون</button></div></div>' :
         (c && c.id && red && c.points ? '<p class="sub">رصيد النقاط ' + c.points + ' (أقل استبدال ' + red.min + ')</p>' : '')) +
-      '<div class="pm">' + Object.keys(methods).map(function (k) { return '<button data-pm="' + k + '"' + (k === 'cash' ? ' class="on"' : '') + '><span>' + (icons[k] || '•') + '</span>' + esc(methods[k]) + '</button>'; }).join('') + '</div>' +
+      '<div class="pm">' + Object.keys(methods).map(function (k) { return '<button data-pm="' + k + '"' + (k === method ? ' class="on"' : '') + '><span>' + (icons[k] || '•') + '</span>' + esc(methods[k]) + '</button>'; }).join('') + '</div>' +
       '<div class="row"><div><label>المبلغ</label><input id="pamt" inputmode="decimal" autofocus></div><div id="refWrap" hidden><label>رقم العملية (اختياري)</label><input id="pref"></div></div>' +
       '<div class="chips" id="quick" style="margin-top:10px"></div>' +
       '<div class="pays" id="pays"></div><div class="remain" id="remain"></div>' +
@@ -669,7 +674,8 @@
       var rec = { uuid: o.id, code: nextCode(), status: 'paid', created_at: stamp(), device: S.boot.device, shift_uuid: S.shift && S.shift.uuid,
         lines: o.lines.map(lineOut), discount: t.disc, payments: pays, customer: o.customer ? { id: o.customer.id || 0, name: o.customer.name, phone: o.customer.phone } : null, note: o.note,
         cashier: S.boot.user.name, offer_id: t.offer ? t.offer.id : null, coupon: t.offer && t.offer.coupon ? o.coupon : '',
-        points: pts, points_value: t.ptsValue || 0, promos: t.promos, wh: curWh(), fulfil: o.fulfil || 'counter', address: o.address || '', address_id: o.address_id || null };
+        points: pts, points_value: t.ptsValue || 0, promos: t.promos, wh: curWh(), fulfil: o.fulfil || 'counter', address: o.address || '', address_id: o.address_id || null,
+        channel: o.channel || 'store', partner_id: o.partner_id || null, ext_ref: o.ext_ref || '' };
       S.queue.orders.push(rec); save(LS.queue, S.queue);
       var earn = c && c.points != null && S.boot.catalogue.loyalty && S.boot.catalogue.loyalty.enabled ? Math.floor(t.total / 100 * (S.boot.catalogue.loyalty.earn || 0) * (c.mult || 1)) : 0;
       var view = Object.assign({}, rec, { totals: t, change: Math.max(0, paid() - t.total), offer: [t.offer ? t.offer.name : ''].concat(t.promos.map(function (x) { return x.name; })).filter(Boolean).join(' + '), saved: savedOf(o, t), url: receiptUrl(rec.uuid),
@@ -695,7 +701,7 @@
     var sh = modal('<h2>إلغاء الطلب</h2><p class="sub">الطلب هيتسجل «لاغي» باسمك في سجل الحركات.</p><label>السبب</label><select id="vr"><option>العميل غيّر رأيه</option><option>غلط في الإدخال</option><option>الصنف مش متوفر</option><option>سبب تاني</option></select>' +
       '<div class="actions"><button class="btn ghost" data-close>رجوع</button><button class="btn primary" id="vok" style="background:var(--danger);color:#fff">إلغاء الطلب</button></div>');
     $('#vok', sh).onclick = function () {
-      recordVoid(o, $('#vr', sh).value);
+      recordVoid(o, $('#vr', sh).value); releaseWeighs(o.lines);
       S.orders.splice(S.cur, 1); if (!S.orders.length) newOrder(); else S.cur = S.orders.length - 1;
       persist(); closeModal(); renderCart(); toast('الطلب اتلغى');
     };
@@ -861,9 +867,20 @@
       }
     });
   }
+  /** Where the order came from: walk-in, phone, WhatsApp, or an ordering app the management registered. */
+  function srcLabel(o) {
+    var st = S.boot.settings;
+    if (o.partner_id) { var p = (st.partners || []).filter(function (x) { return x.id === o.partner_id; })[0]; return p ? p.name : ''; }
+    return o.channel && o.channel !== 'store' ? ((st.channels || {})[o.channel] || '') : '';
+  }
   function fulfilModal() {
-    var o = cur(), c = o.customer, f = o.fulfil || 'counter';
+    var o = cur(), c = o.customer, f = o.fulfil || 'counter', st = S.boot.settings;
+    var src = o.partner_id ? 'partner:' + o.partner_id : (o.channel || 'store'), isP = function (x) { return x.indexOf('partner:') === 0; };
+    var srcs = Object.keys(st.channels || { store: 'المحل' }).map(function (k) { return [k, st.channels[k]]; }).concat((st.partners || []).map(function (p) { return ['partner:' + p.id, p.name]; }));
     var sh = modal('<h2>الاستلام</h2><div class="seg"><button data-f="counter"' + (f === 'counter' ? ' class="on"' : '') + '>في المحل</button><button data-f="pickup"' + (f === 'pickup' ? ' class="on"' : '') + '>يستلم بعدين</button><button data-f="delivery"' + (f === 'delivery' ? ' class="on"' : '') + '>توصيل</button></div>' +
+      '<label>مصدر الطلب</label><div class="chips src-chips">' + srcs.map(function (s) { return '<button class="chip' + (s[0] === src ? ' on' : '') + '" data-src="' + s[0] + '">' + esc(s[1]) + '</button>'; }).join('') + '</div>' +
+      '<div id="extW"' + (isP(src) ? '' : ' hidden') + '><label>رقم الطلب في التطبيق</label><input id="extR" value="' + esc(o.ext_ref || '') + '" dir="ltr"></div>' +
+      (!(st.partners || []).length ? '<p class="sub">تطبيقات الطلبات (طلبات، مرسول...) بتظهر هنا بعد ما الإدارة تضيفها من لوحة التحكم ← التوصيل وشركات الطلبات.</p>' : '') +
       '<div id="fd"></div><div class="actions"><button class="btn primary" id="fok2">تمام</button></div>');
     function paint() {
       $('#fd', sh).innerHTML = f !== 'delivery' ? '' : (c && (c.addresses || []).length ? '<label>عنوان العميل</label><div class="alist">' + c.addresses.map(function (a) { return '<button class="aitem' + (o.address_id === a.id ? ' on' : '') + '" data-aid="' + a.id + '"><b>' + esc(a.label) + '</b><span>' + esc(a.text) + '</span></button>'; }).join('') + '</div>' : '') +
@@ -872,12 +889,14 @@
     sh.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       if (b.dataset.f) { f = b.dataset.f; sh.querySelectorAll('[data-f]').forEach(function (x) { x.classList.toggle('on', x === b); }); paint(); }
+      if (b.dataset.src) { src = b.dataset.src; sh.querySelectorAll('[data-src]').forEach(function (x) { x.classList.toggle('on', x === b); }); $('#extW', sh).hidden = !isP(src); }
       if (b.dataset.aid) { var a = c.addresses.filter(function (x) { return x.id === +b.dataset.aid; })[0]; o.address = a.text; o.address_id = a.id; paint(); }
       if (b.id === 'fok2') {
         var t = $('#fa', sh) ? $('#fa', sh).value.trim() : '';
         if (t) { o.address = t; o.address_id = null; }
         if (f === 'delivery' && !o.address) { toast('اختار أو اكتب العنوان', 'err'); return; }
         o.fulfil = f; if (f !== 'delivery') { o.address = ''; o.address_id = null; }
+        if (isP(src)) { o.partner_id = +src.slice(8); o.channel = 'partner'; o.ext_ref = $('#extR', sh).value.trim(); } else { o.partner_id = null; o.channel = src; o.ext_ref = ''; }
         persist(); renderCart(); closeModal();
       }
     });
@@ -1111,6 +1130,110 @@
     };
   }
 
+
+  /* ---------------- scale weighs (Rongta link): each printed weigh pops up here ---------------- */
+  var lastWeighN = -1, weighBusy = false;
+  function pollWeighs() {
+    if (weighBusy || (!S.online && !navigator.onLine)) return;
+    weighBusy = true;
+    api('weighs').then(gotWeighs).catch(function () { }).then(function () { weighBusy = false; });
+  }
+  function gotWeighs(r) {
+    if (!r || !r.ok) return;
+    S.weighs = r.weighs || [];
+    var n = r.new || 0, b = $('#weighBubble');
+    b.classList.toggle('has', n > 0); $('#weighN').textContent = n;
+    var lk = r.link || {};
+    b.classList.toggle('link-ok', !!lk.ok); b.classList.toggle('link-off', !lk.ok);
+    b.title = lk.ok ? 'الميزان مربوط' : (lk.live ? 'البرنامج شغال بس الميزان مش راد: ' + (lk.msg || '') : 'برنامج الميزان مش شغال على جهاز الكاشير');
+    if (lastWeighN >= 0 && n > lastWeighN) { chime(); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+    lastWeighN = n;
+    if (S.weighOpen) paintWeighs();
+  }
+  function weighAct(act, ids) {
+    return api('weighs', { act: act, ids: ids, device: S.boot.device }).then(function (r) { gotWeighs(r); return r; });
+  }
+  function releaseWeighs(lines) {
+    var ids = (lines || []).filter(function (l) { return l.weigh; }).map(function (l) { return l.weigh; });
+    if (ids.length) weighAct('release', ids).catch(function () { });
+  }
+  function weighTime(t) { return t ? String(t).slice(11, 16) : ''; }
+  function weighModal() {
+    if (!S.shift) { openShiftModal(); return; }
+    S.weighOpen = true; S.weighSel = null; S.weighTo = 'cur';
+    var sh = modal('<h2>وزنات الميزان</h2><p class="sub">كل وزنة بتنطبع على الميزان بتوصل هنا لحالها. علّم اللي بدك إياه وضيفه على أي فاتورة مفتوحة أو افتح فاتورة جديدة.</p><div id="wgBody"><div class="sub">بنحمّل…</div></div>', true);
+    var obs = new MutationObserver(function () { if ($('#modal').hidden || !document.getElementById('wgBody')) { S.weighOpen = false; obs.disconnect(); } });
+    obs.observe($('#modal'), { attributes: true, childList: true, subtree: true });
+    sh.addEventListener('change', function (e) {
+      var c = e.target.closest('input[data-wid]'); if (c) { var id = +c.dataset.wid; if (c.checked) S.weighSel[id] = 1; else delete S.weighSel[id]; paintWeighFoot(); }
+      if (e.target.id === 'wgAll') { (S.weighs || []).forEach(function (w) { if (w.status === 'new') { if (e.target.checked) S.weighSel[w.id] = 1; else delete S.weighSel[w.id]; } }); paintWeighs(); }
+    });
+    sh.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-to]'); if (t) { S.weighTo = t.dataset.to; paintWeighs(); return; }
+      var rl = e.target.closest('[data-wrel]'); if (rl) { weighAct('release', [+rl.dataset.wrel]).catch(function () { toast('مفيش نت', 'err'); }); return; }
+      if (e.target.id === 'wgAdd') takeWeighs();
+      if (e.target.id === 'wgDrop') {
+        var ids = selWeighs().map(function (w) { return w.id; }); if (!ids.length) return;
+        weighAct('dismiss', ids).then(function () { S.weighSel = {}; paintWeighs(); toast('اتشالت من القائمة'); }).catch(function () { toast('مفيش نت', 'err'); });
+      }
+    });
+    if (S.weighs) paintWeighs();
+    pollWeighs();
+  }
+  function selWeighs() { return (S.weighs || []).filter(function (w) { return w.status === 'new' && S.weighSel[w.id]; }); }
+  function paintWeighs() {
+    var box = document.getElementById('wgBody'); if (!box) return;
+    var ws = S.weighs || [], fresh = ws.filter(function (w) { return w.status === 'new'; }), taken = ws.filter(function (w) { return w.status === 'taken'; });
+    if (S.weighSel === null) { S.weighSel = {}; fresh.forEach(function (w) { S.weighSel[w.id] = 1; }); }
+    Object.keys(S.weighSel).forEach(function (k) { if (!fresh.some(function (w) { return w.id === +k; })) delete S.weighSel[k]; });
+    var row = function (w, isNew) {
+      return '<div class="wg-row' + (isNew ? '' : ' off') + '">' + (isNew ? '<input type="checkbox" data-wid="' + w.id + '"' + (S.weighSel[w.id] ? ' checked' : '') + '>' : '<span class="wg-dot"></span>') +
+        '<b>' + esc(w.name || ('PLU ' + w.plu)) + '</b><span class="wg-g">' + qtyFmt(w.grams / 1000, 'kg') + '</span><span class="wg-t">' + money(w.total) + '</span><span class="wg-at">' + weighTime(w.weighed_at) + '</span>' +
+        (isNew ? '' : '<span class="wg-by">انضافت' + (w.taken_by ? ' على ' + esc(w.taken_by) : '') + '</span><button class="chip" data-wrel="' + w.id + '">رجّعها</button>') + '</div>';
+    };
+    var tabs = S.orders.map(function (o, i) {
+      var nm = o.customer && o.customer.name ? o.customer.name : 'طلب ' + (i + 1);
+      return '<button class="chip' + (S.weighTo === String(i) || (S.weighTo === 'cur' && i === S.cur) ? ' on' : '') + '" data-to="' + i + '">' + esc(nm) + (o.lines.length ? ' (' + o.lines.length + ')' : '') + (i === S.cur ? ' · الحالية' : '') + '</button>';
+    }).join('') + '<button class="chip' + (S.weighTo === 'new' ? ' on' : '') + '" data-to="new">+ فاتورة جديدة</button>';
+    box.innerHTML = (fresh.length
+      ? '<label class="chk wg-all"><input type="checkbox" id="wgAll"' + (fresh.every(function (w) { return S.weighSel[w.id]; }) ? ' checked' : '') + '> الكل (' + fresh.length + ')</label><div class="wg-list">' + fresh.map(function (w) { return row(w, true); }).join('') + '</div>' +
+        '<label>ضيفهم على</label><div class="chips">' + tabs + '</div>' +
+        '<div class="actions"><button class="btn ghost" id="wgDrop">شيل المحدد</button><button class="btn primary" id="wgAdd"></button></div>'
+      : '<div class="empty-w">مفيش وزنات جديدة. أول ما تطبع وزنة على الميزان بتظهر هنا.</div>') +
+      (taken.length ? '<h3>انضافت آخر ساعة</h3><div class="wg-list">' + taken.map(function (w) { return row(w, false); }).join('') + '</div>' : '');
+    paintWeighFoot();
+  }
+  function paintWeighFoot() {
+    var b = document.getElementById('wgAdd'); if (!b) return;
+    var sel = selWeighs(), tot = sel.reduce(function (a, w) { return a + weighPrice(w).total; }, 0);
+    b.disabled = !sel.length; b.textContent = sel.length ? 'أضف ' + sel.length + ' · ' + money(tot) : 'اختار وزنة';
+  }
+  function weighPrice(w) {
+    var p = w.product_id ? prodById(+w.product_id) : null, price = p ? unitPrice(p) : +w.unit_price;
+    return { p: p, price: price, qty: w.grams / 1000, total: Math.round(price * w.grams / 1000) };
+  }
+  function takeWeighs() {
+    var sel = selWeighs(); if (!sel.length) return;
+    var bad = sel.filter(function (w) { return !w.product_id; });
+    if (bad.length) { toast('الصنف ' + (bad[0].name || bad[0].plu) + ' مش مربوط بصنف في السيستم', 'err'); return; }
+    var need = sel.map(function (w) { return { pid: +w.product_id, qty: w.grams / 1000 }; });
+    var to = S.weighTo;
+    if (to === 'new') { leaveEmptyCurrent(); newOrder(); }
+    else if (to !== 'cur' && S.orders[+to]) { S.cur = +to; S.sel = -1; }
+    checkStock(need, function () {
+      var ids = sel.map(function (w) { return w.id; });
+      weighAct('take', ids).then(function (r) {
+        var o = cur();
+        sel.forEach(function (w) {
+          var x = weighPrice(w);
+          o.lines.push({ pid: +w.product_id, name: x.p ? x.p.name : w.name, unit: 'kg', price: x.price, qty: x.qty, disc: null, note: '', weigh: w.id });
+        });
+        o.started = true; S.sel = o.lines.length - 1; persist(); closeModal(); renderCart(); flashLine();
+        toast('انضاف ' + sel.length + ' وزنة على الفاتورة', 'ok');
+      }).catch(function () { toast('محتاج نت عشان ناخد الوزنات', 'err'); });
+    });
+  }
+
   /* ---------------- online orders ---------------- */
   var lastPending = -1;
   function pollOnline() {
@@ -1197,7 +1320,7 @@
   function printHTML(inner) { KJPrint.page(inner, S.boot.settings, S.boot.settings.receipt_width); }
   function printReceipt(v) {
     if (!v.url && v.uuid) v.url = receiptUrl(v.uuid);
-    KJPrint.receipt(v, S.boot.settings, S.boot.settings.pay_methods || {}, load('kj_rw', '') || S.boot.settings.receipt_width);
+    KJPrint.receipt(v, S.boot.settings, Object.assign({}, S.boot.settings.pay_methods || {}, S.boot.settings.pay_extra || {}), load('kj_rw', '') || S.boot.settings.receipt_width);
   }
   function printDrawerSlip(type, a, r) { printHTML('<h3>' + ({ in: 'إيداع نقدية', out: 'سحب نقدية', expense: 'مصروف من الدرج', nosale: 'فتح الدرج بدون بيع' }[type] || type) + '</h3><div class="kv"><span>المبلغ</span><span>' + money(a) + '</span><span>السبب</span><span>' + esc(r) + '</span><span>بواسطة</span><span>' + esc(S.boot.user.name) + '</span><span>الوقت</span><span>' + stamp() + '</span></div>'); }
 

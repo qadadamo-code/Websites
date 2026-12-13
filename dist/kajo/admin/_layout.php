@@ -9,6 +9,7 @@ function nav_groups(): array
             ['index.php', 'الرئيسية', null, 'M3 12l9-8 9 8M5 10v10h14V10'],
             ['../pos/', 'شاشة الكاشير', 'pos.sell', 'M3 5h18v11H3zM8 20h8M12 16v4'],
             ['online.php', 'طلبات الموقع', 'online.manage', 'M3 6h18l-2 9H5zM8 20a1 1 0 100-2 1 1 0 000 2zM17 20a1 1 0 100-2 1 1 0 000 2z'],
+            ['delivery.php', 'التوصيل وشركات الطلبات', 'delivery.manage', 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z'],
             ['orders.php', 'الفواتير', 'orders.view', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'],
             ['shifts.php', 'الورديات والدرج', 'shifts.manage', 'M12 7v5l3 2M12 21a9 9 0 110-18 9 9 0 010 18z'],
         ],
@@ -22,6 +23,8 @@ function nav_groups(): array
             ['stock.php', 'المخازن والمخزون', 'stock.manage', 'M3 9l9-6 9 6v12H3zM8 21v-7h8v7'],
             ['roast.php', 'التحميص والتعبئة', 'roast.manage', 'M12 3c4 3 4 15 0 18M12 3c-4 3-4 15 0 18M6 8c3 2 9 2 12 0'],
             ['../scale/', 'محطة الميزان', 'scale.use', 'M5 20h14l-2-11H7zM12 9V5M9 5h6'],
+            ['scalelink.php', 'ربط ميزان Rongta', 'settings.manage', 'M4 18h16M6 18l2-9h8l2 9M12 9V5M8 5h8'],
+            ['labeldesign.php', 'تصميم ملصق الميزان', 'settings.manage', 'M4 5h16v14H4zM8 9h8M8 13h5M15 13h1'],
             ['labels.php', 'الطباعة والستيكرات', 'stock.manage', 'M4 4h16v10l-6 6H4zM14 20v-6h6'],
         ],
         'الزبائن' => [

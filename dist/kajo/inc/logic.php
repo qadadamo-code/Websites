@@ -5,6 +5,7 @@ require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/pricing.php';
 require_once __DIR__ . '/finance.php';
 require_once __DIR__ . '/phase3.php';
+require_once __DIR__ . '/delivery.php';
 
 const KJ_MOVE_TYPES = [
     'sale' => 'بيع', 'refund' => 'مرتجع', 'purchase' => 'استلام', 'roast_in' => 'ناتج تحميص', 'roast_out' => 'خامة تحميص',
@@ -199,12 +200,18 @@ function save_pos_order(array $o, array $u): array
     $ptsWanted = max(0, (int)($o['points'] ?? 0));
     $ptsValue = min($subtotal - $discount, max(0, (int)($o['points_value'] ?? 0)));
     $total = $subtotal - $discount - $ptsValue;
+    $fulfil = in_array($o['fulfil'] ?? '', ['counter', 'delivery', 'pickup'], true) ? $o['fulfil'] : 'counter';
+    $partner = partner((int)($o['partner_id'] ?? 0));
+    if ($partner && $partner['kind'] === 'delivery') $partner = null; // delivery-only companies don't bring orders
+    $channel = $partner ? 'partner' : (array_key_exists($o['channel'] ?? '', KJ_CHANNELS) && ($o['channel'] ?? '') !== 'partner' ? $o['channel'] : 'store');
     $pays = [];
     foreach (($o['payments'] ?? []) as $p) {
         $m = (string)($p['method'] ?? 'cash');
         $a = (int)($p['amount'] ?? 0);
-        if ($a > 0 && isset(setting('pay_methods', [])[$m])) $pays[] = ['method' => $m, 'amount' => $a, 'ref' => mb_substr((string)($p['ref'] ?? ''), 0, 60)];
+        $ok = isset(setting('pay_methods', [])[$m]) || ($m === 'partner' && $partner) || ($m === 'cod' && $fulfil === 'delivery');
+        if ($a > 0 && $ok) $pays[] = ['method' => $m, 'amount' => $a, 'ref' => mb_substr((string)($p['ref'] ?? ''), 0, 60)];
     }
+    $cod = array_sum(array_map(fn($p) => $p['method'] === 'cod' ? $p['amount'] : 0, $pays));
     $paid = array_sum(array_column($pays, 'amount'));
     if ($status === 'paid' && $paid < $total) throw new RuntimeException('المدفوع أقل من الإجمالي في ' . ($o['code'] ?? ''));
 
@@ -226,7 +233,9 @@ function save_pos_order(array $o, array $u): array
             'subtotal' => $subtotal, 'discount' => $discount, 'total' => $status === 'paid' ? $total : 0, 'paid' => $status === 'paid' ? $paid : 0,
             'change_due' => $status === 'paid' ? max(0, $paid - $total) : 0, 'note' => mb_substr((string)($o['note'] ?? ''), 0, 300),
             'pay_method' => $pays ? (count($pays) > 1 ? 'split' : $pays[0]['method']) : null, 'wh_id' => $whPos,
-            'fulfil' => in_array($o['fulfil'] ?? '', ['counter', 'delivery', 'pickup'], true) ? $o['fulfil'] : 'counter', 'address' => mb_substr((string)($o['address'] ?? ''), 0, 300) ?: null,
+            'channel' => $channel, 'partner_id' => $partner ? (int)$partner['id'] : null, 'ext_ref' => mb_substr(trim((string)($o['ext_ref'] ?? '')), 0, 40) ?: null,
+            'dlv_status' => $fulfil === 'delivery' && $status === 'paid' ? 'new' : null, 'cod' => $status === 'paid' ? $cod : 0,
+            'fulfil' => $fulfil, 'address' => mb_substr((string)($o['address'] ?? ''), 0, 300) ?: null,
             'address_id' => (int)($o['address_id'] ?? 0) ?: null, 'promos' => !empty($o['promos']) ? json_encode(array_slice((array)$o['promos'], 0, 10), JSON_UNESCAPED_UNICODE) : null, 'void_reason' => $status === 'void' ? ($o['void_reason'] ?? ($lines ? 'إلغاء من الكاشير' : 'طلب بدون أصناف')) : null,
             'created_at' => $at, 'paid_at' => $status === 'paid' ? $at : null, 'updated_at' => now(),
         ]);
@@ -255,10 +264,17 @@ function save_pos_order(array $o, array $u): array
             if ($cid) loyalty_order_paid($cid, $oid, $total, 'pos');
             foreach (($o['lines'] ?? []) as $l) {
                 if (!empty($l['label'])) q("UPDATE scale_labels SET status='sold', order_id=?, used_at=? WHERE code=? AND status='printed'", [$oid, $at, (string)$l['label']]);
+                if (!empty($l['weigh'])) q("UPDATE scale_weighs SET status='sold', order_id=? WHERE id=?", [$oid, (int)$l['weigh']]);
             }
             if (!empty($o['offer_id'])) q('UPDATE offers SET uses=uses+1 WHERE id=?', [(int)$o['offer_id']]);
             if (!empty($o['offer_id']) || !empty($o['coupon'])) q('UPDATE orders SET offer_id=?, coupon=? WHERE id=?', [(int)($o['offer_id'] ?? 0) ?: null, mb_substr((string)($o['coupon'] ?? ''), 0, 30) ?: null, $oid]);
             journal_order($oid);
+            journal_partner_commission($oid);
+            if ($fulfil === 'delivery') {
+                dlv_log($oid, 'new', ['note' => 'من الكاشير']);
+                // The app brings its own driver: the order goes straight to it.
+                if ($partner && $partner['kind'] === 'orders_delivery') dlv_assign($oid, null, (int)$partner['id'], null);
+            }
         }
         $pdo->commit();
     } catch (Throwable $e) {
@@ -355,7 +371,8 @@ function complete_online_order(int $orderId, string $method, ?int $shiftId): voi
     $o = q1('SELECT * FROM orders WHERE id=?', [$orderId]);
     if (!$o || $o['source'] !== 'online' || in_array($o['status'], ['paid', 'cancelled', 'refunded'], true)) throw new RuntimeException('الطلب مش متاح للتسليم');
     $pdo = db();
-    $pdo->beginTransaction();
+    $own = !$pdo->inTransaction(); // also called from inside a delivery update
+    if ($own) $pdo->beginTransaction();
     try {
         $cost = 0;
         foreach (qall('SELECT * FROM order_lines WHERE order_id=?', [$orderId]) as $l) {
@@ -369,9 +386,9 @@ function complete_online_order(int $orderId, string $method, ?int $shiftId): voi
         if ($o['customer_id']) loyalty_order_paid((int)$o['customer_id'], $orderId, (int)$o['total'] - (int)$o['delivery_fee'], 'online');
         if ($o['offer_id']) q('UPDATE offers SET uses=uses+1 WHERE id=?', [(int)$o['offer_id']]);
         journal_order($orderId);
-        $pdo->commit();
+        if ($own) $pdo->commit();
     } catch (Throwable $e) {
-        $pdo->rollBack();
+        if ($own) $pdo->rollBack();
         throw $e;
     }
     audit('online.complete', 'order', $orderId, ['method' => $method]);
