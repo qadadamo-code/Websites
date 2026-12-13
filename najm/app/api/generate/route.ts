@@ -8,12 +8,12 @@ import { siteLimit } from '@/lib/plans';
 import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC, playbookFor } from '@/lib/prompt';
 import { modelChain, gatewayErrorCode, creditsFor, MODELS, usageCost } from '@/lib/models';
 import { creditGuard } from '@/lib/credits';
-import { charge as chargeStars, chargeKey } from '@/lib/charge';
+import { charge as chargeStars, chargeKey, refund } from '@/lib/charge';
 import { extract, withSuggest, withPlan, parsePatches, applyPatches } from '@/lib/extract';
 import { rewriteImages } from '@/lib/images';
 import { REBUILD_RE, RESTORE_RE, readable, archiveText } from '@/lib/intent';
 import { findImgRefs, genImage, hashKey, pool, signedUrl, IMG_CREDITS } from '@/lib/genimg';
-import { cleanAttachments, material, attachmentFooter, findLinks } from '@/lib/attach';
+import { cleanAttachments, material, attachmentFooter, findLinks, ownsLinks } from '@/lib/attach';
 import { directionById } from '@/lib/directions';
 import { keepHistory } from '@/lib/brain';
 import { flagOn, pausedResponse } from '@/lib/flags';
@@ -151,7 +151,9 @@ export async function POST(req: Request) {
   }
   const lessons = await sharedLessons(s);
   const logoTalk = mentionsLogo(userText);
-  const reread = !!brain.links?.length && (logoTalk || (!brain.logos?.length && !brain.tried));
+  // «هذا موقعي» after Najm treated a link as a reference: read it again, this time as the owner's own site
+  const claims = !!brain.links?.length && !brain.logos?.length && userText.length < 200 && ownsLinks(userText);
+  const reread = !!brain.links?.length && (logoTalk || claims || (!brain.logos?.length && !brain.tried));
   // The full understanding can be slow on a long message, so a small separate call writes the plan the owner reads first.
   const [und0, mat, qp] = await Promise.all([
     understand({ text: userText, kind: project.kind, isEdit, prev: brain.reqs || [], earlier, lessons, banned: [project.name || ''], timeoutMs: earlier.length ? 16_000 : 12_000 }),
@@ -167,6 +169,14 @@ export async function POST(req: Request) {
   if (mat.logos.length) brain.logos = mat.logos;
   if (brandKit.length) brain.logos = [...new Set([...brandKit.map((b) => b.url).filter((x) => /^https:\/\//.test(x)), ...(brain.logos || [])])].slice(0, 6);
   if (reread || mat.links.length) brain.tried = true;
+  // The owner says the last change did not solve it: when that change was charged within the last 55 minutes and Najm
+  // has not compensated this project in the last 24 hours, its stars go back before the new attempt starts.
+  let compBack = 0;
+  const age = (iso?: string) => (iso ? Date.now() - new Date(iso).getTime() : Infinity);
+  if (isEdit && !guest && !priv && und.repeat && brain.pay && brain.pay.cost > 0 && age(brain.pay.at) < 55 * 60_000 && age(brain.comp) > 24 * 3600_000) {
+    compBack = await refund(uid, brain.pay.key, 'repeat');
+    if (compBack > 0) { brain.comp = new Date().toISOString(); console.log('najm auto compensation', project.id, compBack); }
+  }
   const prevReqs = brain.reqs;
   brain.reqs = und.reqs;
   if (und.trade) brain.trade = und.trade;
@@ -490,11 +500,13 @@ export async function POST(req: Request) {
       if (patched) console.log('najm patch edit', project.id, patched, charge);
       if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: true });
       const costLine = freeFix ? '\n\nإصلاح البلاغ مجاني، ولم تُخصم أي نجوم.' : `\n\n${isEdit ? "كلفة هذا التعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} نجمة${imgCount ? ` (منها ${imgCount} صورة مولّدة خصيصاً)` : ''}`;
-      const replyText = withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + (gateLine || draftLine) + costLine, plan), suggest);
+      const compLine = compBack > 0 ? `\n\nلأن التعديل السابق لم يحل المشكلة، أعاد نجم إلى رصيدك ${compBack.toLocaleString('en-US')} نجمة تلقائياً.` : '';
+      const replyText = withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + (gateLine || draftLine) + costLine + compLine, plan), suggest);
       if (!priv) await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', ...inChat, content: replyText });
       else push(`\n<najm-reply>${encodeURIComponent(replyText)}</najm-reply>`); // shown once on this screen, never stored
       // the whole cost in one charge, once for this request (never split, never twice)
       if (charge) await chargeStars(s, project.id, charge, (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m + (guest ? ' member' : ''), payKey);
+      if (charge && !guest) await s.from('najm_projects').update({ brain: { ...brain, pay: { key: payKey, at: new Date().toISOString(), cost: charge } } }).eq('id', project.id);
       push(`\n<najm-cost>${charge}</najm-cost>`);
       // A long build may finish after the owner left the page: tell them in Najm (and on their phone, when the app is installed).
       if (Date.now() - (deadline - (maxDuration - 40) * 1000) > 40_000 && process.env.NAJM_CRON_SECRET) {

@@ -31,7 +31,10 @@ export default function ImportStart() {
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [res, setRes] = useState<{ brief: string; kind: string; summary: Sum } | null>(null);
+  const [res, setRes] = useState<{ brief: string; briefFresh?: string; briefLike?: string; kind: string; summary: Sum } | null>(null);
+  const [own, setOwn] = useState<'' | 'yes' | 'no'>('');
+  const [keep, setKeep] = useState<'' | 'same' | 'new'>('');
+  const [bizName, setBizName] = useState('');
   const [kind, setKind] = useState('website');
   const [desc, setDesc] = useState('');
   const [refs, setRefs] = useState<Ref[]>([]);
@@ -44,7 +47,7 @@ export default function ImportStart() {
 
   async function read() {
     if (!url.trim() || busy) return;
-    setBusy(true); setErr(''); setRes(null);
+    setBusy(true); setErr(''); setRes(null); setOwn(''); setKeep('');
     const r = await fetch('/api/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
@@ -145,9 +148,15 @@ export default function ImportStart() {
     router.push('/new');
   }
   function startFromLink() {
-    if (!res) return;
+    if (!res || !own) return;
+    if (own === 'no') {
+      if (!bizName.trim() || desc.trim().length < 10) return;
+      start((res.briefLike || '') + `\n\nعن نشاطي: الاسم «${bizName.trim()}». ${desc.trim()}`, bizName.trim().slice(0, 40), refs);
+      return;
+    }
+    if (!keep) return;
     const extra = desc.trim() ? `\n\nملاحظات صاحب النشاط: ${desc.trim()}` : '';
-    start(res.brief + extra, res.summary.title.split(/[|\-–]/)[0].trim(), refs);
+    start((keep === 'new' ? res.briefFresh || res.brief : res.brief) + extra, res.summary.title.split(/[|\-–]/)[0].trim(), refs);
   }
   function startFromDesign() {
     if (!refs.length) return;
@@ -159,10 +168,10 @@ export default function ImportStart() {
     <>
       <Header minimal />
       <main className="wrap im-wrap">
-        <div className="dash-head"><div><span className="eyebrow">{t('مشروع جديد', 'New project')}</span><h1>{t('ابدأ من موقعك الحالي', 'Start from my current site')}</h1>
+        <div className="dash-head"><div><span className="eyebrow">{t('مشروع جديد', 'New project')}</span><h1>{t('ابدأ من موقع قائم', 'Start from an existing site')}</h1>
           <p className="muted" style={{ marginTop: 6 }}>{t('يقرأ نجم موقعك أو تصميمك، ثم يبني نسخة جديدة أفضل منه داخل نجم تستطيع تعديلها بالمحادثة.', 'Najm reads your site or design, then builds a new, better version inside Najm that you can edit by chat.')}</p></div></div>
         <div className="kinds" style={{ marginBottom: 16 }}>
-          <button className={'kind' + (mode === 'link' ? ' on' : '')} onClick={() => setMode('link')}>{t('رابط موقعي', 'My site link')}</button>
+          <button className={'kind' + (mode === 'link' ? ' on' : '')} onClick={() => setMode('link')}>{t('رابط موقع', 'A site link')}</button>
           <button className={'kind' + (mode === 'social' ? ' on' : '')} onClick={() => setMode('social')}>{t('حساباتي على السوشيال ميديا', 'My social accounts')}</button>
           <button className={'kind' + (mode === 'design' ? ' on' : '')} onClick={() => setMode('design')}>{t('صورة أو PDF لتصميم', 'Design image or PDF')}</button>
           <button className={'kind' + (mode === 'figma' ? ' on' : '')} onClick={() => setMode('figma')}>{t('من Figma مباشرة', 'Straight from Figma')}</button>
@@ -185,9 +194,33 @@ export default function ImportStart() {
                   {res.summary.colors.length > 0 && <li>{t('الألوان', 'Colours')}: <span className="im-sw">{res.summary.colors.map((c) => <i key={c} style={{ background: c }} title={c} />)}</span></li>}
                   {res.summary.menu.length > 0 && <li dir="auto">{t('القائمة', 'Menu')}: {res.summary.menu.join('، ')}</li>}
                 </ul>
-                <div className="kinds">{KINDS.filter((k) => k.id !== 'system' && k.id !== 'app').map((k) => <button key={k.id} className={'kind' + (kind === k.id ? ' on' : '')} onClick={() => setKind(k.id)}>{t(k.ar, k.en)}</button>)}</div>
-                <textarea className="input" dir="auto" style={{ height: 'auto', minHeight: 80, padding: 12 }} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={t('اختياري: ما الذي تريد تغييره أو إضافته؟ مثال: أضف قسماً للحجز، وغيّر الألوان إلى الأزرق', 'Optional: what should change or be added? e.g. add a booking section, switch to blue')} />
-                <button className="btn btn-mint" onClick={startFromLink}>{t('ابنِ النسخة الجديدة', 'Build the new version')}</button>
+                <div className="im-own">
+                  <b>{t('هل أنت مالك هذا الموقع؟', 'Do you own this site?')}</b>
+                  <div className="kinds">
+                    <button className={'kind' + (own === 'yes' ? ' on' : '')} onClick={() => setOwn('yes')}>{t('نعم، هذا موقعي', 'Yes, it is mine')}</button>
+                    <button className={'kind' + (own === 'no' ? ' on' : '')} onClick={() => setOwn('no')}>{t('لا، أريد موقعاً بأسلوب قريب منه', 'No, I want a site in a similar style')}</button>
+                  </div>
+                </div>
+                {own === 'yes' && (
+                  <div className="im-own">
+                    <b>{t('ماذا نستخدم في النسخة الجديدة؟', 'What should the new version use?')}</b>
+                    <div className="kinds">
+                      <button className={'kind' + (keep === 'same' ? ' on' : '')} onClick={() => setKeep('same')}>{t('صوري ومحتواي نفسه', 'My own photos and content')}</button>
+                      <button className={'kind' + (keep === 'new' ? ' on' : '')} onClick={() => setKeep('new')}>{t('صور ومحتوى جديد', 'New photos and content')}</button>
+                    </div>
+                    <small className="muted">{keep === 'new' ? t('يبقى اسمك وشعارك وألوانك وبياناتك، ويكتب نجم نصوصاً جديدة ويضع صوراً جديدة.', 'Your name, logo, colours and facts stay; Najm writes new texts and adds new images.') : t('يستخدم نجم صورك وبياناتك الحقيقية، ويحسّن الصياغة والتصميم.', 'Najm uses your real photos and facts, and improves the wording and design.')}</small>
+                  </div>
+                )}
+                {own === 'no' && (
+                  <div className="im-own">
+                    <small className="muted">{t('سيأخذ نجم من هذا الموقع روح التصميم وترتيب الأقسام فقط. لن ينسخ اسمه ولا شعاره ولا صوره ولا نصوصه ولا عملاءه ولا أرقامه، لأنها ملك لصاحبه.', 'Najm takes only the feel of the design and the order of sections. It will not copy its name, logo, photos, texts, clients or numbers, because they belong to its owner.')}</small>
+                    <input className="input" dir="auto" value={bizName} onChange={(e) => setBizName(e.target.value)} placeholder={t('اسم نشاطك', 'Your business name')} maxLength={60} />
+                  </div>
+                )}
+                {own && <div className="kinds">{KINDS.filter((k) => k.id !== 'system' && k.id !== 'app').map((k) => <button key={k.id} className={'kind' + (kind === k.id ? ' on' : '')} onClick={() => setKind(k.id)}>{t(k.ar, k.en)}</button>)}</div>}
+                {own && <textarea className="input" dir="auto" style={{ height: 'auto', minHeight: 80, padding: 12 }} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={own === 'no' ? t('عرّفنا بنشاطك: ماذا تقدم، خدماتك، المدينة، رقم واتساب', 'Tell us about your business: what you offer, services, city, WhatsApp number') : t('اختياري: ما الذي تريد تغييره أو إضافته؟ مثال: أضف قسماً للحجز، وغيّر الألوان إلى الأزرق', 'Optional: what should change or be added? e.g. add a booking section, switch the colours to blue')} />}
+                {own && <button className="btn btn-mint" onClick={startFromLink} disabled={own === 'no' ? !bizName.trim() || desc.trim().length < 10 : !keep}>{own === 'no' ? t('ابنِ موقعي بهذا الأسلوب', 'Build my site in this style') : t('ابنِ النسخة الجديدة', 'Build the new version')}</button>}
+
               </div>
             )}
           </div>

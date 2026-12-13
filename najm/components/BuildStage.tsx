@@ -133,7 +133,6 @@ export function BuildStage({ stream, kind, resuming, stopping, onStop, ask, isEd
         {onStop && <StopBtn onStop={onStop} stopping={!!stopping} t={t} />}
       </div>
       <div className="bs-steps row">{steps.map((s, i) => <span key={i} className={s.on ? 'ok' : i === doneSteps ? 'cur' : ''}><i />{t(s.ar, s.en)}</span>)}</div>
-      <p className="bs-leave">{t('يمكنك مغادرة الصفحة أو إغلاقها. البناء مستمر على الخادم، ويظهر مشروعك هنا عند عودتك.', 'You can leave or close this page. The build continues on the server and appears here when you return.')}</p>
       {found.length > 0 && <div className="bs-secs">{found.map((k, i) => <span key={k} style={{ animationDelay: i * 40 + 'ms' }}>{SEC_NAMES[k] ? (lang === 'ar' ? SEC_NAMES[k][0] : SEC_NAMES[k][1]) : k}</span>)}</div>}
       <div className="bs-body">
         <div className="bs-code" ref={codeRef} dir="ltr">
@@ -145,6 +144,7 @@ export function BuildStage({ stream, kind, resuming, stopping, onStop, ask, isEd
           <span className="bs-live"><b />{t('مباشر', 'Live')}</span>
         </div>
       </div>
+      <p className="bs-leave">{t('يمكنك مغادرة الصفحة أو إغلاقها. البناء مستمر على الخادم، ويظهر مشروعك هنا عند عودتك.', 'You can leave or close this page. The build continues on the server and appears here when you return.')}</p>
     </div>
   );
 }

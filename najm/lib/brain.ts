@@ -4,7 +4,7 @@ import { directionById, directionBlock } from './directions';
 import { CATEGORIES } from './categories';
 
 /** What Najm keeps about one project between runs: the owner's source links, real logo files and standing requirements. */
-export type Brain = { trade?: string; links?: string[]; logos?: string[]; reqs?: string[]; tried?: boolean; dir?: string; hist?: { at: string; by: 'owner' | 'najm'; reqs: string[] }[] };
+export type Brain = { /** the last charge on this project, and when Najm last gave stars back by itself */ pay?: { key: string; at: string; cost: number }; comp?: string; trade?: string; links?: string[]; logos?: string[]; reqs?: string[]; tried?: boolean; dir?: string; hist?: { at: string; by: 'owner' | 'najm'; reqs: string[] }[] };
 export type Lesson = { kind: string; phrase: string; meaning: string; lang?: string | null };
 export type Understanding = {
   ok: boolean; restated: string; reqs: string[]; lessons: Lesson[];
@@ -23,7 +23,7 @@ const TRADE_IDS = new Set(CATEGORIES.map((c) => c.id));
 export function cleanBrain(b: unknown): Brain {
   const o = (b && typeof b === 'object' ? b : {}) as Record<string, unknown>;
   const arr = (v: unknown, n: number, max: number) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map((x) => x.trim().slice(0, max)).filter((x, i, a) => a.indexOf(x) === i).slice(0, n);
-  return { links: arr(o.links, 4, 400).filter((u) => /^https?:\/\//i.test(u)), logos: arr(o.logos, 6, 600).filter((u) => /^https:\/\//i.test(u)), reqs: arr(o.reqs, 24, 220), tried: o.tried === true, ...(typeof o.trade === 'string' && TRADE_IDS.has(o.trade) ? { trade: o.trade } : {}), ...(directionById(o.dir) ? { dir: String(o.dir) } : {}),
+  return { links: arr(o.links, 4, 400).filter((u) => /^https?:\/\//i.test(u)), logos: arr(o.logos, 6, 600).filter((u) => /^https:\/\//i.test(u)), reqs: arr(o.reqs, 24, 220), tried: o.tried === true, ...(o.pay && typeof o.pay === 'object' && typeof (o.pay as { key?: unknown }).key === 'string' ? { pay: { key: String((o.pay as { key: string }).key).slice(0, 80), at: String((o.pay as { at?: unknown }).at || '').slice(0, 40), cost: Number((o.pay as { cost?: unknown }).cost) || 0 } } : {}), ...(typeof o.comp === 'string' ? { comp: o.comp.slice(0, 40) } : {}), ...(typeof o.trade === 'string' && TRADE_IDS.has(o.trade) ? { trade: o.trade } : {}), ...(directionById(o.dir) ? { dir: String(o.dir) } : {}),
     hist: (Array.isArray(o.hist) ? o.hist : []).filter((h) => h && typeof h === 'object' && typeof h.at === 'string' && Array.isArray(h.reqs)).slice(0, 10)
       .map((h) => ({ at: String(h.at).slice(0, 40), by: h.by === 'owner' ? 'owner' as const : 'najm' as const, reqs: arr(h.reqs, 24, 220) })) };
 }

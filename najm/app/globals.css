@@ -1786,3 +1786,37 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .dr-sum .ok::before{background:#22a06b}
 .dr-sum .bad::before{background:#e5484d}
 @media (max-width:640px){.dr-sum{grid-template-columns:1fr}}
+
+.im-own{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px}
+.im-own b{font-size:14.5px}
+
+/* builder layout: resizable, hideable, swappable chat (desktop) */
+@media (min-width:961px){
+  .builder{grid-template-columns:var(--chat-w,420px) minmax(0,1fr);position:relative}
+  .builder.flip>.chat{order:2;border-inline-end:0;border-inline-start:1px solid var(--line-2)}
+  .builder.flip{grid-template-columns:minmax(0,1fr) var(--chat-w,420px)}
+  .builder.nochat{grid-template-columns:minmax(0,1fr)}
+  .builder.nochat>.chat{display:none}
+  .b-drag{position:absolute;top:0;bottom:0;inset-inline-start:calc(var(--chat-w,420px) - 5px);width:10px;cursor:col-resize;z-index:6;touch-action:none}
+  .builder.flip>.b-drag{inset-inline-start:auto;inset-inline-end:calc(var(--chat-w,420px) - 5px)}
+  .b-drag:after{content:"";position:absolute;top:50%;inset-inline-start:3px;width:4px;height:44px;margin-top:-22px;border-radius:4px;background:var(--line);opacity:0;transition:opacity .15s}
+  .b-drag:hover:after,.builder.dragging .b-drag:after{opacity:1;background:var(--mint)}
+  .builder.dragging{user-select:none;cursor:col-resize}
+  .builder.dragging iframe{pointer-events:none}
+  .lay-sw{display:flex;gap:4px}
+}
+@media (max-width:960px){.b-drag,.lay-sw{display:none}}
+/* build stage: the status rows stay small and the live site and code always get real height; the stage scrolls when the window is short */
+.bs{overflow-y:auto}
+.bs-body{flex:1 1 0;min-height:clamp(300px,58vh,640px);grid-template-rows:minmax(0,1fr)}
+.bs-now{margin:0;padding:8px 12px;align-items:center}
+.bs-now b{font-size:14px}.bs-now p{font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bs-now-spin{margin-top:0}
+.bs-steps.row,.bs-secs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:none}
+.bs-steps.row::-webkit-scrollbar,.bs-secs::-webkit-scrollbar{display:none}
+.bs-steps.row span,.bs-secs span{flex:none;white-space:nowrap}
+.bs-steps.row span{padding:3px 9px;font-size:12px}
+.bs-leave{margin:0;font-size:12px;flex:none}
+.bs-top{flex:none}
+.pv-bar{flex-wrap:wrap;row-gap:6px}
+.msg-ref{font-size:12px;opacity:.75;text-align:start;align-self:flex-start}

@@ -15,9 +15,9 @@ import { AccountBar } from '@/components/AccountBar';
 import { LiveTogether } from '@/components/LiveTogether';
 import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
-import { localPlan } from '@/lib/localPlan';
+import { localPlan, ownerWords, BRIEF_MARK } from '@/lib/localPlan';
 import { VoiceButton } from '@/components/VoiceButton';
-import { Library, Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2, Lock, MessagesSquare, ChevronDown, Trash2, UserRound, FlaskConical, Smartphone, Tablet, Monitor, PenTool, Crosshair, Search } from 'lucide-react';
+import { Library, Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2, Lock, MessagesSquare, ChevronDown, Trash2, UserRound, FlaskConical, Smartphone, Tablet, Monitor, PenTool, Crosshair, Search, PanelRightClose, PanelRightOpen, ArrowLeftRight } from 'lucide-react';
 import { readTable, toCsv, type Table } from '@/lib/sheet';
 import QRCode from 'qrcode';
 import { seoCheck, type SeoItem } from '@/lib/seoCheck';
@@ -65,7 +65,7 @@ function parseMsg(content0: string) {
   const g = text.indexOf('[[sug]]'); if (g >= 0) { try { sug = JSON.parse(text.slice(g + 7)); } catch { /* ignore */ } text = text.slice(0, g); }
   let plan: Plan | null = null;
   const pl = text.indexOf('[[plan]]'); if (pl >= 0) { try { plan = JSON.parse(text.slice(pl + 8)); } catch { /* ignore */ } text = text.slice(0, pl); }
-  return { text: text.trim(), atts, sug, plan };
+  return { text: ownerWords(text), atts, sug, plan };
 }
 // Najm's replies as short paragraphs and bullet lists: lines starting "- ", "• " or "* " become a list, other lines paragraphs.
 function NoteText({ text }: { text: string }) {
@@ -123,6 +123,22 @@ export default function Builder() {
   const [livePreview, setLivePreview] = useState('');
   const [device, setDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [tab, setTab] = useState<'chat' | 'preview'>('chat');
+  // desktop layout of the builder: the owner drags the chat wider or narrower, hides it, or moves it to the other side
+  const [lay, setLay] = useState<{ w: number; off: boolean; flip: boolean }>({ w: 420, off: false, flip: false });
+  const [dragging, setDragging] = useState(false);
+  const builderRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { try { const j = JSON.parse(localStorage.getItem('najm-builder-layout') || 'null'); if (j && typeof j.w === 'number') setLay({ w: Math.min(760, Math.max(300, j.w)), off: !!j.off, flip: !!j.flip }); } catch { /* default */ } }, []);
+  const saveLay = (x: { w: number; off: boolean; flip: boolean }) => { setLay(x); try { localStorage.setItem('najm-builder-layout', JSON.stringify(x)); } catch { /* private mode */ } };
+  const startDrag = (e: React.PointerEvent) => {
+    const el = builderRef.current; if (!el) return; e.preventDefault();
+    const box = el.getBoundingClientRect(); const rtl = getComputedStyle(el).direction === 'rtl';
+    // the chat sits at the inline start, or at the inline end when flipped
+    const fromRight = rtl !== lay.flip;
+    let w = lay.w; setDragging(true);
+    const move = (ev: PointerEvent) => { w = Math.round(Math.min(Math.min(760, box.width - 360), Math.max(300, fromRight ? box.right - ev.clientX : ev.clientX - box.left))); setLay((x) => ({ ...x, w })); };
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); setDragging(false); saveLay({ ...lay, w }); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  };
   const [modal, setModal] = useState<'' | 'publish' | 'live' | 'review' | 'tools' | 'data' | 'help' | 'credits' | 'issue' | 'versions' | 'code' | 'scan' | 'test' | 'setup'>('');
   const modalRef = useRef(''); modalRef.current = modal;
   const [code, setCode] = useState('');
@@ -201,7 +217,7 @@ export default function Builder() {
   const draftFrame = useRef<HTMLIFrameElement>(null);
   const setDraftMode = useCallback((on: boolean) => { draftModeRef.current = on; setDraftModeState(on); try { localStorage.setItem('najm-draft-mode-' + id, on ? '1' : '0'); } catch { /* private mode */ } }, [id]);
   const busy = running || resuming;
-  const lastAsk = useMemo(() => { for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].role === 'user') return String(msgs[i].content || '').replace(MODE_PREFIX, '').split('[[att]]')[0].split('\n\n[[att]]')[0].trim(); return project?.html ? '' : String(project?.prompt || ''); }, [msgs, project?.html, project?.prompt]);
+  const lastAsk = useMemo(() => { for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].role === 'user') return String(msgs[i].content || '').replace(MODE_PREFIX, '').split('[[att]]')[0].split('\n\n[[att]]')[0].replace(BRIEF_MARK, '').trim(); return project?.html ? '' : String(project?.prompt || ''); }, [msgs, project?.html, project?.prompt]);
   // Real-browser test of the page (phone, tablet, desktop), the quality gate before publishing, and self-repair.
   const prepDoc = useCallback((h: string) => withSafeHead(rewriteImages(h)).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV), []);
   const tester = useSiteTest(id, prepDoc);
@@ -1015,7 +1031,8 @@ export default function Builder() {
         <button type="button" role="tab" aria-selected={tab === 'preview'} className={tab === 'preview' ? 'on' : ''} onClick={() => setTab('preview')}>{t('المعاينة', 'Preview')}</button>
         <button type="button" role="tab" aria-selected={false} onClick={() => setModal('tools')}>{t('المشروع', 'Project')}</button>
       </div>
-      <div className="builder">
+      <div ref={builderRef} className={'builder' + (lay.off ? ' nochat' : '') + (lay.flip ? ' flip' : '') + (dragging ? ' dragging' : '')} style={{ ['--chat-w' as string]: lay.w + 'px' }}>
+        {!lay.off && <div className="b-drag" role="separator" aria-orientation="vertical" aria-label={t('اسحب لتغيير عرض المحادثة', 'Drag to resize the chat')} title={t('اسحب لتغيير عرض المحادثة، وانقر مرتين للعودة إلى العرض الأصلي', 'Drag to resize the chat, double-click to reset')} onPointerDown={startDrag} onDoubleClick={() => saveLay({ ...lay, w: 420 })} />}
         <aside className={'chat' + (tab === 'chat' ? '' : ' hide')}>
           {chatBar}
           <div className="msgs">
@@ -1044,6 +1061,7 @@ export default function Builder() {
                       : <a key={a.url} className="att-file" href={a.url} target="_blank">{a.name}</a>)}</div>}
                   </div>
                   {m.role === 'user' && !busy && !member && p.text && <button type="button" className="msg-redo" onClick={() => { setInput(String(p.text)); setTimeout(() => taRef.current?.focus(), 30); }} title={t('ينسخ الطلب إلى خانة الكتابة لتعدّله وترسله من جديد', 'Copies the request into the box to edit and send again')}>{t('عدّل وأعد الإرسال', 'Edit and resend')}</button>}
+                  {last && plan !== 'free' && !member && !!project?.html && !running && m.role === 'assistant' && /نجمة/.test(p.text) && <button type="button" className="msg-redo msg-ref" onClick={() => { setIssueNote(''); setModal('issue'); }}>{t('النتيجة لم تحل المشكلة؟ اطلب إصلاحاً مجانياً أو استرداد نجومك', 'Did this not solve it? Ask for a free fix or your stars back')}</button>}
                   {last && plan === 'free' && !!project?.html && !busy && m.role === 'assistant' ? (
                     <div className="nx">
                       <span className="nx-k"><Star size={12} /> {t('الخطوة التالية', 'Next step')}</span>
@@ -1157,7 +1175,7 @@ export default function Builder() {
                       title={draft ? t('توجد مسودة بانتظارك، فتُضاف التعديلات القادمة إليها حتى تعتمدها أو تتجاهلها.', 'A draft is waiting, so the next edits refine it until you apply or discard it.') : t('يُحفظ التعديل مسودةً تقارنها بموقعك الحالي، ولا يتغيّر موقعك حتى تعتمدها.', 'The edit is saved as a draft to compare with your site. Nothing changes until you apply it.')}>
                       <i aria-hidden="true" /><span>{draft ? t('التعديلات تُضاف إلى المسودة', 'Edits refine the draft') : t('جرّب كمسودة', 'Try as draft')}</span>
                     </button>
-                  ) : <span className="muted" style={{ fontSize: 12 }}>{canQueue ? '' : spent > 0 ? t(`خُصمت ${spent.toLocaleString('en-US')} نجمة على هذا الطلب`, `${spent.toLocaleString('en-US')} stars used`) : (est ? t(`تقدير قبل الإرسال: ${est.low.toLocaleString('en-US')} – ${est.high.toLocaleString('en-US')} نجمة تقريباً${plan === 'admin' ? ` (${est.modelName})` : ''}`, `Estimate before sending: about ${est.low.toLocaleString('en-US')} – ${est.high.toLocaleString('en-US')} stars${plan === 'admin' ? ` (${est.modelNameEn})` : ''}`) : t('تُحسب النجوم حسب الاستهلاك الفعلي، وتظهر الكلفة أثناء العمل', 'You pay for actual usage, shown live while it works'))}</span>}
+                  ) : <span className="muted" style={{ fontSize: 12 }}>{canQueue ? t('نجم يعمل الآن. طلبك التالي ينتظر دوره هنا.', 'Najm is working. Your next request waits here.') : spent > 0 ? t(`خُصمت ${spent.toLocaleString('en-US')} نجمة على هذا الطلب`, `${spent.toLocaleString('en-US')} stars used`) : (est ? t(`تقدير قبل الإرسال: ${est.low.toLocaleString('en-US')} – ${est.high.toLocaleString('en-US')} نجمة تقريباً${plan === 'admin' ? ` (${est.modelName})` : ''}`, `Estimate before sending: about ${est.low.toLocaleString('en-US')} – ${est.high.toLocaleString('en-US')} stars${plan === 'admin' ? ` (${est.modelNameEn})` : ''}`) : t('تُحسب النجوم حسب الاستهلاك الفعلي، وتظهر الكلفة أثناء العمل', 'You pay for actual usage, shown live while it works'))}</span>}
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     {plusMenu}
                     <VoiceButton onText={(v) => setInput((x) => (x ? x + ' ' : '') + v)} />
@@ -1171,6 +1189,10 @@ export default function Builder() {
         </aside>
         <section className={'preview' + (tab === 'preview' ? '' : ' hide')}>
           <div className="pv-bar" data-tour="preview">
+            <div className="lay-sw" role="group" aria-label={t('تخطيط الشاشة', 'Screen layout')}>
+              <button type="button" className={'chip' + (lay.off ? ' on' : '')} aria-pressed={lay.off} onClick={() => saveLay({ ...lay, off: !lay.off })} aria-label={lay.off ? t('إظهار المحادثة', 'Show the chat') : t('إخفاء المحادثة', 'Hide the chat')} title={lay.off ? t('إظهار المحادثة', 'Show the chat') : t('إخفاء المحادثة لرؤية الموقع بعرض كامل', 'Hide the chat to see the site full width')}>{lay.off ? <PanelRightOpen size={15} /> : <PanelRightClose size={15} />}</button>
+              {!lay.off && <button type="button" className="chip" onClick={() => saveLay({ ...lay, flip: !lay.flip })} aria-label={t('انقل المحادثة إلى الجهة الأخرى', 'Move the chat to the other side')} title={t('انقل المحادثة إلى الجهة الأخرى', 'Move the chat to the other side')}><ArrowLeftRight size={15} /></button>}
+            </div>
             <div className="dev-sw" role="group" aria-label={t('حجم المعاينة', 'Preview size')}>
               {([['desktop', Monitor, t('كمبيوتر', 'Desktop')], ['tablet', Tablet, t('تابلت', 'Tablet')], ['mobile', Smartphone, t('جوال', 'Phone')]] as const).map(([k, I, label]) => (
                 <button key={k} type="button" className={'chip' + (device === k ? ' on' : '')} aria-pressed={device === k} onClick={() => setDevice(k)} aria-label={label} title={label}><I size={15} /></button>))}

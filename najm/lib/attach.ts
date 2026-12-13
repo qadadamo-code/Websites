@@ -23,7 +23,7 @@ function privateHost(h: string) {
 
 export function findLinks(text: string): string[] {
   // A rebuild brief ("start from my current site" or from social profiles) lists asset files after its marker: those are material, not pages to open.
-  const m = text.split(/\n(?:REBUILD BRIEF|BRIEF FROM THE OWNER'S SOCIAL PROFILES)/)[0].match(/https?:\/\/[^\s<>"')]+/gi) || [];
+  const m = text.split(/\n(?:REBUILD BRIEF|STYLE REFERENCE BRIEF|BRIEF FROM THE OWNER'S SOCIAL PROFILES)/)[0].match(/https?:\/\/[^\s<>"')]+/gi) || [];
   return [...new Set(m)].filter((u) => { try { const x = new URL(u); return !privateHost(x.hostname); } catch { return false; } }).slice(0, 3);
 }
 
@@ -98,6 +98,30 @@ async function viewable(u: string) {
   } catch { return false; }
 }
 
+/** True when the owner's words say the linked site or account is their own. Anything else is treated as a site they only like. */
+const MINE_RE = /(موقع|صفح|حساب|متجر)[\u0600-\u06ff]{0,2}?(ي|نا|تي|تنا)(?![\u0600-\u06ff])|\b(my|our)\s+(own\s+)?(current\s+|old\s+|existing\s+)?(web\s?site|site|page|store|shop|account|profile|instagram|facebook)\b/i;
+const CLAIM_RE = /(هذا|هاد|هاي|ده|دا|هو) موقع(ي|نا)|أنا (المالك|صاحب)|انا (المالك|صاحب)|\bi\s+(own|am the owner)\b|\b(it|this) is (my|our)\b/i;
+const LIKE_RE = /(^|\s)(زي|مثل|متل|شبه|يشبه|شبيه|على غرار|بأسلوب|نفس (تصميم|شكل|ستايل|فكرة))(\s|$)|\b(like|similar to|inspired by|same as|in the style of)\b/i;
+export function ownsLinks(text: string): boolean {
+  const own = String(text || '').split(/\n(?:REBUILD BRIEF|STYLE REFERENCE BRIEF|BRIEF FROM THE OWNER'S SOCIAL PROFILES)/)[0];
+  return /\nREBUILD BRIEF|\nBRIEF FROM THE OWNER'S SOCIAL PROFILES/.test(text) || CLAIM_RE.test(own) || (MINE_RE.test(own) && !LIKE_RE.test(own));
+}
+
+/** A site the owner pointed at without saying it is theirs: only its structure is passed on, never its brand, photos, texts or clients. */
+async function readReference(url: string): Promise<{ note: string; logos: string[] }> {
+  let outline = ''; let title = '';
+  try {
+    const html = await fetchText(url, 600_000);
+    title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    const nav = (html.match(/<(?:nav|header)\b[\s\S]*?<\/(?:nav|header)>/i)?.[0] || '');
+    const labels = [...new Set([...nav.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map((m) => m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).filter((x) => x.length >= 2 && x.length <= 28))].slice(0, 10);
+    const sections = (html.match(/<section\b/gi) || []).length;
+    outline = `${labels.length ? `Menu labels (structure only): ${labels.join(' | ')}\n` : ''}${sections ? `Number of sections on the page: ${sections}\n` : ''}`;
+  } catch { /* the rule below still applies */ }
+  const note = `REFERENCE SITE ${url}${title ? ` ("${title}")` : ''}\nThe owner pointed at this site but did NOT say they own it, so it belongs to ANOTHER business and is a style reference only.\n${outline}REFERENCE RULE: take from it only the general direction (kinds of sections and their order, mood, density, level of polish) and design a new original site for the owner's OWN business. NEVER copy anything that belongs to that business: its name, logo, texts, slogans, photos, videos, client names or logos, portfolio items, testimonials, team, statistics, prices, phone numbers, addresses, emails or social accounts; load no file from it; none of these may appear in the result, not even as placeholders. If the owner gave no logo, write the owner's business name once as a clean text wordmark (never an <img> with alt text). In <najm-note>, in the owner's language, say in one short sentence that you took only the style of that site and none of its content, and that if it is their own site they can reply «هذا موقعي» so you use its real logo, photos and content.`;
+  return { note, logos: [] };
+}
+
 async function readLink(url: string): Promise<{ note: string; logos: string[] }> {
   try {
     const html = await fetchText(url, 600_000);
@@ -160,7 +184,8 @@ export async function material(atts: Attachment[], text: string, remembered: str
   const fresh = findLinks(text);
   const links = [...new Set([...fresh, ...(reread ? remembered : [])])].slice(0, 3);
   if (links.length) {
-    const read = await Promise.all(links.map(readLink));
+    const mine = ownsLinks(text);
+    const read = await Promise.all(links.map((u) => (mine ? readLink(u) : readReference(u))));
     notes.push(...read.map((r) => r.note));
     // let the model actually see the real logo, so it never redraws it from imagination
     const show: string[] = [];

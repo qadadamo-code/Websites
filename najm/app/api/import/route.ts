@@ -113,11 +113,7 @@ export async function POST(req: Request) {
   }))).filter((x): x is { url: string; title: string; text: string } => !!x && x.text.length > 40);
 
   const mainText = pageText(html, 7000);
-  const brief = [
-    `أعد بناء موقعي الحالي ${base} بنسخة أفضل وأحدث في نجم.`,
-    'REBUILD BRIEF (read from the owner\'s current site, which the owner asked Najm to improve):',
-    '- Design a NEW, better site from scratch: modern layout, stronger hierarchy, clearer calls to action, fast, mobile first. Do NOT copy the original HTML, CSS or layout; rewrite the copy so it reads better while keeping every real fact (names, services, products, prices, addresses, phone numbers, hours).',
-    '- Keep the brand: use the real logo files and colours listed below. Reuse the real photos listed below where they fit.',
+  const facts = [
     `Site title: ${title || '(none)'}`,
     desc ? `Description: ${desc}` : '',
     lang ? `Language of the current site: ${lang}` : '',
@@ -125,17 +121,52 @@ export async function POST(req: Request) {
     logos.length ? `Logo files: ${logos.join(' , ')}` : icons.length ? `Site icon: ${icons.join(' , ')}` : '',
     id.colors.length || id.theme ? `Brand colours: ${[id.theme, ...id.colors].filter(Boolean).join(', ')}` : '',
     id.fonts.length ? `Fonts in use: ${id.fonts.join(', ')}` : '',
-    og ? `Main share image: ${og}` : '',
-    imgs.length ? `Real photos from the site: ${imgs.join(' , ')}` : '',
+  ];
+  const content = [
     phones.length ? `Phone / WhatsApp numbers found: ${phones.join(', ')}` : '',
     socials.length ? `Social accounts: ${socials.join(' , ')}` : '',
     `\nHOME PAGE CONTENT:\n${mainText}`,
     ...pages.map((p) => `\nPAGE ${p.title || p.url} (${p.url}):\n${p.text}`),
-  ].filter(Boolean).join('\n').slice(0, 24_000);
+  ];
+  const join = (x: string[]) => x.filter(Boolean).join('\n').slice(0, 24_000);
+  // The owner keeps their own photos and content.
+  const brief = join([
+    `أعد بناء موقعي الحالي ${base} بنسخة أفضل وأحدث في نجم.`,
+    'REBUILD BRIEF (read from the owner\'s current site, which the owner confirmed they own and asked Najm to improve):',
+    '- Design a NEW, better site from scratch: modern layout, stronger hierarchy, clearer calls to action, fast, mobile first. Do NOT copy the original HTML, CSS or layout; rewrite the copy so it reads better while keeping every real fact (names, services, products, prices, addresses, phone numbers, hours).',
+    '- Keep the brand: use the real logo files and colours listed below. Reuse the real photos listed below where they fit.',
+    '- The logo must be clearly visible in the header on both light and dark backgrounds. If a logo file fails to load or none is listed, show the business name as a clean text wordmark instead of an image; never leave a broken image or raw alt text.',
+    ...facts,
+    og ? `Main share image: ${og}` : '',
+    imgs.length ? `Real photos from the site: ${imgs.join(' , ')}` : '',
+    ...content,
+  ]);
+  // The owner keeps the facts and the brand, with new photos and newly written content.
+  const briefFresh = join([
+    `أعد بناء موقعي الحالي ${base} بنسخة أفضل وأحدث في نجم، بصور ومحتوى جديد.`,
+    'REBUILD BRIEF (read from the owner\'s current site, which the owner confirmed they own; the owner asked for NEW photos and NEW content):',
+    '- Design a NEW, better site from scratch. Do NOT copy the original HTML, CSS or layout.',
+    '- Keep only the real facts (business name, services, products, prices, addresses, phone numbers, hours) and the brand (logo and colours). Write all texts anew, and use NEW fitting images instead of the photos of the current site.',
+    '- The logo must be clearly visible in the header on both light and dark backgrounds. If a logo file fails to load or none is listed, show the business name as a clean text wordmark; never leave a broken image or raw alt text.',
+    ...facts,
+    ...content,
+  ]);
+  // The person does not own that site: it is a style reference only.
+  const briefLike = join([
+    `ابنِ لي موقعاً جديداً لنشاطي أنا، بأسلوب قريب من ${base}.`,
+    'STYLE REFERENCE BRIEF (a site the owner LIKES but does NOT own; it belongs to another business):',
+    '- Take from it ONLY the general direction: the kind of sections and their order, the mood, the density and the level of polish. Design a new, original site for the owner\'s OWN business described in the owner\'s notes.',
+    '- NEVER copy anything that belongs to that business: its name, logo, texts, slogans, photos, videos, client names or client logos, portfolio items, testimonials, team members, statistics, prices, phone numbers, addresses, emails or social accounts. None of them may appear anywhere in the result, not even as placeholders.',
+    '- Do not load any file from that site. Use the owner\'s own name, logo and facts from the owner\'s notes; where a fact is missing, write neutral content for the owner\'s kind of business and mark the control with data-najm-needs so the owner is asked for it.',
+    '- Choose a colour palette and fonts that suit the owner\'s business; they may be in the same spirit but must not be the same brand identity.',
+    '- If no logo was given, show the owner\'s business name as a clean text wordmark; never an image with alt text.',
+    navLabels.length ? `Section types seen on the reference (structure only): ${navLabels.join(' | ')}` : '',
+    lang ? `Language of the reference: ${lang}` : '',
+  ]);
   const looksStore = /add[\s-]?to[\s-]?cart|أضف إلى السلة|اضف للسلة|woocommerce|shopify|سلة المشتريات/i.test(html);
   const looksMenu = /\bmenu\b|المنيو|قائمة الطعام|منيو/i.test(navLabels.join(' ')) && /مطعم|restaurant|cafe|كافيه/i.test(title + ' ' + desc);
   return Response.json({
-    brief,
+    brief, briefFresh, briefLike,
     kind: looksStore ? 'store' : looksMenu ? 'menu' : 'website',
     summary: { url: base, title, desc, pages: pages.length + 1, colors: [id.theme, ...id.colors].filter(Boolean).slice(0, 5), logo: logos[0] || icons[0] || '', images: imgs.length, menu: navLabels.slice(0, 8) },
   });
