@@ -46,6 +46,7 @@ public static class KjRt {
     [DllImport("rtslabelscale.dll", CallingConvention = CallingConvention.StdCall)] public static extern int rtscaleDownLoadHotkey(int connid, int[] table, int index);
     [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Ansi)] public delegate void SaleCb(string json, int recNo, int count);
     [DllImport("rtslabelscale.dll", CallingConvention = CallingConvention.StdCall, EntryPoint = "rtscaleUploadSaleData")] public static extern int UploadSale(int connid, bool clear, SaleCb cb);
+    [DllImport("rtslabelscale.dll", CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Ansi)] public static extern int rtscaleDownloadLabelFile(int connid, string fileName, int lblKind, int paperType);
     public static System.Collections.Generic.List<string> Sales = new System.Collections.Generic.List<string>();
     static SaleCb keep = new SaleCb(OnSale); // kept alive so the GC never frees the callback
     static void OnSale(string json, int recNo, int count) { lock (Sales) { Sales.Add(json); } }
@@ -87,7 +88,7 @@ function Build-Pack($part) {
                 $nm = Clean $nm
                 $chunk += '{"PluName":"' + $nm + '","LFCode":' + [int]$it.plu + ',"Code":"' + $it.code + '","BarCode":' + [int]$cfg.barcode_type +
                     ',"UnitPrice":' + [int]$it.unit_price + ',"WeightUnit":' + [int]$it.weight_unit + ',"Deptment":' + [int]$cfg.department +
-                    ',"Tare":0,"ShlefTime":' + [int]$it.shelf_days + ',"PackageType":0,"PackageWeight":0,"Tolerance":0,"Message1":0,"Message2":0,"MultiLabel":0,"Rebate":0,"Account":0,"QtyUnit":0}'
+                    ',"Tare":0,"ShlefTime":' + [int]$it.shelf_days + ',"PackageType":0,"PackageWeight":0,"Tolerance":0,"Message1":0,"Message2":0,"MultiLabel":0,"LabelId":' + [int]$cfg.label_id + ',"Rebate":0,"Account":0,"QtyUnit":0}'
             }
             return '[' + ($chunk -join ',') + ']'
 }
@@ -125,6 +126,31 @@ function Sync-Scale($feed) {
         }
     } finally { [void][KjRt]::rtscaleDisConnect($conn) }
     return $items.Count
+}
+
+# Sticker design from the dashboard (admin > scale label design): download the .scr and send it to the scale once per change.
+$labelState = Join-Path $here 'last-label.txt'
+function Sync-Label($lbl) {
+    if (-not $lbl -or -not $lbl.hash) { return }
+    $done = if (Test-Path $labelState) { (Get-Content $labelState -Raw).Trim() } else { '' }
+    if ($done -eq [string]$lbl.hash) { return }
+    $file = Join-Path $here 'label.scr'
+    $wc = New-Object System.Net.WebClient
+    $wc.Headers.Add('X-Kajo-Token', [string]$cfg.token)
+    $wc.DownloadFile(([string]$cfg.feed_url) + '&a=label', $file)
+    if (-not $dry) {
+        [void][KjRt]::rtscaleLoadIniFile((Join-Path $here 'SYSTEM.CFG'))
+        $conn = 0
+        $r = [KjRt]::rtscaleConnect([string]$cfg.scale_ip, 0, [ref]$conn)
+        if ($r -lt 0) { throw "could not connect to the scale at $($cfg.scale_ip) to send the label (code $r)" }
+        try {
+            $r = [KjRt]::rtscaleDownloadLabelFile($conn, $file, [int]$lbl.kind, [int]$lbl.paper)
+            if ($r -lt 0) { throw "scale refused the label design (code $r, label type $($lbl.kind), paper $($lbl.paper))" }
+        } finally { [void][KjRt]::rtscaleDisConnect($conn) }
+    }
+    Set-Content -Path $labelState -Value $lbl.hash
+    Log ("sticker design sent to the scale (label type $($lbl.kind)).")
+    Send-Status $true "label design sent (type $($lbl.kind))" 0
 }
 
 # Weighs printed on the scale since the last pull: read them (and clear them on the scale) and post them to the cashier.
@@ -177,7 +203,7 @@ while ($true) {
             $feed = Get-Feed
             if ($feed.settings) {
                 # The dashboard is the source of truth: a new IP or option saved there applies here right away.
-                foreach ($k in 'scale_ip', 'name_lang', 'codepage', 'barcode_type', 'department', 'hotkeys', 'clear_first', 'interval_sec', 'pull_sales', 'sales_sec') {
+                foreach ($k in 'scale_ip', 'name_lang', 'codepage', 'barcode_type', 'department', 'hotkeys', 'clear_first', 'interval_sec', 'pull_sales', 'sales_sec', 'label_id') {
                     $v = $feed.settings.$k
                     if ($null -ne $v -and "$v" -ne '') {
                         if ($k -eq 'scale_ip' -and "$v" -ne "$($cfg.scale_ip)") { Log "scale IP changed from the dashboard: $v" }
@@ -187,6 +213,7 @@ while ($true) {
                 $enc = [System.Text.Encoding]::GetEncoding([int]$cfg.codepage)
                 $interval = [int]$cfg.interval_sec; if ($interval -lt 1) { $interval = 1 }
             }
+            try { Sync-Label $feed.label } catch { Log ('LABEL ERROR: ' + $_.Exception.Message); Send-Status $false ('label: ' + $_.Exception.Message) 0 }
             $n = Sync-Scale $feed
             Set-Content -Path $stateFile -Value $feed.hash
             Log "sent $n products to the scale."

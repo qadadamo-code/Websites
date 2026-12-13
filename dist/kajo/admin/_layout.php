@@ -23,6 +23,7 @@ function nav_groups(): array
             ['roast.php', 'التحميص والتعبئة', 'roast.manage', 'M12 3c4 3 4 15 0 18M12 3c-4 3-4 15 0 18M6 8c3 2 9 2 12 0'],
             ['../scale/', 'محطة الميزان', 'scale.use', 'M5 20h14l-2-11H7zM12 9V5M9 5h6'],
             ['scalelink.php', 'ربط ميزان Rongta', 'settings.manage', 'M4 18h16M6 18l2-9h8l2 9M12 9V5M8 5h8'],
+            ['labeldesign.php', 'تصميم ملصق الميزان', 'settings.manage', 'M4 5h16v14H4zM8 9h8M8 13h5M15 13h1'],
             ['labels.php', 'الطباعة والستيكرات', 'stock.manage', 'M4 4h16v10l-6 6H4zM14 20v-6h6'],
         ],
         'الزبائن' => [
