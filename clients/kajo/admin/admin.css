@@ -190,3 +190,9 @@ details.card summary{cursor:pointer;list-style:none}
   .login{grid-template-columns:1fr}.login-art{display:none}
 }
 @media print{.side,.top,.range,.bar-actions,.tabs-h,.tabs-nav,.no-print,.chips,form.card.row{display:none!important}.main{margin:0;padding:0}.card{border:1px solid #ccc}body{background:#fff}}
+/* accounting: periods grid, journal lines editor */
+.periods{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:12px}
+.period{border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--panel)}
+.period.closed{background:var(--soft);opacity:.85}.period form{margin:0}
+#jt select,#jt input{min-width:0;width:100%}#jt td{padding:4px}
+.jv-rev{text-decoration:line-through;opacity:.6}

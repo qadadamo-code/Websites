@@ -2,7 +2,7 @@
 // Kajo & Bon «كاچو و بن» — core bootstrap: DB (SQLite via PDO), sessions, auth, permissions, audit, helpers.
 declare(strict_types=1);
 
-const KJ_VERSION = '3.2.0';
+const KJ_VERSION = '3.3.0';
 define('KJ_ROOT', dirname(__DIR__));
 define('KJ_STORAGE', KJ_ROOT . '/storage');
 
@@ -137,6 +137,8 @@ const KJ_PERMS = [
     'audit.view'       => 'سجل الحركات',
     'finance.view'     => 'عرض الحسابات والقوائم المالية',
     'finance.manage'   => 'تسجيل المصروفات والموردين والقيود',
+    'finance.approve'  => 'اعتماد القيود اليدوية وإقفال الفترات والسنة',
+    'finance.setup'    => 'دليل الحسابات وربط الحسابات والفروع ومراكز التكلفة',
     'hr.manage'        => 'الموظفين والحضور والرواتب',
     'delivery.manage'  => 'التوصيل وشركات الطلبات والسائقين والتسويات',
 ];
@@ -156,7 +158,7 @@ const KJ_ROLE_PERMS = [
     'cashier'    => ['pos.sell', 'pos.drawer', 'online.manage', 'scale.use'],
     'roaster'    => ['stock.manage', 'roast.manage', 'scale.use'],
     'scale'      => ['scale.use'],
-    'accountant' => ['orders.view', 'reports.view', 'shifts.manage', 'audit.view', 'finance.view', 'finance.manage', 'hr.manage'],
+    'accountant' => ['orders.view', 'reports.view', 'shifts.manage', 'audit.view', 'finance.view', 'finance.manage', 'finance.setup', 'hr.manage'],
 ];
 
 function user(): ?array
@@ -172,7 +174,9 @@ function user_perms(?array $u = null): array
 {
     $u = $u ?? user();
     if (!$u) return [];
-    $perms = KJ_ROLE_PERMS[$u['role']] ?? [];
+    static $roleMap = null;
+    if ($roleMap === null) { try { $roleMap = setting('role_perms', []) ?: []; } catch (Throwable) { $roleMap = []; } }
+    $perms = $roleMap[$u['role']] ?? (KJ_ROLE_PERMS[$u['role']] ?? []);
     $extra = json_decode($u['perms'] ?? '[]', true) ?: [];
     $perms = array_values(array_unique([...$perms, ...$extra]));
     return in_array('*', $perms, true) ? array_keys(KJ_PERMS) : $perms;

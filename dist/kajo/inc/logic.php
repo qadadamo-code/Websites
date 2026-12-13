@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/pricing.php';
 require_once __DIR__ . '/finance.php';
+require_once __DIR__ . '/acct.php';
 require_once __DIR__ . '/phase3.php';
 require_once __DIR__ . '/delivery.php';
 
@@ -229,7 +230,7 @@ function save_pos_order(array $o, array $u): array
         $oid = insert('orders', [
             'uuid' => $uuid, 'code' => mb_substr((string)($o['code'] ?? 'POS'), 0, 30), 'source' => 'pos', 'status' => $status,
             'customer_id' => $cid, 'customer_name' => $o['customer']['name'] ?? null, 'customer_phone' => $o['customer']['phone'] ?? null,
-            'cashier_id' => $u['id'], 'shift_id' => $shiftId, 'device' => mb_substr((string)($o['device'] ?? ''), 0, 20),
+            'cashier_id' => $u['id'], 'shift_id' => $shiftId, 'device' => mb_substr((string)($o['device'] ?? ''), 0, 20), 'branch_id' => (int)($u['branch_id'] ?? 1) ?: 1,
             'subtotal' => $subtotal, 'discount' => $discount, 'total' => $status === 'paid' ? $total : 0, 'paid' => $status === 'paid' ? $paid : 0,
             'change_due' => $status === 'paid' ? max(0, $paid - $total) : 0, 'note' => mb_substr((string)($o['note'] ?? ''), 0, 300),
             'pay_method' => $pays ? (count($pays) > 1 ? 'split' : $pays[0]['method']) : null, 'wh_id' => $whPos,
@@ -302,7 +303,7 @@ function refund_order(int $orderId, string $reason, string $method, ?int $shiftI
             'uuid' => uuid4(), 'code' => 'RF-' . $o['code'], 'source' => $o['source'], 'status' => 'refund', 'customer_id' => $o['customer_id'],
             'customer_name' => $o['customer_name'], 'customer_phone' => $o['customer_phone'], 'cashier_id' => user()['id'], 'shift_id' => $shiftId,
             'subtotal' => -(int)$o['subtotal'], 'discount' => -(int)$o['discount'], 'delivery_fee' => -(int)$o['delivery_fee'], 'total' => -(int)$o['total'],
-            'paid' => -(int)$o['total'], 'cost' => -(int)$o['cost'], 'pay_method' => $method, 'void_reason' => $reason, 'refund_of' => $orderId,
+            'paid' => -(int)$o['total'], 'cost' => -(int)$o['cost'], 'pay_method' => $method, 'void_reason' => $reason, 'refund_of' => $orderId, 'branch_id' => (int)($o['branch_id'] ?? 1),
             'created_at' => now(), 'paid_at' => now(), 'updated_at' => now(),
         ]);
         foreach (qall('SELECT * FROM order_lines WHERE order_id=?', [$orderId]) as $l) {
