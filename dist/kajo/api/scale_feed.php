@@ -23,4 +23,8 @@ foreach (qall("SELECT p.* FROM products p LEFT JOIN categories c ON c.id=p.cat_i
 }
 $set = ['ip' => $cfg['ip'] ?? '', 'lang' => $cfg['name_lang'] ?? 'en', 'bt' => $cfg['barcode_type'] ?? 7, 'dept' => $cfg['department'] ?? 21, 'dec' => $dec];
 set_setting('scale_link_seen', now());
-json_out(['ok' => true, 'hash' => md5(json_encode([$items, $set])), 'items' => $items]);
+// Live settings: the bridge applies these on every check, so saving the dashboard page is enough (no new download).
+$live = ['scale_ip' => (string)($cfg['ip'] ?? ''), 'name_lang' => (string)($cfg['name_lang'] ?? 'en'), 'codepage' => (int)($cfg['codepage'] ?? 1256),
+    'barcode_type' => (int)($cfg['barcode_type'] ?? 7), 'department' => (int)($cfg['department'] ?? 21), 'hotkeys' => !empty($cfg['hotkeys'] ?? 1),
+    'clear_first' => !empty($cfg['clear_first'] ?? 1), 'interval_sec' => (int)($cfg['interval'] ?? 120)];
+json_out(['ok' => true, 'hash' => md5(json_encode([$items, $set, $live])), 'settings' => $live, 'items' => $items]);

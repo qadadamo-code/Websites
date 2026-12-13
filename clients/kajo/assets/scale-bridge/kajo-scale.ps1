@@ -121,6 +121,18 @@ Log ("Kajo scale bridge started. Scale " + $cfg.scale_ip + ", server " + ([uri]$
 while ($true) {
     try {
         $feed = Get-Feed
+        if ($feed.settings) {
+            # The dashboard is the source of truth: a new IP or option saved there applies here on the next check.
+            foreach ($k in 'scale_ip', 'name_lang', 'codepage', 'barcode_type', 'department', 'hotkeys', 'clear_first', 'interval_sec') {
+                $v = $feed.settings.$k
+                if ($null -ne $v -and "$v" -ne '') {
+                    if ($k -eq 'scale_ip' -and "$v" -ne "$($cfg.scale_ip)") { Log "scale IP changed from the dashboard: $v" }
+                    $cfg | Add-Member -NotePropertyName $k -NotePropertyValue $v -Force
+                }
+            }
+            $enc = [System.Text.Encoding]::GetEncoding([int]$cfg.codepage)
+            $interval = [int]$cfg.interval_sec; if ($interval -lt 30) { $interval = 120 }
+        }
         $last = if (Test-Path $stateFile) { (Get-Content $stateFile -Raw).Trim() } else { '' }
         if ($Force -or $feed.hash -ne $last) {
             $n = Sync-Scale $feed

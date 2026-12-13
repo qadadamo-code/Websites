@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $dd = str_pad((string)$cfg['department'], 2, '0', STR_PAD_LEFT);
         if (!in_array($dd, $pf, true)) { $pf[] = $dd; set_setting('scale_prefixes', array_values($pf)); }
         audit('scale_link.save', 'settings', null, array_diff_key($cfg, ['token' => 1]));
-        flash('اتحفظ. نزّل ملف الإعداد من جديد وحطه في فولدر البرنامج (أو نزّل البرنامج كامل).');
+        flash('اتحفظ. البرنامج على الجهاز بياخد الإعداد الجديد لحاله خلال دقيقتين، مش لازم تنزله من جديد.');
         redirect('scalelink.php');
     }
     if ($act === 'token') {
@@ -110,7 +110,7 @@ layout_head('ربط ميزان Rongta', 'scalelink.php');
     <?php if (class_exists('ZipArchive')): ?><a class="btn primary" href="?dl=zip">تنزيل البرنامج (فيه الإعداد جاهز)</a><?php else: ?>
     <a class="btn primary" href="../assets/scale-bridge/kajo-scale.zip">تنزيل البرنامج</a><a class="btn" href="?dl=config">تنزيل ملف الإعداد config.json</a><?php endif; ?>
   </div>
-  <p class="muted small">ملف الإعداد فيه مفتاح ربط سري. لو ضاع الجهاز أو اتسرب الملف غيّر المفتاح.</p>
+  <p class="muted small">البرنامج بينزل مرة واحدة بس: أي تغيير بالـ IP أو الإعدادات هون بيوصله لحاله. ملف الإعداد فيه مفتاح ربط سري. لو ضاع الجهاز أو اتسرب الملف غيّر المفتاح.</p>
   <form method="post" onsubmit="return confirm('البرنامج على الجهاز هيقف لحد ما تنزّل الإعداد الجديد. متأكد؟')"><?= csrf_field() ?><input type="hidden" name="act" value="token"><button class="btn sm">تغيير مفتاح الربط</button></form>
 </div>
 <?php layout_foot();
