@@ -57,6 +57,7 @@ header('Cache-Control: no-cache');
   </aside>
 </div>
 
+<button id="weighBubble" class="weigh-bubble" hidden title="وزنات الميزان"><svg viewBox="0 0 24 24"><path d="M12 3v3M5 21h14M7 6h10l3 8a4 4 0 01-8 0l3-8M7 6l-3 8a4 4 0 008 0"/></svg><span>الميزان</span><em id="weighN">0</em></button>
 <div id="modal" class="modal" hidden><div class="sheet" id="sheet"></div></div>
 <div id="toast" class="toast" hidden></div>
 <iframe id="printFrame" title="print" style="position:absolute;width:0;height:0;border:0;left:-9999px"></iframe>

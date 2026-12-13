@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/_init.php';
 require_perm('settings.manage');
 
-$def = ['token' => '', 'ip' => '192.168.1.87', 'name_lang' => 'en', 'codepage' => 1256, 'price_decimals' => 2, 'barcode_type' => 7, 'department' => 21, 'hotkeys' => 1, 'clear_first' => 1, 'poll' => 1];
+$def = ['token' => '', 'ip' => '192.168.1.87', 'name_lang' => 'en', 'codepage' => 1256, 'price_decimals' => 2, 'barcode_type' => 7, 'department' => 21, 'hotkeys' => 1, 'clear_first' => 1, 'poll' => 1, 'pull_sales' => 1, 'sales_sec' => 2];
 $cfg = array_merge($def, (array)setting('scale_link', []));
 if ($cfg['token'] === '') { $cfg['token'] = bin2hex(random_bytes(20)); set_setting('scale_link', $cfg); }
 
@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) { flash('اكتب IP صحيح للميزان، مثال 192.168.1.200', 'err'); redirect('scalelink.php'); }
         $cfg = array_merge($cfg, ['ip' => $ip, 'name_lang' => post('name_lang') === 'ar' ? 'ar' : 'en', 'price_decimals' => max(0, min(3, (int)post('price_decimals'))),
             'barcode_type' => max(0, min(99, (int)post('barcode_type'))), 'department' => max(0, min(99, (int)post('department'))),
-            'hotkeys' => post('hotkeys') ? 1 : 0, 'clear_first' => post('clear_first') ? 1 : 0, 'poll' => max(1, min(3600, (int)post('poll')))]);
+            'hotkeys' => post('hotkeys') ? 1 : 0, 'clear_first' => post('clear_first') ? 1 : 0, 'poll' => max(1, min(3600, (int)post('poll'))), 'pull_sales' => post('pull_sales') ? 1 : 0, 'sales_sec' => max(1, min(60, (int)post('sales_sec')))]);
         set_setting('scale_link', $cfg);
         $pf = (array)setting('scale_prefixes', ['20', '21']);
         $dd = str_pad((string)$cfg['department'], 2, '0', STR_PAD_LEFT);
@@ -92,6 +92,7 @@ layout_head('ربط ميزان Rongta', 'scalelink.php');
     <div><label>البادئة (القسم)</label><input name="department" inputmode="numeric" dir="ltr" value="<?= (int)$cfg['department'] ?>"><div class="help">أول رقمين في الباركود. الكاشير بيقبلها تلقائي.</div></div>
     <div><label>كل كام ثانية يشيك على تغييرات</label><input name="poll" inputmode="numeric" dir="ltr" value="<?= (int)$cfg['poll'] ?>"><div class="help">1 = الميزان بيتحدث خلال ثانية من الحفظ.</div></div>
   </div>
+  <label class="chk"><input type="checkbox" name="pull_sales" value="1" <?= $cfg['pull_sales'] ? 'checked' : '' ?>> كل وزنة بتنطبع على الميزان توصل الكاشير لحالها (كل <input name="sales_sec" inputmode="numeric" dir="ltr" style="width:60px" value="<?= (int)$cfg['sales_sec'] ?>"> ثانية)</label>
   <label class="chk"><input type="checkbox" name="hotkeys" value="1" <?= $cfg['hotkeys'] ? 'checked' : '' ?>> أزرار الميزان السريعة بنفس ترتيب الأصناف في السستم</label>
   <label class="chk"><input type="checkbox" name="clear_first" value="1" <?= $cfg['clear_first'] ? 'checked' : '' ?>> امسح أصناف الميزان القديمة قبل كل تحديث (عشان المحذوف يختفي)</label>
   <div class="bar-actions" style="margin-top:14px"><button class="btn primary">حفظ</button></div>

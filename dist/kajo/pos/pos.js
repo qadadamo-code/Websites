@@ -102,6 +102,8 @@
     if (!S.shift) openShiftModal();
     setInterval(sync, 6000); sync();
     if (can('online.manage')) { pollOnline(); setInterval(pollOnline, 15000); }
+    $('#weighBubble').onclick = weighModal;
+    if (b.settings.weighs) { $('#weighBubble').hidden = false; pollWeighs(); setInterval(pollWeighs, 3000); }
     window.addEventListener('online', function () { sync(); });
     window.addEventListener('offline', function () { setNet(false); });
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
@@ -171,7 +173,7 @@
     var pct = tierPct(prodById(l.pid), l.qty);
     return pct ? Math.round(g * pct / 100) : 0;
   }
-  function lineOut(l) { var g = Math.round(l.price * l.qty); return { product_id: l.pid, name: l.name, unit: l.unit, qty: l.qty, price: l.price, discount: lineDisc(l, g), note: l.note || '', label: l.label || '', recipe_id: l.rid || null, parts: l.parts || null }; }
+  function lineOut(l) { var g = Math.round(l.price * l.qty); return { product_id: l.pid, name: l.name, unit: l.unit, qty: l.qty, price: l.price, discount: lineDisc(l, g), note: l.note || '', label: l.label || '', weigh: l.weigh || null, recipe_id: l.rid || null, parts: l.parts || null }; }
   function savedOf(o, t) { var s = t.disc + t.lineDisc; o.lines.forEach(function (l) { if (!l.label && l.pid) { var p = prodById(l.pid); if (p && p.price > l.price) s += Math.round((p.price - l.price) * l.qty); } }); return s; }
 
   /** Qty of a product already in the open order (products, recipe parts). */
@@ -382,12 +384,12 @@
     } else {
       $('#lines').innerHTML = o.lines.map(function (l, i) {
         var g = Math.round(l.price * l.qty), d = lineDisc(l, g);
-        var auto = d && !l.disc && !l.label;
-        return '<div class="line' + (i === S.sel ? ' sel' : '') + (l.parts ? ' rline' : '') + '" data-line="' + i + '"><b>' + (l.label ? '<i class="lbl" title="ستيكر ميزان">⚖</i> ' : '') + esc(l.name) + '</b><span class="t">' + money(g - d) + '</span>' +
+        var auto = d && !l.disc && !l.label, fixed = l.label || l.weigh;
+        return '<div class="line' + (i === S.sel ? ' sel' : '') + (l.parts ? ' rline' : '') + '" data-line="' + i + '"><b>' + (fixed ? '<i class="lbl" title="' + (l.weigh ? 'وزنة من الميزان' : 'ستيكر ميزان') + '">⚖</i> ' : '') + esc(l.name) + '</b><span class="t">' + money(g - d) + '</span>' +
           '<span class="q">' + esc(qtyFmt(l.qty, l.unit)) + ' × ' + money(l.price, false) + (l.unit === 'kg' ? '/كجم' : '') + '</span><span></span>' +
           (l.note ? '<span class="n">' + esc(l.note) + '</span><span></span>' : '') +
           (d ? '<span class="d">' + (auto ? 'خصم كميات ' : (l.label ? 'خصم الستيكر ' : 'خصم ')) + money(d) + '</span>' : '') +
-          (i === S.sel ? '<div class="ctl">' + (l.label ? '' : (l.unit === 'pc' ? '<button data-act="minus">−</button><button data-act="plus">+</button>' : (l.parts ? '' : '<button data-act="weight">تعديل الوزن</button>'))) +
+          (i === S.sel ? '<div class="ctl">' + (fixed ? '' : (l.unit === 'pc' ? '<button data-act="minus">−</button><button data-act="plus">+</button>' : (l.parts ? '' : '<button data-act="weight">تعديل الوزن</button>'))) +
             '<button data-act="lnote">ملاحظة</button>' + (l.label ? '' : '<button data-act="ldisc">خصم</button>') + '<button data-act="rm" class="rm">حذف</button></div>' : '') + '</div>';
       }).join('');
     }
@@ -444,7 +446,7 @@
     if (!l) return;
     if (act === 'plus') l.qty += 1;
     if (act === 'minus') { l.qty -= 1; if (l.qty <= 0) { o.lines.splice(S.sel, 1); S.sel = -1; } }
-    if (act === 'rm') { o.lines.splice(S.sel, 1); S.sel = -1; }
+    if (act === 'rm') { releaseWeighs([l]); o.lines.splice(S.sel, 1); S.sel = -1; }
     if (act === 'weight') { weightModal(prodById(l.pid) || { id: l.pid, name: l.name, unit: 'kg', price: l.price, presets: [] }, S.sel); return; }
     if (act === 'ldisc') { discModal(S.sel); return; }
     if (act === 'lnote') { lineNoteModal(S.sel); return; }
@@ -695,7 +697,7 @@
     var sh = modal('<h2>إلغاء الطلب</h2><p class="sub">الطلب هيتسجل «لاغي» باسمك في سجل الحركات.</p><label>السبب</label><select id="vr"><option>العميل غيّر رأيه</option><option>غلط في الإدخال</option><option>الصنف مش متوفر</option><option>سبب تاني</option></select>' +
       '<div class="actions"><button class="btn ghost" data-close>رجوع</button><button class="btn primary" id="vok" style="background:var(--danger);color:#fff">إلغاء الطلب</button></div>');
     $('#vok', sh).onclick = function () {
-      recordVoid(o, $('#vr', sh).value);
+      recordVoid(o, $('#vr', sh).value); releaseWeighs(o.lines);
       S.orders.splice(S.cur, 1); if (!S.orders.length) newOrder(); else S.cur = S.orders.length - 1;
       persist(); closeModal(); renderCart(); toast('الطلب اتلغى');
     };
@@ -1109,6 +1111,107 @@
       api('refund', body).then(function (x) { if (x.ok) { toast('اتعمل المرتجع', 'ok'); closeModal(); printHTML('<h3>مستند مرتجع</h3><p>فاتورة ' + esc(r.code) + '</p><p>المبلغ: ' + money(r.total) + '</p><p>السبب: ' + esc(body.reason) + '</p>'); } else toast(x.error, 'err'); })
         .catch(function () { toast('المرتجع محتاج نت', 'err'); });
     };
+  }
+
+
+  /* ---------------- scale weighs (Rongta link): each printed weigh pops up here ---------------- */
+  var lastWeighN = -1, weighBusy = false;
+  function pollWeighs() {
+    if (weighBusy || (!S.online && !navigator.onLine)) return;
+    weighBusy = true;
+    api('weighs').then(gotWeighs).catch(function () { }).then(function () { weighBusy = false; });
+  }
+  function gotWeighs(r) {
+    if (!r || !r.ok) return;
+    S.weighs = r.weighs || [];
+    var n = r.new || 0, b = $('#weighBubble');
+    b.classList.toggle('has', n > 0); $('#weighN').textContent = n;
+    if (lastWeighN >= 0 && n > lastWeighN) { chime(); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+    lastWeighN = n;
+    if (S.weighOpen) paintWeighs();
+  }
+  function weighAct(act, ids) {
+    return api('weighs', { act: act, ids: ids, device: S.boot.device }).then(function (r) { gotWeighs(r); return r; });
+  }
+  function releaseWeighs(lines) {
+    var ids = (lines || []).filter(function (l) { return l.weigh; }).map(function (l) { return l.weigh; });
+    if (ids.length) weighAct('release', ids).catch(function () { });
+  }
+  function weighTime(t) { return t ? String(t).slice(11, 16) : ''; }
+  function weighModal() {
+    if (!S.shift) { openShiftModal(); return; }
+    S.weighOpen = true; S.weighSel = null; S.weighTo = 'cur';
+    var sh = modal('<h2>وزنات الميزان</h2><p class="sub">كل وزنة بتنطبع على الميزان بتوصل هنا لحالها. علّم اللي بدك إياه وضيفه على أي فاتورة مفتوحة أو افتح فاتورة جديدة.</p><div id="wgBody"><div class="sub">بنحمّل…</div></div>', true);
+    var obs = new MutationObserver(function () { if ($('#modal').hidden || !document.getElementById('wgBody')) { S.weighOpen = false; obs.disconnect(); } });
+    obs.observe($('#modal'), { attributes: true, childList: true, subtree: true });
+    sh.addEventListener('change', function (e) {
+      var c = e.target.closest('input[data-wid]'); if (c) { var id = +c.dataset.wid; if (c.checked) S.weighSel[id] = 1; else delete S.weighSel[id]; paintWeighFoot(); }
+      if (e.target.id === 'wgAll') { (S.weighs || []).forEach(function (w) { if (w.status === 'new') { if (e.target.checked) S.weighSel[w.id] = 1; else delete S.weighSel[w.id]; } }); paintWeighs(); }
+    });
+    sh.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-to]'); if (t) { S.weighTo = t.dataset.to; paintWeighs(); return; }
+      var rl = e.target.closest('[data-wrel]'); if (rl) { weighAct('release', [+rl.dataset.wrel]).catch(function () { toast('مفيش نت', 'err'); }); return; }
+      if (e.target.id === 'wgAdd') takeWeighs();
+      if (e.target.id === 'wgDrop') {
+        var ids = selWeighs().map(function (w) { return w.id; }); if (!ids.length) return;
+        weighAct('dismiss', ids).then(function () { S.weighSel = {}; paintWeighs(); toast('اتشالت من القائمة'); }).catch(function () { toast('مفيش نت', 'err'); });
+      }
+    });
+    if (S.weighs) paintWeighs();
+    pollWeighs();
+  }
+  function selWeighs() { return (S.weighs || []).filter(function (w) { return w.status === 'new' && S.weighSel[w.id]; }); }
+  function paintWeighs() {
+    var box = document.getElementById('wgBody'); if (!box) return;
+    var ws = S.weighs || [], fresh = ws.filter(function (w) { return w.status === 'new'; }), taken = ws.filter(function (w) { return w.status === 'taken'; });
+    if (S.weighSel === null) { S.weighSel = {}; fresh.forEach(function (w) { S.weighSel[w.id] = 1; }); }
+    Object.keys(S.weighSel).forEach(function (k) { if (!fresh.some(function (w) { return w.id === +k; })) delete S.weighSel[k]; });
+    var row = function (w, isNew) {
+      return '<div class="wg-row' + (isNew ? '' : ' off') + '">' + (isNew ? '<input type="checkbox" data-wid="' + w.id + '"' + (S.weighSel[w.id] ? ' checked' : '') + '>' : '<span class="wg-dot"></span>') +
+        '<b>' + esc(w.name || ('PLU ' + w.plu)) + '</b><span class="wg-g">' + qtyFmt(w.grams / 1000, 'kg') + '</span><span class="wg-t">' + money(w.total) + '</span><span class="wg-at">' + weighTime(w.weighed_at) + '</span>' +
+        (isNew ? '' : '<span class="wg-by">انضافت' + (w.taken_by ? ' على ' + esc(w.taken_by) : '') + '</span><button class="chip" data-wrel="' + w.id + '">رجّعها</button>') + '</div>';
+    };
+    var tabs = S.orders.map(function (o, i) {
+      var nm = o.customer && o.customer.name ? o.customer.name : 'طلب ' + (i + 1);
+      return '<button class="chip' + (S.weighTo === String(i) || (S.weighTo === 'cur' && i === S.cur) ? ' on' : '') + '" data-to="' + i + '">' + esc(nm) + (o.lines.length ? ' (' + o.lines.length + ')' : '') + (i === S.cur ? ' · الحالية' : '') + '</button>';
+    }).join('') + '<button class="chip' + (S.weighTo === 'new' ? ' on' : '') + '" data-to="new">+ فاتورة جديدة</button>';
+    box.innerHTML = (fresh.length
+      ? '<label class="chk wg-all"><input type="checkbox" id="wgAll"' + (fresh.every(function (w) { return S.weighSel[w.id]; }) ? ' checked' : '') + '> الكل (' + fresh.length + ')</label><div class="wg-list">' + fresh.map(function (w) { return row(w, true); }).join('') + '</div>' +
+        '<label>ضيفهم على</label><div class="chips">' + tabs + '</div>' +
+        '<div class="actions"><button class="btn ghost" id="wgDrop">شيل المحدد</button><button class="btn primary" id="wgAdd"></button></div>'
+      : '<div class="empty-w">مفيش وزنات جديدة. أول ما تطبع وزنة على الميزان بتظهر هنا.</div>') +
+      (taken.length ? '<h3>انضافت آخر ساعة</h3><div class="wg-list">' + taken.map(function (w) { return row(w, false); }).join('') + '</div>' : '');
+    paintWeighFoot();
+  }
+  function paintWeighFoot() {
+    var b = document.getElementById('wgAdd'); if (!b) return;
+    var sel = selWeighs(), tot = sel.reduce(function (a, w) { return a + weighPrice(w).total; }, 0);
+    b.disabled = !sel.length; b.textContent = sel.length ? 'أضف ' + sel.length + ' · ' + money(tot) : 'اختار وزنة';
+  }
+  function weighPrice(w) {
+    var p = w.product_id ? prodById(+w.product_id) : null, price = p ? unitPrice(p) : +w.unit_price;
+    return { p: p, price: price, qty: w.grams / 1000, total: Math.round(price * w.grams / 1000) };
+  }
+  function takeWeighs() {
+    var sel = selWeighs(); if (!sel.length) return;
+    var bad = sel.filter(function (w) { return !w.product_id; });
+    if (bad.length) { toast('الصنف ' + (bad[0].name || bad[0].plu) + ' مش مربوط بصنف في السيستم', 'err'); return; }
+    var need = sel.map(function (w) { return { pid: +w.product_id, qty: w.grams / 1000 }; });
+    var to = S.weighTo;
+    if (to === 'new') { leaveEmptyCurrent(); newOrder(); }
+    else if (to !== 'cur' && S.orders[+to]) { S.cur = +to; S.sel = -1; }
+    checkStock(need, function () {
+      var ids = sel.map(function (w) { return w.id; });
+      weighAct('take', ids).then(function (r) {
+        var o = cur();
+        sel.forEach(function (w) {
+          var x = weighPrice(w);
+          o.lines.push({ pid: +w.product_id, name: x.p ? x.p.name : w.name, unit: 'kg', price: x.price, qty: x.qty, disc: null, note: '', weigh: w.id });
+        });
+        o.started = true; S.sel = o.lines.length - 1; persist(); closeModal(); renderCart(); flashLine();
+        toast('انضاف ' + sel.length + ' وزنة على الفاتورة', 'ok');
+      }).catch(function () { toast('محتاج نت عشان ناخد الوزنات', 'err'); });
+    });
   }
 
   /* ---------------- online orders ---------------- */

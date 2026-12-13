@@ -63,6 +63,7 @@ try {
                     'expense_accounts' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name']], expense_accounts()),
                     'warehouses' => array_map(fn($w) => ['id' => (int)$w['id'], 'name' => $w['name']], warehouses()), 'wh_pos' => wh_for('pos'),
                     'delivery_fee' => (int)setting('delivery_fee', 0),
+                    'weighs' => (function () { $c = (array)setting('scale_link', []); return !empty($c['token']) && !empty($c['pull_sales'] ?? 1); })(),
                 ],
                 'labels' => array_map(fn($l) => ['code' => $l['code'], 'pid' => (int)$l['product_id'], 'qty' => (float)$l['qty'], 'price' => (int)$l['unit_price'], 'discount' => (int)$l['discount'], 'total' => (int)$l['total'], 'note' => (string)$l['note']],
                     qall("SELECT * FROM scale_labels WHERE status='printed' AND printed_at>=? ORDER BY id DESC LIMIT 500", [date('Y-m-d H:i:s', time() - 3 * 86400)])),
@@ -278,6 +279,22 @@ try {
             json_out(['ok' => true, 'code' => $code]);
         }
 
+        case 'weighs': { // weighs printed on the Rongta scale, waiting for the cashier
+            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+                $in = json_in();
+                $ids = array_map('intval', (array)($in['ids'] ?? []));
+                $dev = mb_substr((string)($in['device'] ?? ''), 0, 20);
+                if ($ids) {
+                    $ph = implode(',', array_fill(0, count($ids), '?'));
+                    if (($in['act'] ?? '') === 'take') q("UPDATE scale_weighs SET status='taken', taken_by=?, taken_at=? WHERE status='new' AND id IN ($ph)", array_merge([$dev, now()], $ids));
+                    elseif (($in['act'] ?? '') === 'release') q("UPDATE scale_weighs SET status='new', taken_by=NULL, taken_at=NULL WHERE status='taken' AND id IN ($ph)", $ids);
+                    elseif (($in['act'] ?? '') === 'dismiss') q("UPDATE scale_weighs SET status='dismissed', taken_at=? WHERE status='new' AND id IN ($ph)", array_merge([now()], $ids));
+                }
+            }
+            $rows = qall("SELECT id, plu, product_id, name, grams, unit_price, total, weighed_at, status, taken_by FROM scale_weighs WHERE (status='new' AND received_at>=?) OR (status='taken' AND taken_at>=?) ORDER BY id DESC LIMIT 80",
+                [date('Y-m-d H:i:s', time() - 12 * 3600), date('Y-m-d H:i:s', time() - 3600)]);
+            json_out(['ok' => true, 'weighs' => $rows, 'new' => count(array_filter($rows, fn($r) => $r['status'] === 'new'))]);
+        }
         case 'ping':
             json_out(['ok' => true, 'pending' => can('online.manage', $u) ? (int)qv("SELECT COUNT(*) FROM orders WHERE source='online' AND status='pending'") : 0, 'time' => now()]);
     }
