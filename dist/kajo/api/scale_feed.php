@@ -2,6 +2,7 @@
 // Feed for the Rongta scale bridge on the cashier PC (assets/scale-bridge). Auth: X-Kajo-Token = setting scale_link.token.
 declare(strict_types=1);
 require_once __DIR__ . '/../inc/logic.php';
+require_once __DIR__ . '/../inc/scalelabel.php';
 
 $cfg = (array)setting('scale_link', []);
 $tok = (string)($_SERVER['HTTP_X_KAJO_TOKEN'] ?? '');
@@ -38,6 +39,13 @@ if (($_GET['a'] ?? '') === 'sales' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     json_out(['ok' => true, 'added' => $added]);
 }
 
+if (($_GET['a'] ?? '') === 'label') { // the sticker design built in admin/labeldesign.php
+    if (!is_file(kj_label_file())) json_out(['ok' => false, 'error' => 'no label'], 404);
+    header('Content-Type: application/octet-stream');
+    header('Content-Length: ' . filesize(kj_label_file()));
+    readfile(kj_label_file()); exit;
+}
+
 $dec = max(0, min(3, (int)($cfg['price_decimals'] ?? 2)));
 $items = [];
 foreach (qall("SELECT p.* FROM products p LEFT JOIN categories c ON c.id=p.cat_id WHERE p.kind<>'raw' AND p.active=1 AND p.plu IS NOT NULL AND p.plu<>'' AND p.unit='kg' ORDER BY c.sort, p.sort, p.plu") as $p) {
@@ -53,6 +61,10 @@ $live = ['scale_ip' => (string)($cfg['ip'] ?? ''), 'name_lang' => (string)($cfg[
     'barcode_type' => (int)($cfg['barcode_type'] ?? 7), 'department' => (int)($cfg['department'] ?? 21), 'hotkeys' => !empty($cfg['hotkeys'] ?? 1),
     'clear_first' => !empty($cfg['clear_first'] ?? 1), 'interval_sec' => max(1, (int)($cfg['poll'] ?? 1)),
     'pull_sales' => !empty($cfg['pull_sales'] ?? 1), 'sales_sec' => max(1, (int)($cfg['sales_sec'] ?? 2))];
-$hash = md5(json_encode([$items, $set, $live]));
+$lbl = (array)setting('scale_label', []);
+$label = !empty($lbl['on']) && !empty($lbl['hash']) && is_file(kj_label_file()) ? ['hash' => (string)$lbl['hash'], 'kind' => (int)$lbl['kind'], 'paper' => (int)($lbl['paper'] ?? 0)] : null;
+// Products print with the downloaded design: LabelId bit A0=1, A1=2, B0=4, B1=8 (0 = the scale's own default).
+$live['label_id'] = $label ? (1 << max(0, min(7, $label['kind']))) : 0;
+$hash = md5(json_encode([$items, $set, $live, $label]));
 if (($_GET['a'] ?? '') === 'hash') json_out(['ok' => true, 'hash' => $hash]); // cheap check, polled every second
-json_out(['ok' => true, 'hash' => $hash, 'settings' => $live, 'items' => $items]);
+json_out(['ok' => true, 'hash' => $hash, 'settings' => $live, 'items' => $items, 'label' => $label]);
