@@ -278,3 +278,4 @@ kbd{font-family:inherit;font-size:11px;padding:1px 6px;border-radius:6px;backgro
 .wg-all{display:flex;align-items:center;gap:8px}.wg-all input{width:20px!important;height:20px!important}
 .empty-w{padding:26px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:14px}
 .wg-row .chip{height:34px;padding:0 12px;font-size:13px}
+.weigh-bubble .wb-dot{width:9px;height:9px;border-radius:50%;background:#999;flex:none}.weigh-bubble.link-ok .wb-dot{background:#4caf50;box-shadow:0 0 0 3px #4caf5033}.weigh-bubble.link-off .wb-dot{background:var(--danger)}

@@ -1126,6 +1126,9 @@
     S.weighs = r.weighs || [];
     var n = r.new || 0, b = $('#weighBubble');
     b.classList.toggle('has', n > 0); $('#weighN').textContent = n;
+    var lk = r.link || {};
+    b.classList.toggle('link-ok', !!lk.ok); b.classList.toggle('link-off', !lk.ok);
+    b.title = lk.ok ? 'الميزان مربوط' : (lk.live ? 'البرنامج شغال بس الميزان مش راد: ' + (lk.msg || '') : 'برنامج الميزان مش شغال على جهاز الكاشير');
     if (lastWeighN >= 0 && n > lastWeighN) { chime(); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
     lastWeighN = n;
     if (S.weighOpen) paintWeighs();
