@@ -29,7 +29,7 @@ function Log([string]$m) {
 $cfgPath = Join-Path $here 'config.json'
 if (-not (Test-Path $cfgPath)) { Log 'config.json missing: download it from the dashboard (Scale link page) into this folder.'; exit 2 }
 $cfg = [System.IO.File]::ReadAllText($cfgPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
-$interval = [int]$cfg.interval_sec; if ($interval -lt 30) { $interval = 120 }
+$interval = [int]$cfg.interval_sec; if ($interval -lt 1) { $interval = 1 }
 
 [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
 $env:PATH = "$here;$env:PATH"
@@ -56,6 +56,11 @@ function Get-Feed {
     $wc.Encoding = [System.Text.Encoding]::UTF8
     $wc.Headers.Add('X-Kajo-Token', [string]$cfg.token)
     return ($wc.DownloadString([string]$cfg.feed_url) | ConvertFrom-Json)
+}
+function Get-Hash {
+    $wc = New-Object System.Net.WebClient
+    $wc.Headers.Add('X-Kajo-Token', [string]$cfg.token)
+    return ($wc.DownloadString(([string]$cfg.feed_url) + '&a=hash') | ConvertFrom-Json).hash
 }
 function Send-Status([bool]$ok, [string]$msg, [int]$count) {
     try {
@@ -118,33 +123,40 @@ function Sync-Scale($feed) {
 
 $stateFile = Join-Path $here 'last-sync.txt'
 Log ("Kajo scale bridge started. Scale " + $cfg.scale_ip + ", server " + ([uri]$cfg.feed_url).Host)
+$fails = 0
 while ($true) {
     try {
-        $feed = Get-Feed
-        if ($feed.settings) {
-            # The dashboard is the source of truth: a new IP or option saved there applies here on the next check.
-            foreach ($k in 'scale_ip', 'name_lang', 'codepage', 'barcode_type', 'department', 'hotkeys', 'clear_first', 'interval_sec') {
-                $v = $feed.settings.$k
-                if ($null -ne $v -and "$v" -ne '') {
-                    if ($k -eq 'scale_ip' -and "$v" -ne "$($cfg.scale_ip)") { Log "scale IP changed from the dashboard: $v" }
-                    $cfg | Add-Member -NotePropertyName $k -NotePropertyValue $v -Force
-                }
-            }
-            $enc = [System.Text.Encoding]::GetEncoding([int]$cfg.codepage)
-            $interval = [int]$cfg.interval_sec; if ($interval -lt 30) { $interval = 120 }
-        }
         $last = if (Test-Path $stateFile) { (Get-Content $stateFile -Raw).Trim() } else { '' }
-        if ($Force -or $feed.hash -ne $last) {
+        # Cheap check every tick; the full list is fetched and sent only when something changed on the dashboard.
+        $h = Get-Hash
+        if ($Force -or $h -ne $last) {
+            $feed = Get-Feed
+            if ($feed.settings) {
+                # The dashboard is the source of truth: a new IP or option saved there applies here right away.
+                foreach ($k in 'scale_ip', 'name_lang', 'codepage', 'barcode_type', 'department', 'hotkeys', 'clear_first', 'interval_sec') {
+                    $v = $feed.settings.$k
+                    if ($null -ne $v -and "$v" -ne '') {
+                        if ($k -eq 'scale_ip' -and "$v" -ne "$($cfg.scale_ip)") { Log "scale IP changed from the dashboard: $v" }
+                        $cfg | Add-Member -NotePropertyName $k -NotePropertyValue $v -Force
+                    }
+                }
+                $enc = [System.Text.Encoding]::GetEncoding([int]$cfg.codepage)
+                $interval = [int]$cfg.interval_sec; if ($interval -lt 1) { $interval = 1 }
+            }
             $n = Sync-Scale $feed
             Set-Content -Path $stateFile -Value $feed.hash
             Log "sent $n products to the scale."
             Send-Status $true "sent $n products" $n
             $Force = $false
         }
+        $fails = 0
     } catch {
+        $fails++
         Log ('ERROR: ' + $_.Exception.Message)
-        Send-Status $false $_.Exception.Message 0
+        if ($fails -le 3 -or $fails % 20 -eq 0) { Send-Status $false $_.Exception.Message 0 }
     }
     if ($Once) { break }
-    Start-Sleep -Seconds $interval
+    # After a failure wait longer before retrying (up to 30 s) so a switched-off scale isn't hammered every second.
+    $wait = if ($fails -gt 0) { [Math]::Min(30, $interval * [Math]::Pow(2, [Math]::Min($fails, 5))) } else { $interval }
+    Start-Sleep -Seconds $wait
 }
