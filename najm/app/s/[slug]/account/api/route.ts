@@ -90,6 +90,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const res = json({ ok: true, new: !!r.new, customer: r.customer });
     res.cookies.set(ACCT_COOKIE, signSession(slug, r.customer.id), cookieOpts(slug, ACCT_DAYS * 86400));
     await logAccount(req, slug, r.customer.id, 'signin_code');
+    if (r.new) {
+      // a new customer account starts the owner's "new customer" automations (after the response)
+      const c = r.customer;
+      const { fireFlows } = await import('@/lib/flows');
+      const { later } = await import('@/lib/events');
+      later(async () => { await fireFlows({ slug }, 'signup', { name: c.name, email: c.email, phone: c.phone, via: 'code' }, { key: 'signup:' + slug + ':' + c.id }); });
+    }
     return res;
   }
 
