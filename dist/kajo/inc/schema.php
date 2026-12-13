@@ -150,6 +150,8 @@ function kj_schema_steps(): array
         SQL,
         // 8: delivery: ordering apps / delivery companies (contracts, commissions, settlements), drivers as employees with live location
         fn(PDO $pdo) => kj_delivery_schema($pdo),
+        // 9: accounting phase 1 (tree chart, mapping, branches, cost centers, periods, approvals)
+        fn(PDO $pdo) => kj_acct_schema($pdo),
     ];
 }
 

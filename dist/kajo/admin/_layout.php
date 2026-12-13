@@ -34,6 +34,7 @@ function nav_groups(): array
         'الإدارة' => [
             ['reports.php', 'التقارير والأرباح', 'reports.view', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
             ['finance.php', 'المالية والحسابات', 'finance.view', 'M3 6h18v12H3zM3 10h18M7 15h4'],
+            ['accounting.php', 'إعداد الحسابات والفروع', 'finance.setup', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6'],
             ['hr.php', 'الموظفين والرواتب', 'hr.manage', 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11h5M19.5 8.5v5'],
             ['users.php', 'المستخدمين والصلاحيات', 'users.manage', 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z'],
             ['settings.php', 'الإعدادات', 'settings.manage', 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-2-4-2 1-2-2V4h-4v2L9 8 7 7 5 11l2 1v0l-2 1 2 4 2-1 2 2v2h4v-2l2-2 2 1 2-4z'],
