@@ -378,7 +378,8 @@
       : '<button id="btnCust" class="cchip add"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 10-8 0 4 4 0 008 0zM4 21c1-4 5-6 8-6s7 2 8 6"/></svg><span><b>عميل</b><small>نقاط وعناوين ووصفات · F3</small></span></button>') +
       '<div class="cust-tools"><button id="btnFul" class="' + (ful !== 'counter' ? 'on' : '') + '" title="استلام / توصيل">' + ({ counter: 'في المحل', pickup: 'استلام لاحقًا', delivery: 'توصيل' }[ful]) + '</button>' +
       '<button id="btnNote" class="' + (o.note ? 'on' : '') + '">ملاحظة</button><button id="btnCoupon" class="' + (o.coupon ? 'on' : '') + '">' + (o.coupon ? esc(o.coupon) : 'كوبون') + '</button></div>' +
-      (ful === 'delivery' && o.address ? '<div class="addr-line"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zM12 11a2 2 0 100-4 2 2 0 000 4z"/></svg>' + esc(o.address) + '</div>' : '');
+      (ful === 'delivery' && o.address ? '<div class="addr-line"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zM12 11a2 2 0 100-4 2 2 0 000 4z"/></svg>' + esc(o.address) + '</div>' : '') +
+      (srcLabel(o) ? '<div class="addr-line src-line"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H8l-4 4z"/></svg>المصدر: ' + esc(srcLabel(o)) + (o.ext_ref ? ' · رقم ' + esc(o.ext_ref) : '') + '</div>' : '');
     if (!o.lines.length) {
       $('#lines').innerHTML = '<div class="cart-empty"><div><img src="../assets/brand/icon.svg" alt=""><b>الطلب فاضي</b><div>اختار صنف أو امسح باركود</div></div></div>';
     } else {
@@ -616,18 +617,20 @@
   }
 
   function payModal() {
-    var o = cur(), t0 = totals(o), pays = [], method = 'cash', methods = S.boot.settings.pay_methods || { cash: 'كاش' };
+    var o = cur(), t0 = totals(o), pays = [], method = 'cash', methods = Object.assign({}, S.boot.settings.pay_methods || { cash: 'كاش' }), extra = S.boot.settings.pay_extra || {};
+    if (o.partner_id && srcLabel(o)) { methods.partner = 'مدفوع عبر ' + srcLabel(o); method = 'partner'; }
+    if (o.fulfil === 'delivery' && extra.cod) methods.cod = extra.cod;
     if (!o.lines.length) return;
     var c = o.customer, red = c && c.id && c.redeem && c.redeem.enabled ? c.redeem : null, pts = 0;
     var cap = red && c.points >= red.min ? Math.max(0, Math.min(c.points, Math.floor(t0.total * red.max_pct / 100 / Math.max(1, red.value)))) : 0;
     var t = Object.assign({}, t0);
     function applyPts(n) { pts = Math.max(0, Math.min(cap, Math.floor(n) || 0)); t = Object.assign({}, t0, { ptsUsed: pts, ptsValue: pts * (red ? red.value : 0) }); t.total = t0.total - t.ptsValue; }
     applyPts(0);
-    var icons = { cash: '💵', card: '💳', instapay: '⚡', vfcash: '📱' };
+    var icons = { cash: '💵', card: '💳', instapay: '⚡', vfcash: '📱', partner: '🛵', cod: '🤝' };
     var sh = modal('<h2>الدفع</h2><p class="sub" id="due">المطلوب ' + money(t.total) + '</p>' +
       (cap > 0 ? '<div class="redeem"><div><b>' + esc(c.name || c.phone) + '</b> معاه ' + c.points + ' نقطة · يقدر يستبدل لحد ' + cap + ' (' + money(cap * red.value) + ')</div><div class="redeem-c"><input id="rpts" inputmode="numeric" placeholder="عدد النقاط"><button class="chip" id="rmax">الكل</button><button class="chip" id="r0">بدون</button></div></div>' :
         (c && c.id && red && c.points ? '<p class="sub">رصيد النقاط ' + c.points + ' (أقل استبدال ' + red.min + ')</p>' : '')) +
-      '<div class="pm">' + Object.keys(methods).map(function (k) { return '<button data-pm="' + k + '"' + (k === 'cash' ? ' class="on"' : '') + '><span>' + (icons[k] || '•') + '</span>' + esc(methods[k]) + '</button>'; }).join('') + '</div>' +
+      '<div class="pm">' + Object.keys(methods).map(function (k) { return '<button data-pm="' + k + '"' + (k === method ? ' class="on"' : '') + '><span>' + (icons[k] || '•') + '</span>' + esc(methods[k]) + '</button>'; }).join('') + '</div>' +
       '<div class="row"><div><label>المبلغ</label><input id="pamt" inputmode="decimal" autofocus></div><div id="refWrap" hidden><label>رقم العملية (اختياري)</label><input id="pref"></div></div>' +
       '<div class="chips" id="quick" style="margin-top:10px"></div>' +
       '<div class="pays" id="pays"></div><div class="remain" id="remain"></div>' +
@@ -671,7 +674,8 @@
       var rec = { uuid: o.id, code: nextCode(), status: 'paid', created_at: stamp(), device: S.boot.device, shift_uuid: S.shift && S.shift.uuid,
         lines: o.lines.map(lineOut), discount: t.disc, payments: pays, customer: o.customer ? { id: o.customer.id || 0, name: o.customer.name, phone: o.customer.phone } : null, note: o.note,
         cashier: S.boot.user.name, offer_id: t.offer ? t.offer.id : null, coupon: t.offer && t.offer.coupon ? o.coupon : '',
-        points: pts, points_value: t.ptsValue || 0, promos: t.promos, wh: curWh(), fulfil: o.fulfil || 'counter', address: o.address || '', address_id: o.address_id || null };
+        points: pts, points_value: t.ptsValue || 0, promos: t.promos, wh: curWh(), fulfil: o.fulfil || 'counter', address: o.address || '', address_id: o.address_id || null,
+        channel: o.channel || 'store', partner_id: o.partner_id || null, ext_ref: o.ext_ref || '' };
       S.queue.orders.push(rec); save(LS.queue, S.queue);
       var earn = c && c.points != null && S.boot.catalogue.loyalty && S.boot.catalogue.loyalty.enabled ? Math.floor(t.total / 100 * (S.boot.catalogue.loyalty.earn || 0) * (c.mult || 1)) : 0;
       var view = Object.assign({}, rec, { totals: t, change: Math.max(0, paid() - t.total), offer: [t.offer ? t.offer.name : ''].concat(t.promos.map(function (x) { return x.name; })).filter(Boolean).join(' + '), saved: savedOf(o, t), url: receiptUrl(rec.uuid),
@@ -863,9 +867,20 @@
       }
     });
   }
+  /** Where the order came from: walk-in, phone, WhatsApp, or an ordering app the management registered. */
+  function srcLabel(o) {
+    var st = S.boot.settings;
+    if (o.partner_id) { var p = (st.partners || []).filter(function (x) { return x.id === o.partner_id; })[0]; return p ? p.name : ''; }
+    return o.channel && o.channel !== 'store' ? ((st.channels || {})[o.channel] || '') : '';
+  }
   function fulfilModal() {
-    var o = cur(), c = o.customer, f = o.fulfil || 'counter';
+    var o = cur(), c = o.customer, f = o.fulfil || 'counter', st = S.boot.settings;
+    var src = o.partner_id ? 'partner:' + o.partner_id : (o.channel || 'store'), isP = function (x) { return x.indexOf('partner:') === 0; };
+    var srcs = Object.keys(st.channels || { store: 'المحل' }).map(function (k) { return [k, st.channels[k]]; }).concat((st.partners || []).map(function (p) { return ['partner:' + p.id, p.name]; }));
     var sh = modal('<h2>الاستلام</h2><div class="seg"><button data-f="counter"' + (f === 'counter' ? ' class="on"' : '') + '>في المحل</button><button data-f="pickup"' + (f === 'pickup' ? ' class="on"' : '') + '>يستلم بعدين</button><button data-f="delivery"' + (f === 'delivery' ? ' class="on"' : '') + '>توصيل</button></div>' +
+      '<label>مصدر الطلب</label><div class="chips src-chips">' + srcs.map(function (s) { return '<button class="chip' + (s[0] === src ? ' on' : '') + '" data-src="' + s[0] + '">' + esc(s[1]) + '</button>'; }).join('') + '</div>' +
+      '<div id="extW"' + (isP(src) ? '' : ' hidden') + '><label>رقم الطلب في التطبيق</label><input id="extR" value="' + esc(o.ext_ref || '') + '" dir="ltr"></div>' +
+      (!(st.partners || []).length ? '<p class="sub">تطبيقات الطلبات (طلبات، مرسول...) بتظهر هنا بعد ما الإدارة تضيفها من لوحة التحكم ← التوصيل وشركات الطلبات.</p>' : '') +
       '<div id="fd"></div><div class="actions"><button class="btn primary" id="fok2">تمام</button></div>');
     function paint() {
       $('#fd', sh).innerHTML = f !== 'delivery' ? '' : (c && (c.addresses || []).length ? '<label>عنوان العميل</label><div class="alist">' + c.addresses.map(function (a) { return '<button class="aitem' + (o.address_id === a.id ? ' on' : '') + '" data-aid="' + a.id + '"><b>' + esc(a.label) + '</b><span>' + esc(a.text) + '</span></button>'; }).join('') + '</div>' : '') +
@@ -874,12 +889,14 @@
     sh.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       if (b.dataset.f) { f = b.dataset.f; sh.querySelectorAll('[data-f]').forEach(function (x) { x.classList.toggle('on', x === b); }); paint(); }
+      if (b.dataset.src) { src = b.dataset.src; sh.querySelectorAll('[data-src]').forEach(function (x) { x.classList.toggle('on', x === b); }); $('#extW', sh).hidden = !isP(src); }
       if (b.dataset.aid) { var a = c.addresses.filter(function (x) { return x.id === +b.dataset.aid; })[0]; o.address = a.text; o.address_id = a.id; paint(); }
       if (b.id === 'fok2') {
         var t = $('#fa', sh) ? $('#fa', sh).value.trim() : '';
         if (t) { o.address = t; o.address_id = null; }
         if (f === 'delivery' && !o.address) { toast('اختار أو اكتب العنوان', 'err'); return; }
         o.fulfil = f; if (f !== 'delivery') { o.address = ''; o.address_id = null; }
+        if (isP(src)) { o.partner_id = +src.slice(8); o.channel = 'partner'; o.ext_ref = $('#extR', sh).value.trim(); } else { o.partner_id = null; o.channel = src; o.ext_ref = ''; }
         persist(); renderCart(); closeModal();
       }
     });
@@ -1303,7 +1320,7 @@
   function printHTML(inner) { KJPrint.page(inner, S.boot.settings, S.boot.settings.receipt_width); }
   function printReceipt(v) {
     if (!v.url && v.uuid) v.url = receiptUrl(v.uuid);
-    KJPrint.receipt(v, S.boot.settings, S.boot.settings.pay_methods || {}, load('kj_rw', '') || S.boot.settings.receipt_width);
+    KJPrint.receipt(v, S.boot.settings, Object.assign({}, S.boot.settings.pay_methods || {}, S.boot.settings.pay_extra || {}), load('kj_rw', '') || S.boot.settings.receipt_width);
   }
   function printDrawerSlip(type, a, r) { printHTML('<h3>' + ({ in: 'إيداع نقدية', out: 'سحب نقدية', expense: 'مصروف من الدرج', nosale: 'فتح الدرج بدون بيع' }[type] || type) + '</h3><div class="kv"><span>المبلغ</span><span>' + money(a) + '</span><span>السبب</span><span>' + esc(r) + '</span><span>بواسطة</span><span>' + esc(S.boot.user.name) + '</span><span>الوقت</span><span>' + stamp() + '</span></div>'); }
 

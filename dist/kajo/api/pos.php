@@ -63,6 +63,9 @@ try {
                     'expense_accounts' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name']], expense_accounts()),
                     'warehouses' => array_map(fn($w) => ['id' => (int)$w['id'], 'name' => $w['name']], warehouses()), 'wh_pos' => wh_for('pos'),
                     'delivery_fee' => (int)setting('delivery_fee', 0),
+                    'channels' => ['store' => 'المحل', 'phone' => 'تليفون', 'whatsapp' => 'واتساب'],
+                    'partners' => array_map(fn($p) => ['id' => (int)$p['id'], 'name' => $p['name'], 'kind' => $p['kind']], partners(true, ['orders', 'orders_delivery'])),
+                    'pay_extra' => ['partner' => 'مدفوع عبر التطبيق', 'cod' => 'عند التسليم (مع المندوب)'],
                     'weighs' => (function () { $c = (array)setting('scale_link', []); return !empty($c['token']) && !empty($c['pull_sales'] ?? 1); })(),
                 ],
                 'labels' => array_map(fn($l) => ['code' => $l['code'], 'pid' => (int)$l['product_id'], 'qty' => (float)$l['qty'], 'price' => (int)$l['unit_price'], 'discount' => (int)$l['discount'], 'total' => (int)$l['total'], 'note' => (string)$l['note']],
@@ -175,10 +178,16 @@ try {
                 if ($act === 'complete') {
                     $sid = (int)qv('SELECT id FROM shifts WHERE uuid=?', [$in['shift_uuid'] ?? '']) ?: null;
                     complete_online_order($id, (string)($in['method'] ?? ($o['pay_method'] ?: 'cash')), $sid);
+                    if ($o['fulfil'] === 'delivery' && !in_array($o['dlv_status'], ['delivered', 'cancelled'], true)) { q("UPDATE orders SET dlv_status='delivered', delivered_at=? WHERE id=?", [now(), $id]); dlv_log($id, 'delivered', ['note' => 'من الكاشير']); }
                 } elseif (isset($flow[$act])) {
                     if ($o['status'] === 'paid') json_out(['ok' => false, 'error' => 'الطلب اتسلم خلاص'], 409);
                     q('UPDATE orders SET status=?, void_reason=?, updated_at=? WHERE id=?', [$flow[$act], $act === 'cancel' ? mb_substr((string)($in['reason'] ?? ''), 0, 200) : $o['void_reason'], now(), $id]);
                     if ($act === 'cancel' && (int)$o['points_used'] && $o['customer_id'] && $o['status'] !== 'cancelled') loyalty_add((int)$o['customer_id'], (int)$o['points_used'], 'refund', $id, 'رجوع نقاط طلب ملغي ' . $o['code']);
+                    if ($o['fulfil'] === 'delivery' && in_array($act, ['out', 'cancel'], true) && !in_array($o['dlv_status'], ['delivered', 'cancelled'], true)) {
+                        if ($act === 'out') q("UPDATE orders SET dlv_status='picked', picked_at=? WHERE id=?", [now(), $id]);
+                        else q("UPDATE orders SET dlv_status='cancelled' WHERE id=?", [$id]);
+                        dlv_log($id, $act === 'out' ? 'picked' : 'cancelled', ['note' => 'من الكاشير']);
+                    }
                     audit('online.' . $act, 'order', $id);
                 }
             }

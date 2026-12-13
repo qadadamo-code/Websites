@@ -2,7 +2,7 @@
 // Kajo & Bon «كاچو و بن» — core bootstrap: DB (SQLite via PDO), sessions, auth, permissions, audit, helpers.
 declare(strict_types=1);
 
-const KJ_VERSION = '3.1.1';
+const KJ_VERSION = '3.2.0';
 define('KJ_ROOT', dirname(__DIR__));
 define('KJ_STORAGE', KJ_ROOT . '/storage');
 
@@ -138,6 +138,7 @@ const KJ_PERMS = [
     'finance.view'     => 'عرض الحسابات والقوائم المالية',
     'finance.manage'   => 'تسجيل المصروفات والموردين والقيود',
     'hr.manage'        => 'الموظفين والحضور والرواتب',
+    'delivery.manage'  => 'التوصيل وشركات الطلبات والسائقين والتسويات',
 ];
 
 const KJ_ROLES = [
@@ -151,7 +152,7 @@ const KJ_ROLES = [
 
 const KJ_ROLE_PERMS = [
     'owner'      => ['*'],
-    'manager'    => ['pos.sell', 'pos.discount', 'pos.refund', 'pos.drawer', 'online.manage', 'products.edit', 'offers.manage', 'scale.use', 'stock.manage', 'roast.manage', 'orders.view', 'reports.view', 'shifts.manage', 'customers.manage', 'audit.view', 'finance.view', 'finance.manage', 'hr.manage'],
+    'manager'    => ['pos.sell', 'pos.discount', 'pos.refund', 'pos.drawer', 'online.manage', 'products.edit', 'offers.manage', 'scale.use', 'stock.manage', 'roast.manage', 'orders.view', 'reports.view', 'shifts.manage', 'customers.manage', 'audit.view', 'finance.view', 'finance.manage', 'hr.manage', 'delivery.manage'],
     'cashier'    => ['pos.sell', 'pos.drawer', 'online.manage', 'scale.use'],
     'roaster'    => ['stock.manage', 'roast.manage', 'scale.use'],
     'scale'      => ['scale.use'],

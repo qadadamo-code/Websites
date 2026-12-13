@@ -16,7 +16,8 @@ function payroll_calc(array $e, string $month): array
     $hours = round((float)qv('SELECT COALESCE(SUM(minutes),0) FROM attendance WHERE employee_id=? AND in_at BETWEEN ? AND ?', [$e['id'], $f, $t]) / 60, 2);
     $base = match ($e['pay_type']) { 'daily' => (int)round($e['salary'] * $days), 'hourly' => (int)round($e['salary'] * $hours), default => (int)$e['salary'] };
     $adv = (int)qv('SELECT COALESCE(SUM(amount),0) FROM advances WHERE employee_id=? AND payroll_id IS NULL AND at<=?', [$e['id'], $t]);
-    return ['days' => $days, 'hours' => $hours, 'base' => $base, 'advances' => $adv];
+    $dl = function_exists('driver_month') && (int)($e['is_driver'] ?? 0) ? driver_month((int)$e['id'], $month) : ['n' => 0, 'fee' => 0];
+    return ['days' => $days, 'hours' => $hours, 'base' => $base, 'advances' => $adv, 'delivery' => $dl['fee'], 'deliveries' => $dl['n']];
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -29,7 +30,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $row = ['name' => trim((string)$_POST['name']), 'phone' => trim((string)($_POST['phone'] ?? '')), 'job' => trim((string)($_POST['job'] ?? '')),
                     'national_id' => trim((string)($_POST['national_id'] ?? '')), 'salary' => to_cents($_POST['salary'] ?? 0),
                     'pay_type' => array_key_exists($_POST['pay_type'] ?? '', KJ_PAY_TYPES) ? $_POST['pay_type'] : 'monthly', 'work_hours' => (float)($_POST['work_hours'] ?? 8),
-                    'hire_date' => $_POST['hire_date'] ?: null, 'user_id' => (int)($_POST['user_id'] ?? 0) ?: null, 'active' => !empty($_POST['active']) ? 1 : 0, 'note' => trim((string)($_POST['note'] ?? ''))];
+                    'hire_date' => $_POST['hire_date'] ?: null, 'user_id' => (int)($_POST['user_id'] ?? 0) ?: null, 'active' => !empty($_POST['active']) ? 1 : 0, 'note' => trim((string)($_POST['note'] ?? '')),
+                    'is_driver' => !empty($_POST['is_driver']) ? 1 : 0, 'vehicle' => trim((string)($_POST['vehicle'] ?? '')), 'plate' => trim((string)($_POST['plate'] ?? '')),
+                    'license_no' => trim((string)($_POST['license_no'] ?? '')), 'license_exp' => ($_POST['license_exp'] ?? '') ?: null, 'driver_fee' => to_cents($_POST['driver_fee'] ?? 0)];
                 if ($row['name'] === '') throw new RuntimeException('اكتب اسم الموظف');
                 $pin = preg_replace('/\D/', '', (string)($_POST['pin'] ?? ''));
                 if ($pin !== '') {
@@ -74,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($ex && (int)$ex['paid']) continue;
                     $c = payroll_calc($e, $month);
                     $bonus = (int)($ex['bonus'] ?? 0); $ded = (int)($ex['deductions'] ?? 0);
-                    $row = ['base' => $c['base'], 'days' => $c['days'], 'hours' => $c['hours'], 'advances' => $c['advances'], 'bonus' => $bonus, 'deductions' => $ded, 'net' => $c['base'] + $bonus - $ded - $c['advances']];
+                    $row = ['base' => $c['base'], 'days' => $c['days'], 'hours' => $c['hours'], 'advances' => $c['advances'], 'delivery' => $c['delivery'], 'deliveries' => $c['deliveries'], 'bonus' => $bonus, 'deductions' => $ded, 'net' => $c['base'] + $c['delivery'] + $bonus - $ded - $c['advances']];
                     if ($ex) update('payroll', (int)$ex['id'], $row); else insert('payroll', $row + ['month' => $month, 'employee_id' => $e['id']]);
                 }
                 flash('اتحسبت رواتب ' . $month);
@@ -84,7 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $p = q1('SELECT * FROM payroll WHERE id=?', [(int)$_POST['id']]);
                 if (!$p || (int)$p['paid']) throw new RuntimeException('المرتب ده اتصرف خلاص');
                 $bonus = to_cents($_POST['bonus'] ?? 0); $ded = to_cents($_POST['deductions'] ?? 0);
-                update('payroll', (int)$p['id'], ['bonus' => $bonus, 'deductions' => $ded, 'note' => trim((string)($_POST['note'] ?? '')), 'net' => (int)$p['base'] + $bonus - $ded - (int)$p['advances']]);
+                update('payroll', (int)$p['id'], ['bonus' => $bonus, 'deductions' => $ded, 'note' => trim((string)($_POST['note'] ?? '')), 'net' => (int)$p['base'] + (int)$p['delivery'] + $bonus - $ded - (int)$p['advances']]);
                 flash('اتعدل');
                 break;
             }
@@ -92,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $p = q1('SELECT r.*, e.name FROM payroll r JOIN employees e ON e.id=r.employee_id WHERE r.id=?', [(int)$_POST['id']]);
                 if (!$p || (int)$p['paid']) throw new RuntimeException('المرتب ده اتصرف خلاص');
                 $from = (int)$_POST['paid_from'];
-                $gross = (int)$p['base'] + (int)$p['bonus'] - (int)$p['deductions'];
+                $gross = (int)$p['base'] + (int)$p['delivery'] + (int)$p['bonus'] - (int)$p['deductions'];
                 $lines = [[acc_id('6200'), $gross, 0, 'مرتب ' . $p['month']]];
                 if ((int)$p['advances']) $lines[] = [acc_id('1300'), 0, (int)$p['advances'], 'خصم سلف'];
                 if ((int)$p['net'] > 0) $lines[] = [$from, 0, (int)$p['net'], 'صافي المرتب'];
@@ -124,6 +127,7 @@ if (!empty($_GET['slip'])) {
     <body onload="setTimeout(function(){print()},300)"><div class="h"><img src="../assets/brand/logo.svg" alt=""><div><b>قسيمة مرتب</b><br><?= e($p['month']) ?></div></div>
     <h2><?= e($p['name']) ?></h2><div><?= e((string)$p['job']) ?> · <?= e(KJ_PAY_TYPES[$p['pay_type']] ?? '') ?></div>
     <table><tr><td>أيام الحضور</td><td><?= (float)$p['days'] ?> يوم · <?= (float)$p['hours'] ?> ساعة</td></tr><tr><td>الأساسي</td><td><?= money((int)$p['base']) ?></td></tr>
+    <?php if ((int)$p['delivery']): ?><tr><td>عمولة توصيل (<?= (int)$p['deliveries'] ?> توصيلة)</td><td><?= money((int)$p['delivery']) ?></td></tr><?php endif; ?>
     <tr><td>مكافآت / إضافي</td><td><?= money((int)$p['bonus']) ?></td></tr><tr><td>خصومات</td><td>-<?= money((int)$p['deductions']) ?></td></tr><tr><td>سلف</td><td>-<?= money((int)$p['advances']) ?></td></tr>
     <tr class="t"><td>الصافي</td><td><?= money((int)$p['net']) ?></td></tr></table><?= $p['note'] ? '<p>' . e($p['note']) . '</p>' : '' ?>
     <p><?= (int)$p['paid'] ? 'اتصرف ' . e(substr((string)$p['paid_at'], 0, 16)) : 'لم يصرف بعد' ?></p><div class="s"><span>توقيع الموظف ____________</span><span>توقيع الإدارة ____________</span></div></body></html><?php
@@ -150,6 +154,11 @@ $tabs = ['emps' => 'الموظفين', 'att' => 'الحضور والانصراف
   <div class="row" style="margin-top:10px"><div><label>الرقم القومي</label><input name="national_id" inputmode="numeric" value="<?= e($edit['national_id'] ?? '') ?>"></div>
     <div><label>رقم سري للبصمة على الكاشير <?= !empty($edit['clock_pin']) ? '(متسجل، اكتب جديد للتغيير)' : '' ?></label><input name="pin" inputmode="numeric" autocomplete="off" placeholder="4 أرقام أو أكتر"></div>
     <div><label>مربوط بحساب مستخدم</label><select name="user_id"><option value="">—</option><?php foreach ($users as $us) echo '<option value="' . $us['id'] . '"' . (($edit['user_id'] ?? 0) == $us['id'] ? ' selected' : '') . '>' . e($us['name']) . '</option>'; ?></select></div></div>
+  <div class="card" style="background:var(--soft);margin:14px 0 0;padding:14px"><label class="chk" style="margin:0"><input type="checkbox" name="is_driver" value="1" id="isDrv"<?= !empty($edit['is_driver']) || (!$edit && !empty($_GET['driver'])) ? ' checked' : '' ?>> <b>سائق توصيل</b> <span class="small muted">بيظهر في «التوصيل» وياخد لينك موبايل لمتابعة طلباته ومكانه</span></label>
+    <div class="row" style="margin-top:10px"><div><label>المركبة</label><input name="vehicle" value="<?= e((string)($edit['vehicle'] ?? '')) ?>" placeholder="موتوسيكل / عربية / عجلة"></div><div><label>رقم اللوحة</label><input name="plate" value="<?= e((string)($edit['plate'] ?? '')) ?>"></div>
+      <div><label>رقم الرخصة</label><input name="license_no" value="<?= e((string)($edit['license_no'] ?? '')) ?>"></div><div><label>الرخصة تنتهي</label><input type="date" name="license_exp" value="<?= e((string)($edit['license_exp'] ?? '')) ?>"></div>
+      <div><label>عمولة على كل توصيلة (ج.م)</label><input name="driver_fee" inputmode="decimal" value="<?= isset($edit['driver_fee']) ? (int)$edit['driver_fee'] / 100 : '' ?>" placeholder="فاضي = حسب المنطقة"></div></div>
+    <p class="help" style="margin:6px 0 0">عمولة التوصيلات بتتجمع وتنزل في مرتب الشهر لوحدها. الكاش اللي بيحصّله بيتسجل عهدة عليه لحد ما يورّده.</p></div>
   <label>ملاحظات</label><input name="note" value="<?= e($edit['note'] ?? '') ?>">
   <label class="chk"><input type="checkbox" name="active" value="1"<?= ($edit['active'] ?? 1) ? ' checked' : '' ?>> على رأس العمل</label>
   <div class="bar-actions" style="margin-top:14px"><a class="btn" href="hr.php">رجوع</a><button class="btn primary">حفظ</button></div></form>
@@ -157,7 +166,7 @@ $tabs = ['emps' => 'الموظفين', 'att' => 'الحضور والانصراف
 <div class="bar-actions"><a class="btn primary" href="?tab=emps&id=0">+ موظف جديد</a></div>
 <div class="card"><table class="t"><tr><th>الاسم</th><th>الوظيفة</th><th>الأجر</th><th>البصمة</th><th>النهارده</th><th>سلف مفتوحة</th><th></th></tr>
 <?php foreach ($emps as $e): $adv = (int)qv('SELECT COALESCE(SUM(amount),0) FROM advances WHERE employee_id=? AND payroll_id IS NULL', [$e['id']]); ?>
-<tr style="<?= (int)$e['active'] ? '' : 'opacity:.5' ?>"><td><b><?= e($e['name']) ?></b><div class="small muted" dir="ltr" style="text-align:right"><?= e((string)$e['phone']) ?></div></td><td><?= e((string)$e['job']) ?></td><td><?= money((int)$e['salary']) ?> <span class="small muted"><?= e(KJ_PAY_TYPES[$e['pay_type']] ?? '') ?></span></td>
+<tr style="<?= (int)$e['active'] ? '' : 'opacity:.5' ?>"><td><b><?= e($e['name']) ?></b><?= (int)($e['is_driver'] ?? 0) ? ' <span class="badge info">سائق</span>' : '' ?><div class="small muted" dir="ltr" style="text-align:right"><?= e((string)$e['phone']) ?></div></td><td><?= e((string)$e['job']) ?></td><td><?= money((int)$e['salary']) ?> <span class="small muted"><?= e(KJ_PAY_TYPES[$e['pay_type']] ?? '') ?></span></td>
   <td><?= $e['clock_pin'] ? '<span class="badge ok">متسجلة</span>' : '<span class="badge mute">لأ</span>' ?></td><td><?= isset($here[(int)$e['id']]) ? '<span class="badge ok">حاضر من ' . e(substr($here[(int)$e['id']], 11, 5)) . '</span>' : '<span class="small muted">—</span>' ?></td>
   <td class="n"><?= $adv ? money($adv) : '' ?></td><td><a class="btn sm" href="?tab=emps&id=<?= $e['id'] ?>">تعديل</a></td></tr><?php endforeach; ?>
 <?php if (!$emps): ?><tr><td colspan="7" class="muted">مفيش موظفين لسه</td></tr><?php endif; ?></table>
@@ -201,9 +210,9 @@ $tabs = ['emps' => 'الموظفين', 'att' => 'الحضور والانصراف
 <form class="card row" style="align-items:flex-end"><input type="hidden" name="tab" value="payroll"><div><label>الشهر</label><input type="month" name="m" value="<?= e($month) ?>"></div><div><button class="btn">عرض</button></div></form>
 <form method="post" class="card"><?= csrf_field() ?><input type="hidden" name="act" value="payroll_gen"><div class="bar-actions" style="margin:0"><div><b>رواتب <?= e($month) ?></b><div class="help" style="margin:0">احسب الرواتب من الحضور والسلف. تقدر تعيد الحساب أي وقت قبل الصرف، والمكافآت والخصومات بتفضل زي ما هي.</div></div><span class="grow"></span><button class="btn primary"><?= $rows ? 'إعادة الحساب' : 'احسب الرواتب' ?></button></div></form>
 <?php if ($rows): ?>
-<div class="card"><table class="t"><tr><th>الموظف</th><th>حضور</th><th>الأساسي</th><th>مكافأة</th><th>خصم</th><th>سلف</th><th>الصافي</th><th></th></tr>
+<div class="card"><table class="t"><tr><th>الموظف</th><th>حضور</th><th>الأساسي</th><th>توصيل</th><th>مكافأة</th><th>خصم</th><th>سلف</th><th>الصافي</th><th></th></tr>
 <?php foreach ($rows as $r): ?><tr>
-  <td><b><?= e($r['name']) ?></b><div class="small muted"><?= e(KJ_PAY_TYPES[$r['pay_type']] ?? '') ?></div></td><td class="small"><?= (float)$r['days'] ?> يوم<br><?= (float)$r['hours'] ?> س</td><td class="n"><?= money((int)$r['base']) ?></td>
+  <td><b><?= e($r['name']) ?></b><div class="small muted"><?= e(KJ_PAY_TYPES[$r['pay_type']] ?? '') ?></div></td><td class="small"><?= (float)$r['days'] ?> يوم<br><?= (float)$r['hours'] ?> س</td><td class="n"><?= money((int)$r['base']) ?></td><td class="n"><?= (int)$r['delivery'] ? money((int)$r['delivery']) . '<div class="small muted">' . (int)$r['deliveries'] . ' توصيلة</div>' : '' ?></td>
   <?php if ((int)$r['paid']): ?>
   <td class="n"><?= money((int)$r['bonus']) ?></td><td class="n"><?= money((int)$r['deductions']) ?></td><td class="n"><?= money((int)$r['advances']) ?></td><td class="n"><b><?= money((int)$r['net']) ?></b></td>
   <td><span class="badge ok">اتصرف</span> <a class="btn sm" target="_blank" href="?slip=<?= $r['id'] ?>">القسيمة</a></td>
@@ -213,7 +222,7 @@ $tabs = ['emps' => 'الموظفين', 'att' => 'الحضور والانصراف
   <td><form method="post" style="display:flex;gap:6px" onsubmit="return confirm('صرف المرتب وتسجيله في الحسابات؟')"><?= csrf_field() ?><input type="hidden" name="act" value="payroll_pay"><input type="hidden" name="id" value="<?= $r['id'] ?>"><select name="paid_from" style="width:auto"><?php foreach ($cashAcc as $a) echo '<option value="' . $a['id'] . '"' . ($a['code'] === '1110' ? ' selected' : '') . '>' . e($a['name']) . '</option>'; ?></select><button class="btn sm primary">صرف</button></form>
     <a class="btn sm" target="_blank" href="?slip=<?= $r['id'] ?>">قسيمة</a></td>
   <?php endif; ?></tr><?php endforeach; ?>
-<tr class="total"><td colspan="6">الإجمالي</td><td class="n"><?= money(array_sum(array_column($rows, 'net'))) ?></td><td></td></tr></table></div>
+<tr class="total"><td colspan="7">الإجمالي</td><td class="n"><?= money(array_sum(array_column($rows, 'net'))) ?></td><td></td></tr></table></div>
 <?php endif; ?>
 <?php endif; ?>
 <?php layout_foot();

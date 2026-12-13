@@ -148,7 +148,67 @@ function kj_schema_steps(): array
         );
         CREATE INDEX scale_weighs_st ON scale_weighs(status, received_at);
         SQL,
+        // 8: delivery: ordering apps / delivery companies (contracts, commissions, settlements), drivers as employees with live location
+        fn(PDO $pdo) => kj_delivery_schema($pdo),
     ];
+}
+
+/** Step 8. Everything starts empty: the management defines partners, zones and drivers from the dashboard. */
+function kj_delivery_schema(PDO $pdo): void
+{
+    $pdo->exec(<<<SQL
+    CREATE TABLE delivery_partners (
+        id INTEGER PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'orders', phone TEXT, contact TEXT, email TEXT,
+        contract_no TEXT, contract_from TEXT, contract_to TEXT, commission_pct REAL NOT NULL DEFAULT 0, fee_per_order INTEGER NOT NULL DEFAULT 0,
+        collects_cash INTEGER NOT NULL DEFAULT 0, settle_days INTEGER NOT NULL DEFAULT 7, store_ref TEXT, account_id INTEGER,
+        active INTEGER NOT NULL DEFAULT 1, note TEXT, created_at TEXT NOT NULL
+    );
+    CREATE TABLE delivery_zones (
+        id INTEGER PRIMARY KEY, name TEXT NOT NULL, fee INTEGER NOT NULL DEFAULT 0, driver_fee INTEGER NOT NULL DEFAULT 0, courier_fee INTEGER NOT NULL DEFAULT 0,
+        min_order INTEGER NOT NULL DEFAULT 0, eta_min INTEGER NOT NULL DEFAULT 45, sort INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE TABLE delivery_events (id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL, status TEXT NOT NULL, at TEXT NOT NULL, user_id INTEGER, emp_id INTEGER, lat REAL, lng REAL, note TEXT);
+    CREATE INDEX delivery_events_o ON delivery_events(order_id);
+    CREATE TABLE driver_pings (id INTEGER PRIMARY KEY, emp_id INTEGER NOT NULL, order_id INTEGER, lat REAL NOT NULL, lng REAL NOT NULL, acc REAL, at TEXT NOT NULL);
+    CREATE INDEX driver_pings_e ON driver_pings(emp_id, at);
+    CREATE TABLE delivery_settlements (
+        id INTEGER PRIMARY KEY, kind TEXT NOT NULL, ref_id INTEGER NOT NULL, amount INTEGER NOT NULL, account_id INTEGER, journal_id INTEGER, note TEXT, at TEXT NOT NULL, user_id INTEGER
+    );
+    ALTER TABLE employees ADD COLUMN is_driver INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE employees ADD COLUMN vehicle TEXT;
+    ALTER TABLE employees ADD COLUMN plate TEXT;
+    ALTER TABLE employees ADD COLUMN license_no TEXT;
+    ALTER TABLE employees ADD COLUMN license_exp TEXT;
+    ALTER TABLE employees ADD COLUMN driver_fee INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE employees ADD COLUMN driver_token TEXT;
+    ALTER TABLE employees ADD COLUMN driver_on INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE employees ADD COLUMN last_lat REAL;
+    ALTER TABLE employees ADD COLUMN last_lng REAL;
+    ALTER TABLE employees ADD COLUMN last_seen TEXT;
+    ALTER TABLE orders ADD COLUMN channel TEXT;
+    ALTER TABLE orders ADD COLUMN partner_id INTEGER;
+    ALTER TABLE orders ADD COLUMN ext_ref TEXT;
+    ALTER TABLE orders ADD COLUMN zone_id INTEGER;
+    ALTER TABLE orders ADD COLUMN driver_id INTEGER;
+    ALTER TABLE orders ADD COLUMN courier_id INTEGER;
+    ALTER TABLE orders ADD COLUMN dlv_status TEXT;
+    ALTER TABLE orders ADD COLUMN cod INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE orders ADD COLUMN driver_fee INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE orders ADD COLUMN courier_fee INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE orders ADD COLUMN commission INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE orders ADD COLUMN assigned_at TEXT;
+    ALTER TABLE orders ADD COLUMN picked_at TEXT;
+    ALTER TABLE orders ADD COLUMN delivered_at TEXT;
+    CREATE INDEX orders_dlv ON orders(fulfil, dlv_status);
+    ALTER TABLE payroll ADD COLUMN delivery INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE payroll ADD COLUMN deliveries INTEGER NOT NULL DEFAULT 0;
+    SQL);
+    $acc = $pdo->prepare('INSERT OR IGNORE INTO accounts(code,name,type,parent_code,is_cash,system) VALUES(?,?,?,?,0,1)');
+    foreach ([['1160', 'نقدية مع المناديب (تحت التحصيل)', 'asset', '1000'], ['1450', 'شركات الطلبات والتوصيل', 'asset', '1000'],
+        ['6710', 'عمولات تطبيقات الطلبات', 'expense', '6000'], ['6720', 'رسوم شركات التوصيل', 'expense', '6000']] as $a) $acc->execute($a);
+    // Active website orders that are already waiting for delivery join the delivery board.
+    $pdo->exec("UPDATE orders SET dlv_status='new', channel='site' WHERE source='online' AND fulfil='delivery' AND status IN ('pending','accepted','ready','out')");
+    $pdo->exec("UPDATE orders SET channel=CASE WHEN source='online' THEN 'site' ELSE 'store' END WHERE channel IS NULL");
 }
 
 function kj_seed(PDO $pdo): void
