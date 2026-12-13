@@ -281,3 +281,20 @@ kbd{font-family:inherit;font-size:11px;padding:1px 6px;border-radius:6px;backgro
 .weigh-bubble .wb-dot{width:9px;height:9px;border-radius:50%;background:#999;flex:none}.weigh-bubble.link-ok .wb-dot{background:#4caf50;box-shadow:0 0 0 3px #4caf5033}.weigh-bubble.link-off .wb-dot{background:var(--danger)}
 .src-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}.src-chips .chip{height:40px;padding:0 14px;font-size:14px}
 .src-line{color:var(--honey-2)}
+/* cashier controls: reasons, manager approval, lock, returns */
+.chips.reasons{margin-bottom:4px}.chips.reasons .chip{height:42px;padding:0 14px;font-size:14px}
+.gseg{margin-top:10px}
+.pad.sm button{height:48px;font-size:20px}
+.gpin{font-size:34px;letter-spacing:6px;margin:4px 0}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px;margin-inline-end:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#modal[data-lock] {background:color-mix(in srgb,#2B1D16 92%,transparent);backdrop-filter:blur(8px)}
+.rt-list{display:grid;gap:8px;margin:8px 0 12px;max-height:44vh;overflow:auto}
+.rt-row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.rt-row .muted{color:var(--muted);font-size:13px}
+.rt-q{display:flex;gap:6px;align-items:center}
+.rt-q button{width:40px;height:40px;border-radius:10px;background:var(--soft);border:1px solid var(--line);font-size:20px;font-weight:700}
+.rt-q .chip{width:auto;height:40px;padding:0 12px;font-size:13px}
+.rt-q input{width:84px;height:40px;text-align:center;font-weight:700}
+.rt-a{margin:0;justify-self:end}.rt-a button{height:36px;padding:0 12px;font-size:13px}
+.chips.reasons,.chips.fx{display:flex;flex-wrap:wrap}.chips.fx .chip{height:42px;padding:0 14px;font-size:14px}

@@ -129,9 +129,9 @@ function journal_stock_adjust(int $value, string $memo, ?int $refId = null): voi
 /** Drawer moves: in = from safe to drawer, out = drawer to safe (drop). Expenses from the drawer go through expenses. */
 function journal_cash_move(string $type, int $amount, string $reason, int $moveId): void
 {
-    if ($amount <= 0 || !in_array($type, ['in', 'out'], true)) return;
+    if ($amount <= 0 || !in_array($type, ['in', 'out', 'drop'], true)) return;
     $drawer = acc_id('1100'); $safe = acc_id('1110');
-    post_journal(($type === 'in' ? 'إيداع في الدرج: ' : 'سحب من الدرج: ') . $reason,
+    post_journal(($type === 'in' ? 'إيداع في الدرج: ' : ($type === 'drop' ? 'توريد للخزنة: ' : 'سحب من الدرج: ')) . $reason,
         $type === 'in' ? [[$drawer, $amount, 0], [$safe, 0, $amount]] : [[$safe, $amount, 0], [$drawer, 0, $amount]], 'cash_move', $moveId);
 }
 

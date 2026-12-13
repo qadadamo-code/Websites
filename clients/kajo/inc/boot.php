@@ -2,7 +2,7 @@
 // Kajo & Bon «كاچو و بن» — core bootstrap: DB (SQLite via PDO), sessions, auth, permissions, audit, helpers.
 declare(strict_types=1);
 
-const KJ_VERSION = '3.3.0';
+const KJ_VERSION = '3.4.0';
 define('KJ_ROOT', dirname(__DIR__));
 define('KJ_STORAGE', KJ_ROOT . '/storage');
 
@@ -122,6 +122,13 @@ const KJ_PERMS = [
     'pos.discount'     => 'خصم أكبر من الحد المسموح',
     'pos.refund'       => 'مرتجع وإلغاء فاتورة مدفوعة',
     'pos.drawer'       => 'فتح الدرج وإيداع/سحب نقدية',
+    'pos.price'        => 'تغيير سعر صنف على الكاشير',
+    'pos.void'         => 'إلغاء فاتورة فيها أصناف',
+    'pos.refund_noreceipt' => 'مرتجع بدون فاتورة',
+    'pos.nosale'       => 'فتح الدرج بدون بيع',
+    'pos.expense'      => 'مصروف من الدرج',
+    'pos.reprint'      => 'إعادة طباعة فاتورة',
+    'pos.approve'      => 'الموافقة على عمليات الكاشير (على الجهاز أو من الموبايل)',
     'online.manage'    => 'إدارة طلبات الموقع',
     'products.edit'    => 'إضافة وتعديل الأصناف والأسعار',
     'offers.manage'    => 'العروض والكوبونات والأسعار المخفضة',
@@ -154,8 +161,8 @@ const KJ_ROLES = [
 
 const KJ_ROLE_PERMS = [
     'owner'      => ['*'],
-    'manager'    => ['pos.sell', 'pos.discount', 'pos.refund', 'pos.drawer', 'online.manage', 'products.edit', 'offers.manage', 'scale.use', 'stock.manage', 'roast.manage', 'orders.view', 'reports.view', 'shifts.manage', 'customers.manage', 'audit.view', 'finance.view', 'finance.manage', 'hr.manage', 'delivery.manage'],
-    'cashier'    => ['pos.sell', 'pos.drawer', 'online.manage', 'scale.use'],
+    'manager'    => ['pos.sell', 'pos.discount', 'pos.refund', 'pos.drawer', 'pos.price', 'pos.void', 'pos.refund_noreceipt', 'pos.nosale', 'pos.expense', 'pos.reprint', 'pos.approve', 'online.manage', 'products.edit', 'offers.manage', 'scale.use', 'stock.manage', 'roast.manage', 'orders.view', 'reports.view', 'shifts.manage', 'customers.manage', 'audit.view', 'finance.view', 'finance.manage', 'hr.manage', 'delivery.manage'],
+    'cashier'    => ['pos.sell', 'pos.drawer', 'pos.nosale', 'pos.expense', 'pos.reprint', 'online.manage', 'scale.use'],
     'roaster'    => ['stock.manage', 'roast.manage', 'scale.use'],
     'scale'      => ['scale.use'],
     'accountant' => ['orders.view', 'reports.view', 'shifts.manage', 'audit.view', 'finance.view', 'finance.manage', 'finance.setup', 'hr.manage'],
@@ -180,6 +187,12 @@ function user_perms(?array $u = null): array
     $extra = json_decode($u['perms'] ?? '[]', true) ?: [];
     $perms = array_values(array_unique([...$perms, ...$extra]));
     return in_array('*', $perms, true) ? array_keys(KJ_PERMS) : $perms;
+}
+/** A role's permissions: the owner's matrix (setting role_perms) or the defaults. */
+function role_perm_list(string $role): array
+{
+    $m = setting('role_perms', []) ?: [];
+    return $m[$role] ?? (KJ_ROLE_PERMS[$role] ?? []);
 }
 function can(string $perm, ?array $u = null): bool { return in_array($perm, user_perms($u), true); }
 
