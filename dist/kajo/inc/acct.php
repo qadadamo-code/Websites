@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 const KJ_NATURE = ['dr' => 'مدين', 'cr' => 'دائن'];
 const KJ_CC_KINDS = ['line' => 'خط إنتاج / صنف', 'dept' => 'قسم', 'project' => 'مشروع / حملة'];
-const KJ_JKINDS = ['auto' => 'تلقائي', 'manual' => 'يدوي', 'opening' => 'أرصدة افتتاحية', 'adjust' => 'تسوية', 'depreciation' => 'إهلاك', 'recurring' => 'متكرر', 'reversal' => 'عكسي', 'closing' => 'إقفال سنة'];
+const KJ_JKINDS = ['auto' => 'تلقائي', 'manual' => 'يدوي', 'opening' => 'أرصدة افتتاحية', 'adjust' => 'تسوية', 'depreciation' => 'إهلاك', 'recurring' => 'متكرر', 'reversal' => 'عكسي', 'closing' => 'إقفال سنة', 'voucher' => 'سند', 'bank' => 'حركة بنكية'];
 
 /** Every operation the system posts by itself, with the default account code it uses. Changing the target here re-routes it everywhere. */
 const KJ_ACC_OPS = [
@@ -294,7 +294,8 @@ function reverse_journal(int $jid, string $reason, ?string $at = null): int
     if ($j['kind'] === 'closing') throw new RuntimeException('قيد إقفال السنة بيتلغي من «إعادة فتح السنة»');
     $lines = array_map(fn($l) => [(int)$l['account_id'], (int)$l['credit'], (int)$l['debit'], $l['note'], $l['cc_id'] ? (int)$l['cc_id'] : null, (int)$l['branch_id']],
         qall('SELECT * FROM journal_lines WHERE journal_id=?', [$jid]));
-    $new = post_journal('عكس القيد #' . $jid . ': ' . $j['memo'] . ($reason ? ' · ' . $reason : ''), $lines, 'reversal', $jid, $at ?: now(), ['kind' => 'reversal', 'branch' => (int)$j['branch_id'], 'reversal_of' => $jid, 'approved_by' => user()['id'] ?? null]);
+    $new = post_journal('عكس القيد #' . $jid . ': ' . $j['memo'] . ($reason ? ' · ' . $reason : ''), $lines, 'reversal', $jid, $at ?: now(), ['kind' => 'reversal', 'branch' => (int)$j['branch_id'], 'reversal_of' => $jid, 'approved_by' => user()['id'] ?? null,
+        'party' => !empty($j['party_type']) ? [$j['party_type'], (int)$j['party_id'], (string)$j['party_name']] : null]);
     update('journal', $jid, ['reversed_by' => $new]);
     audit('journal.reverse', 'journal', $jid, ['by' => $new, 'reason' => $reason]);
     return $new;
