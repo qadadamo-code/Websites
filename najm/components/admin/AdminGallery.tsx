@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { sb } from '@/lib/supabase/client';
 import { useUI } from '@/components/providers';
 import { SITES_ORIGIN } from '@/lib/env';
+import { GALLERY_LICENSES } from '@/components/GalleryList';
 
-type Q = { id: number; title: string; description: string; category: string; status: string; uses: number; created_at: string };
+type Q = { id: number; title: string; description: string; category: string; status: string; uses: number; created_at: string; license?: string; rights_at?: string | null; rating?: number | null; ratings?: number };
 
 /** Review queue for the community template gallery. */
 export function AdminGallery() {
@@ -23,7 +24,8 @@ export function AdminGallery() {
       <p className="muted" style={{ fontSize: 13, margin: '0 0 8px' }}>{t('تحقق قبل النشر من خلو القالب من بيانات حقيقية لعميل ومن انتحال علامة تجارية.', 'Before publishing, check the template has no real customer details and does not imitate a brand.')}</p>
       {q.map((x) => (
         <div key={x.id} style={{ borderTop: '1px solid var(--line)', padding: '10px 0', display: 'grid', gap: 6 }}>
-          <div><b>{x.title}</b> <span className="muted">· {t(...(S[x.status] || [x.status, x.status]))} · {x.uses} {t('استخدام', 'uses')}</span></div>
+          <div><b>{x.title}</b> <span className="muted">· {t(...(S[x.status] || [x.status, x.status]))} · {x.uses} {t('استخدام', 'uses')}{(x.ratings || 0) > 0 ? ` · ${x.rating}/5 (${x.ratings})` : ''}</span></div>
+          <small className="muted">{t('الترخيص', 'Licence')}: {(() => { const l = GALLERY_LICENSES.find((y) => y[0] === (x.license || 'commercial')); return l ? t(l[1], l[2]) : x.license; })()} · {x.rights_at ? t('أكّد صاحبه ملكية الحقوق', 'Author confirmed the rights') : t('أُرسل قبل تأكيد الحقوق', 'Sent before the rights confirmation')}</small>
           {x.description && <small className="muted">{x.description}</small>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {x.status === 'live' ? <a className="btn sm" href={`${SITES_ORIGIN}/s/review/gallery/${x.id}`} target="_blank" rel="noopener">{t('معاينة', 'Preview')}</a> : <button className="btn sm" onClick={() => preview(x)}>{pv?.id === x.id ? t('إخفاء المعاينة', 'Hide preview') : t('معاينة', 'Preview')}</button>}
