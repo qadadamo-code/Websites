@@ -1,5 +1,7 @@
 import { streamText } from 'ai';
 import { qualityReview, scriptErrors, repairScripts } from '@/lib/qa';
+import { strangeHosts } from '@/lib/untrusted';
+import { ownerWords } from '@/lib/localPlan';
 import { serverChecks } from '@/lib/sitecheck';
 import { after } from 'next/server';
 import { createHash } from 'node:crypto';
@@ -433,6 +435,15 @@ export async function POST(req: Request) {
         if (qa.left.length) console.log('najm qa left', project.id, qa.left.join(' | ').slice(0, 300));
       } catch (e) { console.error('najm qa crashed', String((e as Error)?.message || e).slice(0, 200)); }
       if (cancelled) { await stopNow(m, text, usage, imgCount); return; }
+      // Outside addresses the page did not use before and the owner never named (a sign of instructions hidden in a file,
+      // a site or a profile Najm read): the owner is told, and a published site's edit waits as a draft.
+      let secLine = '';
+      const strange = strangeHosts(html, baseHtml, ownerWords(userText));
+      if (strange.length) {
+        console.log('najm strange hosts', project.id, strange.join(','));
+        secLine = `\n\nتنبيه أمان: صار الموقع يحمّل شيفرة من عنوان خارجي لم تذكره في طلبك، أو يرسل إليه بيانات: ${strange.join('، ')}. إن لم تطلب ذلك فاكتب «احذف ${strange[0]} من الموقع» أو استرجع النسخة السابقة.`;
+        if (isEdit && project.published && !toDraft && draftsReady && !issueId) toDraft = true; // the draft line below tells the owner
+      }
       // Quality gate for a live site: an edit with a critical problem (a script that cannot run, a cut page,
       // a secret or an injection hole) is kept as a draft so visitors never get the broken version.
       let gateLine = '';
@@ -508,7 +519,7 @@ export async function POST(req: Request) {
       if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: true });
       const costLine = freeFix ? '\n\nإصلاح البلاغ مجاني، ولم تُخصم أي نجوم.' : `\n\n${isEdit ? "كلفة هذا التعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} نجمة${imgCount ? ` (منها ${imgCount} صورة مولّدة خصيصاً)` : ''}`;
       const compLine = compBack > 0 ? `\n\nلأن التعديل السابق لم يحل المشكلة، أعاد نجم إلى رصيدك ${compBack.toLocaleString('en-US')} نجمة تلقائياً.` : '';
-      const replyText = withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + (gateLine || draftLine) + costLine + compLine, plan), suggest);
+      const replyText = withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + secLine + (gateLine || draftLine) + costLine + compLine, plan), suggest);
       if (!priv) await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', ...inChat, content: replyText });
       else push(`\n<najm-reply>${encodeURIComponent(replyText)}</najm-reply>`); // shown once on this screen, never stored
       // the whole cost in one charge, once for this request (never split, never twice)
