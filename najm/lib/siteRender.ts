@@ -33,7 +33,14 @@ export async function renderSite(req: Request, slug: string, page?: string) {
   const kind = b?.kind || 'website';
   const chat = b?.memory?.chat_enabled === false ? '0' : '1';
   const head = `<link rel="manifest" href="/s/${slug}/manifest.webmanifest"><link rel="apple-touch-icon" href="/s/${slug}/icon"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="${esc(b?.name || 'najm')}">`;
-  const script = `<script src="/najm-runtime.js?v=14" defer data-slug="${slug}" data-kind="${kind}" data-pay="${(shop ? shop.paymob === true : payOn === true) ? '1' : '0'}" data-cod="${codOn === true ? '1' : '0'}" data-stripe="${shop?.stripe === true ? '1' : '0'}" data-paypal="${shop?.paypal === true ? '1' : '0'}" data-cur="${/^[A-Z]{3}$/.test(shop?.currency || '') ? shop.currency : 'EGP'}" data-remind="${shop?.remind === true ? '1' : '0'}" data-acct="${acctOn === true && kind !== 'system' ? '1' : '0'}" data-chat="${kind === 'system' ? '0' : chat}" data-name="${esc(b?.name || '')}"></script>`;
+  // Headline A/B test (home page only): the runtime splits visitors while a test runs; once the owner adopts the new
+  // headline it is written into the page here, on the server, so visitors never see the old one first.
+  const abB = typeof b?.memory?.ab_b === 'string' ? b.memory.ab_b.trim().slice(0, 160) : '';
+  const abOn = !page && b?.memory?.ab_on === '1' && !!abB && typeof b?.memory?.ab_since === 'string';
+  const abFix = !page && typeof b?.memory?.ab_fix === 'string' ? b.memory.ab_fix.trim().slice(0, 160) : '';
+  if (abFix) html = html.replace(/(<h1\b[^>]*>)[\s\S]*?(<\/h1>)/i, (_m, o: string, c: string) => o + esc(abFix) + c);
+  const abAttr = abOn && !abFix ? ` data-ab="${esc(abB)}" data-abk="${esc(String(b.memory.ab_since).replace(/[^0-9]/g, '').slice(0, 14))}"` : '';
+  const script = `<script src="/najm-runtime.js?v=15" defer data-slug="${slug}" data-kind="${kind}" data-pay="${(shop ? shop.paymob === true : payOn === true) ? '1' : '0'}" data-cod="${codOn === true ? '1' : '0'}" data-stripe="${shop?.stripe === true ? '1' : '0'}" data-paypal="${shop?.paypal === true ? '1' : '0'}" data-cur="${/^[A-Z]{3}$/.test(shop?.currency || '') ? shop.currency : 'EGP'}" data-remind="${shop?.remind === true ? '1' : '0'}" data-acct="${acctOn === true && kind !== 'system' ? '1' : '0'}" data-chat="${kind === 'system' ? '0' : chat}" data-name="${esc(b?.name || '')}"${abAttr}></script>`;
   // SEO settings the owner saved in the project hub (title, description, share image)
   const seo = (k: string) => { const v = b?.memory?.[k]; return typeof v === 'string' ? v.trim().slice(0, k === 'seo_title' ? 90 : 300) : ''; };
   const sTitle = seo('seo_title'); const sDesc = seo('seo_desc'); const sImg = /^https:\/\//.test(seo('seo_image')) ? seo('seo_image') : '';
