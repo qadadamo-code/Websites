@@ -19,6 +19,12 @@ function kj_has_acct(): bool
     return $v ??= (bool)qv("SELECT 1 FROM sqlite_master WHERE type='table' AND name='fiscal_periods'");
 }
 
+function kj_has_vouchers(): bool
+{
+    static $v = null;
+    return $v ??= (bool)qv("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vouchers'");
+}
+
 function pay_account(string $method): int
 {
     $map = setting('pay_accounts', []) ?: [];
@@ -58,6 +64,7 @@ function post_journal(string $memo, array $lines, ?string $refType = null, ?int 
         }
         $branch = (int)($opt['branch'] ?? 0) ?: (acc_ctx()['branch'] ?: user_branch());
         $row += ['kind' => $kind, 'branch_id' => $branch, 'attachment' => $opt['attachment'] ?? null, 'approved_by' => $opt['approved_by'] ?? null, 'reversal_of' => $opt['reversal_of'] ?? null];
+        if (!empty($opt['party']) && !empty($opt['party'][0]) && kj_has_vouchers()) $row += ['party_type' => (string)$opt['party'][0], 'party_id' => (int)($opt['party'][1] ?? 0) ?: null, 'party_name' => mb_substr((string)($opt['party'][2] ?? ''), 0, 120) ?: null];
     }
     $jid = insert('journal', $row);
     foreach ($lines as $l) {
