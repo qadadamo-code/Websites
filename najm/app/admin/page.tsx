@@ -15,6 +15,7 @@ import { SupportAttach } from '@/components/SupportAttach';
 import { OpsBox } from '@/components/admin/OpsBox';
 import { AbuseBox } from '@/components/admin/AbuseBox';
 import { SlowQueries } from '@/components/admin/SlowQueries';
+import { BuildStats } from '@/components/admin/BuildStats';
 import { AiCosts } from '@/components/admin/AiCosts';
 import { PlanPricing } from '@/components/admin/PlanPricing';
 import { IncidentsBox } from '@/components/admin/IncidentsBox';
@@ -482,6 +483,7 @@ export default function Admin() {
           {tab === 'perf' && <SlowQueries />}
           {tab === 'ops' && <OpsBox owner={isOwner} />}
           {tab === 'abuse' && <AbuseBox />}
+          {tab === 'costs' && <BuildStats />}
           {tab === 'costs' && <AiCosts onPick={isOwner || role === 'support' ? (id) => setSel(id) : undefined} />}
           {tab === 'pricing' && <PlanPricing onSaved={(m) => flash(m)} />}
           {tab === 'roles' && <AdminRoles me={me} onChanged={(m) => { flash(m); load(); }} admins={users.filter((u) => u.is_admin).map((u) => ({ id: u.id, name: u.full_name || emails[u.id] || u.id.slice(0, 8), email: emails[u.id] || '', role: (u.admin_role && u.admin_role in ROLE_LABEL ? u.admin_role : 'owner') as AdminRole }))} />}
