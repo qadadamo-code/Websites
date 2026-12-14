@@ -3,10 +3,12 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Sparkles, Wand2, Bug, X, Copy } from 'lucide-react';
 import { useUI } from '@/components/providers';
 import { ACTION_CREDITS } from '@/lib/models';
+import { complete, type Completion } from '@/lib/codeComplete';
 
 // A light code editor with no extra packages: line numbers, a light syntax colouring layer under the text,
 // Tab and Shift+Tab indentation, keeping the indent on Enter, Ctrl/Cmd+S to save, find and replace (Ctrl/Cmd+F, Ctrl/Cmd+H)
-// with case and pattern options, and closing brackets, quotes and HTML tags as you type.
+// with case and pattern options, closing brackets, quotes and HTML tags as you type, and suggestions while typing
+// (HTML tags, attributes and the page's own class names, CSS properties and values, JavaScript names; Ctrl+Space opens them).
 
 type Lang = 'html' | 'css' | 'js' | 'json' | 'text';
 export const langOf = (path: string): Lang => { const e = path.slice(path.lastIndexOf('.') + 1); return e === 'html' || e === 'svg' || e === 'xml' ? 'html' : e === 'css' ? 'css' : e === 'js' ? 'js' : e === 'json' ? 'json' : 'text'; };
@@ -53,6 +55,22 @@ export function CodeEditor({ value, onChange, onSave, path = 'index.html', readO
   const html = useMemo(() => paint(value, lang) + '\n', [value, lang]);
   const [find, setFind] = useState<null | { q: string; r: string; cs: boolean; rx: boolean; rep: boolean; at: number }>(null);
   const hits = useMemo(() => (find ? findAll(value, find.q, find.cs, find.rx) : []), [value, find]);
+  const [ac, setAc] = useState<(Completion & { at: number; top: number; left: number }) | null>(null);
+  /** Open (or close) the suggestion list for the cursor, placed under it. */
+  function suggest(code: string, pos: number, force = false) {
+    const el = ta.current; const c = readOnly || !el ? null : complete(code, pos, lang, force);
+    if (!c || !el) { setAc(null); return; }
+    const cs = getComputedStyle(el), lh = parseFloat(cs.lineHeight) || 20;
+    const before = code.slice(0, c.from), row = before.split('\n').length - 1, col = c.from - (before.lastIndexOf('\n') + 1);
+    let cw = 7.8; try { const cx = document.createElement('canvas').getContext('2d'); if (cx) { cx.font = cs.font; cw = cx.measureText('MMMMMMMMMM').width / 10 || cw; } } catch { /* keep the guess */ }
+    const pad = parseFloat(cs.paddingTop) || 12;
+    setAc({ ...c, at: 0, top: pad + (row + 1) * lh - el.scrollTop + 2, left: Math.max(4, Math.min(el.clientWidth - 230, pad + col * cw - el.scrollLeft)) });
+  }
+  function accept(i = ac?.at ?? 0) {
+    if (!ac) return; const it = ac.items[i]; if (!it) return;
+    const v = value, next = v.slice(0, ac.from) + it.insert + v.slice(ac.to), at = ac.from + (it.caret ?? it.insert.length);
+    setAc(null); edit(next, at);
+  }
   useEffect(() => { sync(); });
   function sync() { if (!ta.current) return; if (pre.current) { pre.current.scrollTop = ta.current.scrollTop; pre.current.scrollLeft = ta.current.scrollLeft; } if (nums.current) nums.current.scrollTop = ta.current.scrollTop; }
   function edit(next: string, selS: number, selE = selS) { onChange(next); requestAnimationFrame(() => { if (ta.current) { ta.current.selectionStart = selS; ta.current.selectionEnd = selE; } }); }
@@ -113,6 +131,12 @@ export function CodeEditor({ value, onChange, onSave, path = 'index.html', readO
     if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); onSave?.(); return; }
     if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); openFind(false); return; }
     if (mod && e.key.toLowerCase() === 'h') { e.preventDefault(); openFind(true); return; }
+    if (ac) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = ac.items.length; setAc({ ...ac, at: (ac.at + (e.key === 'ArrowDown' ? 1 : -1) + n) % n }); return; }
+      if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey && !mod) { e.preventDefault(); accept(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); setAc(null); return; }
+    }
+    if (mod && e.key === ' ') { e.preventDefault(); suggest(v, s, true); return; }
     if (e.key === 'Escape' && find) { e.preventDefault(); setFind(null); return; }
     if (readOnly) return;
     if (e.key === 'Tab') {
@@ -177,7 +201,12 @@ export function CodeEditor({ value, onChange, onSave, path = 'index.html', readO
         <div className="ce-w">
           <pre className="ce-p" ref={pre} aria-hidden dangerouslySetInnerHTML={{ __html: html }} />
           <textarea ref={ta} className="ce-t" value={value} readOnly={readOnly} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off"
-            onChange={(e) => onChange(e.target.value)} onScroll={sync} onKeyDown={key} onSelect={track} aria-label={path} />
+            onChange={(e) => { onChange(e.target.value); const el = e.target; if (el.selectionStart === el.selectionEnd) suggest(el.value, el.selectionStart); else setAc(null); }} onScroll={() => { sync(); setAc(null); }} onKeyDown={key} onSelect={track} onMouseDown={() => setAc(null)} onBlur={() => setTimeout(() => setAc(null), 150)} aria-label={path}
+            aria-autocomplete="list" aria-controls={ac ? 'ce-ac' : undefined} aria-activedescendant={ac ? `ce-ac-${ac.at}` : undefined} />
+          {ac && (
+            <ul className="ce-ac" id="ce-ac" role="listbox" style={{ top: ac.top, left: ac.left }}>
+              {ac.items.map((it, i) => <li key={it.label + i} id={`ce-ac-${i}`} role="option" aria-selected={i === ac.at} className={i === ac.at ? 'on' : ''} onMouseDown={(e) => { e.preventDefault(); accept(i); }}><span>{it.label}</span><small>{it.kind}</small></li>)}
+            </ul>)}
         </div>
       </div>
       {assist && !readOnly && (
