@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 104;
+const DATA_VERSION = 105;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1710,6 +1710,12 @@ function migrate(array &$t): void {
                 $M[] = $row;
             }
         }
+    }
+    if ($v < 105) {
+        // 2026-12-14 (طلب الوالد): سند بن مهند بن سعد بن سعيد (s93_23)، ورد بن جهاد بن سعد بن سعيد (s5x2)
+        $has = function ($id) use (&$M) { foreach ($M as $x) if (($x['id'] ?? '') === $id) return true; return false; };
+        foreach ([['z105_1', 's93_23', 'سند'], ['z105_2', 's5x2', 'ورد']] as [$id, $par, $n])
+            if ($has($par) && !$has($id)) $M[] = ['id' => $id, 'parent' => $par, 'name' => $n, 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة'];
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
