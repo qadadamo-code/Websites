@@ -7,6 +7,7 @@ import { sb } from '@/lib/supabase/client';
 import { parseCsv, parseXlsxBook, inferType, toValue, type ColType, type Sheet } from '@/lib/sheet';
 import { toXlsx, downloadBlob, type Cell } from '@/lib/xlsx';
 import './hub.css';
+import { sampleRows, isSample } from '@/lib/sampleRows';
 
 // The project's data as tables: browse, search, sort, edit cells, add and delete rows (one or many),
 // import from Excel/CSV, export CSV/JSON, define each table's fields (type, required, unique, options,
@@ -111,7 +112,7 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
 
   const cols = useMemo(() => {
     const keys = fields.map((f) => f.key);
-    for (const r of rows.slice(0, 300)) for (const k of Object.keys(r.data || {})) if (!keys.includes(k) && keys.length < 14) keys.push(k);
+    for (const r of rows.slice(0, 300)) for (const k of Object.keys(r.data || {})) if (!k.startsWith('_') && !keys.includes(k) && keys.length < 14) keys.push(k);
     return keys;
   }, [rows, fields]);
   const shown = useMemo(() => {
@@ -135,6 +136,35 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
     const { error } = await sb().from('najm_records').insert({ project_id: projectId, collection: cur, data });
     if (error) { say('', invalidText(error.message, t) || t('تعذّرت الإضافة.', 'Could not add.')); return; }
     setAdding(null); say(t('أُضيف السجل.', 'Row added.')); loadRows(); loadColls();
+  }
+  const samples = useMemo(() => rows.filter((r) => isSample(r.data)).length, [rows]);
+  async function addSamples() {
+    if (!cur || member) return;
+    setBusy(true); say('');
+    const refIds: Record<string, string[]> = {};
+    for (const f of fields) if (f.type === 'ref' && f.ref && !refIds[f.ref]) {
+      const { data } = await sb().from('najm_records').select('id').eq('project_id', projectId).eq('collection', f.ref).order('id').limit(20);
+      refIds[f.ref] = ((data as { id: number }[]) || []).map((x) => String(x.id));
+    }
+    const list = sampleRows(fields.length ? fields : cols.map((k) => ({ key: k, type: 'text' })), 5, refIds);
+    let ok = 0; let firstErr = '';
+    for (const data of list) {
+      const { error } = await sb().from('najm_records').insert({ project_id: projectId, collection: cur, data });
+      if (error) { if (!firstErr) firstErr = invalidText(error.message, t) || error.message.slice(0, 80); } else ok++;
+    }
+    setBusy(false);
+    if (ok) say(t(`أُضيف ${ok} صفاً تجريبياً. تحذفها كلها بزر واحد متى أضفت بياناتك الحقيقية.`, `Added ${ok} sample rows. Delete them all with one button once your real data is in.`), ok < list.length ? firstErr : '');
+    else say('', firstErr || t('تعذّرت إضافة الصفوف التجريبية.', 'Could not add sample rows.'));
+    loadRows(); loadColls();
+  }
+  async function removeSamples() {
+    if (!cur || member) return;
+    if (!window.confirm(t(`حذف ${samples} صفاً تجريبياً من هذا الجدول؟ بياناتك الحقيقية لا تتأثر.`, `Delete ${samples} sample rows from this table? Your real data is not affected.`))) return;
+    setBusy(true);
+    const { error } = await sb().from('najm_records').delete().eq('project_id', projectId).eq('collection', cur).eq('data->>_sample', '1');
+    setBusy(false);
+    if (error) return say('', t('تعذّر حذف الصفوف التجريبية.', 'Could not delete the sample rows.'));
+    say(t('حُذفت الصفوف التجريبية.', 'Sample rows deleted.')); loadRows(); loadColls();
   }
   async function removeSel() {
     if (!sel.length) return;
@@ -379,6 +409,8 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
                 <button className="btn btn-ghost sm" onClick={() => exportAs('xlsx')} disabled={!rows.length}><Download size={14} />Excel</button>
                 <button className="btn btn-ghost sm" onClick={() => exportAs('csv')} disabled={!rows.length}><Download size={14} />CSV</button>
                 <button className="btn btn-ghost sm" onClick={() => exportAs('json')} disabled={!rows.length}><Download size={14} />JSON</button>
+                {!member && <button className="btn btn-ghost sm" onClick={addSamples} disabled={busy}><Plus size={14} />{t('صفوف تجريبية', 'Sample rows')}</button>}
+                {!member && samples > 0 && <button className="btn btn-ghost sm db-del" onClick={removeSamples} disabled={busy}><Trash2 size={14} />{t(`احذف التجريبية (${samples})`, `Delete samples (${samples})`)}</button>}
                 {sel.length > 0 && <button className="btn btn-ghost sm" onClick={() => setBulk(bulk ? null : { k: cols[0] || '', v: '' })}><PenLine size={14} />{t(`تعديل ${sel.length} معاً`, `Edit ${sel.length} at once`)}</button>}
                 {sel.length > 0 && <button className="btn btn-ghost sm db-del" onClick={removeSel} disabled={busy}><Trash2 size={14} />{delAsk ? t(`اضغط مجدداً لحذف ${sel.length}`, `Press again to delete ${sel.length}`) : t(`حذف ${sel.length}`, `Delete ${sel.length}`)}</button>}
               </div>
