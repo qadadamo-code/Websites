@@ -12,6 +12,7 @@ function nav_groups(): array
             ['delivery.php', 'التوصيل وشركات الطلبات', 'delivery.manage', 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z'],
             ['orders.php', 'الفواتير', 'orders.view', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'],
             ['shifts.php', 'الورديات والدرج', 'shifts.manage', 'M12 7v5l3 2M12 21a9 9 0 110-18 9 9 0 010 18z'],
+            ['approvals.php', 'موافقات الكاشير', 'pos.approve', 'M9 12l2 2 4-4M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6z'],
         ],
         'المنيو' => [
             ['products.php', 'الأصناف والأسعار', 'products.edit', 'M4 7l8-4 8 4-8 4zM4 7v10l8 4 8-4V7'],
@@ -34,6 +35,8 @@ function nav_groups(): array
         'الإدارة' => [
             ['reports.php', 'التقارير والأرباح', 'reports.view', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
             ['finance.php', 'المالية والحسابات', 'finance.view', 'M3 6h18v12H3zM3 10h18M7 15h4'],
+            ['vouchers.php', 'السندات والبنوك وكشوف الحساب', 'finance.view', 'M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3'],
+            ['accounting.php', 'إعداد الحسابات والفروع', 'finance.setup', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6'],
             ['hr.php', 'الموظفين والرواتب', 'hr.manage', 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11h5M19.5 8.5v5'],
             ['users.php', 'المستخدمين والصلاحيات', 'users.manage', 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z'],
             ['settings.php', 'الإعدادات', 'settings.manage', 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-2-4-2 1-2-2V4h-4v2L9 8 7 7 5 11l2 1v0l-2 1 2 4 2-1 2 2v2h4v-2l2-2 2 1 2-4z'],

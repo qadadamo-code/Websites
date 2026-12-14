@@ -4,8 +4,11 @@ declare(strict_types=1);
 require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/pricing.php';
 require_once __DIR__ . '/finance.php';
+require_once __DIR__ . '/acct.php';
 require_once __DIR__ . '/phase3.php';
 require_once __DIR__ . '/delivery.php';
+require_once __DIR__ . '/posctl.php';
+require_once __DIR__ . '/vouchers.php';
 
 const KJ_MOVE_TYPES = [
     'sale' => 'بيع', 'refund' => 'مرتجع', 'purchase' => 'استلام', 'roast_in' => 'ناتج تحميص', 'roast_out' => 'خامة تحميص',
@@ -208,7 +211,7 @@ function save_pos_order(array $o, array $u): array
     foreach (($o['payments'] ?? []) as $p) {
         $m = (string)($p['method'] ?? 'cash');
         $a = (int)($p['amount'] ?? 0);
-        $ok = isset(setting('pay_methods', [])[$m]) || ($m === 'partner' && $partner) || ($m === 'cod' && $fulfil === 'delivery');
+        $ok = isset(setting('pay_methods', [])[$m]) || ($m === 'partner' && $partner) || ($m === 'cod' && $fulfil === 'delivery') || ($m === 'credit_note' && trim((string)($p['ref'] ?? '')) !== '');
         if ($a > 0 && $ok) $pays[] = ['method' => $m, 'amount' => $a, 'ref' => mb_substr((string)($p['ref'] ?? ''), 0, 60)];
     }
     $cod = array_sum(array_map(fn($p) => $p['method'] === 'cod' ? $p['amount'] : 0, $pays));
@@ -229,7 +232,7 @@ function save_pos_order(array $o, array $u): array
         $oid = insert('orders', [
             'uuid' => $uuid, 'code' => mb_substr((string)($o['code'] ?? 'POS'), 0, 30), 'source' => 'pos', 'status' => $status,
             'customer_id' => $cid, 'customer_name' => $o['customer']['name'] ?? null, 'customer_phone' => $o['customer']['phone'] ?? null,
-            'cashier_id' => $u['id'], 'shift_id' => $shiftId, 'device' => mb_substr((string)($o['device'] ?? ''), 0, 20),
+            'cashier_id' => $u['id'], 'shift_id' => $shiftId, 'device' => mb_substr((string)($o['device'] ?? ''), 0, 20), 'branch_id' => (int)($u['branch_id'] ?? 1) ?: 1,
             'subtotal' => $subtotal, 'discount' => $discount, 'total' => $status === 'paid' ? $total : 0, 'paid' => $status === 'paid' ? $paid : 0,
             'change_due' => $status === 'paid' ? max(0, $paid - $total) : 0, 'note' => mb_substr((string)($o['note'] ?? ''), 0, 300),
             'pay_method' => $pays ? (count($pays) > 1 ? 'split' : $pays[0]['method']) : null, 'wh_id' => $whPos,
@@ -252,6 +255,12 @@ function save_pos_order(array $o, array $u): array
                 $amt = $p['amount'];
                 if ($p['method'] === 'cash' && $change > 0) { $d = min($change, $amt); $amt -= $d; $change -= $d; } // store net cash kept
                 insert('payments', ['order_id' => $oid, 'method' => $p['method'], 'amount' => $amt, 'ref' => $p['ref'], 'shift_id' => $shiftId, 'at' => $at]);
+                if ($p['method'] === 'credit_note') { // store credit from an earlier return
+                    $cn = q1('SELECT * FROM credit_notes WHERE code=?', [strtoupper($p['ref'])]);
+                    if (!$cn) throw new RuntimeException('إشعار المرتجع ' . $p['ref'] . ' مش موجود');
+                    if ((int)$cn['left_amount'] < $amt) audit('credit_note.over', 'order', $oid, ['code' => $cn['code'], 'left' => (int)$cn['left_amount'], 'used' => $amt]);
+                    q('UPDATE credit_notes SET left_amount=MAX(0,left_amount-?) WHERE id=?', [$amt, $cn['id']]);
+                }
             }
             q('UPDATE orders SET cost=? WHERE id=?', [$cost, $oid]);
             if ($cid && $ptsWanted > 0) {
@@ -281,6 +290,7 @@ function save_pos_order(array $o, array $u): array
         $pdo->rollBack();
         throw $e;
     }
+    if (!empty($o['approvals'])) approvals_mark_used((array)$o['approvals'], (string)($o['code'] ?? ''));
     if ($status === 'void') audit('order.void', 'order', $oid, ['code' => $o['code'] ?? '', 'reason' => $o['void_reason'] ?? '']);
     return ['id' => $oid, 'code' => $o['code'] ?? '', 'status' => $status];
 }
@@ -295,6 +305,7 @@ function refund_order(int $orderId, string $reason, string $method, ?int $shiftI
 {
     $o = q1('SELECT * FROM orders WHERE id=?', [$orderId]);
     if (!$o || $o['status'] !== 'paid') throw new RuntimeException('الفاتورة مش مدفوعة أو اترجعت قبل كده');
+    if ((float)qv('SELECT COALESCE(SUM(returned_qty),0) FROM order_lines WHERE order_id=?', [$orderId]) > 0) throw new RuntimeException('الفاتورة دي اترجع منها جزء. كمّل المرتجع من شاشة الكاشير (مرتجع جزئي)');
     $pdo = db();
     $pdo->beginTransaction();
     try {
@@ -302,7 +313,7 @@ function refund_order(int $orderId, string $reason, string $method, ?int $shiftI
             'uuid' => uuid4(), 'code' => 'RF-' . $o['code'], 'source' => $o['source'], 'status' => 'refund', 'customer_id' => $o['customer_id'],
             'customer_name' => $o['customer_name'], 'customer_phone' => $o['customer_phone'], 'cashier_id' => user()['id'], 'shift_id' => $shiftId,
             'subtotal' => -(int)$o['subtotal'], 'discount' => -(int)$o['discount'], 'delivery_fee' => -(int)$o['delivery_fee'], 'total' => -(int)$o['total'],
-            'paid' => -(int)$o['total'], 'cost' => -(int)$o['cost'], 'pay_method' => $method, 'void_reason' => $reason, 'refund_of' => $orderId,
+            'paid' => -(int)$o['total'], 'cost' => -(int)$o['cost'], 'pay_method' => $method, 'void_reason' => $reason, 'refund_of' => $orderId, 'branch_id' => (int)($o['branch_id'] ?? 1),
             'created_at' => now(), 'paid_at' => now(), 'updated_at' => now(),
         ]);
         foreach (qall('SELECT * FROM order_lines WHERE order_id=?', [$orderId]) as $l) {
@@ -317,6 +328,7 @@ function refund_order(int $orderId, string $reason, string $method, ?int $shiftI
         }
         insert('payments', ['order_id' => $rid, 'method' => $method, 'amount' => -(int)$o['total'], 'ref' => 'refund', 'shift_id' => $shiftId, 'at' => now()]);
         q("UPDATE orders SET status='refunded', updated_at=? WHERE id=?", [now(), $orderId]);
+        q('UPDATE order_lines SET returned_qty=qty WHERE order_id=?', [$orderId]);
         journal_order($rid);
         if ($o['customer_id']) {
             $cid = (int)$o['customer_id'];
@@ -340,7 +352,7 @@ function shift_expected(int $shiftId): int
     if (!$s) return 0;
     $cash = (int)qv("SELECT COALESCE(SUM(amount),0) FROM payments WHERE shift_id=? AND method='cash'", [$shiftId]);
     $in = (int)qv("SELECT COALESCE(SUM(amount),0) FROM cash_moves WHERE shift_id=? AND type='in'", [$shiftId]);
-    $out = (int)qv("SELECT COALESCE(SUM(amount),0) FROM cash_moves WHERE shift_id=? AND type IN ('out','expense')", [$shiftId]);
+    $out = (int)qv("SELECT COALESCE(SUM(amount),0) FROM cash_moves WHERE shift_id=? AND type IN ('out','expense','drop')", [$shiftId]);
     return (int)$s['opening_cash'] + $cash + $in - $out;
 }
 
@@ -361,6 +373,9 @@ function shift_summary(int $shiftId): array
         'cash_out' => (int)qv("SELECT COALESCE(SUM(amount),0) FROM cash_moves WHERE shift_id=? AND type='out'", [$shiftId]),
         'expenses' => (int)qv("SELECT COALESCE(SUM(amount),0) FROM cash_moves WHERE shift_id=? AND type='expense'", [$shiftId]),
         'nosale' => (int)qv("SELECT COUNT(*) FROM cash_moves WHERE shift_id=? AND type='nosale'", [$shiftId]),
+        'drops' => (int)qv("SELECT COALESCE(SUM(amount),0) FROM cash_moves WHERE shift_id=? AND type='drop'", [$shiftId]),
+        'refunds_cash' => -(int)qv("SELECT COALESCE(SUM(p.amount),0) FROM payments p JOIN orders o ON o.id=p.order_id WHERE p.shift_id=? AND o.status='refund' AND p.method='cash'", [$shiftId]),
+        'approvals' => (int)qv("SELECT COUNT(*) FROM approvals a JOIN shifts s2 ON s2.id=? WHERE a.status='approved' AND a.created_at>=s2.opened_at AND (s2.closed_at IS NULL OR a.created_at<=s2.closed_at) AND a.device=s2.device", [$shiftId]),
         'expected_now' => shift_expected($shiftId),
     ];
 }

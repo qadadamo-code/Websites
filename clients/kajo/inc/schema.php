@@ -149,7 +149,13 @@ function kj_schema_steps(): array
         CREATE INDEX scale_weighs_st ON scale_weighs(status, received_at);
         SQL,
         // 8: delivery: ordering apps / delivery companies (contracts, commissions, settlements), drivers as employees with live location
-        fn(PDO $pdo) => kj_delivery_schema($pdo),
+        function (PDO $pdo) { require_once __DIR__ . '/delivery.php'; kj_delivery_schema($pdo); },
+        // 9: accounting phase 1 (tree chart, mapping, branches, cost centers, periods, approvals)
+        function (PDO $pdo) { require_once __DIR__ . '/acct.php'; kj_acct_schema($pdo); },
+        // 10: cashier controls (approvals, credit notes, partial returns, shift review)
+        function (PDO $pdo) { require_once __DIR__ . '/posctl.php'; kj_posctl_schema($pdo); },
+        // 11: receipt/payment vouchers, banks, party statements, journal editing
+        function (PDO $pdo) { require_once __DIR__ . '/vouchers.php'; kj_vouchers_schema($pdo); },
     ];
 }
 
