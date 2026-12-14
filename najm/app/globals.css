@@ -1828,3 +1828,8 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .gal-rate [role=radio].on{color:#f5b301}
 .gal-act{flex-wrap:wrap}
 .ho-cm{margin:4px 0 0;padding-inline-start:18px;font-size:13px}
+.ab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:10px 0}
+.ab-side{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:4px}
+.ab-side.win{border-color:#12b886;box-shadow:0 0 0 2px rgba(18,184,134,.18)}
+.ab-v{font-weight:600;margin:6px 0}
+.ab-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}

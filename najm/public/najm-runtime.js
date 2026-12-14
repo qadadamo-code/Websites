@@ -10,6 +10,16 @@
   var acctOn = me.getAttribute('data-acct') === '1', lite = me.getAttribute('data-lite') === '1';
   var who = null; // the signed-in customer of this site (customer accounts), when known
 
+  // Headline A/B test the owner started: each visitor keeps one version (A = the page's own headline, B = the owner's
+  // alternative); the visit and every order, booking, message or WhatsApp click carry it, so the owner sees which wins.
+  var abB = me.getAttribute('data-ab') || '', abK = me.getAttribute('data-abk') || '', ab = '';
+  if (abB && abK) try {
+    var abKey = 'najm-ab-' + slug + '-' + abK;
+    ab = localStorage.getItem(abKey) || '';
+    if (ab !== 'a' && ab !== 'b') { ab = Math.random() < 0.5 ? 'a' : 'b'; localStorage.setItem(abKey, ab); }
+    if (ab === 'b') { var h1 = document.querySelector('h1'); if (h1) h1.textContent = abB; else ab = ''; }
+  } catch (e) { ab = ''; }
+
   function post(url, body) {
     return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true });
   }
@@ -20,6 +30,7 @@
     try { if (type !== 'visit' && typeof window.najmPixel === 'function') window.najmPixel(type, typeof total === 'number' ? total : null); } catch (e) {}
     // A signed-in customer's order or booking carries the verified phone or email, so it shows on their "My orders" page.
     if (who && type !== 'visit' && data && typeof data === 'object' && !Array.isArray(data)) { var d2 = {}; for (var k in data) d2[k] = data[k]; d2._account = { phone: who.phone || null, email: who.email || null }; data = d2; }
+    if (ab && type !== 'visit') { var d3 = {}; if (data && typeof data === 'object' && !Array.isArray(data)) for (var k3 in data) d3[k3] = data[k3]; else if (data != null) d3.value = String(data); d3._ab = ab; data = d3; }
     try { return post('/api/track', { slug: slug, type: type, data: data || {}, total: typeof total === 'number' ? total : null }).catch(function () {}); } catch (e) {}
   };
 
@@ -65,7 +76,7 @@
   window.open = function (u) { if (u) capture(String(u)); return _open.apply(window, arguments); };
 
   // One visit per session (for reports)
-  if (!lite) try { if (!sessionStorage.getItem('najm-v-' + slug)) { sessionStorage.setItem('najm-v-' + slug, '1'); post('/api/track', { slug: slug, type: 'visit', data: { ref: document.referrer.slice(0, 200), path: location.pathname, w: window.innerWidth } }).catch(function () {}); } } catch (e) {}
+  if (!lite) try { if (!sessionStorage.getItem('najm-v-' + slug)) { sessionStorage.setItem('najm-v-' + slug, '1'); post('/api/track', { slug: slug, type: 'visit', data: ab ? { ref: document.referrer.slice(0, 200), path: location.pathname, w: window.innerWidth, ab: ab } : { ref: document.referrer.slice(0, 200), path: location.pathname, w: window.innerWidth } }).catch(function () {}); } } catch (e) {}
 
   // Site health for the owner: script errors (a few per visit) and speed (Core Web Vitals), sent with no personal data.
   if (!lite) try {

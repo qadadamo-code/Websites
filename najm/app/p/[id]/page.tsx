@@ -21,6 +21,7 @@ import { AgentsBox } from '@/components/hub/AgentsBox';
 import { PIXELS, type PixelKey } from '@/lib/sitePixels';
 import { HandoffBox } from '@/components/hub/HandoffBox';
 import { StoreBox } from '@/components/hub/StoreBox';
+import { AbTestBox } from '@/components/hub/AbTestBox';
 import { HealthBox } from '@/components/hub/HealthBox';
 import { MembersBox } from '@/components/hub/MembersBox';
 import { ActivityBox } from '@/components/hub/ActivityBox';
@@ -324,6 +325,7 @@ export default function BusinessHub() {
 
         {tab === 'stats' && <StatsBox projectId={id} published={!!p?.published} />}
 
+        {tab === 'stats' && <AbTestBox projectId={id} published={!!p?.published} onMem={(patch) => { setP((x) => (x ? { ...x, memory: { ...(x.memory || {}), ...patch } } : x)); setMem((m) => ({ ...m, ...Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, String(v ?? '')])) })); }} />}
         {tab === 'stats' && <HealthBox projectId={id} />}
         {tab === 'stats' && <HeatmapBox projectId={id} />}
         {tab === 'seo' && (

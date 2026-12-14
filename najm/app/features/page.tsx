@@ -65,6 +65,7 @@ const GROUPS: G[] = [
   { I: MessageSquareQuote, ar: 'رابط مراجعة للعميل', en: 'Client review link', dAr: 'أرسل رابطاً لعميلك ليكتب ملاحظاته على أي جزء من الموقع، وينفذها نجم.', dEn: 'Send your client a link to comment on any part of the site, and Najm applies the notes.' },
   { I: Users, ar: 'العمل كفريق', en: 'Team workspace', dAr: 'ادعُ زملاءك بصلاحيات محددة، وتعملون على المشروع معاً وترون من يعدّل الآن.', dEn: 'Invite teammates with set permissions and work on the project together, seeing who is editing now.' },
   { I: LineChart, ar: 'تحليلات الزوار', en: 'Visitor analytics', dAr: 'الزيارات ومصادرها والصفحات الأكثر مشاهدة ونسبة الطلبات، داخل لوحة المشروع.', dEn: 'Visits, sources, top pages and order rate, inside the project panel.' },
+      { I: Split, ar: 'اختبار عنوانين', en: 'Headline A/B test', dAr: 'جرّب عنواناً ثانياً لصفحتك: يرى نصف الزوار كل صيغة، ويريك نجم أيّهما يجلب طلبات أكثر لتعتمدها بضغطة.', dEn: 'Try a second headline: half the visitors see each version, Najm shows which brings more orders, and you adopt it with one press.' },
       { I: MessageCircle, ar: 'نجم على واتساب', en: 'Najm on WhatsApp', dAr: 'تنبيه بكل طلب، تقارير، تصميم إعلانات، وتعديل الموقع برسالة.', dEn: 'Alerts for every order, reports, ad designs and site edits by message.', soon: true },
     ] },
   { id: 'pay', I: Wallet, ar: 'النجوم والدفع', en: 'Stars and payment', dAr: 'رصيدك بالنجوم، ويُخصم حسب الاستهلاك الفعلي.', dEn: 'Your balance is in stars, charged by actual usage.',
@@ -85,7 +86,6 @@ const GROUPS: G[] = [
 const NEXT: { I: LucideIcon; ar: string; en: string; dAr: string; dEn: string; wip?: boolean }[] = [
   { I: Globe, ar: 'شراء النطاق من داخل نجم', en: 'Buy a domain inside Najm', dAr: 'ابحث عن اسم نطاقك واعرف سعره واشترِه، ويُربط بموقعك تلقائياً.', dEn: 'Search a domain, see its price, buy it, and it connects to your site automatically.', wip: true },
   { I: FileSpreadsheet, ar: 'استيراد المنتجات', en: 'Import products', dAr: 'من ملف Excel أو صورة قائمة الطعام، تتحول البنود إلى منتجات بأسعارها وصورها.', dEn: 'From an Excel file or a photo of your menu, items become products with prices and photos.' },
-  { I: Split, ar: 'اختبار عنوانين', en: 'Headline A/B test', dAr: 'يعرض نجم صيغتين للعنوان على الزوار، ويعتمد الصيغة التي تجلب طلبات أكثر.', dEn: 'Najm shows visitors two headlines and keeps the one that brings more orders.' },
   { I: Building2, ar: 'نجم للوكالات', en: 'Najm for agencies', dAr: 'لوحة لعملائك باسم وكالتك وشعارها، وفوترة منفصلة لكل عميل.', dEn: 'A client panel under your agency’s name and logo, with separate billing per client.' },
   { I: Megaphone, ar: 'حملة من موقعك', en: 'A campaign from your site', dAr: 'منشورات وإعلانات بمقاسات المنصات، مولّدة من منتجات موقعك وعروضه.', dEn: 'Posts and ads in platform sizes, generated from your site’s products and offers.' },
 ];
