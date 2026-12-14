@@ -119,12 +119,12 @@ language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'title', g.title, 'description', g.description, 'category', g.category, 'kind', g.kind, 'uses', g.uses,
     'by', coalesce(nullif(split_part(f.full_name, ' ', 1), ''), 'نجم'), 'price', g.price, 'license', g.license,
     'owned', g.price = 0 or g.owner = auth.uid() or exists (select 1 from najm_gallery_sales s where s.gallery_id = g.id and s.buyer = auth.uid()),
-    'rating', r.avg, 'ratings', coalesce(r.n, 0),
+    'rating', r.av, 'ratings', coalesce(r.n, 0),
     'my_stars', (select stars from najm_gallery_ratings x where x.gallery_id = g.id and x.user_id = auth.uid()),
     'can_rate', auth.uid() is not null and g.owner <> auth.uid() and exists (select 1 from najm_gallery_uses u where u.gallery_id = g.id and u.user_id = auth.uid()))
     order by g.uses desc, g.id desc), '[]'::jsonb)
   from najm_gallery g left join najm_profiles f on f.id = g.owner
-  left join lateral (select round(avg(stars)::numeric, 1) avg, count(*) n from najm_gallery_ratings x where x.gallery_id = g.id) r on true
+  left join lateral (select round(avg(stars)::numeric, 1) as av, count(*) as n from najm_gallery_ratings x where x.gallery_id = g.id) r on true
   where g.status = 'live'
 $$;
 grant execute on function public.najm_gallery_list() to anon, authenticated;
