@@ -1833,3 +1833,7 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .ab-side.win{border-color:#12b886;box-shadow:0 0 0 2px rgba(18,184,134,.18)}
 .ab-v{font-weight:600;margin:6px 0}
 .ab-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ce-ac{position:absolute;z-index:5;margin:0;padding:4px;list-style:none;min-width:180px;max-width:280px;max-height:220px;overflow:auto;background:#1f1340;border:1px solid rgba(255,255,255,.14);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.4);font:inherit}
+.ce-ac li{display:flex;justify-content:space-between;gap:12px;padding:4px 8px;border-radius:6px;color:#e9e4f7;cursor:pointer;white-space:nowrap}
+.ce-ac li small{color:#8f86b0;font-size:11px}
+.ce-ac li.on,.ce-ac li:hover{background:rgba(124,77,255,.35)}
