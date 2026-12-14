@@ -7,8 +7,8 @@ import { scanHtml } from './scan';
 // a cut page, and critical safety findings. Its result decides whether the page may be published.
 
 export type CheckItem = { id: string; level: 'critical' | 'warn' | 'info'; ar: string; en: string; count?: number; sample?: string; where?: string };
-export type BrowserRun = { width: number; ms?: number; items?: CheckItem[]; clicks?: number; ok?: boolean };
-export type CheckReport = { hash: string; critical: number; warnings: number; items: CheckItem[]; runs: { width: number; ms: number; clicks: number }[]; browser: boolean; at: string };
+export type BrowserRun = { width: number; ms?: number; items?: CheckItem[]; clicks?: number; forms?: number; ok?: boolean };
+export type CheckReport = { hash: string; critical: number; warnings: number; items: CheckItem[]; runs: { width: number; ms: number; clicks: number; forms?: number }[]; browser: boolean; at: string };
 
 export const htmlHash = (html: string) => createHash('sha256').update(html, 'utf8').digest('hex');
 
@@ -55,7 +55,7 @@ export function cleanBrowser(runs: unknown): BrowserRun[] {
         sample: i.sample ? String(i.sample).slice(0, 200) : undefined,
       } as CheckItem;
     }).filter((i) => i.id && (i.ar || i.en));
-    return { width: Math.max(200, Math.min(4000, Number(o.width) || 0)), ms: Math.max(0, Math.min(120000, Number(o.ms) || 0)), clicks: Math.max(0, Math.min(500, Number(o.clicks) || 0)), items };
+    return { width: Math.max(200, Math.min(4000, Number(o.width) || 0)), ms: Math.max(0, Math.min(120000, Number(o.ms) || 0)), clicks: Math.max(0, Math.min(500, Number(o.clicks) || 0)), forms: Math.max(0, Math.min(50, Number(o.forms) || 0)), items };
   }).filter((r) => r.width);
 }
 
@@ -79,7 +79,7 @@ export function mergeReport(html: string, runs: BrowserRun[]): CheckReport {
     hash: htmlHash(html), items,
     critical: items.filter((i) => i.level === 'critical').length,
     warnings: items.filter((i) => i.level === 'warn').length,
-    runs: runs.map((r) => ({ width: r.width, ms: r.ms || 0, clicks: r.clicks || 0 })),
+    runs: runs.map((r) => ({ width: r.width, ms: r.ms || 0, clicks: r.clicks || 0, forms: r.forms || 0 })),
     browser: runs.length > 0, at: new Date().toISOString(),
   };
 }

@@ -80,7 +80,7 @@ export function TestReport({ result, running, t, lang, onHeal, onRetest, canHeal
   result: TestResult | null; running: boolean; t: (a: string, b: string) => string; lang: string;
   onHeal?: (items: CheckItem[]) => void; onRetest?: () => void; canHeal?: boolean; healNote?: string;
 }) {
-  if (running) return <div className="st-run"><span className="st-spin" />{t('أفتح موقعك في متصفح حقيقي على الجوال والتابلت والكمبيوتر، وأضغط كل زر فيه…', 'Opening your site in a real browser on phone, tablet and desktop, and pressing every button…')}</div>;
+  if (running) return <div className="st-run"><span className="st-spin" />{t('أفتح موقعك في متصفح حقيقي على الجوال والتابلت والكمبيوتر، وأضغط كل زر فيه وأجرّب نماذجه ببيانات تجريبية…', 'Opening your site in a real browser on phone, tablet and desktop, and pressing every button…')}</div>;
   if (!result) return null;
   if (result.error) return <div className="err">{t('تعذّر حفظ نتيجة الاختبار. حاول مرة أخرى.', 'Could not save the test result. Try again.')}</div>;
   const crit = result.items.filter((i) => i.level === 'critical');
@@ -93,7 +93,7 @@ export function TestReport({ result, running, t, lang, onHeal, onRetest, canHeal
         {crit.length ? <CircleAlert size={18} /> : <Check size={18} />}
         <b>{crit.length ? t(`${crit.length} مشكلة تمنع النشر`, `${crit.length} problem(s) block publishing`) : warn.length ? t(`الموقع يعمل، مع ${warn.length} ملاحظة`, `The site works, with ${warn.length} note(s)`) : t('الموقع اجتاز الاختبار', 'The site passed the test')}</b>
       </div>
-      <div className="st-runs">{result.runs.map((r) => { const I = widthIcon(r.width); return <span key={r.width}><I size={14} /><span dir="ltr">{r.width}px</span> · <span dir="ltr">{(r.ms / 1000).toFixed(1)}s</span> · {t(`${r.clicks} ضغطة`, `${r.clicks} clicks`)}</span>; })}</div>
+      <div className="st-runs">{result.runs.map((r) => { const I = widthIcon(r.width); return <span key={r.width}><I size={14} /><span dir="ltr">{r.width}px</span> · <span dir="ltr">{(r.ms / 1000).toFixed(1)}s</span> · {t(`${r.clicks} ضغطة`, `${r.clicks} clicks`)}{r.forms ? <> · {t(`${r.forms} نموذج جُرّب`, `${r.forms} form(s) tried`)}</> : null}</span>; })}</div>
       {[...crit, ...warn, ...info].length > 0 && <ul className="st-list">{[...crit, ...warn, ...info].map((i) => { const I = ICON[i.level]; return (
         <li key={i.id} className={i.level}><I size={15} /><div><b>{t(i.ar, i.en)}{i.count && i.count > 1 ? <span dir="ltr"> ×{i.count}</span> : null}</b>
           {i.sample && <code dir="ltr">{i.sample}</code>}
