@@ -301,7 +301,12 @@ export async function POST(req: Request) {
       if (data && !data.building_since) { cancelled = true; clearInterval(watch); curAc?.abort(); }
     } catch { /* keep building */ }
   }, 3000);
-  const done = () => { clearInterval(watch); close(); liveSave(''); };
+  // One row per finished request for the admin's build success rate and build time (no request text, no page).
+  const buildT0 = Date.now(); let outcome = 'error', outModel: string = chosen, outStars = 0, logP: Promise<unknown> = Promise.resolve();
+  const done = () => {
+    clearInterval(watch); close(); liveSave('');
+    if (process.env.NAJM_CRON_SECRET) logP = Promise.resolve(sbAnon().rpc('najm_build_log', { p_secret: process.env.NAJM_CRON_SECRET, p_project: project.id, p_user: uid || null, p_kind: freeFix ? 'fix' : isEdit ? 'edit' : 'build', p_model: (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === outModel) || String(outModel || ''), p_outcome: outcome, p_ms: Date.now() - buildT0, p_stars: outStars })).catch(() => null);
+  };
   /** Stopped by the owner: the site stays as it was, and only the work done so far is charged. */
   async function stopNow(m: string, text: string, usage: { inputTokens?: number; outputTokens?: number } | null, imgCount: number) {
     const modelKey = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m) || chosen;
@@ -315,6 +320,7 @@ export async function POST(req: Request) {
     console.log('najm stopped by owner', project.id, m, text.length, charge);
     push('\n<najm-stop/>');
     push(`\n<najm-cost>${charge}</najm-cost>`);
+    outcome = 'stopped'; outModel = m; outStars = charge;
     done();
   }
 
@@ -469,6 +475,7 @@ export async function POST(req: Request) {
         if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: false });
         if (userMsg?.id) await s.from('najm_messages').delete().eq('id', userMsg.id);
         push('\n<najm-error>SAVE</najm-error>');
+        outcome = 'SAVE'; outModel = m;
         done();
         return;
       }
@@ -512,6 +519,7 @@ export async function POST(req: Request) {
       if (Date.now() - (deadline - (maxDuration - 40) * 1000) > 40_000 && process.env.NAJM_CRON_SECRET) {
         try { await sbAnon().rpc('najm_build_done', { p_secret: process.env.NAJM_CRON_SECRET, p_user: uid, p_project: project.id, p_title: isEdit ? 'انتهى نجم من تعديلك' : 'انتهى نجم من بناء مشروعك', p_body: (project.name || '') + (charge ? ` · ${charge} نجمة` : '') }); } catch { /* a missed notice is not worth failing the build */ }
       }
+      outcome = 'ok'; outModel = m; outStars = charge;
       done();
       return;
     }
@@ -521,8 +529,9 @@ export async function POST(req: Request) {
     const code = gatewayErrorCode(lastErr);
     // the owner's message stays in the conversation even when the run fails
     push(`\n<najm-error>${code}</najm-error>`);
+    outcome = String(code || 'error');
     done();
   })();
-  after(job.then(() => liveQ)); // let the last progress write (the clean-up) finish too
+  after(job.then(() => Promise.all([liveQ, logP]))); // let the last progress write (the clean-up) finish too
   return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'x-najm-cost': String(cost), 'x-najm-model': chosen } });
 }
