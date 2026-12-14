@@ -1820,3 +1820,11 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .bs-top{flex:none}
 .pv-bar{flex-wrap:wrap;row-gap:6px}
 .msg-ref{font-size:12px;opacity:.75;text-align:start;align-self:flex-start}
+.gal-rt{display:flex;align-items:center;gap:4px;color:#d89a00;font-weight:700}
+.gal-lic{font-size:12px;color:var(--muted)}
+.gal-rate{display:grid;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.gal-rate [role=radiogroup]{display:flex;gap:2px}
+.gal-rate [role=radio]{background:none;border:0;padding:4px;color:var(--line);cursor:pointer;min-width:36px;min-height:36px}
+.gal-rate [role=radio].on{color:#f5b301}
+.gal-act{flex-wrap:wrap}
+.ho-cm{margin:4px 0 0;padding-inline-start:18px;font-size:13px}
