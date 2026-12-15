@@ -2,6 +2,7 @@ import { sbServer } from '@/lib/supabase/server';
 import { flagOn, pausedResponse } from '@/lib/flags';
 import { safeFetch, readCapped } from '@/lib/safeFetch';
 import { findLogos, findIdentity } from '@/lib/attach';
+import { fence } from '@/lib/untrusted';
 
 export const maxDuration = 60;
 
@@ -128,7 +129,9 @@ export async function POST(req: Request) {
     `\nHOME PAGE CONTENT:\n${mainText}`,
     ...pages.map((p) => `\nPAGE ${p.title || p.url} (${p.url}):\n${p.text}`),
   ];
-  const join = (x: string[]) => x.filter(Boolean).join('\n').slice(0, 24_000);
+  // The site's own words are fenced as data, so text planted on a page cannot give the builder orders.
+  const siteText = fence('SITE_TEXT', content.filter(Boolean).join('\n').slice(0, 16_000));
+  const join = (x: string[]) => x.filter(Boolean).join('\n').slice(0, 26_000);
   // The owner keeps their own photos and content.
   const brief = join([
     `أعد بناء موقعي الحالي ${base} بنسخة أفضل وأحدث في نجم.`,
@@ -139,7 +142,7 @@ export async function POST(req: Request) {
     ...facts,
     og ? `Main share image: ${og}` : '',
     imgs.length ? `Real photos from the site: ${imgs.join(' , ')}` : '',
-    ...content,
+    siteText,
   ]);
   // The owner keeps the facts and the brand, with new photos and newly written content.
   const briefFresh = join([
@@ -149,7 +152,7 @@ export async function POST(req: Request) {
     '- Keep only the real facts (business name, services, products, prices, addresses, phone numbers, hours) and the brand (logo and colours). Write all texts anew, and use NEW fitting images instead of the photos of the current site.',
     '- The logo must be clearly visible in the header on both light and dark backgrounds. If a logo file fails to load or none is listed, show the business name as a clean text wordmark; never leave a broken image or raw alt text.',
     ...facts,
-    ...content,
+    siteText,
   ]);
   // The person does not own that site: it is a style reference only.
   const briefLike = join([

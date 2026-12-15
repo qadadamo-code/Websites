@@ -47,6 +47,7 @@ export async function GET(req: Request) {
   const { data: backedUp } = await sb.rpc('najm_cron_backup', { p_secret: secret }); // null before schema v32
   const { data: archived } = await sb.rpc('najm_cron_archive', { p_secret: secret });
   const { data: expiry } = await sb.rpc('najm_cron_expiry', { p_secret: secret }); // in-site reminder 3 days before a plan ends
+  const { data: overdue } = await sb.rpc('najm_cron_overdue', { p_secret: secret }); // null before schema v78: unpaid-order notices are skipped
   const alerts = mail ? await accountMails(secret) : 0;
   const flows = await scheduledFlows(secret);
   const agents = await scheduledAgents(secret);
@@ -55,7 +56,7 @@ export async function GET(req: Request) {
   const carts = mail ? await cartReminders(secret) : 0;
   // one health sample for the status history even when nobody opens the status page
   await fetch(new URL('/api/status', req.url), { cache: 'no-store' }).catch(() => null);
-  return Response.json({ ok: true, reports: done, whatsapp: waSent, emails: mailed, archived, expiry, alerts, backups: backedUp, flows, agents, stripe, paypal, carts });
+  return Response.json({ ok: true, reports: done, whatsapp: waSent, emails: mailed, archived, expiry, overdue, alerts, backups: backedUp, flows, agents, stripe, paypal, carts });
 }
 
 /** Low-balance and plan-expiry emails, each once per occasion (claimed before sending, released if sending fails). */

@@ -25,6 +25,8 @@ const TEMPLATES: { ar: string; en: string; flow: Flow }[] = [
 
 const blank = (): Flow => ({ name: '', trigger: { type: 'order' }, conditions: [], actions: [{ type: 'notify', title: '', body: '' } as Leaf] });
 
+type FlowVer = { id: number; version: number | null; name: string; steps: number; saved_at: string; by: string | null };
+
 export function FlowsBox({ projectId }: { projectId: string }) {
   const { t, day } = useUI();
   const [flows, setFlows] = useState<Flow[] | null>(null);
@@ -38,6 +40,21 @@ export function FlowsBox({ projectId }: { projectId: string }) {
   const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
   const [test, setTest] = useState<{ status: string; steps: Run['steps'] } | null>(null);
   const [delId, setDelId] = useState<number | null>(null);
+  const [hist, setHist] = useState<{ flow: number; list: FlowVer[] } | null>(null);
+  async function history(id: number) {
+    if (hist?.flow === id) { setHist(null); return; }
+    const { data, error } = await sb().rpc('najm_flow_history', { p_flow: id });
+    if (error) { say('', t('سجل الإصدارات غير متاح بعد.', 'Version history is not available yet.')); return; }
+    setHist({ flow: id, list: (data as FlowVer[]) || [] });
+  }
+  async function restore(flow: number, v: number) {
+    if (!window.confirm(t('استعادة هذا الإصدار؟ يُحفظ الإصدار الحالي في السجل أيضاً، فتستطيع الرجوع إليه.', 'Restore this version? The current one is kept in the history too, so you can go back.'))) return;
+    setBusy(true);
+    const { error } = await sb().rpc('najm_flow_restore', { p_flow: flow, p_version: v });
+    setBusy(false);
+    if (error) { say('', t('تعذّرت الاستعادة.', 'Could not restore.')); return; }
+    say(t('استُعيد الإصدار.', 'Version restored.')); setHist(null); load();
+  }
   const say = (m: string, e = '') => { setMsg(m); setErr(e); };
 
   const load = useCallback(async () => {
@@ -140,8 +157,11 @@ export function FlowsBox({ projectId }: { projectId: string }) {
                   <div className="db-tools">
                     <button className="btn btn-ghost sm" onClick={() => { setEd(JSON.parse(JSON.stringify(f))); setTest(null); }}>{t('تعديل', 'Edit')}</button>
                     <button className="btn btn-ghost sm" onClick={() => f.id && runTest(f.id)} disabled={busy}><Play size={13} />{t('تجربة', 'Test')}</button>
+                    <button className="btn btn-ghost sm" onClick={() => f.id && history(f.id)}>{t('الإصدارات', 'Versions')}</button>
                     <button className="btn btn-ghost sm db-del" onClick={() => f.id && del(f.id)}><Trash2 size={13} />{delId === f.id ? t('اضغط مجدداً للحذف', 'Press again') : t('حذف', 'Delete')}</button>
                   </div>
+                  {hist && hist.flow === f.id && (hist.list.length ? <ul className="dm-list" style={{ marginTop: 8 }}>{hist.list.map((v) => <li key={v.id}><span dir="auto"><b>{v.name}</b> · {v.steps} {t('خطوات', 'steps')}</span><span className="dm-st">{day(v.saved_at, true)}{v.by ? ' · ' + v.by : ''}</span><button className="btn btn-ghost sm" disabled={busy} onClick={() => f.id && restore(f.id, v.id)}>{t('استعادة', 'Restore')}</button></li>)}</ul>
+                    : <p className="muted" style={{ marginTop: 8 }}>{t('لا إصدارات سابقة بعد. يُحفظ كل تعديل من الآن.', 'No earlier versions yet. Every change is kept from now on.')}</p>)}
                 </div>
               );
             })}

@@ -1,5 +1,7 @@
 import { streamText } from 'ai';
 import { qualityReview, scriptErrors, repairScripts } from '@/lib/qa';
+import { strangeHosts } from '@/lib/untrusted';
+import { ownerWords } from '@/lib/localPlan';
 import { serverChecks } from '@/lib/sitecheck';
 import { after } from 'next/server';
 import { createHash } from 'node:crypto';
@@ -301,7 +303,12 @@ export async function POST(req: Request) {
       if (data && !data.building_since) { cancelled = true; clearInterval(watch); curAc?.abort(); }
     } catch { /* keep building */ }
   }, 3000);
-  const done = () => { clearInterval(watch); close(); liveSave(''); };
+  // One row per finished request for the admin's build success rate and build time (no request text, no page).
+  const buildT0 = Date.now(); let outcome = 'error', outModel: string = chosen, outStars = 0, logP: Promise<unknown> = Promise.resolve();
+  const done = () => {
+    clearInterval(watch); close(); liveSave('');
+    if (process.env.NAJM_CRON_SECRET) logP = Promise.resolve(sbAnon().rpc('najm_build_log', { p_secret: process.env.NAJM_CRON_SECRET, p_project: project.id, p_user: uid || null, p_kind: freeFix ? 'fix' : isEdit ? 'edit' : 'build', p_model: (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === outModel) || String(outModel || ''), p_outcome: outcome, p_ms: Date.now() - buildT0, p_stars: outStars })).catch(() => null);
+  };
   /** Stopped by the owner: the site stays as it was, and only the work done so far is charged. */
   async function stopNow(m: string, text: string, usage: { inputTokens?: number; outputTokens?: number } | null, imgCount: number) {
     const modelKey = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m) || chosen;
@@ -315,6 +322,7 @@ export async function POST(req: Request) {
     console.log('najm stopped by owner', project.id, m, text.length, charge);
     push('\n<najm-stop/>');
     push(`\n<najm-cost>${charge}</najm-cost>`);
+    outcome = 'stopped'; outModel = m; outStars = charge;
     done();
   }
 
@@ -427,6 +435,15 @@ export async function POST(req: Request) {
         if (qa.left.length) console.log('najm qa left', project.id, qa.left.join(' | ').slice(0, 300));
       } catch (e) { console.error('najm qa crashed', String((e as Error)?.message || e).slice(0, 200)); }
       if (cancelled) { await stopNow(m, text, usage, imgCount); return; }
+      // Outside addresses the page did not use before and the owner never named (a sign of instructions hidden in a file,
+      // a site or a profile Najm read): the owner is told, and a published site's edit waits as a draft.
+      let secLine = '';
+      const strange = strangeHosts(html, baseHtml, ownerWords(userText));
+      if (strange.length) {
+        console.log('najm strange hosts', project.id, strange.join(','));
+        secLine = `\n\nتنبيه أمان: صار الموقع يحمّل شيفرة من عنوان خارجي لم تذكره في طلبك، أو يرسل إليه بيانات: ${strange.join('، ')}. إن لم تطلب ذلك فاكتب «احذف ${strange[0]} من الموقع» أو استرجع النسخة السابقة.`;
+        if (isEdit && project.published && !toDraft && draftsReady && !issueId) toDraft = true; // the draft line below tells the owner
+      }
       // Quality gate for a live site: an edit with a critical problem (a script that cannot run, a cut page,
       // a secret or an injection hole) is kept as a draft so visitors never get the broken version.
       let gateLine = '';
@@ -469,6 +486,7 @@ export async function POST(req: Request) {
         if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: false });
         if (userMsg?.id) await s.from('najm_messages').delete().eq('id', userMsg.id);
         push('\n<najm-error>SAVE</najm-error>');
+        outcome = 'SAVE'; outModel = m;
         done();
         return;
       }
@@ -501,7 +519,7 @@ export async function POST(req: Request) {
       if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: true });
       const costLine = freeFix ? '\n\nإصلاح البلاغ مجاني، ولم تُخصم أي نجوم.' : `\n\n${isEdit ? "كلفة هذا التعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} نجمة${imgCount ? ` (منها ${imgCount} صورة مولّدة خصيصاً)` : ''}`;
       const compLine = compBack > 0 ? `\n\nلأن التعديل السابق لم يحل المشكلة، أعاد نجم إلى رصيدك ${compBack.toLocaleString('en-US')} نجمة تلقائياً.` : '';
-      const replyText = withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + (gateLine || draftLine) + costLine + compLine, plan), suggest);
+      const replyText = withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + secLine + (gateLine || draftLine) + costLine + compLine, plan), suggest);
       if (!priv) await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', ...inChat, content: replyText });
       else push(`\n<najm-reply>${encodeURIComponent(replyText)}</najm-reply>`); // shown once on this screen, never stored
       // the whole cost in one charge, once for this request (never split, never twice)
@@ -512,6 +530,7 @@ export async function POST(req: Request) {
       if (Date.now() - (deadline - (maxDuration - 40) * 1000) > 40_000 && process.env.NAJM_CRON_SECRET) {
         try { await sbAnon().rpc('najm_build_done', { p_secret: process.env.NAJM_CRON_SECRET, p_user: uid, p_project: project.id, p_title: isEdit ? 'انتهى نجم من تعديلك' : 'انتهى نجم من بناء مشروعك', p_body: (project.name || '') + (charge ? ` · ${charge} نجمة` : '') }); } catch { /* a missed notice is not worth failing the build */ }
       }
+      outcome = 'ok'; outModel = m; outStars = charge;
       done();
       return;
     }
@@ -521,8 +540,9 @@ export async function POST(req: Request) {
     const code = gatewayErrorCode(lastErr);
     // the owner's message stays in the conversation even when the run fails
     push(`\n<najm-error>${code}</najm-error>`);
+    outcome = String(code || 'error');
     done();
   })();
-  after(job.then(() => liveQ)); // let the last progress write (the clean-up) finish too
+  after(job.then(() => Promise.all([liveQ, logP]))); // let the last progress write (the clean-up) finish too
   return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'x-najm-cost': String(cost), 'x-najm-model': chosen } });
 }

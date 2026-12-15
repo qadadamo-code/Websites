@@ -21,6 +21,7 @@ import { AgentsBox } from '@/components/hub/AgentsBox';
 import { PIXELS, type PixelKey } from '@/lib/sitePixels';
 import { HandoffBox } from '@/components/hub/HandoffBox';
 import { StoreBox } from '@/components/hub/StoreBox';
+import { AbTestBox } from '@/components/hub/AbTestBox';
 import { HealthBox } from '@/components/hub/HealthBox';
 import { MembersBox } from '@/components/hub/MembersBox';
 import { ActivityBox } from '@/components/hub/ActivityBox';
@@ -140,6 +141,7 @@ export default function BusinessHub() {
     const m: Record<string, string> = {}; Object.entries(proj.memory || {}).forEach(([k, v]) => { m[k] = String(v ?? ''); }); setMem(m);
   }, [id, router]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('unpaid') === '1') { setTab('orders'); setFilter('unpaid'); } }, []);
   useEffect(() => { const q = new URLSearchParams(window.location.search).get('tab'); if (q === 'seo' || q === 'stats' || q === 'members' || q === 'data' || q === 'flows' || q === 'store' || q === 'agents' || q === 'handoff' || q === 'reqs') setTab(q); }, []);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [chat]);
 
@@ -154,7 +156,9 @@ export default function BusinessHub() {
   };
   const reviews = events.filter((e) => e.type === 'review');
   const avg = reviews.length ? (reviews.reduce((a, e) => a + (Number((e.data as { rating?: number }).rating) || 0), 0) / reviews.length).toFixed(1) : '–';
-  const shown = filter === 'all' ? real : real.filter((e) => e.type === filter);
+  const isUnpaid = (e: Ev) => e.type === 'order' && e.status !== 'done' && (e.data as Record<string, unknown> | null)?.paid !== true && (e.data as Record<string, unknown> | null)?.test !== true && Number(e.total) > 0;
+  const unpaidCount = real.filter(isUnpaid).length;
+  const shown = filter === 'all' ? real : filter === 'unpaid' ? real.filter(isUnpaid) : real.filter((e) => e.type === filter);
 
   const tests = events.filter((e) => e.type === 'order' && (e.data as Record<string, unknown> | null)?.test === true).length;
   async function clearTests() {
@@ -162,6 +166,19 @@ export default function BusinessHub() {
     const { error } = await sb().rpc('najm_clear_test_orders', { p_project: p.id });
     if (error) return setErr(t('تعذّر حذف الطلبات التجريبية.', 'Could not delete the test orders.'));
     setEvents((x) => x.filter((e) => !(e.type === 'order' && (e.data as Record<string, unknown> | null)?.test === true)));
+  }
+  async function markPaid(e: Ev, paid: boolean) {
+    setErr('');
+    const { error } = await sb().rpc('najm_event_mark_paid', { p_event: e.id, p_paid: paid, p_method: paid ? 'cash' : null });
+    if (error) return setErr(/CARD_PAID/.test(error.message) ? t('هذا الطلب مدفوع بالبطاقة ولا يمكن إلغاء دفعه.', 'This order was paid by card and cannot be marked unpaid.') : t('تعذّر تحديث حالة الدفع.', 'Could not update the payment.'));
+    setEvents((x) => x.map((y) => (y.id === e.id ? { ...y, data: { ...(y.data || {}), paid } } : y)));
+  }
+  async function setOverdue(v: string) {
+    if (!p) return; setErr('');
+    const memory = { ...p.memory, overdue_days: v };
+    const { error } = await sb().from('najm_projects').update({ memory }).eq('id', p.id);
+    if (error) return setErr(t('تعذّر الحفظ.', 'Could not save.'));
+    setP({ ...p, memory }); setMem((m) => ({ ...m, overdue_days: v }));
   }
   async function setStatus(e: Ev, status: string) { await sb().from('najm_events').update({ status }).eq('id', e.id); setEvents((x) => x.map((y) => (y.id === e.id ? { ...y, status } : y))); }
 
@@ -243,7 +260,12 @@ export default function BusinessHub() {
         {tab === 'orders' && (
           <div className="card">
             {tests > 0 && <div className="ok" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12 }}><span>{t(`لديك ${tests} طلب تجريبي من مفاتيح الدفع التجريبية.`, `You have ${tests} test orders from test payment keys.`)}</span><button className="btn btn-ghost sm" onClick={clearTests}>{t('احذف الطلبات التجريبية', 'Delete test orders')}</button></div>}
-            <div className="kinds" style={{ marginBottom: 16 }}>{['all', 'order', 'booking', 'review', 'whatsapp', 'contact'].map((k) => <button key={k} className={'kind' + (filter === k ? ' on' : '')} onClick={() => setFilter(k)}>{k === 'all' ? t('الكل', 'All') : t(TYPE_AR[k], k)}</button>)}</div>
+            <div className="kinds" style={{ marginBottom: 10 }}>{['all', 'order', 'unpaid', 'booking', 'review', 'whatsapp', 'contact'].map((k) => <button key={k} className={'kind' + (filter === k ? ' on' : '')} onClick={() => setFilter(k)}>{k === 'all' ? t('الكل', 'All') : k === 'unpaid' ? t(`لم تُدفع (${unpaidCount})`, `Unpaid (${unpaidCount})`) : t(TYPE_AR[k], k)}</button>)}</div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14, fontSize: 13 }}>
+              <label className="muted" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>{t('نبّهني عن الطلبات غير المدفوعة بعد', 'Notify me about unpaid orders after')}
+                <select className="mb-role" value={mem.overdue_days || ''} onChange={(e) => setOverdue(e.target.value)}>{[['', 'لا تنبيه', 'Off'], ['3', '3 أيام', '3 days'], ['7', '7 أيام', '7 days'], ['14', '14 يوماً', '14 days'], ['30', '30 يوماً', '30 days']].map(([v, a, b]) => <option key={v} value={v}>{t(a, b)}</option>)}</select></label>
+              <a className="btn btn-ghost sm" target="_blank" rel="noopener" href={`/p/${id}/report`}>{t('تقرير PDF', 'PDF report')}</a>
+            </div>
             {shown.length === 0 ? <p className="muted">{t('لا يوجد شيء بعد. سيظهر هنا أي طلب أو حجز يرسله عميل من موقعك.', 'Nothing yet. Orders and bookings from your site appear here.')}</p> : (
               <div style={{ overflowX: 'auto' }}><table className="table"><thead><tr><th>{t('النوع', 'Type')}</th><th>{t('التفاصيل', 'Details')}</th><th>{t('المبلغ', 'Total')}</th><th>{t('الوقت', 'Time')}</th><th>{t('الحالة', 'Status')}</th></tr></thead>
                 <tbody>{shown.map((e) => {
@@ -253,6 +275,7 @@ export default function BusinessHub() {
                     <td>{e.total ? Number(e.total).toLocaleString('en-US') : '–'}</td><td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{day(e.created_at, true)}</td>
                     <td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {e.status !== 'done' ? <button className="btn btn-ghost sm" onClick={() => setStatus(e, 'done')}>{t('تم', 'Done')}</button> : <span className="ok">{t('مكتمل', 'Done')}</span>}
+                      {e.type === 'order' && d.test !== true && (d.paid === true ? (d.verified !== true && <button className="btn btn-ghost sm" onClick={() => markPaid(e, false)}>{t('لم يُدفع', 'Unpaid')}</button>) : <button className="btn btn-ghost sm" onClick={() => markPaid(e, true)}>{t('دُفع', 'Paid')}</button>)}
                       {e.type === 'order' && <a className="btn btn-ghost sm" target="_blank" rel="noopener" href={`/p/${id}/invoice/${e.id}`}>{t('فاتورة', 'Invoice')}</a>}
                       {ph && <a className="btn btn-ghost sm" target="_blank" href={`https://wa.me/${ph}?text=${encodeURIComponent(e.type === 'booking' ? 'مرحباً، نؤكد حجزك لدينا. بانتظارك.' : 'مرحباً، استلمنا طلبك ونعمل على تجهيزه.')}`}>{t('رد', 'Reply')}</a>}
                     </div></td></tr>);
@@ -302,6 +325,7 @@ export default function BusinessHub() {
 
         {tab === 'stats' && <StatsBox projectId={id} published={!!p?.published} />}
 
+        {tab === 'stats' && <AbTestBox projectId={id} published={!!p?.published} onMem={(patch) => { setP((x) => (x ? { ...x, memory: { ...(x.memory || {}), ...patch } } : x)); setMem((m) => ({ ...m, ...Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, String(v ?? '')])) })); }} />}
         {tab === 'stats' && <HealthBox projectId={id} />}
         {tab === 'stats' && <HeatmapBox projectId={id} />}
         {tab === 'seo' && (
@@ -340,6 +364,16 @@ export default function BusinessHub() {
                 const v = (mem[k] || '').trim(); const bad = !!v && !PIXELS[k].re.test(v);
                 return <label key={k} className="field">{PIXELS[k].ar}<input className="input" dir="ltr" placeholder={PIXELS[k].hint} value={mem[k] || ''} onChange={(e) => setMem({ ...mem, [k]: e.target.value.trim() })} />{bad && <small className="err">{t('الصيغة غير صحيحة، ولن يُضاف.', 'Wrong format; it will not be added.')}</small>}</label>;
               })}
+            </div>
+            <div className="seo-biz">
+              <b>{t('تحويل الروابط القديمة (301)', 'Redirect old links (301)')}</b>
+              <small className="muted">{t('سطر لكل تحويل: الرابط القديم ثم مسافة ثم الجديد. الجديد صفحة في موقعك مثل /about.html أو / للرئيسية، أو رابط يبدأ بـ https://. يعمل فقط للروابط التي لا توجد في موقعك، حتى 100 سطر.', 'One per line: the old path, a space, then the new one. The new one is a page in your site such as /about.html or / for the home page, or an address starting with https://. Works only for paths your site does not have, up to 100 lines.')}</small>
+              <textarea className="input" dir="ltr" style={{ height: 'auto', minHeight: 90, padding: 12, fontFamily: 'ui-monospace,monospace' }} placeholder={'/old-offers /offers.html\n/menu-2025 /\n/shop https://shop.example.com'} value={mem.redirects || ''} onChange={(e) => setMem({ ...mem, redirects: e.target.value.slice(0, 8000) })} />
+            </div>
+            <div className="seo-biz">
+              <b>{t('نسخ الموقع بلغات أخرى (hreflang)', 'Other-language versions (hreflang)')}</b>
+              <small className="muted">{t('سطر لكل لغة: رمز اللغة ثم رابط تلك النسخة، مثل: en https://example.com/en. تُضاف كوسوم لمحركات البحث مع هذه الصفحة كنسخة افتراضية، حتى 10 لغات.', 'One per language: the language code, then the address of that version, such as: en https://example.com/en. Added as search engine tags with this page as the default, up to 10 languages.')}</small>
+              <textarea className="input" dir="ltr" style={{ height: 'auto', minHeight: 70, padding: 12, fontFamily: 'ui-monospace,monospace' }} placeholder={'en https://example.com/s/my-site-en\nfr https://example.com/fr'} value={mem.seo_alt || ''} onChange={(e) => setMem({ ...mem, seo_alt: e.target.value.slice(0, 2000) })} />
             </div>
             <div className="seo-prev"><small className="muted">{t('المعاينة في نتائج البحث', 'Search preview')}</small><span dir="ltr">najm.theplanetco.com/s/{p?.slug || '…'}</span><b dir="auto">{mem.seo_title || p?.name}</b><p dir="auto">{mem.seo_desc || t('أضف وصفاً من جملة أو جملتين يشرح ما يقدمه نشاطك.', 'Add one or two sentences about what your business offers.')}</p></div>
             <button className="btn btn-mint" onClick={saveMemory}>{t('حفظ', 'Save')}</button>
