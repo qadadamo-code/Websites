@@ -5,6 +5,8 @@ import { deliver } from '@/lib/hooks';
 import { allow } from '@/lib/rateLimit';
 import { generateText } from 'ai';
 import { FAST_MODEL } from '@/lib/models';
+import { siteUrl } from '@/lib/env';
+import { plainReport, stats, type Ev } from '@/lib/report';
 
 // NAJM Workflows: when something happens on a site (an order, a booking, a payment, a new row in a table, a nightly
 // time, or a call to the flow's own address), check the flow's conditions and run its actions in order.
@@ -29,6 +31,10 @@ export type Leaf =
   /** A lead in the owner's Odoo CRM (or a contact when CRM is not installed). */
   | { type: 'odoo' }
   | { type: 'record'; collection: string; fields: Record<string, string> }
+  /** Emails the printable invoice of a paid or cash-on-delivery order (order and payment triggers); later steps use {{invoice_url}}. */
+  | { type: 'invoice'; to: 'owner' | 'customer'; body: string }
+  /** A summary of the site's last day or week (orders, revenue, bookings, visits, reviews) for the owner; later steps use {{report}}. */
+  | { type: 'report'; period: 'day' | 'week'; via: 'notify' | 'email' }
   /** Wait, then carry on with the next steps (top level only). */
   | { type: 'wait'; minutes: number }
   /** Repeat one step for each item of a list in the event (such as the order's items), at most "max" times. */
@@ -57,6 +63,9 @@ const MAX_WAITS = 2, MAX_WAIT_MIN = 7 * 24 * 60, MAX_REPEAT = 20, MAX_AI = 2, MA
 /** Stars for one AI step in an automation run (paid by the owner). */
 export const FLOW_AI_CREDITS = 20;
 const CUSTOMER_MAIL_TRIGGERS = new Set<TriggerType>(['order', 'booking', 'contact', 'review', 'payment', 'record', 'signup']);
+/** Only these events carry an order reference, so only they can send its invoice. */
+export const INVOICE_TRIGGERS = new Set<TriggerType>(['order', 'payment']);
+const REF_RE = /^nj[a-z0-9]{10,20}$/;
 const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[a-z]{2,24}$/i;
 const COLL_RE = /^[a-z0-9_]{1,40}$/;
 const s = (v: unknown, n: number) => String(v ?? '').slice(0, n);
@@ -94,6 +103,8 @@ export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
       case 'slack': return { type: 'slack', body: s(x.body, 3000) };
       case 'sms': return { type: 'sms', to: x.to === 'customer' && CUSTOMER_MAIL_TRIGGERS.has(trigger.type) ? 'customer' : 'owner', body: s(x.body, 600) };
       case 'hubspot': return { type: 'hubspot' };
+      case 'invoice': return INVOICE_TRIGGERS.has(trigger.type) ? { type: 'invoice', to: x.to === 'owner' ? 'owner' : 'customer', body: s(x.body, 1500) } : null;
+      case 'report': return { type: 'report', period: x.period === 'week' ? 'week' : 'day', via: x.via === 'email' ? 'email' : 'notify' };
       case 'odoo': return { type: 'odoo' };
       case 'webhook': { const u = s(x.url, 500).trim(); return /^https:\/\/[^\s]+$/i.test(u) ? { type: 'webhook', url: u } : null; }
       case 'record': {
@@ -138,7 +149,7 @@ export function cleanFlow(f: unknown): Omit<Flow, 'id'> | null {
     }
     if (x.type === 'repeat') {
       const field = s(x.field, 60).trim(), step = sendLeaf(x.step);
-      if (!field || !/^[A-Za-z0-9_.]+$/.test(field) || !step) return null;
+      if (!field || !/^[A-Za-z0-9_.]+$/.test(field) || !step || step.type === 'invoice' || step.type === 'report') return null; // once per run, never per item
       const max = Math.round(Number(x.max));
       return { type: 'repeat', field, max: isFinite(max) && max >= 1 ? Math.min(max, MAX_REPEAT) : 10, step };
     }
@@ -205,8 +216,10 @@ export function fill(tpl: string, data: Record<string, unknown>, max = 3000): st
 }
 
 const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
-function mailHtml(body: string, site: string) {
-  return `<div dir="auto" style="font-family:Tahoma,Arial,sans-serif;font-size:15px;line-height:1.7;color:#1A0B3D;white-space:pre-wrap">${esc(body)}</div><p style="margin-top:22px;font:12px Tahoma,Arial;color:#8a84a3">${esc(site)} · Najm</p>`;
+function mailHtml(body: string, site: string, link?: string) {
+  // only Najm's own link (such as the invoice address) becomes clickable; addresses typed by visitors stay plain text
+  const linked = link ? esc(body).split(esc(link)).join(`<a href="${esc(link)}" style="color:#5B2BD9">${esc(link)}</a>`) : esc(body);
+  return `<div dir="auto" style="font-family:Tahoma,Arial,sans-serif;font-size:15px;line-height:1.7;color:#1A0B3D;white-space:pre-wrap">${linked}</div><p style="margin-top:22px;font:12px Tahoma,Arial;color:#8a84a3">${esc(site)} · Najm</p>`;
 }
 
 async function retry<T extends { ok: boolean }>(fn: () => Promise<T>, tries: number): Promise<T & { tries: number }> {
@@ -229,6 +242,19 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
     await sb.rpc('najm_flow_run_end', { p_secret: secret, p_run: runId, p_status: 'skipped', p_steps: [{ i: 0, type: 'conditions', ok: true, skipped: true, note: 'conditions not met' }], p_ms: Date.now() - t0 });
     return { status: 'skipped', steps, runId };
   }
+  // One email to the owner or to the customer of the event: the owner's own sender when connected, otherwise Najm's mailbox.
+  const mailStep = async (i: number, type: string, who: 'owner' | 'customer', to: string, subj: string, body: string, link?: string) => {
+    if (!EMAIL_RE.test(to)) { steps.push({ i, type, ok: false, note: who === 'customer' ? 'no customer email in the event' : 'owner has no email' }); return; }
+    if (ctx.test) { steps.push({ i, type, ok: true, skipped: true, note: `test: would email the ${who}` }); return; }
+    const { ownerMailer } = await import('@/lib/connections');
+    const rs = await ownerMailer(ctx.project.id);
+    if (!rs && !mailReady()) { steps.push({ i, type, ok: false, note: 'email is not set up yet' }); return; }
+    if (who === 'customer' && !(await allow('flowmail:' + ctx.project.id, 86400, 200))) { steps.push({ i, type, ok: false, note: 'daily customer email limit reached' }); return; }
+    const r = rs
+      ? await retry(async () => ({ ok: await rs(to, subj, mailHtml(body, ctx.project.name, link), body + `\n\n${ctx.project.name}`, ctx.project.name) }), 2)
+      : await retry(() => sendMail(to, subj, mailHtml(body, ctx.project.name, link), body + `\n\n${ctx.project.name} · Najm`), 2);
+    steps.push({ i, type, ok: r.ok, tries: r.tries, note: r.ok ? `sent to the ${who}` : 'error' in r ? String(r.error) : 'failed' });
+  };
   const doLeaf = async (a: SendLeaf, i: number, d: Record<string, unknown> = data): Promise<void> => {
     try {
       if (a.type === 'notify') {
@@ -237,19 +263,31 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
         steps.push({ i, type: a.type, ok: true, note: ctx.test ? 'test: ' + title : title });
       } else if (a.type === 'email') {
         const to = a.to === 'customer' ? asText(getField(d, 'email')).trim() : ctx.ownerEmail || '';
-        if (!EMAIL_RE.test(to)) { steps.push({ i, type: a.type, ok: false, note: a.to === 'customer' ? 'no customer email in the event' : 'owner has no email' }); return; }
-        if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: `test: would email the ${a.to}` }); return; }
-        // the owner's own email sender (Resend, SendGrid or Mailgun: mail from their domain) when connected, otherwise Najm's mailbox
-        const { ownerMailer } = await import('@/lib/connections');
-        const rs = await ownerMailer(ctx.project.id);
-        if (!rs && !mailReady()) { steps.push({ i, type: a.type, ok: false, note: 'email is not set up yet' }); return; }
-        if (a.to === 'customer' && !(await allow('flowmail:' + ctx.project.id, 86400, 200))) { steps.push({ i, type: a.type, ok: false, note: 'daily customer email limit reached' }); return; }
-        const body = fill(a.body, d);
-        const subj = fill(a.subject, d, 150);
-        const r = rs
-          ? await retry(async () => ({ ok: await rs(to, subj, mailHtml(body, ctx.project.name), body + `\n\n${ctx.project.name}`, ctx.project.name) }), 2)
-          : await retry(() => sendMail(to, subj, mailHtml(body, ctx.project.name), body + `\n\n${ctx.project.name} · Najm`), 2);
-        steps.push({ i, type: a.type, ok: r.ok, tries: r.tries, note: r.ok ? `sent to the ${a.to}` : 'error' in r ? String(r.error) : 'failed' });
+        await mailStep(i, a.type, a.to, to, fill(a.subject, d, 150), fill(a.body, d));
+      } else if (a.type === 'invoice') {
+        const ref = asText(getField(d, 'ref')).trim();
+        if (ctx.test) { data.invoice_url = d.invoice_url = siteUrl(ctx.project.slug || 'site', '/order/nj0000000000/invoice'); steps.push({ i, type: a.type, ok: true, skipped: true, note: `test: would email the invoice to the ${a.to}` }); return; }
+        if (!ctx.project.slug || !REF_RE.test(ref)) { steps.push({ i, type: a.type, ok: false, note: 'no order reference in the event' }); return; }
+        const { data: o } = await sb.rpc('najm_pay_status', { p_ref: ref });
+        const st = o as { slug?: string; status?: string } | null;
+        if (!st || st.slug !== ctx.project.slug.toLowerCase() || (st.status !== 'paid' && st.status !== 'cod')) { steps.push({ i, type: a.type, ok: false, note: 'the order is not paid or cash on delivery' }); return; }
+        const url = siteUrl(ctx.project.slug, `/order/${ref}/invoice`);
+        data.invoice_url = d.invoice_url = url;
+        const intro = fill(a.body || (a.to === 'customer' ? 'شكراً لطلبك من {{site}}. هذه فاتورتك، تقدر تطبعها أو تحفظها PDF:' : 'فاتورة الطلب الجديد:'), d);
+        const body = intro.includes(url) ? intro : intro + '\n\n' + url;
+        const no = ref.slice(2, 10).toUpperCase();
+        const to = a.to === 'customer' ? asText(getField(d, 'email')).trim() : ctx.ownerEmail || '';
+        await mailStep(i, a.type, a.to, to, a.to === 'customer' ? `فاتورتك من ${ctx.project.name} #${no}` : `فاتورة الطلب #${no}`, body, url);
+      } else if (a.type === 'report') {
+        // read-only counts of the site's activity, then the same plain summary the nightly report starts from
+        const { data: r, error } = await sb.rpc('najm_flow_report_events', { p_secret: secret, p_project: ctx.project.id, p_hours: a.period === 'week' ? 168 : 24 });
+        if (error || !r) { steps.push({ i, type: a.type, ok: false, note: error && /does not exist|could not find/i.test(error.message) ? 'needs the latest database update' : 'could not read the site activity' }); return; }
+        const rr = r as { visits?: number; events?: Ev[] };
+        const text = plainReport(ctx.project.name, { ...stats(rr.events || []), visits: Number(rr.visits) || 0 }, a.period);
+        data.report = d.report = text;
+        if (a.via === 'email') { await mailStep(i, a.type, 'owner', ctx.ownerEmail || '', (a.period === 'week' ? 'ملخص الأسبوع: ' : 'ملخص اليوم: ') + ctx.project.name, text); return; }
+        if (!ctx.test) await sb.rpc('najm_flow_notify', { p_secret: secret, p_project: ctx.project.id, p_title: a.period === 'week' ? 'ملخص الأسبوع' : 'ملخص اليوم', p_body: text.slice(0, 1000) });
+        steps.push({ i, type: a.type, ok: true, note: (ctx.test ? 'test: ' : '') + text.split('\n')[1]?.slice(0, 80) });
       } else if (a.type === 'whatsapp') {
         if (!ctx.ownerPhone) { steps.push({ i, type: a.type, ok: false, note: 'owner has no phone' }); return; }
         if (ctx.test) { steps.push({ i, type: a.type, ok: true, skipped: true, note: 'test: would message the owner' }); return; }
