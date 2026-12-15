@@ -45,7 +45,16 @@ import { toWebp } from '@/lib/webp';
 import { zipFiles } from '@/lib/xlsx';
 import '@/components/directions.css';
 
-type Msg = { id?: number; role: 'user' | 'assistant'; content: string };
+type Msg = { id?: number; role: 'user' | 'assistant'; content: string; local?: boolean; after?: number; chat?: string };
+// A note Najm writes on this screen only (a failed run, a test result). It is kept in its place when the chat is read again from the server.
+const loc = (x: Msg[], chat = '') => ({ local: true, chat, after: Math.max(0, ...x.map((m) => m.id || 0)) });
+const withLocal = (db: Msg[], prev: Msg[], chat = '') => {
+  const keep = prev.filter((m) => m.local && (m.chat || '') === chat); if (!keep.length) return db;
+  if (!db.length) return keep;
+  const out: Msg[] = keep.filter((k) => (k.after || 0) < (db[0].id || 0));
+  db.forEach((d, i) => { out.push(d); const next = db[i + 1]?.id ?? Infinity; out.push(...keep.filter((k) => (k.after || 0) >= (d.id || 0) && (k.after || 0) < next)); });
+  return out;
+};
 type Att = { key: string; name: string; type: string; size: number; url?: string; err?: string; colors?: string[]; brand?: boolean };
 type Ver = { id: number; label: string; kind: string; created_at: string };
 /** What changed between two versions: code lines added and removed, and the visible sentences that differ. */
@@ -279,7 +288,7 @@ export default function Builder() {
       let q = s.from('najm_messages').select('id,role,content').eq('project_id', id);
       if (list && at) q = q.eq('chat_id', at); else if (list && list.length) q = q.is('chat_id', null);
       const { data: m } = await q.order('id');
-      if (!privRef.current && chatRef.current === at) setMsgs((m as Msg[]) || []);
+      if (!privRef.current && chatRef.current === at) setMsgs((prev) => withLocal((m as Msg[]) || [], prev, at));
     }
     // An invited member works on the owner's plan and balance.
     const guest = (p as { owner?: string }).owner !== u.user.id && !prof?.is_admin;
@@ -349,10 +358,12 @@ export default function Builder() {
       const errCode = acc.match(/<najm-error>(\w+)<\/najm-error>/)?.[1];
       if (errCode) {
         await load();
-        setMsgs((x) => [...x, { role: 'assistant', content: errCode === 'GATEWAY_CREDIT'
+        setMsgs((x) => [...x, { ...loc(x, chatRef.current), role: 'assistant', content: errCode === 'GATEWAY_CREDIT'
           ? t('خدمة البناء متوقفة مؤقتاً من جهتنا. لم تُخصم منك أي نجوم، وفريقنا يعمل على الإصلاح. حاول بعد قليل.', 'The builder is temporarily paused on our side. No stars were used. Please try again shortly.')
           : errCode === 'BROKEN'
           ? t('جرّبتُ الإصلاح وفحصتُ النتيجة فوجدتها ما زالت لا تعمل، فلم أحفظها ولم تُخصم منك نجوم. موقعك بقي كما هو. أعد إرسال الطلب، وإن تكرر فاستعد نسخة سابقة من سجل النسخ.', 'I tried the fix and tested the result: it still did not run, so I did not save it and no stars were used. Your site is unchanged. Send the request again; if it repeats, restore an earlier version.')
+          : errCode === 'NO_CHANGE'
+          ? t('كتبتُ التعديل لكنه لم يصل إلى صفحتك فعلياً، فلم أحفظ شيئاً ولم تُخصم منك نجوم، ولن أقول إنه تم. أعد إرسال الطلب واذكر اسم الزر أو القسم كما يظهر في الصفحة.', 'I wrote the change but it did not actually land in your page, so nothing was saved, no stars were used, and I will not call it done. Send the request again and name the button or section as it appears on the page.')
           : errCode === 'TIMEOUT'
           ? t('الطلب أكبر من أن يكتمل بهذا النموذج في الوقت المتاح. لم تُخصم منك نجوم. قسّم الطلب إلى خطوتين وأعد المحاولة.', 'This request was too big to finish in time. No stars were used. Split it into two steps and try again.')
           : t('لم يكتمل البناء هذه المرة. لم تُخصم منك نجوم، حاول مجدداً.', 'The build did not finish. No stars were used. Please try again.') }]);
@@ -367,10 +378,10 @@ export default function Builder() {
         setSummary({ secs: Math.max(1, Math.round((Date.now() - t0) / 1000)), stars: Number(acc.match(/<najm-cost>(\d+)/)?.[1] || 0), imgs: (acc.match(/<najm-i\s*\/>/g) || []).length, edits: (acc.match(/<najm-patch>/g) || []).length, steps: parsePlan(acc)?.steps.length || 0 });
       }
       else {
-        setMsgs((x) => [...x, { role: 'assistant', content: t('انقطع البناء قبل اكتماله. لم تُخصم منك نجوم، حاول مجدداً.', 'The build was interrupted. No stars were used, please try again.') }]);
+        setMsgs((x) => [...x, { ...loc(x, chatRef.current), role: 'assistant', content: t('انقطع البناء قبل اكتماله. لم تُخصم منك نجوم، حاول مجدداً.', 'The build was interrupted. No stars were used, please try again.') }]);
       }
     } catch (e) {
-      setMsgs((x) => [...x, { role: 'assistant', content: t('حدث خطأ في الاتصال، حاول مجدداً.', 'Connection error, please try again.') }]);
+      setMsgs((x) => [...x, { ...loc(x, chatRef.current), role: 'assistant', content: t('حدث خطأ في الاتصال، حاول مجدداً.', 'Connection error, please try again.') }]);
     } finally { window.dispatchEvent(new CustomEvent('najm-live', { detail: 0 })); window.dispatchEvent(new Event('najm-credits')); setBusy(false); setStream(''); setLivePreview(''); delete document.body.dataset.busy; load(); }
   }, [running, id, load, t, model]);
 
@@ -441,7 +452,12 @@ export default function Builder() {
       setModal('test');
       return;
     }
-    if (r.critical > 0 && !modalRef.current) { setHealNote(''); setModal('test'); }
+    if (r.critical > 0) {
+      // the test contradicts a «done»: say so in the chat, in plain words, instead of leaving the claim standing
+      const bad = r.items.filter((i) => i.level === 'critical').slice(0, 3).map((i) => '• ' + t(i.ar, i.en) + (i.sample ? ` (${String(i.sample).slice(0, 90)})` : '')).join('\n');
+      setMsgs((x) => [...x.filter((m) => !(m.local && m.content.startsWith(t('اختبرتُ الصفحة فعلياً', 'I tested the page after')))), { ...loc(x, chatRef.current), role: 'assistant', content: t(`اختبرتُ الصفحة فعلياً بعد التعديل وضغطتُ أزرارها، وما زال فيها ما لا يعمل:\n${bad}\nلا أعتبر طلبك منتهياً. اضغط «أصلحها تلقائياً» في نافذة الاختبار، وهذا الإصلاح مجاني.`, `I tested the page after the change and pressed its buttons, and some things still do not work:\n${bad}\nI do not count your request as done. Press “Fix them automatically” in the test window; that repair is free.`) }]);
+      if (!modalRef.current) { setHealNote(''); setModal('test'); }
+    }
   }
   async function startHeal(items: CheckItem[]) {
     if (!project || busy) return;

@@ -1,5 +1,5 @@
 import { streamText } from 'ai';
-import { qualityReview, scriptErrors, repairScripts } from '@/lib/qa';
+import { qualityReview, scriptErrors, repairScripts, repairPatches } from '@/lib/qa';
 import { strangeHosts } from '@/lib/untrusted';
 import { ownerWords } from '@/lib/localPlan';
 import { serverChecks } from '@/lib/sitecheck';
@@ -242,6 +242,7 @@ export async function POST(req: Request) {
     optimize: 'OPTIMIZE MODE: improve page speed, search visibility and accessibility (lighter and lazy images, unused code removed, titles and descriptions, alt text, contrast) without changing the look, copy or features.',
     agent: 'AGENT MODE: carry this request out end to end without stopping to ask. Split it into steps, do each one, check that every part really works (links, buttons, forms, calculations), then list in <najm-note> what you did in each step and anything that needs the owner\'s decision.',
   };
+  const HONEST = isEdit ? '\n\nHONESTY RULE: right after your answer the page is opened in a real browser and every button is pressed, and the owner sees that result beside your note. In <najm-note> say only what you changed and the cause you removed. Never write that everything works, never give a percentage such as 100%, and never promise a result you did not put in the code. If part of the request is not done, say which part.' : '';
   const MODE = isEdit && typeof wantMode === 'string' && MODE_RULES[wantMode] ? '\n\n' + MODE_RULES[wantMode] : '';
   // A script that does not parse leaves every button dead. Najm is told the exact error instead of guessing.
   let BROKEN = '';
@@ -253,6 +254,16 @@ export async function POST(req: Request) {
     }
   }
   let ARCHIVE = '';
+  // What the real-browser test measured on this exact page: the model is told facts instead of guessing which control is dead.
+  let TESTED = '';
+  if (isEdit && baseHtml) {
+    try {
+      const h0 = createHash('sha256').update(baseHtml, 'utf8').digest('hex');
+      const { data: chk } = await s.from('najm_site_checks').select('report').eq('project_id', project.id).eq('html_hash', h0).order('id', { ascending: false }).limit(1).maybeSingle();
+      const its = (((chk?.report as { items?: { id: string; en: string; sample?: string }[] } | null)?.items) || []).filter((i) => ['jserror', 'clickerror', 'deadclick', 'formerror', 'formdead'].includes(i.id)).slice(0, 5);
+      if (its.length) TESTED = `\n\nMEASURED IN A REAL BROWSER ON THE CURRENT PAGE (facts, not guesses):\n${its.map((i) => `- ${i.en}${i.sample ? ': ' + String(i.sample).slice(0, 300) : ''}`).join('\n')}\nIf the owner's request is about things not working, these are the causes to remove. A function that is called but never defined must be defined; a control with no handler must get one.`;
+    } catch { /* the test record is optional */ }
+  }
   const baseRead = readable(baseHtml);
   if (isEdit && RESTORE_RE.test(userText)) {
     try {
@@ -264,7 +275,7 @@ export async function POST(req: Request) {
       }
     } catch (e) { console.error('najm archive failed', String((e as Error)?.message || e).slice(0, 160)); }
   }
-  const brief = brief0 + BRAND + SECRETS + ledgerBlock(und, brain) + lessonsBlock(lessons, userText) + tradeBlock(lessons, brain.trade || '', isEdit) + ARCHIVE + MODE + BROKEN + KEEP_RULE;
+  const brief = brief0 + BRAND + SECRETS + ledgerBlock(und, brain) + lessonsBlock(lessons, userText) + tradeBlock(lessons, brain.trade || '', isEdit) + ARCHIVE + MODE + BROKEN + TESTED + HONEST + KEEP_RULE;
   const messages = [{ role: 'user' as const, content: [{ type: 'text' as const, text: brief }, ...extra] }];
 
   const enc = new TextEncoder();
@@ -363,10 +374,23 @@ export async function POST(req: Request) {
       if (failed && !timedOut && text.length < 200) { console.error('najm model failed', m, String((lastErr as Error)?.message || lastErr).slice(0, 300)); continue; }
       let { note, suggest, html, plan } = extract(text);
       // Targeted edits come back as find/replace patches instead of the whole page.
-      let patched = 0;
+      let patched = 0, patchTotal = 0, patchLeft = 0;
       if (!html && isEdit && baseHtml) {
         const patches = parsePatches(text);
-        if (patches.length) { const r = applyPatches(baseHtml, patches); if (r.applied) { html = r.html; patched = r.applied; } }
+        if (patches.length) {
+          let r = applyPatches(baseHtml, patches);
+          // A change that did not land is not done: the same model places it again on the page as it is now.
+          if (r.missed.length) {
+            console.error('najm patches missed', project.id, m, r.missed.length, 'of', patches.length);
+            push('\n<najm-qa>start</najm-qa>');
+            const fix = await repairPatches(r.applied ? r.html : baseHtml, r.missed, m, Math.min(deadline - 60_000, Date.now() + 200_000));
+            r = { html: fix.html, applied: r.applied + fix.fixed, missed: fix.left };
+            console.log('najm patches placed again', project.id, m, fix.fixed, 'left', fix.left.length);
+          }
+          if (r.applied) { html = r.html; patched = r.applied; patchTotal = patches.length; patchLeft = r.missed.length; }
+          // nothing landed at all: this answer changed nothing, so the next model tries instead of reporting it as done
+          else { console.error('najm no patch landed', project.id, m, patches.length); lastErr = new Error('NO_CHANGE'); continue; }
+        }
       }
       if (html && isEdit && !patched) console.log('najm full rewrite on edit', project.id, m, text.length);
       // An edit must never lose the owner's content: a rewrite that comes back much smaller than the site is thrown away.
@@ -518,8 +542,10 @@ export async function POST(req: Request) {
       if (patched) console.log('najm patch edit', project.id, patched, charge);
       if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: true });
       const costLine = freeFix ? '\n\nإصلاح البلاغ مجاني، ولم تُخصم أي نجوم.' : `\n\n${isEdit ? "كلفة هذا التعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} نجمة${imgCount ? ` (منها ${imgCount} صورة مولّدة خصيصاً)` : ''}`;
+      // The reply never claims more than what landed on the page.
+      const leftLine = patchLeft > 0 ? `\n\nتنبيه صريح: كتبتُ ${patchTotal} تغييراً، ووصل منها إلى الصفحة ${patchTotal - patchLeft} فقط. ${patchLeft === 1 ? 'تغيير واحد لم يُطبَّق' : patchLeft + ' تغييرات لم تُطبَّق'}، فقد يبقى جزء من طلبك دون تنفيذ. أعد إرسال الجزء الناقص وسأنفذه.` : '';
       const compLine = compBack > 0 ? `\n\nلأن التعديل السابق لم يحل المشكلة، أعاد نجم إلى رصيدك ${compBack.toLocaleString('en-US')} نجمة تلقائياً.` : '';
-      const replyText = withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + secLine + (gateLine || draftLine) + costLine + compLine, plan), suggest);
+      const replyText = withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + secLine + (gateLine || draftLine) + leftLine + costLine + compLine, plan), suggest);
       if (!priv) await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', ...inChat, content: replyText });
       else push(`\n<najm-reply>${encodeURIComponent(replyText)}</najm-reply>`); // shown once on this screen, never stored
       // the whole cost in one charge, once for this request (never split, never twice)

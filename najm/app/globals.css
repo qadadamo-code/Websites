@@ -1376,7 +1376,7 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .st-spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;display:inline-block;animation:spin .8s linear infinite}
 
 .st-run{display:flex;gap:10px;align-items:center;padding:12px;border-radius:12px;background:rgba(127,127,127,.07);font-size:14px}
-.st{display:flex;flex-direction:column;gap:10px}
+.st-rep{display:flex;flex-direction:column;gap:10px}
 .st-sum{display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:12px}
 .st-sum.ok{background:rgba(15,157,107,.1);color:#0b7a53}
 .st-sum.mid{background:rgba(252,187,0,.14);color:#8a6400}
@@ -1859,3 +1859,7 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
   .ck-bar .ck-pay-dp{flex:1;min-width:0}
   .ck-bar .ck-pay-dp .dp-cta{height:50px}
 }
+
+/* test report: its own class (.st is the small status pill), rows keep their height and the modal scrolls */
+.modal>.st-rep,.modal>.st-run,.modal>.st-rep~*,.st-rep>*{flex-shrink:0}
+.st-runs>span{white-space:nowrap}
