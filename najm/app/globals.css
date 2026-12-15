@@ -1820,3 +1820,25 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .bs-top{flex:none}
 .pv-bar{flex-wrap:wrap;row-gap:6px}
 .msg-ref{font-size:12px;opacity:.75;text-align:start;align-self:flex-start}
+
+/* billing: the order card (WaterCard) and the pay button (Depot), in Najm colours */
+.ck-card{display:flex;justify-content:center;width:100%;padding-bottom:14px}
+.ck-card .nc-ui{font-family:var(--font-ar)}
+.ck-card .nc-logo,.ck-card .nc-lbl,.ck-card .nc-val,.ck-card .nc-brand{letter-spacing:0}
+.ck-card .nc-logo{gap:.4em;font-weight:700}
+.ck-card .nc-lbl{font-size:.62em;text-transform:none}
+.ck-card .nc-name{text-transform:none;max-width:9.5em}
+.ck-card .nc-num{font-family:var(--font-en);font-weight:650;letter-spacing:-.01em;font-size:1.5em;text-shadow:0 1px 3px rgba(14,5,38,.35)}
+.ck-card .nc-brand{font-style:normal;font-weight:600;font-size:.84em;margin-left:0;margin-inline-start:auto}
+.ck-card .nc-shadow{background:radial-gradient(closest-side,rgba(26,11,61,.5),rgba(26,11,61,0))}
+.ck-card .nc-edge{background:rgba(120,90,200,.9)}
+.ck-pay-dp.dp-root{max-width:none;font-family:inherit;--dp-brand:#FCBB00;--dp-lamp:#FFD45C;--dp-asphalt-1:#2A1458;--dp-asphalt-2:#1A0B3D;--dp-cream:#FFFFFF}
+.ck-pay-dp .dp-cta{height:54px;border-radius:16px}
+.ck-pay-dp .dp-label{font-size:16px;font-weight:600;letter-spacing:0}
+.ck-pay-dp .dp-cta:focus-visible{outline-color:var(--navy)}
+[data-theme=night] .ck-pay-dp.dp-root{--dp-asphalt-1:#5527B8;--dp-asphalt-2:#3A0F8C}
+@media(max-width:980px){
+  .ck-sum .ck-pay-dp{display:none}
+  .ck-bar .ck-pay-dp{flex:1;min-width:0}
+  .ck-bar .ck-pay-dp .dp-cta{height:50px}
+}

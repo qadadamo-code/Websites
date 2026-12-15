@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { domainPrice, validDomain } from '@/lib/domains';
 import type React from 'react';
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { useUI } from '@/components/providers';
@@ -15,6 +15,8 @@ const withWa = (base: Plan[], waPrice: number) => [...base, { id: WA_ADDON.id, a
   featuresEn: ['Add-on to any plan', `${WA_ADDON.msgs} WhatsApp messages / month`, `${WA_ADDON.designs} ad designs`, 'Instant alerts for orders, bookings, reviews', 'Nightly report on WhatsApp', 'Edit your site by text or voice'] }];
 const DEFAULT_ALL = withWa(BASE, WA_ADDON.price);
 import { Star } from '@/components/Logo';
+import DepotOrderButton from '@/components/ui/depot-order-button';
+import { WaterCard, CARD_CSS } from '@/components/ui/liquid-glass-checkout';
 import { PADDLE_ENV, PADDLE_TOKEN, PADDLE_PRICES, PADDLE_USD, paddleReady, payAmount } from '@/lib/paddle';
 
 declare global { interface Window { Paddle?: any } }
@@ -111,6 +113,10 @@ function Billing() {
   const [admin, setAdmin] = useState(false); // sandbox checkout is visible to admins only, so real customers never hit test mode
   const [ref, setRef] = useState(''); const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const [sent, setSent] = useState(false); const nextUrl = useRef(''); const paddleEvt = useRef<(e: any) => void>(() => {});
+  // the order card follows the width of its column
+  const cardBox = useRef<HTMLDivElement>(null); const [cardW, setCardW] = useState(332);
+  useEffect(() => { const el = cardBox.current; if (!el || typeof ResizeObserver === 'undefined') return; const ro = new ResizeObserver(([e]) => setCardW(Math.round(Math.min(360, Math.max(220, e.contentRect.width))))); ro.observe(el); return () => ro.disconnect(); }, []);
   const [mode, setMode] = useState<'plan' | 'pack'>(sp.get('mode') === 'pack' ? 'pack' : 'plan');
   const [year, setYear] = useState(sp.get('period') === 'year'); const [pack, setPack] = useState('p3');
   const [paid, setPaid] = useState<boolean | null>(null);
@@ -162,40 +168,64 @@ function Billing() {
   function pickPlan(id: string) { setErr(''); setPlan(id); }
   function toggleWa() { setErr(''); const next = !wa; setWa(next); if (!next && plan === 'none') setPlan('start'); }
 
-  async function payCard() {
-    setErr(''); if (!me || !items.length) return;
+  // Resolves true only when Paddle reports the payment as completed; closing the window resolves false.
+  function payCard(): Promise<boolean> {
     setBusy(true);
-    try {
-      const P = await loadPaddle((e) => {
-        if (e?.name === 'checkout.closed') setBusy(false);
-        if (e?.name === 'checkout.completed') { setBusy(false); router.push('/billing/done?plan=' + doneId + '&paid=card' + (main && wa ? '&wa=1' : '')); }
-      });
-      P.Checkout.open({ items: items.map((x) => ({ priceId: PADDLE_PRICES[x.id], quantity: 1 })), customer: me.email ? { email: me.email } : undefined, customData: { uid: me.id, plan: doneId },
-        settings: { displayMode: 'overlay', theme: 'light', locale: lang === 'ar' ? 'ar' : 'en', allowLogout: false } });
-    } catch { setBusy(false); setErr(t('تعذّر فتح صفحة الدفع. حاول مرة أخرى.', 'Could not open checkout. Try again.')); }
+    return new Promise<boolean>((done) => {
+      paddleEvt.current = (e) => {
+        if (e?.name === 'checkout.closed') { setBusy(false); done(false); }
+        if (e?.name === 'checkout.completed') { setBusy(false); nextUrl.current = '/billing/done?plan=' + doneId + '&paid=card' + (main && wa ? '&wa=1' : ''); done(true); }
+      };
+      loadPaddle((e) => paddleEvt.current(e)).then((P) => {
+        P.Checkout.open({ items: items.map((x) => ({ priceId: PADDLE_PRICES[x.id], quantity: 1 })), customer: me?.email ? { email: me.email } : undefined, customData: { uid: me!.id, plan: doneId },
+          settings: { displayMode: 'overlay', theme: 'light', locale: lang === 'ar' ? 'ar' : 'en', allowLogout: false } });
+      }).catch(() => { setBusy(false); setErr(t('تعذّر فتح صفحة الدفع. حاول مرة أخرى.', 'Could not open checkout. Try again.')); done(false); });
+    });
   }
-  async function submit() {
-    setErr(''); if (!items.length) return;
-    if (!file) { setErr(t('ارفع صورة الإيصال أولاً.', 'Upload the receipt first.')); document.getElementById('ck-receipt')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  // Resolves true only after the receipt is stored and the payment rows are saved.
+  async function submit(file: File): Promise<boolean> {
     setBusy(true);
-    const s = sb(); const { data: u } = await s.auth.getUser(); if (!u.user) { setBusy(false); return; }
+    const s = sb(); const { data: u } = await s.auth.getUser(); if (!u.user) { setBusy(false); return false; }
     const path = `${u.user.id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
     const up = await s.storage.from('najm-receipts').upload(path, file);
-    if (up.error) { setErr(up.error.message); setBusy(false); return; }
+    if (up.error) { setErr(up.error.message); setBusy(false); return false; }
     // one payment row per item, so the plan and the add-on are each reviewed and activated on their own
     const { data: made, error } = await s.from('najm_payments').insert(items.map((x) => ({ user_id: u.user!.id, plan: x.id, amount_egp: off(x.price), method: m.id, reference: ref, receipt_path: path, months: x.id === 'pack' || x.id === 'wa' || x.id === 'domain' ? 1 : months, stars: x.id === 'pack' ? pk.stars : null, coupon: disc && !isDomain ? disc.code : null, ...(x.id === 'domain' ? { domain: dName, project_id: dProject } : {}) }))).select('id');
     setBusy(false);
-    if (error) { setErr(/PRICE_CHANGED/.test(error.message) ? t('تغيّر سعر هذا الطلب للتو. حدّث الصفحة لترى السعر الحالي ثم أرسل الإيصال مرة أخرى.', 'The price of this order just changed. Reload the page to see the current price, then submit the receipt again.') : error.message); return; }
+    if (error) { setErr(/PRICE_CHANGED/.test(error.message) ? t('تغيّر سعر هذا الطلب للتو. حدّث الصفحة لترى السعر الحالي ثم أرسل الإيصال مرة أخرى.', 'The price of this order just changed. Reload the page to see the current price, then submit the receipt again.') : error.message); return false; }
     // invoice email + WhatsApp; the page does not wait for them
     if (made?.length) fetch('/api/billing/notify', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true, body: JSON.stringify({ kind: 'received', ids: made.map((r) => r.id) }) }).catch(() => {});
-    router.push('/billing/done?plan=' + doneId + (main && wa ? '&wa=1' : '') + (made?.length ? '&ids=' + made.map((r) => r.id).join(',') : ''));
+    nextUrl.current = '/billing/done?plan=' + doneId + (main && wa ? '&wa=1' : '') + (made?.length ? '&ids=' + made.map((r) => r.id).join(',') : '');
+    return true;
+  }
+  // What the pay button runs. false = nothing was sent, so the button does not start.
+  function pay(): false | Promise<boolean> {
+    setErr(''); if (!me || !items.length || !eff.ready || sent) return false;
+    if (isCard) return payCard();
+    if (!file) { setErr(t('ارفع صورة الإيصال أولاً.', 'Upload the receipt first.')); document.getElementById('ck-receipt')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return false; }
+    return submit(file);
   }
   const statusLabel = (st: string) => ({ pending: t('قيد المراجعة', 'Pending'), approved: t('مفعّل', 'Approved'), rejected: t('مرفوض', 'Rejected') } as Record<string, string>)[st] || st;
 
   const payBtn = (
-    <button className="ck-pay" onClick={isCard ? payCard : submit} disabled={busy || !me || !items.length || !eff.ready}>
-      {busy ? (isCard ? t('جارٍ فتح صفحة الدفع…', 'Opening checkout…') : t('جارٍ الإرسال…', 'Sending…')) : isCard ? t('ادفع الآن', 'Pay now') : t('أرسل الإيصال', 'Submit receipt')}
-    </button>
+    <DepotOrderButton className="ck-pay-dp" mark="NAJM" stay disabled={!me || !items.length || !eff.ready}
+      label={isCard ? t('ادفع الآن', 'Pay now') : t('أرسل الإيصال', 'Submit receipt')}
+      doneLabel={isCard ? t('تم الدفع', 'Paid') : t('وصل الإيصال', 'Receipt sent')}
+      runningLabel={isCard ? t('جارٍ فتح صفحة الدفع', 'Opening checkout') : t('جارٍ إرسال الإيصال', 'Sending the receipt')}
+      doneMessage={isCard ? t('تم الدفع. ننقلك إلى صفحة التأكيد.', 'Payment complete. Taking you to the confirmation.') : t('وصل الإيصال. ننقلك إلى صفحة التأكيد.', 'Receipt received. Taking you to the confirmation.')}
+      onOrder={pay} onDone={() => { setSent(true); window.setTimeout(() => { if (nextUrl.current) router.push(nextUrl.current); }, 650); }} />
+  );
+  const periodTxt = isDomain ? t('سنة واحدة', 'One year') : isPack ? t('مرة واحدة', 'One-off') : year ? t('سنوي', 'Yearly') : t('شهري', 'Monthly');
+  const orderCard = (
+    <div className="ck-card" ref={cardBox} aria-hidden="true">
+      <style dangerouslySetInnerHTML={{ __html: CARD_CSS }} />
+      <WaterCard theme="najm" width={cardW} level={busy ? 0.9 : sent ? 0.62 : 0.42} bubbles={busy} success={sent}
+        number={items.length ? fmt(total) + ' ' + unit : '—'}
+        name={items.map((x) => (x.id === 'pack' ? x.credits.toLocaleString('en-US') + ' ' + t('نجمة', 'stars') : t(x.ar, x.en))).join(' + ') || '—'}
+        expiry={periodTxt} cvc="" brand={t(m.ar, m.en)}
+        logo={<><Star size={15} /><span>{t('نجم', 'Najm')}</span></>}
+        labels={{ holder: t('الطلب', 'Order'), expires: t('المدة', 'Period') }} backNote="" />
+    </div>
   );
 
   return (
@@ -335,6 +365,7 @@ function Billing() {
             </div>
 
             <aside className="ck-sum">
+              {orderCard}
               <h2>{t('ملخص الطلب', 'Order summary')}</h2>
               <ul className="ck-lines">
                 {items.map((x) => (
