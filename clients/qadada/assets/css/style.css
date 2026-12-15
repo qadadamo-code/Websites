@@ -755,4 +755,4 @@ strong,b{font-weight:600}
 .martyrs__col li:last-child{border-bottom:0}
 
 /* family logo watermark (father, 2026-12-15) */
-.wm-logo{position:fixed;inset:0;background:url(../img/family-wm.webp) center center/min(78vw,78vh) auto no-repeat;opacity:.08;pointer-events:none;z-index:40}
+.wm-logo{position:fixed;inset:0;background:url(../img/family-wm.webp) center center/min(78vw,78vh) auto no-repeat;opacity:.15;pointer-events:none;z-index:40}
