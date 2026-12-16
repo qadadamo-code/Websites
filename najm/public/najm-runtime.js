@@ -507,14 +507,26 @@
       o.innerHTML = '<form><div style="font-size:30px">★</div><b style="font-size:20px">' + esc2(bizName || T('السستم', 'System')) + '</b><span style="color:#6b6380;font-size:14px">' + T('اكتب رمز الدخول', 'Enter your PIN') + '</span><input type="password" inputmode="numeric" autocomplete="current-password" maxlength="12"><div class="e"></div><button>' + T('دخول', 'Unlock') + '</button></form>';
       document.body.appendChild(o);
       var f = o.querySelector('form'), i = o.querySelector('input'), er = o.querySelector('.e'); i.focus();
+      var button = o.querySelector('button');
+      er.setAttribute('role', 'status');
       f.onsubmit = function (e) {
-        e.preventDefault(); pin = i.value;
-        post('/api/db/' + slug, { pin: pin, op: 'check', collection: 'x' }).then(function (r) {
-          if (r.ok) { sessionStorage.setItem(key, pin); who(r).then(function () { o.remove(); ready(); }); } else { er.textContent = T('الرمز غلط', 'Wrong PIN'); i.value = ''; }
-        });
+        e.preventDefault(); if (button.disabled) return;
+        var attempt = i.value.trim();
+        button.disabled = true; er.textContent = '';
+        post('/api/db/' + slug, { pin: attempt, op: 'check', collection: 'x' }).then(function (r) {
+          if (r.ok) {
+            pin = attempt;
+            try { sessionStorage.setItem(key, pin); } catch (e) {}
+            return who(r).then(function () { o.remove(); ready(); });
+          }
+          if (r.status === 401) { er.textContent = (/^admin$/i.test(attempt) ? T('admin اسم صلاحية، مش رمز دخول افتراضي. استخدم الرمز اللي حدّده صاحب النظام.', 'admin is a role, not a default PIN. Use the PIN set by the system owner.') : T('الرمز غير صحيح. تأكّد من صاحب النظام.', 'Incorrect PIN. Check with the system owner.')); i.value = ''; }
+          else if (r.status === 429) er.textContent = T('محاولات كثيرة. انتظر قليلاً قبل المحاولة مرة أخرى.', 'Too many attempts. Wait before trying again.');
+          else er.textContent = T('تعذّر التحقّق الآن. جرّب مرة ثانية.', 'Unable to verify right now. Try again.');
+        }).catch(function () { er.textContent = T('تعذّر الاتصال. تأكّد من الإنترنت وجرّب مرة ثانية.', 'Connection failed. Check your internet and try again.'); })
+          .finally(function () { button.disabled = false; });
       };
     }
-    if (pin) post('/api/db/' + slug, { pin: pin, op: 'check', collection: 'x' }).then(function (r) { if (r.ok) who(r).then(ready); else { sessionStorage.removeItem(key); lock(); } });
+    if (pin) post('/api/db/' + slug, { pin: pin, op: 'check', collection: 'x' }).then(function (r) { if (r.ok) who(r).then(ready); else { try { sessionStorage.removeItem(key); } catch (e) {} lock(); } }).catch(function () { lock(); });
     else if (document.body) lock(); else document.addEventListener('DOMContentLoaded', lock);
   }
 })();

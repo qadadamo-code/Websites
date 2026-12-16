@@ -106,7 +106,7 @@ DATA API for systems (injected at runtime, do not define it): all methods return
   await najm.db.remove(collection, id)
 collection names: lowercase latin letters, digits, underscore (e.g. orders, customers, products, staff, expenses).
 ROLES AND PRIVATE DATA (enforced by the server, use it whenever the owner wants partners, employees, branches or clients who must NOT see each other's data):
-  najm.db.me -> {role: 'admin' | 'member', member: {id, label} | null}. The owner's PIN is 'admin'. Each partner/employee gets a personal PIN and is a 'member'.
+  najm.db.me -> {role: 'admin' | 'member', member: {id, label} | null}. 'admin' is a permission role, never a PIN. The owner chooses their own System PIN in the editor before publishing, or in Project → Memory → System PIN. Tell customers these steps if asked. Never supply a default PIN, ask them to share a PIN in chat, or put a PIN in generated HTML. Each partner/employee gets a personal PIN and is a 'member'.
   await najm.db.members.list() -> [{id, label}]            (admin only)
   await najm.db.members.save({label, pin}, id?) -> {id, label}  (admin only; pin 4-12 characters; omit id to create; omit pin to rename)
   await najm.db.members.remove(id)                          (admin only)

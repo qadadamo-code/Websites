@@ -44,6 +44,7 @@ import { remember, type Asset } from '@/lib/library';
 import { toWebp } from '@/lib/webp';
 import { zipFiles } from '@/lib/xlsx';
 import '@/components/directions.css';
+import { SYSTEM_PIN_REQUIRED, systemPinDigits, validSystemPin, wantsSystemPinHelp } from '@/lib/systemPin';
 
 type Msg = { id?: number; role: 'user' | 'assistant'; content: string; local?: boolean; after?: number; chat?: string };
 // A note Najm writes on this screen only (a failed run, a test result). It is kept in its place when the chat is read again from the server.
@@ -158,7 +159,11 @@ export default function Builder() {
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); setDragging(false); saveLay({ ...lay, w }); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   };
-  const [modal, setModal] = useState<'' | 'publish' | 'live' | 'review' | 'tools' | 'data' | 'help' | 'credits' | 'issue' | 'versions' | 'code' | 'scan' | 'test' | 'setup'>('');
+  const [modal, setModal] = useState<'' | 'publish' | 'live' | 'review' | 'tools' | 'data' | 'help' | 'credits' | 'issue' | 'versions' | 'code' | 'scan' | 'test' | 'setup' | 'system-pin'>('');
+  const [systemPin, setSystemPin] = useState('');
+  const [systemPinAgain, setSystemPinAgain] = useState('');
+  const [pinStatus, setPinStatus] = useState<boolean | null>(null);
+  const [pinWorking, setPinWorking] = useState(false);
   const modalRef = useRef(''); modalRef.current = modal;
   const [code, setCode] = useState('');
   const [codeNote, setCodeNote] = useState('');
@@ -573,6 +578,12 @@ export default function Builder() {
     if (sorting) return;
     const v = input.trim(); const files = atts.filter((a) => a.url).map((a) => ({ url: a.url!, name: a.name, type: a.type, size: a.size }));
     if ((!v && !files.length) || uploading) return;
+    if (project?.kind === 'system' && !member && !files.length && !busy && wantsSystemPinHelp(v)) {
+      setInput('');
+      setMsgs((prev) => [...prev, { ...loc(prev, chatRef.current || ''), role: 'assistant', content: t('admin اسم صلاحية المالك، وليس رمز الدخول. اختر رمز النظام من النافذة، أو غيّره من صفحة المشروع ← الذاكرة.', 'admin is a role, not a PIN. Set your own in this dialog, or change it from Project → Memory.') }]);
+      void openSystemPin();
+      return;
+    }
     if (busy) {
       if (!canQueue) return;
       setQueued((q) => ({ v: q?.v ? q.v + '\n' + v : v, atts: [...(q?.atts || []), ...atts.filter((a) => a.url)] }));
@@ -915,6 +926,27 @@ export default function Builder() {
   async function saveName(name: string) { if (!project || !name.trim()) return; await sb().from('najm_projects').update({ name: name.trim() }).eq('id', project.id); }
 
   const trialOpen = plan === 'free' && !!trial && trial.project === id && !(trial.until && new Date(trial.until).getTime() <= Date.now());
+  async function openSystemPin() {
+    if (!project || member || project.kind !== 'system') return;
+    setNote(''); setSystemPin(''); setSystemPinAgain(''); setPinStatus(null); setModal('system-pin');
+    setPinWorking(true);
+    const { data, error } = await sb().rpc('najm_system_pin_configured', { p_project: project.id });
+    setPinWorking(false);
+    if (error || typeof data !== 'boolean') { setNote(t('تعذّر التحقق من إعداد الرمز. جرّب مرة ثانية.', 'Could not check the PIN setting. Please try again.')); return; }
+    setPinStatus(data);
+  }
+  async function saveSystemPin() {
+    if (!project || member || project.kind !== 'system' || pinStatus !== false || pinWorking) return;
+    const pinValue = systemPinDigits(systemPin);
+    if (!validSystemPin(pinValue) || systemPinDigits(systemPinAgain) !== pinValue) return;
+    setPinWorking(true); setNote('');
+    try {
+      const { error } = await sb().rpc('najm_setup_system_pin', { p_project: project.id, p_pin: pinValue });
+      if (error) { setNote(t('تعذّر حفظ الرمز. تأكّد من اتصالك وجرّب مرة ثانية.', 'Could not save the PIN. Check your connection and try again.')); return; }
+      setSystemPin(''); setSystemPinAgain(''); setPinStatus(true); setModal('publish');
+    } catch { setNote(t('تعذّر حفظ الرمز. جرّب مرة ثانية.', 'Could not save the PIN. Please try again.')); }
+    finally { setPinWorking(false); }
+  }
   function openPublish() {
     if (plan === 'free' && !trialOpen && !project?.published) { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; }
     setNote(''); setModal('publish');
@@ -930,6 +962,11 @@ export default function Builder() {
     const clean = slug.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 63).replace(/^-+|-+$/g, '');
     if (on && clean.length < 3) { setNote(t('يجب أن يتكون الرابط من 3 أحرف إنجليزية على الأقل', 'Use at least 3 latin letters')); return; }
     if (on && RESERVED_SITE_LABELS.has(clean)) { setNote(t('هذا الرابط محجوز، اختر رابطاً آخر', 'That link is reserved, choose another')); return; }
+    if (on && project.kind === 'system' && !project.published) {
+      const { data, error } = await sb().rpc('najm_system_pin_configured', { p_project: project.id });
+      if (error || typeof data !== 'boolean') { setNote(t('تعذّر التحقق من رمز النظام. جرّب مرة ثانية.', 'Could not check the system PIN. Please try again.')); return; }
+      if (!data) { setPinStatus(false); setSystemPin(''); setSystemPinAgain(''); setModal('system-pin'); return; }
+    }
     // Quality gate: the current page must pass the real-browser test before it goes live for the first time.
     if (on && !project.published && project.html && !ack) {
       const r = tester.result && tester.result.hash && tester.result.hash === (await shaHex(project.html)) ? tester.result : await tester.run(project.html);
@@ -937,6 +974,7 @@ export default function Builder() {
     }
     if (on && ack && project.html) await tester.run(project.html, { ack: true });
     const { error } = await sb().from('najm_projects').update({ published: on, slug: on ? clean : project.slug, published_at: on ? new Date().toISOString() : null }).eq('id', project.id);
+    if (error?.message.includes(SYSTEM_PIN_REQUIRED)) { await openSystemPin(); return; }
     if (error && /CHECK_REQUIRED/.test(error.message)) { if (project.html) await tester.run(project.html); setTestFor('publish'); setModal('test'); return; }
     if (error) { setNote(error.message.includes('duplicate') ? t('الرابط مستخدم، اختر رابطاً آخر', 'That link is taken') : trialErr(error.message) || error.message); return; }
     if (on && plan === 'free') { const { data: tr } = await sb().rpc('najm_my_trial'); setTrial((tr as { project?: string | null; until?: string | null; days: number } | null) || null); }
@@ -955,7 +993,7 @@ export default function Builder() {
   // A rough star range before sending, from the same model choice the builder makes.
   useEffect(() => {
     const v = input.trim();
-    if (!project || busy || plan === 'free' || v.length < 4 || talk) { setEst(null); return; }
+    if (!project || busy || plan === 'free' || v.length < 4 || talk || (project.kind === 'system' && wantsSystemPinHelp(v))) { setEst(null); return; }
     const ctl = new AbortController();
     const tm = setTimeout(() => {
       fetch('/api/estimate', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal, body: JSON.stringify({ projectId: id, message: v, files: atts.filter((a) => a.url).length }) })
@@ -1354,6 +1392,24 @@ export default function Builder() {
       {modal && (
         <div className={'modal-bg' + (modal === 'tools' ? ' sheet-bg' : '')} onClick={() => setModal('')}>
           <div className={'card modal' + (modal === 'versions' || modal === 'code' ? ' wide' : '') + (modal === 'tools' ? ' tools' : '')} onClick={(e) => e.stopPropagation()}>
+            {modal === 'system-pin' && (<>
+              <h3>{t('رمز الدخول إلى النظام', 'System access PIN')}</h3>
+              <p className="muted">{t('هذا رمز تختاره أنت لفتح النظام بعد النشر. كلمة admin اسم صلاحية وليست رمزاً. لا ترسل رمزك في المحادثة.', 'Choose your own PIN to open this system after publishing. admin is a role, not a PIN. Never send your PIN in chat.')}</p>
+              {pinWorking && pinStatus === null && <p role="status">{t('نتحقق من إعداد الرمز…', 'Checking PIN settings…')}</p>}
+              {pinStatus === true && <p role="status">{t('رمز النظام محفوظ. لتغييره، افتح الذاكرة في صفحة المشروع.', 'A system PIN is already set. To change it, open Memory in the project settings.')}</p>}
+              {pinStatus === false && (
+                <form onSubmit={(e) => { e.preventDefault(); void saveSystemPin(); }}>
+                  <label className="field">{t('اختر رمزاً من 4 إلى 12 رقماً', 'Choose a 4–12 digit PIN')}<input className="input" type="password" inputMode="numeric" autoComplete="new-password" maxLength={12} value={systemPin} onChange={(e) => setSystemPin(e.target.value)} /></label>
+                  <label className="field">{t('أعد كتابة الرمز', 'Confirm PIN')}<input className="input" type="password" inputMode="numeric" autoComplete="new-password" maxLength={12} value={systemPinAgain} onChange={(e) => setSystemPinAgain(e.target.value)} /></label>
+                  <button type="submit" className="btn btn-dark" disabled={pinWorking || !validSystemPin(systemPin) || systemPinDigits(systemPin) !== systemPinDigits(systemPinAgain)}>{t('احفظ الرمز', 'Save PIN')}</button>
+                </form>
+              )}
+              {note && <p className="err" role="alert">{note}</p>}
+              <div style={{ display: 'flex', gap: 8 }}>
+                {pinStatus === true && <Link className="btn btn-ghost" href={`/p/${id}`}>{t('افتح صفحة المشروع', 'Open project settings')}</Link>}
+                <button type="button" className="btn btn-ghost" disabled={pinWorking} onClick={() => { setSystemPin(''); setSystemPinAgain(''); setNote(''); setModal('publish'); }}>{t('رجوع', 'Back')}</button>
+              </div>
+            </>)}
             {modal === 'publish' && (<>
               <h3>{t('انشر موقعك', 'Publish your site')}</h3>
               <label className="field">{t('رابط الموقع (أحرف إنجليزية)', 'Site link (latin letters)')}
