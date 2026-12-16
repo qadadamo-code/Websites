@@ -504,8 +504,28 @@
     function lock() {
       if (document.querySelector('.nj-pin')) return;
       var o = document.createElement('div'); o.className = 'nj-pin';
-      o.innerHTML = '<form><div style="font-size:30px">★</div><b style="font-size:20px">' + esc2(bizName || T('السستم', 'System')) + '</b><span style="color:#6b6380;font-size:14px">' + T('اكتب رمز الدخول', 'Enter your PIN') + '</span><input type="password" inputmode="numeric" autocomplete="current-password" maxlength="12"><div class="e"></div><button>' + T('دخول', 'Unlock') + '</button></form>';
+      o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'nj-pin-title');
+      o.innerHTML = '<form><div style="font-size:30px" aria-hidden="true">★</div><b id="nj-pin-title" style="font-size:20px">' + esc2(bizName || T('السستم', 'System')) + '</b><label for="nj-pin-input" style="color:#6b6380;font-size:14px">' + T('اكتب رمز الدخول', 'Enter your PIN') + '</label><input id="nj-pin-input" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12"><div class="e"></div><button type="submit">' + T('دخول', 'Unlock') + '</button></form>';
       document.body.appendChild(o);
+      var held = new Map();
+      function holdShell() {
+        Array.prototype.forEach.call(document.body.children, function (child) {
+          if (child === o || held.has(child) || /^(SCRIPT|STYLE|LINK|TEMPLATE)$/.test(child.tagName)) return;
+          held.set(child, [child.hasAttribute('inert'), child.getAttribute('aria-hidden')]);
+          child.setAttribute('inert', ''); child.setAttribute('aria-hidden', 'true');
+        });
+      }
+      holdShell();
+      var observer = typeof MutationObserver === 'function' ? new MutationObserver(holdShell) : null;
+      if (observer) observer.observe(document.body, { childList: true });
+      function releaseShell() {
+        if (observer) observer.disconnect();
+        held.forEach(function (was, child) {
+          if (!was[0]) child.removeAttribute('inert');
+          if (was[1] === null) child.removeAttribute('aria-hidden'); else child.setAttribute('aria-hidden', was[1]);
+        });
+        held.clear();
+      }
       var f = o.querySelector('form'), i = o.querySelector('input'), er = o.querySelector('.e'); i.focus();
       var button = o.querySelector('button');
       er.setAttribute('role', 'status');
@@ -517,7 +537,7 @@
           if (r.ok) {
             pin = attempt;
             try { sessionStorage.setItem(key, pin); } catch (e) {}
-            return who(r).then(function () { o.remove(); ready(); });
+            return who(r).then(function () { releaseShell(); o.remove(); ready(); });
           }
           if (r.status === 401) { er.textContent = (/^admin$/i.test(attempt) ? T('admin اسم صلاحية، مش رمز دخول افتراضي. استخدم الرمز اللي حدّده صاحب النظام.', 'admin is a role, not a default PIN. Use the PIN set by the system owner.') : T('الرمز غير صحيح. تأكّد من صاحب النظام.', 'Incorrect PIN. Check with the system owner.')); i.value = ''; }
           else if (r.status === 429) er.textContent = T('محاولات كثيرة. انتظر قليلاً قبل المحاولة مرة أخرى.', 'Too many attempts. Wait before trying again.');

@@ -1,5 +1,5 @@
 import { streamText } from 'ai';
-import { qualityReview, scriptErrors, repairScripts, repairPatches } from '@/lib/qa';
+import { qualityReview, staticFix, scriptErrors, repairScripts, repairPatches } from '@/lib/qa';
 import { strangeHosts } from '@/lib/untrusted';
 import { ownerWords } from '@/lib/localPlan';
 import { serverChecks } from '@/lib/sitecheck';
@@ -7,7 +7,9 @@ import { after } from 'next/server';
 import { createHash } from 'node:crypto';
 import { sbServer, sbAnon } from '@/lib/supabase/server';
 import { siteLimit } from '@/lib/plans';
-import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC, playbookFor } from '@/lib/prompt';
+import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC, SYSTEM_DELIVERY_RULES, playbookFor } from '@/lib/prompt';
+import { compareSystemQuality } from '@/lib/systemQuality';
+import { systemEditEvidence, systemPlanSteps } from '@/lib/systemEditEvidence';
 import { modelChain, gatewayErrorCode, creditsFor, MODELS, usageCost } from '@/lib/models';
 import { creditGuard } from '@/lib/credits';
 import { charge as chargeStars, chargeKey, refund } from '@/lib/charge';
@@ -110,6 +112,7 @@ export async function POST(req: Request) {
   // the platform owner can pause new builds from the admin console (for example during an AI provider outage)
   if (!profile?.is_admin && await flagOn('builds_paused')) return pausedResponse();
   const isEdit = !!project.html;
+  const isSystem = project.kind === 'system';
   // Draft mode: the edit is saved beside the live site and replaces it only when the owner applies it.
   // While a draft waits, every new edit refines that draft. A reported defect is always fixed on the live site.
   let draftRow: { html: string; prompt: string | null } | null = null;
@@ -119,7 +122,8 @@ export async function POST(req: Request) {
     draftsReady = !dre; // the drafts table exists (schema v25 applied); otherwise edits go live as before
     draftRow = dr && typeof dr.html === 'string' && dr.html ? dr : null;
   }
-  let toDraft = draftsReady && isEdit && !issueId && (wantDraft === true || !!draftRow);
+  if (isSystem && isEdit && !issueId && project.published && !draftsReady) return Response.json({ error: 'SYSTEM_DRAFT_REQUIRED' }, { status: 503 });
+  let toDraft = draftsReady && isEdit && !issueId && (wantDraft === true || !!draftRow || (isSystem && project.published));
   const baseHtml: string = (toDraft && draftRow ? draftRow.html : project.html) || '';
   // A plan covers a set number of built sites. A new build beyond it is refused before anything is charged.
   if (!isEdit && profile) {
@@ -224,7 +228,7 @@ export async function POST(req: Request) {
   const keepSite = isEdit && !freeFix && !REBUILD_RE.test(userText);
   const KEEP_RULE = keepSite ? '\n\nTHIS IS A CHANGE TO AN EXISTING SITE, NOT A NEW BUILD. The owner did not ask to start over, so the site stays as it is and only what the request names changes. Answer with <najm-patch> blocks only, as many as the request needs, and never output the full HTML document. Do not restyle, reorder, rename or rewrite any section, text, image or feature the request does not mention.' : '';
   const brief0 = isEdit
-    ? `${playbookFor(project.kind)}\n\nCurrent website HTML:\n${baseHtml}\n${mem}${project.kind === 'system' ? SYSTEM_DB_DOC : ''}\n${freeFix ? 'The owner REPORTED A DEFECT in the current page. Find its root cause and fix it completely without changing anything else. Defect report:' : 'Requested change from the owner:'}\n"""${userText}"""`
+    ? `${playbookFor(project.kind)}\n\nCurrent website HTML:\n${baseHtml}\n${mem}${isSystem ? SYSTEM_DB_DOC + SYSTEM_DELIVERY_RULES : ''}\n${freeFix ? 'The owner REPORTED A DEFECT in the current page. Find its root cause and fix it completely without changing anything else. Defect report:' : 'Requested change from the owner:'}\n"""${userText}"""`
     : briefMessage(userText, project.kind, profile.phone, project.memory) + (starter ? STARTER_RULE : '') + (tplBuild ? TEMPLATE_RULE : '');
   // Keys the owner saved and opened to the site: the page may call those services through najm.call (names only).
   let SECRETS = '';
@@ -242,7 +246,7 @@ export async function POST(req: Request) {
     optimize: 'OPTIMIZE MODE: improve page speed, search visibility and accessibility (lighter and lazy images, unused code removed, titles and descriptions, alt text, contrast) without changing the look, copy or features.',
     agent: 'AGENT MODE: carry this request out end to end without stopping to ask. Split it into steps, do each one, check that every part really works (links, buttons, forms, calculations), then list in <najm-note> what you did in each step and anything that needs the owner\'s decision.',
   };
-  const HONEST = isEdit ? '\n\nHONESTY RULE: right after your answer the page is opened in a real browser and every button is pressed, and the owner sees that result beside your note. In <najm-note> say only what you changed and the cause you removed. Never write that everything works, never give a percentage such as 100%, and never promise a result you did not put in the code. If part of the request is not done, say which part.' : '';
+  const HONEST = isEdit ? '\n\nHONESTY RULE: the server can verify the saved code and static checks, but neither a browser test nor a working business flow is guaranteed. Only report a browser test if it really ran on this exact version. In <najm-note> say only what you changed and the cause you removed. Never write that everything works, never give a percentage such as 100%, and never promise a result you did not put in the code. If part of the request is not done, say which part.' : '';
   const MODE = isEdit && typeof wantMode === 'string' && MODE_RULES[wantMode] ? '\n\n' + MODE_RULES[wantMode] : '';
   // A script that does not parse leaves every button dead. Najm is told the exact error instead of guessing.
   let BROKEN = '';
@@ -299,7 +303,8 @@ export async function POST(req: Request) {
 
   // The owner sees what Najm understood and the steps it will take the moment the request is accepted, before the
   // builder model writes its first word. The builder's own detailed plan replaces it on screen when it arrives.
-  push(`<najm-plan>${und.say}\n${und.steps.map((x, i) => `step${i + 1}: ${x}`).join('\n')}</najm-plan>\n`);
+  const upfrontSteps = isSystem ? (starter ? ['أراجع نوع النظام المطلوب', 'أبني معاينة للتصميم والاتجاه', 'أوضّح ما يعمل في المعاينة وما لم يُربط بعد'] : systemPlanSteps(isEdit)) : und.steps;
+  push(`<najm-plan>${und.say}\n${upfrontSteps.map((x, i) => `step${i + 1}: ${x}`).join('\n')}</najm-plan>\n`);
 
   // Stop the model a little before the platform limit so we can always save and clean up.
   const deadline = Date.now() + (maxDuration - 40) * 1000;
@@ -392,7 +397,7 @@ export async function POST(req: Request) {
           else { console.error('najm no patch landed', project.id, m, patches.length); lastErr = new Error('NO_CHANGE'); continue; }
         }
       }
-      if (html && isEdit && html.trim() === baseHtml.trim()) { lastErr = new Error('NO_CHANGE'); continue; }
+      if (html && isEdit && (html.trim() === baseHtml.trim() || (isSystem && !systemEditEvidence(baseHtml, html).changed))) { lastErr = new Error('NO_CHANGE'); continue; }
       if (html && isEdit && !patched) console.log('najm full rewrite on edit', project.id, m, text.length);
       // An edit must never lose the owner's content: a rewrite that comes back much smaller than the site is thrown away.
       if (html && keepSite && !patched && readable(html) < baseRead * 0.8) {
@@ -419,6 +424,7 @@ export async function POST(req: Request) {
         }
       }
       if (!html) { lastErr = lastErr || new Error(timedOut ? 'TIMEOUT' : 'NO_HTML'); if (timedOut) break; if (text.length < 200) continue; break; }
+      if (isSystem && isEdit && !systemEditEvidence(baseHtml, html).changed) { lastErr = new Error('NO_CHANGE'); continue; }
       html = rewriteImages(html);
       // Real photos made by AI for exactly each item, saved for good in storage (charged per image).
       let imgCount = 0;
@@ -452,6 +458,13 @@ export async function POST(req: Request) {
       push('\n<najm-qa>start</najm-qa>');
       let qaLine = '';
       try {
+        if (isSystem && keepSite) {
+          // A targeted system edit must not silently rewrite the rest of the project during the quality pass.
+          const review = staticFix(html);
+          push(`\n<najm-qa>${review.checks}|0</najm-qa>`);
+          const remaining = review.left.length + review.bad.length;
+          qaLine = `\nفحصت الكود دون تعديل أجزاء أخرى من النظام.${remaining ? ` بقيت ${remaining} ملاحظات من الفحص تحتاج مراجعة.` : ''}`;
+        } else {
         const qa = await qualityReview(html, { request: userText, kind: project.kind, phone: profile.phone, timeoutMs: Math.min(90_000, deadline - Date.now() - 20_000), reviewer: reviewerFor(m), reqs: und.reqs });
         html = qa.html;
         push(`\n<najm-qa>${qa.checks}|${qa.fixed.length}</najm-qa>`);
@@ -459,9 +472,12 @@ export async function POST(req: Request) {
         if (qa.left.length) qaLine += `\nبقيت ${qa.left.length} ملاحظات من الفحص لم تُحلّ.`;
         if (qa.unmet?.length) qaLine += `\nنقاط تحتاج متابعة: ${qa.unmet.join('؛ ')}.`;
         if (qa.left.length) console.log('najm qa left', project.id, qa.left.join(' | ').slice(0, 300));
+        }
       } catch (e) { console.error('najm qa crashed', String((e as Error)?.message || e).slice(0, 200)); }
       if (cancelled) { await stopNow(m, text, usage, imgCount); return; }
-      if (isEdit && html.trim() === baseHtml.trim()) { lastErr = new Error('NO_CHANGE'); continue; }
+      const systemEvidence = isSystem && isEdit ? systemEditEvidence(baseHtml, html) : null;
+      if (isEdit && (html.trim() === baseHtml.trim() || systemEvidence?.changed === false)) { lastErr = new Error('NO_CHANGE'); continue; }
+      if (isSystem && !toDraft && serverChecks(html).some(i => i.level === 'critical')) { lastErr = new Error('BROKEN'); continue; }
       // Outside addresses the page did not use before and the owner never named (a sign of instructions hidden in a file,
       // a site or a profile Najm read): the owner is told, and a published site's edit waits as a draft.
       let secLine = '';
@@ -551,7 +567,23 @@ export async function POST(req: Request) {
       // The reply never claims more than what landed on the page.
       const leftLine = patchLeft > 0 ? `\n\nتنبيه صريح: من أصل ${patchTotal} تغييرات مقترحة، بقي ${patchLeft} بلا تحقق، فقد يبقى جزء من طلبك دون تنفيذ. أعد إرسال الجزء الناقص وسأنفذه.` : '';
       const compLine = compBack > 0 ? `\n\nلأن التعديل السابق لم يحل المشكلة، أعاد نجم إلى رصيدك ${compBack.toLocaleString('en-US')} نجمة تلقائياً.` : '';
-      const replyText = withSuggest(withPlan((patchLeft > 0 ? 'حفظتُ التغييرات التي وصلت إلى الصفحة، لكنني لم أتحقق من اكتمال طلبك.' : (note || 'تم.')) + (starter ? STARTER_NOTE : '') + qaLine + secLine + (gateLine || draftLine) + leftLine + costLine + compLine, plan), suggest);
+      let systemProof = '';
+      if (isSystem) {
+        // This is emitted only after the exact candidate was returned from the save, above.
+        const comparison = compareSystemQuality(isEdit ? baseHtml : null, html);
+        const names = [systemEvidence?.markup ? 'هيكل الواجهة أو النص' : '', systemEvidence?.style ? 'التنسيق' : '', systemEvidence?.logic ? 'كود وظائف النظام' : ''].filter(Boolean);
+        const checks = comparison.after.checks;
+        const missing = checks.filter(c => !c.ok).map(c => c.ar).slice(0, 4);
+        const resolved = checks.filter(c => comparison.resolved.includes(c.id)).map(c => c.ar).slice(0, 3);
+        systemProof = (isEdit ? 'تحقّقتُ من حفظ كود مختلف عن النسخة السابقة.' : 'تحقّقتُ من حفظ نسخة النظام.')
+          + (names.length ? ' قبل وبعد: رصدتُ تغييراً في ' + names.join('، ') + '.' : '')
+          + (resolved.length ? '\nصارت موجودة في الكود: ' + resolved.join('؛ ') + '.' : '')
+          + (missing.length ? '\nلم نجد دليلاً كافياً في الكود على: ' + missing.join('؛ ') + '.' : '')
+          + '\nهذا فحص للكود، لا يثبت أن كل طلب أو إعداد يشتغل ببيانات حقيقية أو بعد إعادة التحميل.'
+          + (toDraft ? ' افتح «اختبر المسودة» لمعرفة نتيجة اختبار الواجهة قبل الاعتماد.' : '')
+          + (starter ? '\nهذه نسخة تصميم للمعاينة، ولم تُربط فيها وظائف قاعدة البيانات بعد.' : '');
+      }
+      const replyText = withSuggest(withPlan((systemProof || (patchLeft > 0 ? 'حفظتُ التغييرات التي وصلت إلى الصفحة، لكنني لم أتحقق من اكتمال طلبك.' : (note || 'تم.'))) + (starter ? STARTER_NOTE : '') + qaLine + secLine + (gateLine || draftLine) + leftLine + costLine + compLine, isSystem ? { intro: `قبل البناء: ${und.say}`, steps: upfrontSteps.map((step, idx) => ({ id: `step${idx + 1}`, text: step })) } : plan), suggest);
       if (!priv) await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', ...inChat, content: replyText });
       else push(`\n<najm-reply>${encodeURIComponent(replyText)}</najm-reply>`); // shown once on this screen, never stored
       // the whole cost in one charge, once for this request (never split, never twice)
@@ -570,7 +602,7 @@ export async function POST(req: Request) {
     await s.from('najm_projects').update({ building_since: null }).eq('id', project.id);
     if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: false });
     const failure = lastErr instanceof Error ? lastErr.message : '';
-    const code = failure === 'NO_CHANGE' || failure === 'SAVE' ? failure : gatewayErrorCode(lastErr);
+    const code = ['NO_CHANGE', 'SAVE', 'BROKEN'].includes(failure) ? failure : gatewayErrorCode(lastErr);
     // the owner's message stays in the conversation even when the run fails
     push(`\n<najm-error>${code}</najm-error>`);
     outcome = String(code || 'error');

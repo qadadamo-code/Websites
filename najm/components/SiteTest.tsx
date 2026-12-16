@@ -9,7 +9,14 @@ import type { CheckItem, CheckReport } from '@/lib/sitecheck';
 // checks and stores the run, which the publish gate reads.
 
 export const TEST_WIDTHS = [390, 820, 1280] as const;
-export type TestResult = CheckReport & { serverCritical: number; ack: boolean; saved: boolean; error?: string };
+export type TestResult = CheckReport & { serverCritical: number; ack: boolean; saved: boolean; target?: 'live' | 'draft'; error?: string };
+export function verifiedDraftCheck(r: TestResult | null, hash: string): boolean {
+  return !!r && !r.error && r.saved && r.target === 'draft' && r.hash === hash && r.browser
+    && r.critical === 0 && r.serverCritical === 0
+    && TEST_WIDTHS.every(width => r.runs.some(run => run.width === width))
+    && !r.items.some(item => item.id === 'timeout' || item.id === 'probe');
+}
+const DRAFT_TEST_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">`;
 
 async function sha256(text: string) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -37,7 +44,7 @@ export function useSiteTest(projectId: string, prep: (html: string) => string) {
     if (busy.current || !html) return null;
     busy.current = true; setRunning(true);
     try {
-      const doc = prep(html).replace(/<head[^>]*>/i, (m) => m + PROBE_TAG);
+      const doc = prep(html).replace(/<head[^>]*>/i, (m) => m + (opts.target === 'draft' ? DRAFT_TEST_CSP : '') + PROBE_TAG);
       const runs: unknown[] = [];
       for (const width of TEST_WIDTHS) {
         const got = await new Promise<unknown>((resolve) => {
@@ -51,7 +58,11 @@ export function useSiteTest(projectId: string, prep: (html: string) => string) {
       const hash = await sha256(html);
       const r = await fetch('/api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, target: opts.target || 'live', hash, runs, ack: opts.ack }) });
       const j = await r.json().catch(() => ({}));
-      const res = (r.ok ? j : { error: j?.error || 'FAILED', items: [], critical: 0, warnings: 0, runs: [], hash, browser: true, at: new Date().toISOString(), serverCritical: 0, ack: false, saved: false }) as TestResult;
+      const res = (r.ok ? { ...j, target: opts.target || 'live' } : { error: j?.error || 'FAILED', items: [], critical: 0, warnings: 0, runs: [], hash, browser: true, at: new Date().toISOString(), serverCritical: 0, ack: false, saved: false }) as TestResult;
+      setResult(res);
+      return res;
+    } catch {
+      const res: TestResult = { error: 'FAILED', items: [], critical: 0, warnings: 0, runs: [], hash: '', browser: false, at: new Date().toISOString(), serverCritical: 0, ack: false, saved: false, target: opts.target || 'live' };
       setResult(res);
       return res;
     } finally { busy.current = false; setRunning(false); setFrame(null); }

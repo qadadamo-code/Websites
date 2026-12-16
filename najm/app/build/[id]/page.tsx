@@ -29,7 +29,7 @@ import { scanHtml, type Finding } from '@/lib/scan';
 import { lowAt } from '@/lib/lowStars';
 import { RESERVED_SITE_LABELS, SITES_ORIGIN, siteUrl } from '@/lib/env';
 import { MinPlanPrice } from '@/components/PriceLabel';
-import { useSiteTest, TestReport, healPrompt, type TestResult } from '@/components/SiteTest';
+import { useSiteTest, TestReport, healPrompt, verifiedDraftCheck, type TestResult } from '@/components/SiteTest';
 import { useStudio, StudioPanel, type Picked } from '@/components/Studio';
 import { PREVIEW_PICK } from '@/lib/visualEdit';
 import type { CheckItem } from '@/lib/sitecheck';
@@ -246,7 +246,7 @@ export default function Builder() {
   const prepDoc = useCallback((h: string) => withSafeHead(rewriteImages(h)).replace(/<head[^>]*>/i, (m) => m + PREVIEW_SHIM + PREVIEW_NAV), []);
   const tester = useSiteTest(id, prepDoc);
   const testAfter = useRef(false);
-  const [testFor, setTestFor] = useState<'' | 'publish'>('');
+  const [testFor, setTestFor] = useState<'' | 'publish' | 'draft'>('');
   const [healNote, setHealNote] = useState('');
   const heal = useRef<{ tries: number; before: number; verId: number | null; pending: boolean }>({ tries: 0, before: 0, verId: null, pending: false });
   const [est, setEst] = useState<{ low: number; high: number; modelName: string; modelNameEn: string } | null>(null);
@@ -806,21 +806,46 @@ export default function Builder() {
     else if (e.key === 'Home') { e.preventDefault(); setCmpPos(2); }
     else if (e.key === 'End') { e.preventDefault(); setCmpPos(98); }
   }
+  async function openDraftTest() {
+    if (!draft || tester.running || busy) return;
+    setTestFor('draft'); setHealNote(''); setModal('test');
+    await tester.run(draft.html, { target: 'draft' });
+  }
   async function applyDraft(force = false) {
     if (!draft || draftBusy || busy) return;
     setDraftBusy(true); setDraftNote('');
-    const { data, error } = await sb().rpc('najm_draft_apply', { p_project: id, p_force: force });
+    const savedHtml = draft.html;
+    const system = project?.kind === 'system';
+    const testedHash = system ? await shaHex(savedHtml).catch(() => '') : '';
+    if (system && (!testedHash || !verifiedDraftCheck(tester.result, testedHash))) {
+      setDraftBusy(false);
+      await openDraftTest();
+      return;
+    }
+    const { data, error } = system
+      ? await sb().rpc('najm_apply_checked_system_draft', { p_project: id, p_hash: testedHash, p_force: force })
+      : await sb().rpc('najm_draft_apply', { p_project: id, p_force: force });
     setDraftBusy(false);
     const r = (data || {}) as { ok?: boolean; error?: string };
     if (error || !r.ok) {
       if (r.error === 'STALE') { setDraftStale(true); setDraftNote(t('تغيّر موقعك الحالي بعد إنشاء هذه المسودة (استعادة نسخة أو تعديل نص أو كود). اعتمادها يستبدل تلك التغييرات، وتبقى كلها محفوظة في سجل النسخ.', 'Your live site changed after this draft was made (a restore, a text or a code edit). Applying it replaces those changes; everything stays in the version history.')); return; }
       if (r.error === 'NO_DRAFT') { await load(); return; }
+      if (r.error === 'DRAFT_CHANGED' || r.error === 'DRAFT_CHECK_REQUIRED') {
+        setDraftNote(t('المسودة تحتاج اختباراً ناجحاً لنفس النسخة قبل اعتمادها.', 'This exact draft needs a passing test before it can be applied.'));
+        await load();
+        return;
+      }
       setDraftNote(r.error === 'BUSY' ? t('هناك عملية بناء جارية. انتظر حتى تنتهي.', 'A build is running. Wait until it finishes.') : t('تعذّر اعتماد المسودة. حاول مرة أخرى.', 'Could not apply the draft. Try again.'));
       return;
     }
-    await load();
+    const landed = await load();
+    if (!landed || landed.savedPreview.live !== savedHtml) {
+      setDraftNote(t('لم أتمكن من تأكيد أن النسخة المختبرة هي النسخة الحالية. افحص المعاينة قبل اعتبارها معتمدة.', 'I could not verify the tested draft is the current version. Check the preview before treating it as applied.'));
+      return;
+    }
+    setModal('');
     setMsgs((x) => [...x, { role: 'assistant', content: project?.published
-      ? t('اعتمدتُ المسودة فأصبحت موقعك الحالي، وحُفظت في سجل النسخ. يظهر التغيير على موقعك المنشور خلال دقيقة.', 'Applied. The draft is now your live site and is saved in the version history. The published site updates within a minute.')
+      ? t('تحققتُ من أن النسخة المعتمدة أصبحت النسخة الحالية. راجع رابط النشر بعد تحديث الصفحة.', 'I verified the approved draft is the current version. Refresh the published link to review it.')
       : t('اعتمدتُ المسودة فأصبحت موقعك الحالي، وحُفظت في سجل النسخ.', 'Applied. The draft is now your current site and is saved in the version history.') }]);
   }
   async function discardDraft() {
@@ -1294,7 +1319,8 @@ export default function Builder() {
                 </div>
                 <div className="dr-act">
                   <button type="button" className={'btn sm ' + (discardAsk ? 'btn-dark' : 'btn-ghost')} disabled={draftBusy} onClick={discardDraft} onBlur={() => setDiscardAsk(false)}>{discardAsk ? t('تأكيد التجاهل', 'Confirm discard') : t('تجاهل', 'Discard')}</button>
-                  <button type="button" className="btn btn-mint sm" disabled={draftBusy} onClick={() => applyDraft(draftStale)}><Check size={15} />{draftBusy ? t('جارٍ التنفيذ…', 'Working…') : draftStale ? t('اعتمد رغم ذلك', 'Apply anyway') : t('اعتمد التعديل', 'Apply')}</button>
+                  {project.kind === 'system' && <button type="button" className="btn btn-ghost sm" disabled={draftBusy || tester.running} onClick={() => void openDraftTest()}><FlaskConical size={15} />{t('اختبر المسودة', 'Test draft')}</button>}
+                  <button type="button" className="btn btn-mint sm" disabled={draftBusy || tester.running} onClick={() => applyDraft(draftStale)}><Check size={15} />{draftBusy ? t('جارٍ التنفيذ…', 'Working…') : draftStale ? t('اعتمد رغم ذلك', 'Apply anyway') : t('اعتمد التعديل', 'Apply')}</button>
                 </div>
               </div>
               {draftNote && <p className="dr-note" role="status">{draftNote}</p>}
@@ -1311,17 +1337,17 @@ export default function Builder() {
                   <div className="dr-sum" role="status">
                     <div>
                       <b>{t('الحالي', 'Current')}</b>
-                      {cmpSum.before.length ? <ul>{cmpSum.before.map((x) => <li key={x.id} className="bad">{t(x.ar, x.en)}</li>)}</ul> : <p>{t('لم أجد فيه مشكلة تعطّل الزائر.', 'No problem found that blocks a visitor.')}</p>}
+                      {cmpSum.before.length ? <ul>{cmpSum.before.map((x) => <li key={x.id} className="bad">{t(x.ar, x.en)}</li>)}</ul> : <p>{t('لم ترصد مقارنة الكود مشكلة مانعة. هذا ليس اختباراً للسلوك.', 'The code comparison found no blocker. This does not test behavior.')}</p>}
                     </div>
                     <div>
                       <b>{t('المسودة', 'Draft')}</b>
                       {cmpSum.same ? <p className="bad">{t('مطابقة للحالي تماماً: لم يتغيّر شيء.', 'Identical to the current site: nothing changed.')}</p> : (
                         <ul>
-                          {cmpSum.fixed.map((x) => <li key={'f' + x.id} className="ok">{t('حُلّت: ', 'Solved: ') + t(x.ar, x.en)}</li>)}
+                          {cmpSum.fixed.map((x) => <li key={'f' + x.id} className="ok">{t('لم يعد الفحص يرصد: ', 'The check no longer detects: ') + t(x.ar, x.en)}</li>)}
                           {cmpSum.remaining.map((x) => <li key={'r' + x.id} className="bad">{t('ما زالت: ', 'Still there: ') + t(x.ar, x.en)}</li>)}
                           {cmpSum.added.map((x) => <li key={'a' + x.id} className="bad">{t('مشكلة جديدة: ', 'New problem: ') + t(x.ar, x.en)}</li>)}
                           {ch.length > 0 && <li>{t('التغيير: ', 'Change: ') + ch.join(t('، ', ', '))}</li>}
-                          {!cmpSum.fixed.length && !cmpSum.remaining.length && !cmpSum.added.length && !ch.length && <li>{t('تعديل في النصوص أو الشكل دون تغيير في البنية.', 'A change in copy or look, with the same structure.')}</li>}
+                          {!cmpSum.fixed.length && !cmpSum.remaining.length && !cmpSum.added.length && !ch.length && <li>{t('الكود مختلف، لكن لا يكفي هذا وحده لإثبات تغيير مرئي أو نجاح الوظيفة.', 'The code differs, but that alone does not prove a visible or functional change.')}</li>}
                         </ul>)}
                     </div>
                   </div>);
@@ -1551,10 +1577,15 @@ export default function Builder() {
               <div><button className="btn btn-ghost" onClick={() => setModal('')}>{t('إغلاق', 'Close')}</button></div>
             </>)}
             {modal === 'test' && (<>
-              <h3>{testFor === 'publish' ? t('أصلح هذه المشاكل قبل النشر', 'Fix these problems before publishing') : t('اختبار الموقع', 'Site test')}</h3>
-              <p className="muted">{t('يفتح نجم موقعك في متصفح حقيقي بحجم الجوال والتابلت والكمبيوتر، ويضغط الأزرار والروابط، ويسجّل الأخطاء البرمجية والصور المعطوبة والنصوص صعبة القراءة. الاختبار مجاني.', 'Najm opens your site in a real browser at phone, tablet and desktop sizes, presses the buttons and links, and records script errors, broken images and hard-to-read text. The test is free.')}</p>
+              <h3>{testFor === 'draft' ? t('اختبار المسودة قبل اعتمادها', 'Test the draft before applying it') : testFor === 'publish' ? t('أصلح هذه المشاكل قبل النشر', 'Fix these problems before publishing') : t('اختبار الموقع', 'Site test')}</h3>
+              <p className="muted">{testFor === 'draft'
+                ? t('نختبر نفس نسخة المسودة على ثلاثة مقاسات، ببيانات تجريبية واتصال معطّل داخل الاختبار. هذا يختبر الواجهة وبعض الأزرار ولا يثبت حفظ الإعدادات على قاعدة البيانات الحقيقية.', 'We test this exact draft at three sizes, with test data and no network access inside the test. This checks layout and sampled controls, not real database persistence.')
+                : t('نختبر الموقع بثلاثة مقاسات في المتصفح ونجرّب عيّنة من العناصر. الاختبار مجاني.', 'We test the page at three browser widths and try a sample of controls. The test is free.')}</p>
               <TestReport result={tester.result} running={tester.running} t={t} lang={lang} canHeal={!busy && !member && plan !== 'free'} healNote={healNote}
-                onHeal={startHeal} onRetest={() => { if (project?.html) tester.run(project.html); }} />
+                onHeal={startHeal} onRetest={() => { if (testFor === 'draft') void openDraftTest(); else if (project?.html) void tester.run(project.html); }} />
+              {testFor === 'draft' && tester.result && !tester.running && verifiedDraftCheck(tester.result, tester.result.hash) && (
+                <button type="button" className="btn btn-dark" disabled={draftBusy} onClick={() => void applyDraft(draftStale)}>{t('اعتمد النسخة المختبرة', 'Apply tested draft')}</button>
+              )}
               {testFor === 'publish' && tester.result && !tester.running && tester.result.critical > 0 && (
                 tester.result.serverCritical > 0
                   ? <p className="err">{t('هذه المشاكل تمنع النشر حمايةً لزوارك. اضغط «أصلحها تلقائياً» أو استعد نسخة سابقة من سجل النسخ.', 'These problems block publishing to protect your visitors. Press “Fix them automatically” or restore an earlier version.')}</p>
