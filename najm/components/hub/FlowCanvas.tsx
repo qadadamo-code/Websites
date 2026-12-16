@@ -1,6 +1,6 @@
 'use client';
 import { useState, type DragEvent, type ReactNode } from 'react';
-import { Bell, Mail, MessageCircle, Send, Hash, Globe, Table2, GitBranch, Filter, Zap, Plus, X, ChevronUp, ChevronDown, GripVertical, Clock, Repeat, Sparkles, UserCheck, Smartphone, Users, KeyRound } from 'lucide-react';
+import { Bell, Receipt, BarChart3, Mail, MessageCircle, Send, Hash, Globe, Table2, GitBranch, Filter, Zap, Plus, X, ChevronUp, ChevronDown, GripVertical, Clock, Repeat, Sparkles, UserCheck, Smartphone, Users, KeyRound } from 'lucide-react';
 
 // The visual automation editor: the trigger, the filter and the steps as nodes on a canvas. Drag a step from the
 // palette onto any slot (or click it to add it at the end), drag nodes to reorder them, drop steps into the yes / no
@@ -8,8 +8,8 @@ import { Bell, Mail, MessageCircle, Send, Hash, Globe, Table2, GitBranch, Filter
 
 export type TT = 'order' | 'booking' | 'review' | 'contact' | 'payment' | 'record' | 'schedule' | 'webhook' | 'signup';
 export type Cond = { field: string; op: string; value?: string };
-export type LeafType = 'notify' | 'email' | 'whatsapp' | 'telegram' | 'slack' | 'sms' | 'hubspot' | 'odoo' | 'webhook' | 'record' | 'wait' | 'repeat' | 'ai' | 'approve' | 'api';
-export type Leaf = { type: LeafType; title?: string; body?: string; to?: 'owner' | 'customer'; subject?: string; url?: string; collection?: string; fields?: Record<string, string>; minutes?: number; field?: string; max?: number; step?: Leaf; prompt?: string; save?: string; secret?: string; method?: string; path?: string };
+export type LeafType = 'notify' | 'email' | 'whatsapp' | 'telegram' | 'slack' | 'sms' | 'hubspot' | 'odoo' | 'webhook' | 'record' | 'invoice' | 'report' | 'wait' | 'repeat' | 'ai' | 'approve' | 'api';
+export type Leaf = { type: LeafType; title?: string; body?: string; to?: 'owner' | 'customer'; subject?: string; url?: string; collection?: string; fields?: Record<string, string>; minutes?: number; field?: string; max?: number; step?: Leaf; prompt?: string; save?: string; secret?: string; method?: string; path?: string; period?: 'day' | 'week'; via?: 'notify' | 'email' };
 export type Branch = { type: 'branch'; conditions: Cond[]; then: Leaf[]; else: Leaf[] };
 export type Act = Leaf | Branch;
 export type Flow = { id?: number; name: string; enabled?: boolean; trigger: { type: TT; collection?: string; ops?: ('add' | 'update')[]; weekday?: number | null }; conditions: Cond[]; actions: Act[]; hook_token?: string };
@@ -21,7 +21,7 @@ export const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأ
 const ACTS: [LeafType | 'branch', string, string, typeof Bell][] = [
   ['notify', 'تنبيه داخل نجم', 'Najm notification', Bell], ['email', 'بريد', 'Email', Mail], ['whatsapp', 'واتساب لك', 'WhatsApp to you', MessageCircle],
   ['telegram', 'رسالة Telegram', 'Telegram message', Send], ['slack', 'رسالة Slack', 'Slack message', Hash], ['sms', 'رسالة نصية SMS', 'Text message (SMS)', Smartphone], ['hubspot', 'عميل في HubSpot', 'Contact in HubSpot', Users], ['odoo', 'عميل محتمل في Odoo', 'Lead in Odoo', Users], ['webhook', 'إرسال لنظام آخر', 'Send to another system', Globe],
-  ['record', 'إضافة سجل لجدول', 'Add a table row', Table2], ['wait', 'انتظر ثم أكمل', 'Wait, then continue', Clock], ['repeat', 'كرّر لكل عنصر', 'Repeat for each item', Repeat],
+  ['record', 'إضافة سجل لجدول', 'Add a table row', Table2], ['invoice', 'إرسال الفاتورة', 'Send the invoice', Receipt], ['report', 'ملخص اليوم أو الأسبوع', 'Day or week summary', BarChart3], ['wait', 'انتظر ثم أكمل', 'Wait, then continue', Clock], ['repeat', 'كرّر لكل عنصر', 'Repeat for each item', Repeat],
   ['ai', 'اكتب بالذكاء الاصطناعي', 'Write with AI', Sparkles], ['approve', 'انتظر موافقتك', 'Wait for your approval', UserCheck], ['api', 'خدمة بمفتاحك المحفوظ', 'A service with your saved key', KeyRound],
   ['branch', 'تفرّع: إذا / وإلا', 'Fork: if / else', GitBranch],
 ];
@@ -43,6 +43,7 @@ const countOf = (acts: Act[], ty: LeafType) => acts.reduce((n, a) => n + (a.type
 const countAi = (acts: Act[]) => acts.reduce((n, a) => n + (a.type === 'branch' ? [...a.then, ...a.else].filter((x) => x.type === 'ai').length : a.type === 'ai' ? 1 : 0), 0);
 const fresh = (type: LeafType | 'branch'): Act => (type === 'branch' ? { type: 'branch', conditions: [{ field: 'total', op: 'gt', value: '500' }], then: [], else: [] }
   : type === 'wait' ? { type, minutes: 60 } : type === 'ai' ? { type, prompt: '', save: 'ai' } : type === 'api' ? { type, secret: '', method: 'GET', path: '', body: '', save: 'api' } : type === 'approve' ? { type, title: '' } : type === 'repeat' ? { type, field: 'items', max: 10, step: { type: 'notify', title: '{{item.name}}', body: '' } }
+  : type === 'invoice' ? { type, to: 'customer', body: '' } : type === 'report' ? { type, period: 'day', via: 'notify' }
   : type === 'hubspot' || type === 'odoo' ? { type } : type === 'sms' ? { type, to: 'owner', body: '' } : type === 'notify' ? { type, title: '', body: '' } : type === 'email' ? { type, to: 'owner', subject: '', body: '' } : type === 'webhook' ? { type, url: '' } : type === 'record' ? { type, collection: '', fields: {} } : { type, body: '' });
 
 export function FlowCanvas({ ed, setEd, colls, t }: { ed: Flow; setEd: (f: Flow) => void; colls: { name: string }[]; t: T }) {
@@ -55,6 +56,7 @@ export function FlowCanvas({ ed, setEd, colls, t }: { ed: Flow; setEd: (f: Flow)
 
   function canPut(type: string, loc: Loc, moving = false) {
     if (type === 'branch' && loc.b != null) return t('لا يمكن وضع تفرّع داخل تفرّع.', 'A fork cannot go inside a fork.');
+    if (type === 'invoice' && ed.trigger.type !== 'order' && ed.trigger.type !== 'payment') return t('الفاتورة تُرسل مع «طلب جديد» أو «دفعة مؤكدة» فقط.', 'The invoice goes with a new order or a confirmed payment only.');
     if (type === 'wait' && loc.b != null) return t('الانتظار يكون في المسار الرئيسي فقط.', 'A wait goes in the main path only.');
     if (type === 'wait' && !moving && acts.filter((a) => a.type === 'wait').length >= MAX_WAITS) return t('الحد خطوتا انتظار.', 'At most 2 waits.');
     if (type === 'approve' && loc.b != null) return t('انتظار الموافقة يكون في المسار الرئيسي فقط.', 'An approval goes in the main path only.');
@@ -112,7 +114,7 @@ export function FlowCanvas({ ed, setEd, colls, t }: { ed: Flow; setEd: (f: Flow)
   const icon = (type: string) => { const x = ACTS.find((z) => z[0] === type); const I = x ? x[3] : Zap; return <I size={15} />; };
   const dur = (m: number) => (m % 1440 === 0 ? t(`${m / 1440} يوم`, `${m / 1440} day(s)`) : m % 60 === 0 ? t(`${m / 60} ساعة`, `${m / 60} hour(s)`) : t(`${m} دقيقة`, `${m} min`));
   const summary0 = (a: Leaf): string => (a.type === 'wait' ? dur(a.minutes || 60) : a.type === 'ai' ? `{{${a.save || 'ai'}}} · ${(a.prompt || '').slice(0, 40)}` : a.type === 'approve' ? a.title || t('موافقة', 'Approval') : a.type === 'api' ? `${a.secret || '…'} · ${a.method || 'GET'} ${a.path || '/'} → {{${a.save || 'api'}}}` : a.type === 'repeat' ? `${a.field || 'items'} · ${a.step ? label(a.step.type) : ''}` : summary(a));
-  const summary = (a: Leaf) => a.type === 'email' ? `${a.to === 'customer' ? t('إلى العميل', 'to the customer') : t('إليك', 'to you')} · ${a.subject || ''}` : a.type === 'notify' ? a.title || '' : a.type === 'webhook' ? (a.url || '').replace(/^https:\/\//, '') : a.type === 'record' ? a.collection || '' : (a.body || '').slice(0, 50);
+  const summary = (a: Leaf) => a.type === 'invoice' ? (a.to === 'owner' ? t('إليك', 'to you') : t('إلى العميل', 'to the customer')) : a.type === 'report' ? `${a.period === 'week' ? t('الأسبوع', 'week') : t('اليوم', 'day')} · ${a.via === 'email' ? t('بريد', 'email') : t('تنبيه', 'notice')}` : a.type === 'email' ? `${a.to === 'customer' ? t('إلى العميل', 'to the customer') : t('إليك', 'to you')} · ${a.subject || ''}` : a.type === 'notify' ? a.title || '' : a.type === 'webhook' ? (a.url || '').replace(/^https:\/\//, '') : a.type === 'record' ? a.collection || '' : (a.body || '').slice(0, 50);
   const condText = (cs: Cond[]) => cs.length ? cs.map((c) => `${c.field} ${t(...((OPS.find((o) => o[0] === c.op) || [c.op, c.op, c.op]).slice(1) as [string, string]))}${c.op === 'exists' || c.op === 'empty' ? '' : ' ' + (c.value || '')}`).join(t(' و ', ' and ')) : t('بلا شروط', 'No conditions');
 
   function node(a: Act, loc: Loc, i: number): ReactNode {
@@ -164,7 +166,7 @@ export function FlowCanvas({ ed, setEd, colls, t }: { ed: Flow; setEd: (f: Flow)
       <aside className="fc-insp" aria-live="polite">
         {sel === 'trigger' && <>
           <b>{t('متى تعمل', 'When it runs')}</b>
-          <select value={ed.trigger.type} onChange={(e) => setEd({ ...ed, trigger: { type: e.target.value as TT }, actions: acts.map((a) => fixMail(a, e.target.value as TT)) })}>{TRIG.map(([k, a, b]) => <option key={k} value={k}>{t(a, b)}</option>)}</select>
+          <select value={ed.trigger.type} onChange={(e) => setEd({ ...ed, trigger: { type: e.target.value as TT }, actions: dropInvoice(acts.map((a) => fixMail(a, e.target.value as TT)), e.target.value as TT) })}>{TRIG.map(([k, a, b]) => <option key={k} value={k}>{t(a, b)}</option>)}</select>
           {ed.trigger.type === 'record' && <>
             <select value={ed.trigger.collection || ''} onChange={(e) => setEd({ ...ed, trigger: { ...ed.trigger, collection: e.target.value, ops: ed.trigger.ops || ['add'] } })}><option value="">{t('اختر الجدول', 'Pick a table')}</option>{colls.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</select>
             <select value={(ed.trigger.ops || ['add']).join(',')} onChange={(e) => setEd({ ...ed, trigger: { ...ed.trigger, ops: e.target.value.split(',') as ('add' | 'update')[] } })}><option value="add">{t('سجل جديد', 'New row')}</option><option value="update">{t('تعديل سجل', 'Changed row')}</option><option value="add,update">{t('جديد أو معدّل', 'New or changed')}</option></select>
@@ -198,6 +200,12 @@ function fixMail(a: Act, tt: TT): Act {
   const noCustomer = tt === 'schedule' || tt === 'webhook';
   const f = (l: Leaf): Leaf => (l.type === 'email' && noCustomer ? { ...l, to: 'owner' } : l.type === 'repeat' && l.step ? { ...l, step: f(l.step) } : l);
   return a.type === 'branch' ? { ...a, then: a.then.map(f), else: a.else.map(f) } : f(a);
+}
+/** An invoice step only makes sense when the event is an order or a payment; the server drops it otherwise. */
+const keepsInvoice = (tt: TT) => tt === 'order' || tt === 'payment';
+function dropInvoice(acts: Act[], tt: TT): Act[] {
+  if (keepsInvoice(tt)) return acts;
+  return acts.filter((a) => a.type !== 'invoice').map((a) => (a.type === 'branch' ? { ...a, then: a.then.filter((l) => l.type !== 'invoice'), else: a.else.filter((l) => l.type !== 'invoice') } : a));
 }
 
 function Conds({ list, set, t, min = 0 }: { list: Cond[]; set: (c: Cond[]) => void; t: T; min?: number }) {
@@ -258,6 +266,18 @@ function LeafEd({ a, set, trig, colls, t }: { a: Leaf; set: (p: Partial<Leaf>) =
       {a.type === 'sms' && <><select value={a.to || 'owner'} onChange={(e) => set({ to: e.target.value as 'owner' | 'customer' })}><option value="owner">{t('إلى رقمك', 'To you')}</option>{trig !== 'schedule' && trig !== 'webhook' && <option value="customer">{t('إلى رقم العميل', 'To the customer')}</option>}</select><textarea className="input" rows={3} maxLength={600} value={a.body || ''} onChange={(e) => set({ body: e.target.value })} /><small className="muted">{t('يُرسل من حسابك في Twilio الذي تربطه في تبويب «الربط». الرقم يجب أن يكون بالصيغة الدولية.', 'Sent from your Twilio account connected in Integrations. The number must be in international format.')}</small></>}
       {a.type === 'odoo' && <small className="muted">{t('يضيف العميل عميلاً محتملاً في Odoo CRM، أو جهة اتصال إن لم يكن تطبيق CRM مثبّتاً. اربط Odoo من تبويب «الربط».', 'Adds the customer as a lead in Odoo CRM, or a contact when CRM is not installed. Connect Odoo in Integrations.')}</small>}
       {a.type === 'hubspot' && <small className="muted">{t('يضيف العميل (الاسم والبريد والهاتف) إلى جهات الاتصال في HubSpot، أو يحدّثه إن كان موجوداً. اربط HubSpot من تبويب «الربط».', 'Adds the customer (name, email, phone) to your HubSpot contacts, or updates them. Connect HubSpot in Integrations.')}</small>}
+      {a.type === 'invoice' && <>
+        <select value={a.to || 'customer'} onChange={(e) => set({ to: e.target.value as 'owner' | 'customer' })}><option value="customer">{t('إلى بريد العميل', 'To the customer')}</option><option value="owner">{t('إلى بريدك', 'To you')}</option></select>
+        <textarea className="input" rows={3} dir="auto" value={a.body || ''} placeholder={t('شكراً لطلبك من {{site}}. هذه فاتورتك:', 'Thanks for your order from {{site}}. Here is your invoice:')} onChange={(e) => set({ body: e.target.value })} aria-label={t('نص قبل الرابط', 'Text before the link')} />
+        <small className="muted">{t('يُرسل رابط الفاتورة القابلة للطباعة بعد تأكيد الدفع أو للطلب بالدفع عند الاستلام. الخطوات التالية تستخدم الرابط بكتابة {{invoice_url}}.', 'Sends the printable invoice link once the payment is confirmed, or for cash-on-delivery orders. Later steps use the link as {{invoice_url}}.')}</small>
+      </>}
+      {a.type === 'report' && <>
+        <div className="fl-row">
+          <select value={a.period || 'day'} onChange={(e) => set({ period: e.target.value as 'day' | 'week' })} aria-label={t('المدة', 'Period')}><option value="day">{t('آخر 24 ساعة', 'Last 24 hours')}</option><option value="week">{t('آخر 7 أيام', 'Last 7 days')}</option></select>
+          <select value={a.via || 'notify'} onChange={(e) => set({ via: e.target.value as 'notify' | 'email' })} aria-label={t('طريقة الإرسال', 'Send as')}><option value="notify">{t('تنبيه داخل نجم', 'Najm notification')}</option><option value="email">{t('إلى بريدك', 'To your email')}</option></select>
+        </div>
+        <small className="muted">{t('عدد الطلبات وقيمتها والحجوزات والزيارات والتقييمات. يناسب «كل ليلة / أسبوع». الخطوات التالية تستخدم النص بكتابة {{report}}، مثل إرساله إلى Slack.', 'Orders and their value, bookings, visits and reviews. Fits the nightly / weekly trigger. Later steps use the text as {{report}}, for example to send it to Slack.')}</small>
+      </>}
       {a.type === 'webhook' && <input className="input" dir="ltr" value={a.url || ''} placeholder="https://" onChange={(e) => set({ url: e.target.value })} />}
       {a.type === 'record' && <>
         <select value={a.collection || ''} onChange={(e) => set({ collection: e.target.value })}><option value="">{t('اختر الجدول', 'Pick a table')}</option>{colls.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}{a.collection && !colls.some((c) => c.name === a.collection) && <option value={a.collection}>{a.collection}</option>}</select>
