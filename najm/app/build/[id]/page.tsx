@@ -102,6 +102,16 @@ const TOUR: TourStep[] = [
   { key: 'publish', titleAr: 'النشر', titleEn: 'Publishing', ar: 'حين يعجبك الموقع انشره برابط خاص بك، ويفحصه نجم قبل النشر.', en: 'When you like the site, publish it on your own link; Najm checks it before it goes live.' },
 ];
 
+type SavedPreview = { live: string | null; draft: string | null | undefined };
+
+// A billing marker is not proof that the browser fetched a changed version.
+function savedPreviewChanged(before: SavedPreview | null, after: SavedPreview | null, draft: boolean) {
+  const oldHtml = draft ? before?.draft ?? before?.live : before?.live;
+  const newHtml = draft ? after?.draft : after?.live;
+  // undefined means the draft read itself failed, not that there was no draft.
+  return !!before && (!draft || before.draft !== undefined) && !!newHtml?.trim() && oldHtml !== newHtml;
+}
+
 type Project = { id: string; name: string; slug: string | null; published: boolean; html: string | null; prompt: string | null; kind: string; model: string | null; memory?: Record<string, unknown> | null };
 
 // In the editor preview there is no server: fake najm.track and an in-memory najm.db so systems work while building.
@@ -263,6 +273,7 @@ export default function Builder() {
   // a build that was found running after a refresh: when it lands, the waiting request is sent like after a normal run
   const wasResuming = useRef(false);
   const msgsEnd = useRef<HTMLDivElement>(null);
+  const savedPreview = useRef<SavedPreview | null>(null);
 
   const load = useCallback(async () => {
     const s = sb();
@@ -275,7 +286,9 @@ export default function Builder() {
       s.from('najm_drafts').select('html,prompt,created_at,updated_at').eq('project_id', id).maybeSingle(),
     ]);
     if (!p) { router.replace('/dashboard'); return null; }
-    setDraftsOn(!dr.error); setDraft(!dr.error && dr.data?.html ? (dr.data as Draft) : null);
+    const loadedDraft = !dr.error && dr.data?.html ? (dr.data as Draft) : null;
+    const preview = { live: p.html as string | null, draft: dr.error ? undefined : loadedDraft?.html || null };
+    setDraftsOn(!dr.error); setDraft(loadedDraft);
     // Try as draft: remembered per project; on by default once the site is published, so live visitors never see an unchecked edit.
     let dm: string | null = null; try { dm = localStorage.getItem('najm-draft-mode-' + id); } catch { /* private mode */ }
     const dOn = dm === null ? !!p.published : dm === '1'; draftModeRef.current = dOn; setDraftModeState(dOn);
@@ -302,12 +315,13 @@ export default function Builder() {
     const live = !!since && Date.now() - new Date(since).getTime() < 840 * 1000;
     if (live) wasResuming.current = true;
     setResuming(live); if (live) setSince((x) => x || new Date(since!).getTime());
-    return p as Project;
+    savedPreview.current = preview;
+    return { ...(p as Project), savedPreview: preview };
   }, [id, router]);
 
   const run = useCallback(async (message?: string, files: { url: string; name: string; type: string; size: number }[] = [], issueId?: number, mode?: string) => {
     if (running) return;
-    const t0 = Date.now(); setSummary(null);
+    const t0 = Date.now(); const before = savedPreview.current; setSummary(null);
     setBusy(true); setStream(''); setLivePreview(''); setTab('preview'); setSince(Date.now()); runOk.current = false; stopAsked.current = false;
     document.body.dataset.busy = '1';
     if (message || files.length) setMsgs((x) => [...x, { role: 'user', content: (message || '') + (files.length ? '[[att]]' + JSON.stringify(files) : '') }]);
@@ -370,11 +384,17 @@ export default function Builder() {
         return;
       }
       await new Promise((r) => setTimeout(r, 1200));
-      await load();
-      if (/<najm-cost>\d+/.test(acc)) {
-        runOk.current = true;
-        testAfter.current = !/<najm-draft\/>/.test(acc);
-        notifyDone(t('نجم أنهى طلبك', 'Najm finished your request'), project?.name || '');
+      const landed = await load();
+      if (/<najm-cost>\d+<\/najm-cost>/.test(acc)) {
+        const isDraft = /<najm-draft\/>/.test(acc);
+        const changed = savedPreviewChanged(before, landed?.savedPreview || null, isDraft);
+        runOk.current = changed;
+        testAfter.current = changed && !isDraft;
+        if (!changed) {
+          setMsgs((x) => [...x, { ...loc(x, chatRef.current), role: 'assistant', content: t('لم أتأكد من ظهور نسخة مختلفة في المعاينة. لا تعتبر التعديل مكتملاً قبل مراجعته.', 'I couldn’t confirm a changed version in the preview. Don’t treat the edit as complete until you review it.') }]);
+          return;
+        }
+        notifyDone(isDraft ? t('حُفظت مسودة جديدة للمعاينة', 'New draft saved for preview') : t('تحدّثت نسخة الموقع في المعاينة', 'Site version updated in preview'), landed?.name || '');
         setSummary({ secs: Math.max(1, Math.round((Date.now() - t0) / 1000)), stars: Number(acc.match(/<najm-cost>(\d+)/)?.[1] || 0), imgs: (acc.match(/<najm-i\s*\/>/g) || []).length, edits: (acc.match(/<najm-patch>/g) || []).length, steps: parsePlan(acc)?.steps.length || 0 });
       }
       else {
@@ -1114,7 +1134,7 @@ export default function Builder() {
                 <span>{t('المدة', 'Time')}<b>{summary.secs >= 60 ? Math.floor(summary.secs / 60) + ':' + String(summary.secs % 60).padStart(2, '0') : summary.secs + (lang === 'ar' ? ' ث' : 's')}</b></span>
                 <span>{t('النجوم', 'Stars')}<b>{summary.stars.toLocaleString('en-US')}</b></span>
                 {summary.steps > 0 && <span>{t('الخطوات', 'Steps')}<b>{summary.steps}</b></span>}
-                {summary.edits > 0 && <span>{t('التعديلات', 'Edits')}<b>{summary.edits}</b></span>}
+                {summary.edits > 0 && <span>{t('مجموعات التعديل المقترحة', 'Proposed patch groups')}<b>{summary.edits}</b></span>}
                 {summary.imgs > 0 && <span>{t('الصور', 'Images')}<b>{summary.imgs}</b></span>}
               </div>)}
             {!busy && needs.length > 0 && (
@@ -1220,7 +1240,7 @@ export default function Builder() {
             <button className="chip" onClick={openVersions} disabled={!project?.html || busy} aria-label="versions" title={t('سجل النسخ', 'Version history')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></svg></button>
             {plan !== 'free' && !member && <button className="chip" onClick={() => { setIssueNote(''); setModal('issue'); }} disabled={!project?.html || running} aria-label="report" title={t('الإبلاغ عن خطأ', 'Report a problem')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 22V4a1 1 0 0 1 1-1h11l-2 4 2 4H5" /></svg></button>}
             <button className="chip" onClick={openScan} disabled={!project?.html || busy} aria-label="safety scan" title={t('فحص الأمان', 'Safety scan')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z" /><path d="M9 12l2 2 4-4" /></svg></button>
-            <button className={'chip st-chip' + (tester.result ? (tester.result.critical ? ' bad' : ' ok') : '')} onClick={openTest} disabled={!project?.html || busy} aria-label="site test" title={t('اختبار الموقع في متصفح حقيقي', 'Test the site in a real browser')}>{tester.running ? <span className="st-spin" /> : <FlaskConical size={15} />}{tester.result && !tester.running ? <b dir="ltr">{tester.result.critical ? tester.result.critical : '✓'}</b> : null}</button>
+            <button className={'chip st-chip' + (tester.result && !tester.result.error ? (tester.result.critical ? ' bad' : tester.result.warnings ? '' : ' ok') : '')} onClick={openTest} disabled={!project?.html || busy} aria-label="site test" title={t('اختبار الموقع في متصفح حقيقي', 'Test the site in a real browser')}>{tester.running ? <span className="st-spin" /> : <FlaskConical size={15} />}{tester.result && !tester.result.error && !tester.running ? <b dir="ltr">{tester.result.critical || tester.result.warnings || '✓'}</b> : null}</button>
             {!member && <button className="chip hide-sm" onClick={openCode} disabled={!project?.html || busy} aria-label="code" title={t('تعديل الكود', 'Edit code')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5" /></svg></button>}
             <button className="chip" onClick={() => plan === 'free' ? (setPlanBlock('PLAN_REQUIRED'), setModal('credits')) : download()} disabled={!project?.html} aria-label="download" title={t('تنزيل الكود', 'Download code')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg></button>
           </div>
@@ -1588,7 +1608,7 @@ function LivePlan({ stream, ask, isEdit, resuming, t, cost }: { stream: string; 
           {!started && <span className="lp-think small">{t('نجم يجهّز الكود، ويظهر أمامك في المعاينة فور بدء كتابته…', 'Najm is preparing the code. It appears in the preview as soon as writing starts…')}<i className="dots"><b /><b /><b /></i></span>}
           {cost > 0 && <span className="lp-cost">{t('الكلفة حتى الآن', 'Cost so far')}: <b>{cost.toLocaleString('en-US')}</b> {t('نجمة', 'stars')}</span>}
           {started && b.phase !== 'done' && (b.phase !== 'write' || idle >= 7) && <span className="lp-now"><i /><span><b>{now.title}</b><small>{now.sub}</small></span></span>}
-          {qa && qa !== 'start' && <span className="lp-cost">{t('مراجعة الجودة', 'Quality review')}: <b>{qa.split('|')[0]}</b> {t('فحصاً', 'checks')}{Number(qa.split('|')[1]) ? t(`، أُصلحت ${qa.split('|')[1]} ملاحظة`, `, ${qa.split('|')[1]} fixed`) : t('، بلا ملاحظات', ', all clear')}</span>}
+          {qa && qa !== 'start' && <span className="lp-cost">{t('مراجعة الجودة', 'Quality review')}: <b>{qa.split('|')[0]}</b> {t('فحصاً', 'checks')}{Number(qa.split('|')[1]) ? t(`، أُصلحت ${qa.split('|')[1]} ملاحظة`, `, ${qa.split('|')[1]} fixed`) : ''}</span>}
           {finished && <div className="lp-sum"><b>{t('الملخص', 'Summary')}</b>{summary ? <NoteText text={summary} /> : t('جارٍ إعداد الملخص…', 'Preparing the summary…')}</div>}
         </>
       )}

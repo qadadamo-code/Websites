@@ -261,7 +261,7 @@ export async function repairScripts(input: string, model: string, until: number)
  * with the text copied from the page. Whatever still does not land is returned, so the reply can say so.
  */
 export async function repairPatches(input: string, missed: Patch[], model: string, until: number): Promise<{ html: string; fixed: number; left: Patch[] }> {
-  let html = input; let left = missed.slice(0, 12); let fixed = 0;
+  let html = input; let left = missed; let fixed = 0;
   for (let round = 0; round < 2 && left.length; round++) {
     const ms = until - Date.now();
     if (ms < 15_000 || html.length > 400_000) break;
@@ -269,18 +269,16 @@ export async function repairPatches(input: string, missed: Patch[], model: strin
       const { text } = await generateText({
         model, abortSignal: AbortSignal.timeout(Math.min(150_000, ms)), maxOutputTokens: 30000,
         system: 'You apply code changes to an HTML file. You get the CURRENT file and a list of changes that could not be applied because their <find> text does not exist in the file. For each change, locate the place in the CURRENT file it was meant for and answer with one <najm-patch> block holding <find>…</find><replace>…</replace> pairs. Each <find> must be copied character for character from the CURRENT file, short (a few lines) and unique in the file. Keep the intent of every change in full: when a change adds a function, a handler or a block, the <replace> must contain all of it. When a change is already present in the file, leave it out. Output only the <najm-patch> block, with no explanation.',
-        prompt: `CHANGES THAT DID NOT APPLY:\n${left.map((p, i) => `--- change ${i + 1}\n<find>\n${p.find}\n</find>\n<replace>\n${p.replace}\n</replace>`).join('\n')}\n\nCURRENT FILE:\n${html}`,
+        prompt: `CHANGES THAT DID NOT APPLY:\n${left.slice(0, 12).map((p, i) => `--- change ${i + 1}\n<find>\n${p.find}\n</find>\n<replace>\n${p.replace}\n</replace>`).join('\n')}\n\nCURRENT FILE:\n${html}`,
       });
       const again = parsePatches(text);
       if (!again.length) break;
       const r = applyPatches(html, again);
       if (!r.applied) break;
       html = r.html; fixed += r.applied;
-      // a change counts as landed when its new code is in the page now
-      const norm = (x: string) => x.replace(/\s+/g, ' ').trim();
-      const page = norm(html);
-      left = left.filter((p) => { const want = norm(p.replace); return want.length > 0 && !page.includes(want.slice(0, 400)); });
-      if (r.missed.length === 0 && again.length >= left.length) left = left.filter(() => false);
+      // Relocation applies edits, but is not proof that an original request is satisfied.
+      // Keep originals unverified; do not infer success from a shared snippet or repair count.
+      break;
     } catch { break; }
   }
   return { html, fixed, left };

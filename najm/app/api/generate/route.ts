@@ -387,11 +387,12 @@ export async function POST(req: Request) {
             r = { html: fix.html, applied: r.applied + fix.fixed, missed: fix.left };
             console.log('najm patches placed again', project.id, m, fix.fixed, 'left', fix.left.length);
           }
-          if (r.applied) { html = r.html; patched = r.applied; patchTotal = patches.length; patchLeft = r.missed.length; }
+          if (r.applied && r.html !== baseHtml) { html = r.html; patched = r.applied; patchTotal = patches.length; patchLeft = r.missed.length; }
           // nothing landed at all: this answer changed nothing, so the next model tries instead of reporting it as done
           else { console.error('najm no patch landed', project.id, m, patches.length); lastErr = new Error('NO_CHANGE'); continue; }
         }
       }
+      if (html && isEdit && html.trim() === baseHtml.trim()) { lastErr = new Error('NO_CHANGE'); continue; }
       if (html && isEdit && !patched) console.log('najm full rewrite on edit', project.id, m, text.length);
       // An edit must never lose the owner's content: a rewrite that comes back much smaller than the site is thrown away.
       if (html && keepSite && !patched && readable(html) < baseRead * 0.8) {
@@ -454,11 +455,13 @@ export async function POST(req: Request) {
         const qa = await qualityReview(html, { request: userText, kind: project.kind, phone: profile.phone, timeoutMs: Math.min(90_000, deadline - Date.now() - 20_000), reviewer: reviewerFor(m), reqs: und.reqs });
         html = qa.html;
         push(`\n<najm-qa>${qa.checks}|${qa.fixed.length}</najm-qa>`);
-        qaLine = `\nمراجعة الجودة: ${qa.checks} فحصاً${qa.fixed.length ? `، وأصلحتُ ${qa.fixed.length}: ${qa.fixed.slice(0, 4).join('، ')}` : '، بلا ملاحظات'}.`;
+        qaLine = `\nمراجعة الجودة: ${qa.checks} فحصاً${qa.fixed.length ? `، وأصلحتُ ${qa.fixed.length}: ${qa.fixed.slice(0, 4).join('، ')}` : ''}${qa.left.length || qa.unmet?.length ? '، وما زالت هناك نقاط تحتاج متابعة' : qa.fixed.length ? '' : '، لم ترصد الفحوص ملاحظات'}.`;
+        if (qa.left.length) qaLine += `\nبقيت ${qa.left.length} ملاحظات من الفحص لم تُحلّ.`;
         if (qa.unmet?.length) qaLine += `\nنقاط تحتاج متابعة: ${qa.unmet.join('؛ ')}.`;
         if (qa.left.length) console.log('najm qa left', project.id, qa.left.join(' | ').slice(0, 300));
       } catch (e) { console.error('najm qa crashed', String((e as Error)?.message || e).slice(0, 200)); }
       if (cancelled) { await stopNow(m, text, usage, imgCount); return; }
+      if (isEdit && html.trim() === baseHtml.trim()) { lastErr = new Error('NO_CHANGE'); continue; }
       // Outside addresses the page did not use before and the owner never named (a sign of instructions hidden in a file,
       // a site or a profile Najm read): the owner is told, and a published site's edit waits as a draft.
       let secLine = '';
@@ -492,10 +495,9 @@ export async function POST(req: Request) {
         }
         if (!de && !kept) de = (await s.from('najm_drafts').insert({ project_id: project.id, html, prompt: label.slice(0, 400), created_by: uid, base_at: project.updated_at || now, created_at: now, updated_at: now })).error;
         if (de) {
-          // never lose a paid result: if the draft cannot be stored, save it as the live site like a normal edit
+          // A draft can be mandatory; never bypass it or charge for a failed save.
           console.error('najm draft save', de.message);
-          await s.from('najm_projects').update({ html, updated_at: now, building_since: null }).eq('id', project.id);
-          await s.from('najm_versions').insert({ project_id: project.id, owner: uid, html, label: label.slice(0, 140) || 'تعديل', kind: 'edit' });
+          throw new Error('SAVE');
         } else {
           await s.from('najm_projects').update({ building_since: null }).eq('id', project.id);
           push('\n<najm-draft/>');
@@ -543,9 +545,9 @@ export async function POST(req: Request) {
       if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: true });
       const costLine = freeFix ? '\n\nإصلاح البلاغ مجاني، ولم تُخصم أي نجوم.' : `\n\n${isEdit ? "كلفة هذا التعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} نجمة${imgCount ? ` (منها ${imgCount} صورة مولّدة خصيصاً)` : ''}`;
       // The reply never claims more than what landed on the page.
-      const leftLine = patchLeft > 0 ? `\n\nتنبيه صريح: كتبتُ ${patchTotal} تغييراً، ووصل منها إلى الصفحة ${patchTotal - patchLeft} فقط. ${patchLeft === 1 ? 'تغيير واحد لم يُطبَّق' : patchLeft + ' تغييرات لم تُطبَّق'}، فقد يبقى جزء من طلبك دون تنفيذ. أعد إرسال الجزء الناقص وسأنفذه.` : '';
+      const leftLine = patchLeft > 0 ? `\n\nتنبيه صريح: من أصل ${patchTotal} تغييرات مقترحة، بقي ${patchLeft} بلا تحقق، فقد يبقى جزء من طلبك دون تنفيذ. أعد إرسال الجزء الناقص وسأنفذه.` : '';
       const compLine = compBack > 0 ? `\n\nلأن التعديل السابق لم يحل المشكلة، أعاد نجم إلى رصيدك ${compBack.toLocaleString('en-US')} نجمة تلقائياً.` : '';
-      const replyText = withSuggest(withPlan((note || 'تم.') + (starter ? STARTER_NOTE : '') + qaLine + secLine + (gateLine || draftLine) + leftLine + costLine + compLine, plan), suggest);
+      const replyText = withSuggest(withPlan((patchLeft > 0 ? 'حفظتُ التغييرات التي وصلت إلى الصفحة، لكنني لم أتحقق من اكتمال طلبك.' : (note || 'تم.')) + (starter ? STARTER_NOTE : '') + qaLine + secLine + (gateLine || draftLine) + leftLine + costLine + compLine, plan), suggest);
       if (!priv) await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', ...inChat, content: replyText });
       else push(`\n<najm-reply>${encodeURIComponent(replyText)}</najm-reply>`); // shown once on this screen, never stored
       // the whole cost in one charge, once for this request (never split, never twice)
@@ -563,7 +565,8 @@ export async function POST(req: Request) {
     } catch (e) { lastErr = e; console.error('najm job crashed', String((e as Error)?.message || e).slice(0, 300)); }
     await s.from('najm_projects').update({ building_since: null }).eq('id', project.id);
     if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: false });
-    const code = gatewayErrorCode(lastErr);
+    const failure = lastErr instanceof Error ? lastErr.message : '';
+    const code = failure === 'NO_CHANGE' || failure === 'SAVE' ? failure : gatewayErrorCode(lastErr);
     // the owner's message stays in the conversation even when the run fails
     push(`\n<najm-error>${code}</najm-error>`);
     outcome = String(code || 'error');
