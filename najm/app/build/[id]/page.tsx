@@ -1406,7 +1406,7 @@ export default function Builder() {
               )}
               {note && <p className="err" role="alert">{note}</p>}
               <div style={{ display: 'flex', gap: 8 }}>
-                {pinStatus === true && <Link className="btn btn-ghost" href={`/p/${id}?tab=memory`}>{t('افتح الذاكرة', 'Open Memory')}</Link>}
+                {pinStatus === true && <Link className="btn btn-ghost" href={`/p/${id}`}>{t('افتح صفحة المشروع', 'Open project settings')}</Link>}
                 <button type="button" className="btn btn-ghost" disabled={pinWorking} onClick={() => { setSystemPin(''); setSystemPinAgain(''); setNote(''); setModal('publish'); }}>{t('رجوع', 'Back')}</button>
               </div>
             </>)}
