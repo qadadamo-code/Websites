@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { systemPinDigits, validSystemPin, wantsSystemPinHelp } from '../lib/systemPin';
+assert.equal(systemPinDigits('٠١۲۳'), '0123');
+assert(validSystemPin('١٢٣٤'));
+assert(validSystemPin('۱۲۳۴'));
+assert(!validSystemPin('admin'));
+assert(!validSystemPin('123'));
+assert(!validSystemPin('0123456789012'));
+assert(wantsSystemPinHelp('admin مش راضي يدخل'));
+assert(wantsSystemPinHelp('what is the access code?'));
+assert(wantsSystemPinHelp('رمز الدخول غير صحيح'));
+assert(!wantsSystemPinHelp('صمم شاشة دخول جديدة'));
+assert(!wantsSystemPinHelp('Build a login page with an access code'));
+console.log('System PIN helper cases passed');
