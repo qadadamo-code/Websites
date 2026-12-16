@@ -490,10 +490,14 @@ export async function POST(req: Request) {
         let de: { message: string } | null = null;
         let kept = false;
         if (draftRow) {
-          const up = await s.from('najm_drafts').update({ html, prompt: [draftRow.prompt, label].filter(Boolean).join(' · ').slice(-400), created_by: uid, updated_at: now }).eq('project_id', project.id).select('project_id');
-          de = up.error; kept = !!up.data?.length;
+          const up = await s.from('najm_drafts').update({ html, prompt: [draftRow.prompt, label].filter(Boolean).join(' · ').slice(-400), created_by: uid, updated_at: now }).eq('project_id', project.id).select('html').maybeSingle();
+          de = up.error || (up.data && up.data.html !== html ? { message: 'Draft verification failed' } : null);
+          kept = !!up.data && up.data.html === html;
         }
-        if (!de && !kept) de = (await s.from('najm_drafts').insert({ project_id: project.id, html, prompt: label.slice(0, 400), created_by: uid, base_at: project.updated_at || now, created_at: now, updated_at: now })).error;
+        if (!de && !kept) {
+          const added = await s.from('najm_drafts').insert({ project_id: project.id, html, prompt: label.slice(0, 400), created_by: uid, base_at: project.updated_at || now, created_at: now, updated_at: now }).select('html').maybeSingle();
+          de = added.error || (added.data?.html !== html ? { message: 'Draft could not be verified' } : null);
+        }
         if (de) {
           // A draft can be mandatory; never bypass it or charge for a failed save.
           console.error('najm draft save', de.message);
@@ -504,10 +508,10 @@ export async function POST(req: Request) {
           draftLine = '\n\nحفظتُ هذا التعديل مسودةً، وموقعك الحالي لم يتغيّر. قارن قبل وبعد في المعاينة، ثم اعتمده أو تجاهله.';
         }
       } else {
-      const { error: saveErr } = await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id);
-      if (saveErr) {
+      const { data: savedPage, error: saveErr } = await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id).select('html').maybeSingle();
+      if (saveErr || savedPage?.html !== html) {
         // the result could not be saved: nothing is charged and the site stays as it was
-        console.error('najm save failed', project.id, saveErr.message.slice(0, 200));
+        console.error('najm save failed', project.id, (saveErr?.message || 'Saved content could not be verified').slice(0, 200));
         await s.from('najm_projects').update({ building_since: null }).eq('id', project.id);
         if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: false });
         if (userMsg?.id) await s.from('najm_messages').delete().eq('id', userMsg.id);
