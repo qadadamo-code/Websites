@@ -64,21 +64,25 @@ function looseAt(h: string, find: string): { start: number; end: number } | null
   }
   return hit;
 }
-/** Applies find/replace pairs; exact match first, then whitespace-tolerant. `missed` lists the pairs whose text was not found, so nothing is reported as done when it was not applied. */
+/** Counts only unique, non-identical replacements. An unrelated matching replacement is not proof. */
 export function applyPatches(html: string, patches: Patch[]): { html: string; applied: number; missed: Patch[] } {
   let h = html, applied = 0; const missed: Patch[] = [];
   for (const p of patches) {
-    if (!p.find.trim()) continue;
+    if (!p.find.trim()) { missed.push(p); continue; }
+    let at: { start: number; end: number } | null = null;
     const i = h.indexOf(p.find);
-    if (i >= 0) { h = h.slice(0, i) + p.replace + h.slice(i + p.find.length); applied++; continue; }
-    const rx = new RegExp(p.find.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
-    const m = rx.exec(h);
-    if (m) { h = h.slice(0, m.index) + p.replace + h.slice(m.index + m[0].length); applied++; continue; }
-    const at = looseAt(h, p.find);
-    if (at) { h = h.slice(0, at.start) + p.replace.trim() + h.slice(at.end); applied++; continue; }
-    // already there: the same change was applied by an earlier pair or an earlier run
-    if (p.replace.trim().length > 20 && h.includes(p.replace.trim())) { applied++; continue; }
-    missed.push(p);
+    if (i >= 0) {
+      if (h.indexOf(p.find, i + 1) >= 0) { missed.push(p); continue; }
+      at = { start: i, end: i + p.find.length };
+    } else {
+      const rx = new RegExp(p.find.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), 'g');
+      const m = rx.exec(h);
+      if (m && rx.exec(h)) { missed.push(p); continue; }
+      at = m ? { start: m.index, end: m.index + m[0].length } : looseAt(h, p.find);
+    }
+    if (!at || h.slice(at.start, at.end).trim() === p.replace.trim()) { missed.push(p); continue; }
+    h = h.slice(0, at.start) + p.replace + h.slice(at.end);
+    applied++;
   }
-  return { html: h, applied, missed };
+  return h === html ? { html, applied: 0, missed: patches } : { html: h, applied, missed };
 }

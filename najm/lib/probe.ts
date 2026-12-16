@@ -23,15 +23,17 @@ tap(window,'fetch');tap(window,'scrollTo');tap(window,'scrollBy');tap(Element.pr
 document.addEventListener('submit',function(e){e.preventDefault()},true);
 function lum(c){var m=String(c).match(/rgba?\(([^)]+)\)/);if(!m)return null;var p=m[1].split(',').map(function(x){return parseFloat(x)});if(p.length>3&&p[3]<0.6)return null;var f=function(v){v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)};return 0.2126*f(p[0])+0.7152*f(p[1])+0.0722*f(p[2])}
 function bgOf(el){var e=el;while(e&&e.nodeType===1){var cs=getComputedStyle(e);if(cs.backgroundImage&&cs.backgroundImage!=='none')return null;var m=String(cs.backgroundColor).match(/rgba?\(([^)]+)\)/);if(m){var p=m[1].split(',');if(p.length<4||parseFloat(p[3])>0.6)return cs.backgroundColor}e=e.parentElement}return 'rgb(255,255,255)'}
+function anchorTarget(h){var decoded=h;try{decoded=decodeURIComponent(h)}catch(_){}return document.getElementById(decoded)||document.getElementsByName(decoded).length}
+function fieldLabelled(e){return !!((e.getAttribute('aria-label')||'').trim()||(e.getAttribute('aria-labelledby')||'').trim().split(/\s+/).some(function(id){return id&&document.getElementById(id)})||(e.labels&&e.labels.length)||e.closest('label'))}
 function measure(){
 var W=window.innerWidth,items=[],add=function(o){if(o.count===undefined||o.count>0)items.push(o)};
 var de=document.documentElement,over=[];
-if(de.scrollWidth>W+4){var all=document.body?document.body.getElementsByTagName('*'):[];for(var i=0;i<all.length&&over.length<4;i++){var r=all[i].getBoundingClientRect();if(r.width>0&&r.right>W+4&&getComputedStyle(all[i]).position!=='fixed')over.push(sel(all[i]))}}
+if(de.scrollWidth>W+4){var all=document.body?document.body.getElementsByTagName('*'):[];for(var i=0;i<all.length&&over.length<4;i++){var r=all[i].getBoundingClientRect();if(r.width>0&&(r.right>W+4||r.left < -4)&&getComputedStyle(all[i]).position!=='fixed')over.push(sel(all[i]))}}
 var hiddenOver=false;try{var bs=getComputedStyle(document.body),hs=getComputedStyle(de);hiddenOver=/hidden|clip/.test(bs.overflowX+hs.overflowX)}catch(_){}
 if(de.scrollWidth>W+4&&!hiddenOver)add({id:'overflow',level:W<500?'warn':'info',count:1,sample:over.join(', '),ar:'الصفحة أعرض من الشاشة وتتحرك أفقياً',en:'The page is wider than the screen and scrolls sideways'});
 var imgs=[].slice.call(document.images),broken=imgs.filter(function(m){return m.complete&&m.naturalWidth===0&&(m.currentSrc||m.src)&&!/^data:/.test(m.src)});
 add({id:'img',level:'warn',count:broken.length,sample:broken.slice(0,2).map(function(m){return String(m.currentSrc||m.src).slice(0,90)}).join(' | '),ar:'صور لا تظهر (رابطها لا يعمل)',en:'Images that do not show (their link fails)'});
-var dead=[].slice.call(document.querySelectorAll('a[href^="#"]')).map(function(a){return a.getAttribute('href').slice(1)}).filter(function(h){return h&&!/^[\/!]/.test(h)&&!document.getElementById(decodeURIComponent(h))&&!document.getElementsByName(h).length});
+var dead=[].slice.call(document.querySelectorAll('a[href^="#"]')).map(function(a){return a.getAttribute('href').slice(1)}).filter(function(h){return h&&!/^[\/!]/.test(h)&&!anchorTarget(h)});
 dead=dead.filter(function(v,i,a){return a.indexOf(v)===i});
 add({id:'deadlink',level:'warn',count:dead.length,sample:dead.slice(0,5).map(function(d){return '#'+d}).join(' '),ar:'روابط داخلية تشير إلى أقسام غير موجودة',en:'In-page links that point to missing sections'});
 var clickables=[].slice.call(document.querySelectorAll('a[href],button,[role=button],input[type=submit],input[type=button]')).filter(function(e){var r=e.getBoundingClientRect();return r.width>0&&r.height>0});
@@ -45,7 +47,7 @@ add({id:'tiny',level:'info',count:tiny,ar:'نصوص بحجم صغير جداً (
 var ar=((document.body&&document.body.innerText)||'').match(/[؀-ۿ]/g);
 if(ar&&ar.length>60&&getComputedStyle(document.body).direction!=='rtl')add({id:'rtl',level:'warn',count:1,ar:'الصفحة عربية لكن اتجاهها من اليسار إلى اليمين',en:'The page is Arabic but runs left to right'});
 var h1=document.querySelectorAll('h1').length;if(h1===0)add({id:'h1',level:'info',count:1,ar:'لا يوجد عنوان رئيسي (H1)',en:'No main heading (H1)'});
-var unl=[].slice.call(document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea')).filter(function(i){return !i.getAttribute('aria-label')&&!i.getAttribute('placeholder')&&!(i.id&&document.querySelector('label[for="'+i.id+'"]'))&&!i.closest('label')});
+var unl=[].slice.call(document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea')).filter(function(i){var r=i.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(i).visibility!=='hidden'&&!fieldLabelled(i)});
 add({id:'label',level:'info',count:unl.length,ar:'حقول بلا عنوان أو وصف',en:'Form fields with no label'});
 return {items:items,clickables:clickables};
 }
@@ -85,7 +87,7 @@ if(badF){inval.push(name+' ('+badF+')');next();return}
 try{if(f.requestSubmit)f.requestSubmit(sub||undefined);else f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))}catch(x){clickErr.push(String(x&&x.message||x))}
 wait(700,function(){if(clickErr.length>before)fails.push(name+': '+clickErr[clickErr.length-1]);else if(calls===c0&&muts===m0&&!navs)dead.push(name);next()})})}
 next()}
-function run(){var m;try{m=measure()}catch(x){m={items:[{id:'probe',level:'info',ar:'تعذّر قياس جزء من الصفحة',en:'Part of the page could not be measured',sample:String(x&&x.message||x).slice(0,100)}],clickables:[]}}
+function run(){var m;try{m=measure()}catch(x){m={items:[{id:'probe',level:'warn',ar:'تعذّر قياس جزء من الصفحة',en:'Part of the page could not be measured',sample:String(x&&x.message||x).slice(0,100)}],clickables:[]}}
 var loadErrs=errs.slice();
 clicks(m.clickables,function(nClicks,bad,deadC,tried){forms(function(nForms,fFail,fDead,fNoSub,fInval){var it=m.items;
 if(loadErrs.length)it.unshift({id:'jserror',level:'critical',count:loadErrs.length,sample:loadErrs.slice(0,2).join(' | '),ar:'أخطاء برمجية تظهر عند فتح الصفحة',en:'Script errors when the page opens'});

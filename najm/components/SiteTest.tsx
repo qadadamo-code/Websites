@@ -20,13 +20,14 @@ export function useSiteTest(projectId: string, prep: (html: string) => string) {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
   const [frame, setFrame] = useState<{ doc: string; width: number; key: number } | null>(null);
+  const probeFrame = useRef<HTMLIFrameElement>(null);
   const waiter = useRef<((v: unknown) => void) | null>(null);
   const busy = useRef(false);
 
   useEffect(() => {
     const on = (e: MessageEvent) => {
       const d = e.data as { najmProbe?: number } | null;
-      if (d && d.najmProbe === 1 && waiter.current) { const w = waiter.current; waiter.current = null; w(d); }
+      if (d && d.najmProbe === 1 && e.source === probeFrame.current?.contentWindow && waiter.current) { const w = waiter.current; waiter.current = null; w(d); }
     };
     window.addEventListener('message', on);
     return () => window.removeEventListener('message', on);
@@ -58,7 +59,7 @@ export function useSiteTest(projectId: string, prep: (html: string) => string) {
 
   const frames: ReactNode = frame ? (
     <div aria-hidden="true" style={{ position: 'fixed', left: -20000, top: 0, width: frame.width, height: 900, overflow: 'hidden', opacity: 0, pointerEvents: 'none' }}>
-      <iframe key={frame.key} srcDoc={frame.doc} sandbox="allow-scripts allow-forms" style={{ width: frame.width, height: 900, border: 0 }} title="site test" tabIndex={-1} />
+      <iframe key={frame.key} ref={probeFrame} srcDoc={frame.doc} sandbox="allow-scripts allow-forms" style={{ width: frame.width, height: 900, border: 0 }} title="site test" tabIndex={-1} />
     </div>
   ) : null;
 
@@ -80,18 +81,19 @@ export function TestReport({ result, running, t, lang, onHeal, onRetest, canHeal
   result: TestResult | null; running: boolean; t: (a: string, b: string) => string; lang: string;
   onHeal?: (items: CheckItem[]) => void; onRetest?: () => void; canHeal?: boolean; healNote?: string;
 }) {
-  if (running) return <div className="st-run"><span className="st-spin" />{t('أفتح موقعك في متصفح حقيقي على الجوال والتابلت والكمبيوتر، وأضغط كل زر فيه وأجرّب نماذجه ببيانات تجريبية…', 'Opening your site in a real browser on phone, tablet and desktop, and pressing every button…')}</div>;
+  if (running) return <div className="st-run"><span className="st-spin" />{t('أفحص عرض الموقع على الجوال والتابلت والكمبيوتر، وأجرّب مجموعة من الأزرار والنماذج ببيانات تجريبية…', 'Checking the layout on phone, tablet and desktop, and sampling buttons and forms with test data…')}</div>;
   if (!result) return null;
   if (result.error) return <div className="err">{t('تعذّر حفظ نتيجة الاختبار. حاول مرة أخرى.', 'Could not save the test result. Try again.')}</div>;
   const crit = result.items.filter((i) => i.level === 'critical');
   const warn = result.items.filter((i) => i.level === 'warn');
   const info = result.items.filter((i) => i.level === 'info');
-  const fixable = [...crit, ...warn];
+  const incomplete = !result.browser || !TEST_WIDTHS.every((width) => result.runs.some((r) => r.width === width)) || result.items.some((i) => ['timeout', 'probe'].includes(i.id));
+  const fixable = [...crit, ...warn].filter((i) => !['timeout', 'probe'].includes(i.id));
   return (
     <div className="st-rep">
-      <div className={'st-sum ' + (crit.length ? 'bad' : warn.length ? 'mid' : 'ok')}>
-        {crit.length ? <CircleAlert size={18} /> : <Check size={18} />}
-        <b>{crit.length ? t(`${crit.length} مشكلة تمنع النشر`, `${crit.length} problem(s) block publishing`) : warn.length ? t(`الموقع يعمل، مع ${warn.length} ملاحظة`, `The site works, with ${warn.length} note(s)`) : t('الموقع اجتاز الاختبار', 'The site passed the test')}</b>
+      <div className={'st-sum ' + (crit.length ? 'bad' : incomplete || warn.length ? 'mid' : 'ok')}>
+        {crit.length || incomplete || warn.length ? <CircleAlert size={18} /> : <Check size={18} />}
+        <b>{crit.length ? t(`${crit.length} مشكلة تمنع النشر`, `${crit.length} problem(s) block publishing`) : incomplete ? t('لم يكتمل فحص المتصفح', 'Browser checks were incomplete') : warn.length ? t(`ظهر ${warn.length} تنبيه في الفحص`, `${warn.length} warning(s) in the checks`) : t('لم ترصد الفحوصات الآلية مشاكل تمنع النشر', 'Automated checks found no issues that block publishing')}</b>
       </div>
       <div className="st-runs">{result.runs.map((r) => { const I = widthIcon(r.width); return <span key={r.width}><I size={14} /><span dir="ltr">{r.width}px</span> · <span dir="ltr">{(r.ms / 1000).toFixed(1)}s</span> · {t(`${r.clicks} ضغطة`, `${r.clicks} clicks`)}{r.forms ? <> · {t(`${r.forms} نموذج جُرّب`, `${r.forms} form(s) tried`)}</> : null}</span>; })}</div>
       {[...crit, ...warn, ...info].length > 0 && <ul className="st-list">{[...crit, ...warn, ...info].map((i) => { const I = ICON[i.level]; return (
