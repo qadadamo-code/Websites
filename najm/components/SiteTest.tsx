@@ -42,7 +42,7 @@ export function useSiteTest(projectId: string, prep: (html: string) => string) {
         const got = await new Promise<unknown>((resolve) => {
           waiter.current = resolve;
           setFrame({ doc, width, key: Date.now() });
-          setTimeout(() => { if (waiter.current === resolve) { waiter.current = null; resolve({ width, ms: 15000, clicks: 0, items: [{ id: 'timeout', level: 'warn', ar: 'الصفحة لم تكتمل خلال 15 ثانية', en: 'The page did not finish within 15 seconds' }] }); } }, 15000);
+          setTimeout(() => { if (waiter.current === resolve) { waiter.current = null; resolve({ width, ms: 25000, clicks: 0, items: [{ id: 'timeout', level: 'warn', ar: 'لم يكتمل اختبار هذا المقاس خلال 25 ثانية، فلم تُجرَّب أزراره', en: 'The test at this width did not finish within 25 seconds, so its buttons were not tried' }] }); } }, 25000);
         });
         runs.push(got);
       }
@@ -88,14 +88,14 @@ export function TestReport({ result, running, t, lang, onHeal, onRetest, canHeal
   const info = result.items.filter((i) => i.level === 'info');
   const fixable = [...crit, ...warn];
   return (
-    <div className="st">
+    <div className="st-rep">
       <div className={'st-sum ' + (crit.length ? 'bad' : warn.length ? 'mid' : 'ok')}>
         {crit.length ? <CircleAlert size={18} /> : <Check size={18} />}
         <b>{crit.length ? t(`${crit.length} مشكلة تمنع النشر`, `${crit.length} problem(s) block publishing`) : warn.length ? t(`الموقع يعمل، مع ${warn.length} ملاحظة`, `The site works, with ${warn.length} note(s)`) : t('الموقع اجتاز الاختبار', 'The site passed the test')}</b>
       </div>
       <div className="st-runs">{result.runs.map((r) => { const I = widthIcon(r.width); return <span key={r.width}><I size={14} /><span dir="ltr">{r.width}px</span> · <span dir="ltr">{(r.ms / 1000).toFixed(1)}s</span> · {t(`${r.clicks} ضغطة`, `${r.clicks} clicks`)}{r.forms ? <> · {t(`${r.forms} نموذج جُرّب`, `${r.forms} form(s) tried`)}</> : null}</span>; })}</div>
       {[...crit, ...warn, ...info].length > 0 && <ul className="st-list">{[...crit, ...warn, ...info].map((i) => { const I = ICON[i.level]; return (
-        <li key={i.id} className={i.level}><I size={15} /><div><b>{t(i.ar, i.en)}{i.count && i.count > 1 ? <span dir="ltr"> ×{i.count}</span> : null}</b>
+        <li key={i.id} className={i.level}><I size={15} /><div><b>{t(i.ar, i.en)}{i.count && i.count > 1 ? <>{" "}<span dir="ltr">×{i.count}</span></> : null}</b>
           {i.sample && <code dir="ltr">{i.sample}</code>}
           {i.where && <small className="muted" dir="ltr">{i.where.split(',').map((w) => w + 'px').join(' · ')}</small>}</div></li>); })}</ul>}
       <small className="muted">{t(`اختُبر ${new Date(result.at).toLocaleTimeString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}. المشاكل الحمراء تمنع النشر، والباقي ملاحظات للتحسين.`, `Tested at ${new Date(result.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. Red problems block publishing; the rest are suggestions.`)}</small>

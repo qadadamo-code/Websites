@@ -286,7 +286,10 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
         const text = plainReport(ctx.project.name, { ...stats(rr.events || []), visits: Number(rr.visits) || 0 }, a.period);
         data.report = d.report = text;
         if (a.via === 'email') { await mailStep(i, a.type, 'owner', ctx.ownerEmail || '', (a.period === 'week' ? 'ملخص الأسبوع: ' : 'ملخص اليوم: ') + ctx.project.name, text); return; }
-        if (!ctx.test) await sb.rpc('najm_flow_notify', { p_secret: secret, p_project: ctx.project.id, p_title: a.period === 'week' ? 'ملخص الأسبوع' : 'ملخص اليوم', p_body: text.slice(0, 1000) });
+        if (!ctx.test) {
+          const { error: notificationError } = await sb.rpc('najm_flow_notify', { p_secret: secret, p_project: ctx.project.id, p_title: a.period === 'week' ? 'ملخص الأسبوع' : 'ملخص اليوم', p_body: text.slice(0, 1000) });
+          if (notificationError) { steps.push({ i, type: a.type, ok: false, note: 'could not send the report notification' }); return; }
+        }
         steps.push({ i, type: a.type, ok: true, note: (ctx.test ? 'test: ' : '') + text.split('\n')[1]?.slice(0, 80) });
       } else if (a.type === 'whatsapp') {
         if (!ctx.ownerPhone) { steps.push({ i, type: a.type, ok: false, note: 'owner has no phone' }); return; }
