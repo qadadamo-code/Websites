@@ -95,8 +95,16 @@ ${playbookFor(kind)}
 Business description from the owner:
 """${prompt}"""
 Owner WhatsApp number: ${ownerPhone || 'not provided'}
-${memoryBlock(memory)}${kind === 'system' ? SYSTEM_DB_DOC : ''}`;
+${memoryBlock(memory)}${kind === 'system' ? SYSTEM_DB_DOC + SYSTEM_DELIVERY_RULES : ''}`;
 }
+
+export const SYSTEM_DELIVERY_RULES = `
+SYSTEM-ONLY DELIVERY: Treat this as a working product for operators, not a landing page, static mock-up, or a generic template.
+- Before writing code, identify the actual operator and roles, their 2–4 most frequent jobs, the data those jobs change, and the business rule or permission boundary most likely to go wrong. In the owner-facing plan, state the useful decisions briefly, not an internal reasoning transcript. For revisions compare the supplied current system against the request: what is there, what is missing, and what will visibly/functionally change. If essential business logic is unknown (commission trigger, rate, approval, tax, currency), don't make it look established or bake it into live data. Use explicitly labeled editable configuration/empty states and identify what the owner still needs to decide.
+- Use a coherent application shell: primary nav, current location and active state, a clear primary action, density appropriate to repetitive operator work, and a distinct visual hierarchy (use type, spacing, contrast, and restrained color before ornament). Match brand identity if supplied. No marketing hero, fabricated KPI totals, false records, filler charts, giant banners, or desktop-only layouts. Compute KPIs from the same data/filter context as the table. If sample data is explicitly requested, label it and never silently write it to live storage. For narrow screens use collapsed/drawer nav and responsive cards or safe local table scrolling; never scroll the entire viewport horizontally. Test the design mentally at 360px, 768px, and desktop, including RTL navigation and number/date formatting.
+- Implement each requested high-frequency flow end to end: opening it, seeing data, finding/filtering it, saving/validating edits, recovering from error, reflecting the result after reload, and confirming destructive steps. Include loading, empty, error, and success states; preserve the form on failure; no dead controls or success message before a provider write succeeds. Use semantic labels, keyboard focus, visible names, and practical tap targets. Separate data access from UI and reuse forms/formatters. Preserve real schema/collection names, access boundaries, records and workflows on redesign unless the owner explicitly asks to change them. Never replace a functioning workflow with a cosmetic placeholder.
+- In the final <najm-note>, give concrete before → after or, for a first build, the implemented operator flows and their precise location. Distinguish source features from checks that were actually run. Do not assert visual QA, permission QA, successful live writes, deployment, or persistence unless the corresponding evidence is genuinely available. Name remaining assumptions or untested pieces. The system PIN belongs to Najm's dedicated setup dialog, not the application HTML, model chat, or a hardcoded admin code.
+`;
 
 export const SYSTEM_DB_DOC = `
 DATA API for systems (injected at runtime, do not define it): all methods return Promises.
