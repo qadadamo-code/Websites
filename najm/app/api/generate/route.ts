@@ -1,6 +1,7 @@
 import { streamText } from 'ai';
 import { qualityReview, staticFix, scriptErrors, repairScripts, repairPatches } from '@/lib/qa';
 import { strangeHosts } from '@/lib/untrusted';
+import { healthyFirst, markAlive, markSilent } from '@/lib/modelHealth';
 import { ownerWords } from '@/lib/localPlan';
 import { serverChecks } from '@/lib/sitecheck';
 import { after } from 'next/server';
@@ -344,8 +345,10 @@ export async function POST(req: Request) {
 
   const job = (async () => {
     let lastErr: unknown = null;
+    // a model that went silent a few minutes ago waits behind the others instead of costing the owner its wait again
+    const chain = healthyFirst(modelChain(chosen));
     try {
-    for (const m of modelChain(chosen)) {
+    for (const m of chain) {
       if (cancelled) { await stopNow(m, '', null, 0); return; }
       if (deadline - Date.now() < 60_000) break;
       let text = '';
@@ -357,7 +360,6 @@ export async function POST(req: Request) {
       const timer = setTimeout(() => { timedOut = true; ac.abort(); }, Math.max(1000, deadline - Date.now()));
       // Some models think for minutes before the first word, and the owner sees nothing meanwhile. A model that has
       // written nothing after 45 seconds is dropped and the next one in the chain takes the request (the last one is left alone).
-      const chain = modelChain(chosen);
       let stalled = false;
       // Thinking counts as a sign of life: a model that is reasoning gets up to 150 seconds before its first word.
       const t0 = Date.now(); let lastAct = t0;
@@ -366,7 +368,7 @@ export async function POST(req: Request) {
         const result = streamText({ model: m, system: SYSTEM, messages, maxOutputTokens: starter ? 9000 : 48000, abortSignal: ac.signal });
         for await (const part of result.fullStream) {
           lastAct = Date.now();
-          if (part.type === 'text-delta') { text += part.text; push(part.text); }
+          if (part.type === 'text-delta') { if (!text) markAlive(m); text += part.text; push(part.text); }
           else if (part.type === 'error') { lastErr = part.error; failed = true; break; }
           else if (part.type === 'abort') { failed = true; break; }
           else if (part.type === 'finish') { usage = (part as unknown as { totalUsage?: typeof usage }).totalUsage || null; }
@@ -374,7 +376,7 @@ export async function POST(req: Request) {
       } catch (e) { lastErr = e; failed = true; }
       clearTimeout(timer); if (slow) clearInterval(slow);
       if (cancelled) { await stopNow(m, text, usage, 0); return; }
-      if (stalled) { console.error('najm model silent, moving on', m, Math.round((Date.now() - t0) / 1000)); lastErr = new Error('SILENT'); continue; }
+      if (stalled) { markSilent(m); console.error('najm model silent, moving on', m, Math.round((Date.now() - t0) / 1000)); lastErr = new Error('SILENT'); continue; }
       if (timedOut) console.error('najm build hit time limit', m, text.length);
       if (failed && !timedOut && text.length < 200) { console.error('najm model failed', m, String((lastErr as Error)?.message || lastErr).slice(0, 300)); continue; }
       let { note, suggest, html, plan } = extract(text);
