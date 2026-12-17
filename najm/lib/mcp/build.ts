@@ -6,6 +6,8 @@ import { rewriteImages } from '@/lib/images';
 import { qualityReview } from '@/lib/qa';
 import { guess, pickModel, planCeiling, reviewerFor, cleanBrain } from '@/lib/brain';
 import { op } from './db';
+import { healthyFirst, markAlive, markSilent } from '@/lib/modelHealth';
+import { strangeHosts } from '@/lib/untrusted';
 
 // A build or edit asked for through Claude. It runs after the tool call has answered (the work takes minutes),
 // with the same prompts, model choice, patch edits and quality review as the builder. The result is saved by
@@ -43,22 +45,29 @@ export async function runBuild(grant: string, s: BuildStart, request: string, ch
 
   let lastErr = '';
   try {
-    for (const m of modelChain(chosen)) {
+    const chain = healthyFirst(modelChain(chosen));
+    for (const m of chain) {
       if (deadline - Date.now() < 60_000) break;
       const ac = new AbortController();
       const timer = setTimeout(() => ac.abort(), Math.max(1000, deadline - Date.now()));
       let text = '';
+      // the same rule as the build chat: a model with no word and no thinking for 45 s, or no word after 150 s, makes way
+      // for the next one (the last model is left alone)
+      const t0 = Date.now(); let lastAct = t0, stalled = false;
+      const slow = m === chain[chain.length - 1] ? null : setInterval(() => { if (!text && (Date.now() - lastAct > 45_000 || Date.now() - t0 > 150_000)) { stalled = true; ac.abort(); } }, 5_000);
       let usage: { inputTokens?: number; outputTokens?: number } | null = null;
       let failed = false;
       try {
         const r = streamText({ model: m, system: SYSTEM, messages: [{ role: 'user', content: brief }], maxOutputTokens: 48000, abortSignal: ac.signal });
         for await (const part of r.fullStream) {
-          if (part.type === 'text-delta') text += part.text;
+          lastAct = Date.now();
+          if (part.type === 'text-delta') { if (!text) markAlive(m); text += part.text; }
           else if (part.type === 'error' || part.type === 'abort') { failed = true; lastErr = String((part as { error?: unknown }).error || part.type).slice(0, 200); break; }
           else if (part.type === 'finish') usage = (part as unknown as { totalUsage?: typeof usage }).totalUsage || null;
         }
       } catch (e) { failed = true; lastErr = String((e as Error)?.message || e).slice(0, 200); }
-      clearTimeout(timer);
+      clearTimeout(timer); if (slow) clearInterval(slow);
+      if (stalled) { markSilent(m); console.error('najm mcp model silent, moving on', m, Math.round((Date.now() - t0) / 1000)); lastErr = 'SILENT'; continue; }
       if (failed && text.length < 200) continue;
       let { note, html } = extract(text);
       if (!html && isEdit && s.base_html) {
@@ -75,6 +84,12 @@ export async function runBuild(grant: string, s: BuildStart, request: string, ch
       const u = usage as { inputTokens?: number; outputTokens?: number } | null;
       const inTok = u?.inputTokens || Math.round((SYSTEM.length + brief.length) / 3.6);
       const outTok = u?.outputTokens || Math.round(text.length / 3.6);
+      // a new outside address the page loads code from or sends data to, that the request did not name, is told to the owner
+      const strange = strangeHosts(html, s.base_html || '', request);
+      if (strange.length) {
+        console.error('najm mcp strange hosts', s.id, strange.join(','));
+        note = (note || 'تم.') + `\n\nتنبيه أمان: صار الموقع يحمّل شيفرة من عنوان خارجي لم يُذكر في الطلب، أو يرسل إليه بيانات: ${strange.join('، ')}. إن لم تطلب ذلك فاكتب «احذف ${strange[0]} من الموقع» أو استرجع النسخة السابقة.`;
+      }
       const r = await finish({ success: true, html, note: note || 'تم.', label: request.replace(/\s+/g, ' ').trim().slice(0, 140), stars: usageCost(used, inTok, outTok), model: m });
       if (!r.ok) console.error('najm mcp build finish', s.id, r.error);
       return;
