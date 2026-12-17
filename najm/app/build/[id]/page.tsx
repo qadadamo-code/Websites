@@ -17,7 +17,7 @@ import { BuildStage } from '@/components/BuildStage';
 import { parsePlan, type Plan } from '@/lib/extract';
 import { localPlan, ownerWords, BRIEF_MARK } from '@/lib/localPlan';
 import { VoiceButton } from '@/components/VoiceButton';
-import { Library, Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2, Lock, MessagesSquare, ChevronDown, Trash2, UserRound, FlaskConical, Smartphone, Tablet, Monitor, PenTool, Crosshair, Search, PanelRightClose, PanelRightOpen, ArrowLeftRight } from 'lucide-react';
+import { Library, Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2, Lock, MessagesSquare, ChevronDown, Trash2, UserRound, FlaskConical, Smartphone, Tablet, Monitor, Ruler, PenTool, Crosshair, Search, PanelRightClose, PanelRightOpen, ArrowLeftRight } from 'lucide-react';
 import { readTable, toCsv, type Table } from '@/lib/sheet';
 import QRCode from 'qrcode';
 import { seoCheck, type SeoItem } from '@/lib/seoCheck';
@@ -141,7 +141,11 @@ export default function Builder() {
   const [running, setBusy] = useState(false);
   const [stream, setStream] = useState('');
   const [livePreview, setLivePreview] = useState('');
-  const [device, setDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [device, setDevice] = useState<'desktop' | 'tablet' | 'mobile' | 'custom'>('desktop');
+  // A width of the owner's choice for the preview (a breakpoint to check), kept on this device between visits.
+  const [customW, setCustomW] = useState<number>(() => { if (typeof window === 'undefined') return 1024; const n = Number(localStorage.getItem('najm-pv-w')); return n >= 280 && n <= 2560 ? n : 1024; });
+  const setW = (n: number) => { const v = Math.max(280, Math.min(2560, Math.round(n) || 1024)); setCustomW(v); try { localStorage.setItem('najm-pv-w', String(v)); } catch { /* private mode */ } };
+  const pvStyle = device === 'custom' ? { width: customW + 'px', maxWidth: '100%' } : undefined;
   const [tab, setTab] = useState<'chat' | 'preview'>('chat');
   // desktop layout of the builder: the owner drags the chat wider or narrower, hides it, or moves it to the other side
   const [lay, setLay] = useState<{ w: number; off: boolean; flip: boolean }>({ w: 420, off: false, flip: false });
@@ -1295,6 +1299,14 @@ export default function Builder() {
             <div className="dev-sw" role="group" aria-label={t('حجم المعاينة', 'Preview size')}>
               {([['desktop', Monitor, t('كمبيوتر', 'Desktop')], ['tablet', Tablet, t('تابلت', 'Tablet')], ['mobile', Smartphone, t('جوال', 'Phone')]] as const).map(([k, I, label]) => (
                 <button key={k} type="button" className={'chip' + (device === k ? ' on' : '')} aria-pressed={device === k} onClick={() => setDevice(k)} aria-label={label} title={label}><I size={15} /></button>))}
+              <button type="button" className={'chip' + (device === 'custom' ? ' on' : '')} aria-pressed={device === 'custom'} onClick={() => setDevice('custom')} aria-label={t('عرض مخصص', 'Custom width')} title={t('عرض مخصص: جرّب الموقع على أي عرض شاشة', 'Custom width: try the site at any screen width')}><Ruler size={15} /></button>
+              {device === 'custom' && <label className="pv-w" title={t('عرض المعاينة بالبكسل', 'Preview width in pixels')}>
+                <input type="number" min={280} max={2560} step={10} dir="ltr" value={customW} onChange={(e) => setW(Number(e.target.value))} aria-label={t('العرض بالبكسل', 'Width in pixels')} />
+                <span>px</span>
+                <select value="" onChange={(e) => { if (e.target.value) setW(Number(e.target.value)); }} aria-label={t('مقاسات شائعة', 'Common widths')}>
+                  <option value="">{t('مقاس', 'Size')}</option>{[320, 375, 414, 600, 768, 1024, 1280, 1440, 1920].map((w) => <option key={w} value={w}>{w}</option>)}
+                </select>
+              </label>}
             </div>
             <div className="url">{publicUrl || 'najm · preview'}</div>
             {project?.published && <a className="chip" href={publicUrl} target="_blank" aria-label="open"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 3h7v7M10 14L21 3M21 14v7H3V3h7" /></svg></a>}
@@ -1364,7 +1376,7 @@ export default function Builder() {
                   <figure><figcaption className="nw">{t('المسودة', 'Draft')}</figcaption><iframe ref={draftFrame} srcDoc={draftDoc} sandbox="allow-scripts allow-popups allow-forms" title={t('المسودة', 'Draft')} /></figure>
                 </div>
               ) : view === 'slider' ? (
-                <div ref={cmpRef} className={'dr-cmp ' + device + (cmpDrag ? ' drag' : '')}>
+                <div ref={cmpRef} className={'dr-cmp ' + device + (cmpDrag ? ' drag' : '')} style={pvStyle}>
                   <iframe ref={liveFrame} srcDoc={liveDoc} sandbox="allow-scripts allow-popups allow-forms" title={t('الموقع الحالي', 'Current site')} />
                   <iframe ref={draftFrame} className="dr-top" style={{ clipPath: rtl ? `inset(0 ${100 - cmpPos}% 0 0)` : `inset(0 0 0 ${cmpPos}%)` }} srcDoc={draftDoc} sandbox="allow-scripts allow-popups allow-forms" title={t('المسودة', 'Draft')} />
                   <span className="dr-tag dr-before">{t('الحالي', 'Current')}</span>
@@ -1378,12 +1390,12 @@ export default function Builder() {
                   </div>
                 </div>
               ) : (
-                <div className="dr-one"><iframe className={'pv-frame ' + device} srcDoc={view === 'draft' ? draftDoc : liveDoc} sandbox="allow-scripts allow-popups allow-forms" title={view === 'draft' ? t('المسودة', 'Draft') : t('الموقع الحالي', 'Current site')} /></div>
+                <div className="dr-one"><iframe className={'pv-frame ' + device} style={pvStyle} srcDoc={view === 'draft' ? draftDoc : liveDoc} sandbox="allow-scripts allow-popups allow-forms" title={view === 'draft' ? t('المسودة', 'Draft') : t('الموقع الحالي', 'Current site')} /></div>
               )}
             </div>
           ) : frameHtml ? (
             <div className="pv-stage">
-              <iframe ref={frameRef} onLoad={() => { syncFrame(editMode); if (stuOn) studio.sync(); }} className={'pv-frame ' + device} srcDoc={frameHtml} sandbox="allow-scripts allow-popups allow-forms" title="preview" />
+              <iframe ref={frameRef} onLoad={() => { syncFrame(editMode); if (stuOn) studio.sync(); }} className={'pv-frame ' + device} style={pvStyle} srcDoc={frameHtml} sandbox="allow-scripts allow-popups allow-forms" title="preview" />
               {need && !stuOn && !editMode && (
                 <div className="nd-pop" role="status" dir="auto">
                   <small>{t('هذا الجزء يعمل، ويحتاج منك معلومة ليصبح حقيقياً', 'This part works, and needs one detail from you to become real')}{need.label ? ' · ' + need.label : ''}</small>
@@ -1391,7 +1403,7 @@ export default function Builder() {
                   <div><button type="button" className="go" onClick={() => answerNeed(need.text)}>{t('أضفه الآن', 'Add it now')}</button><button type="button" className="no" onClick={() => setNeed(null)}>{t('لاحقاً', 'Later')}</button></div>
                 </div>
               )}
-              {stuOn && <StudioPanel studio={studio} t={t} device={device} saving={stuBusy} note={stuNote} onSave={saveStudio} onAsk={(p) => { setAim(p); studio.setSel(null); setTab('chat'); setTimeout(() => taRef.current?.focus(), 50); }} />}
+              {stuOn && <StudioPanel studio={studio} t={t} device={device === 'custom' ? (customW < 600 ? 'mobile' : customW < 1000 ? 'tablet' : 'desktop') : device} saving={stuBusy} note={stuNote} onSave={saveStudio} onAsk={(p) => { setAim(p); studio.setSel(null); setTab('chat'); setTimeout(() => taRef.current?.focus(), 50); }} />}
               {editMode && (
                 <div className="te" role="dialog" aria-label={t('تعديل النص', 'Edit text')}>
                   {edit ? (<>
