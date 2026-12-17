@@ -217,14 +217,15 @@ export function pickModel(o: { kind: string; isEdit: boolean; paid: boolean; pla
   const ceil = planCeiling(o.plan, !!o.isAdmin);
   const building = !o.isEdit || o.u.scope === 'rebuild';
   const logic = o.kind === 'system' || o.u.area === 'logic' || o.u.area === 'data';
+  // Kimi and MiniMax are not chosen automatically: measured on real requests they took 6 to 10 minutes and cost more than Gemini 3.8 Flash.
   let order: Key[];
   if (building) {
-    if (o.kind === 'system') order = HEAVY_SYSTEM.test(o.text) ? ['gpt', 'claude', 'kimi', 'fast'] : ['claude', 'kimi', 'fast'];
+    if (o.kind === 'system') order = HEAVY_SYSTEM.test(o.text) ? ['gpt', 'claude', 'gemini38', 'fast'] : ['claude', 'gemini38', 'fast'];
     else if (o.hasFiles) order = ['gemini', 'claude', 'gemini38', 'fast'];
     else order = ['claude', 'gemini38', 'fast'];
-  } else if (o.u.repeat) order = logic ? ['claude', 'kimi', 'gptmini', 'fast'] : ['claude', 'gemini38', 'fast'];
+  } else if (o.u.repeat) order = logic ? ['claude', 'gemini38', 'gptmini', 'fast'] : ['claude', 'gemini38', 'fast'];
   else if (o.hasFiles) order = ['gemini', 'gemini38', 'fast'];
-  else if (logic) order = o.u.scope === 'small' ? ['kimi', 'gptmini', 'fast'] : ['claude', 'kimi', 'gptmini', 'fast'];
+  else if (logic) order = o.u.scope === 'small' ? ['gemini38', 'gptmini', 'fast'] : ['claude', 'gemini38', 'gptmini', 'fast'];
   else if (o.u.area === 'content') order = o.u.scope === 'small' ? ['haiku', 'fast'] : ['claude', 'haiku', 'fast'];
   else order = o.u.scope === 'small' ? ['gemini38', 'fast'] : ['claude', 'gemini38', 'fast'];
   // a build writes a whole page, an edit usually writes a small patch

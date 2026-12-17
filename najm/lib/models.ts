@@ -30,11 +30,10 @@ export function creditsFor(key: string | null | undefined): number {
 export function modelChain(key: string | null | undefined): string[] {
   const k = modelKey(key);
   const max = MODELS[k].credits;
-  const rest = (Object.keys(MODELS) as (keyof typeof MODELS)[])
-    .filter((x) => x !== k && MODELS[x].credits <= max)
-    .sort((a, b) => MODELS[b].credits - MODELS[a].credits)
-    .map((x) => MODELS[x].id).slice(0, 3);
-  return [MODELS[k].id, ...rest, ...(max >= MODELS.fast.credits ? [MODELS.fast.id] : []), 'google/gemini-2.5-flash'].filter((m, i, a) => a.indexOf(m) === i);
+  // One quick, capable stand-in, then the default, then the safety net. Every extra model in a chain is a full extra bill
+  // when the one before it fails, so the chain is short and holds only models that answer in about a minute.
+  const steps = [MODELS[k].id, ...(max > MODELS.gemini38.credits ? [MODELS.gemini38.id] : []), ...(max >= MODELS.fast.credits ? [MODELS.fast.id] : []), 'google/gemini-2.5-flash'];
+  return steps.filter((m, i, a) => a.indexOf(m) === i);
 }
 // Credits for the light AI actions (Gemini Flash; ~70%+ margin at 10 credits = 0.83 EGP, 1 USD = 52 EGP)
 export const ACTION_CREDITS = { ask: 35, content: 85, chat: 17, report: 17 };

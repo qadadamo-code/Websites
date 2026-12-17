@@ -16,3 +16,11 @@ export function healthyFirst(chain: string[]): string[] {
   const body = chain.slice(0, -1);
   return [...body.filter((m) => !cool(m)), ...body.filter(cool), chain[chain.length - 1]];
 }
+
+/**
+ * How long a model may take before its first written word. Strong models think for one to three minutes on a large page
+ * without sending anything, and a request that is dropped is still billed in full by the provider while the next model
+ * is billed again for the same work. Measured 2026-12-17: with a 45 second limit almost every request was paid four or
+ * five times and finished by the weakest model. So the chosen model gets real time; only a later fallback gets less.
+ */
+export function firstWordLimit(model: string, chain: string[]): number { return model === chain[0] ? 210_000 : 150_000; }

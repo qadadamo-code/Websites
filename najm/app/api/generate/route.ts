@@ -1,7 +1,7 @@
 import { streamText } from 'ai';
 import { qualityReview, staticFix, scriptErrors, repairScripts, repairPatches } from '@/lib/qa';
 import { strangeHosts } from '@/lib/untrusted';
-import { healthyFirst, markAlive, markSilent } from '@/lib/modelHealth';
+import { healthyFirst, markAlive, markSilent, firstWordLimit } from '@/lib/modelHealth';
 import { ownerWords } from '@/lib/localPlan';
 import { serverChecks } from '@/lib/sitecheck';
 import { after } from 'next/server';
@@ -358,12 +358,11 @@ export async function POST(req: Request) {
       const ac = new AbortController();
       curAc = ac;
       const timer = setTimeout(() => { timedOut = true; ac.abort(); }, Math.max(1000, deadline - Date.now()));
-      // Some models think for minutes before the first word, and the owner sees nothing meanwhile. A model that has
-      // written nothing after 45 seconds is dropped and the next one in the chain takes the request (the last one is left alone).
+      // A model that has written nothing within its limit (lib/modelHealth firstWordLimit) is dropped and the next one takes the
+      // request. The limit is long on purpose: a dropped request is still billed, so dropping a model that is only thinking costs twice.
       let stalled = false;
-      // Thinking counts as a sign of life: a model that is reasoning gets up to 150 seconds before its first word.
       const t0 = Date.now(); let lastAct = t0;
-      const slow = m === chain[chain.length - 1] ? null : setInterval(() => { if (!text && !cancelled && (Date.now() - lastAct > 45_000 || Date.now() - t0 > 150_000)) { stalled = true; ac.abort(); } }, 5_000);
+      const slow = m === chain[chain.length - 1] ? null : setInterval(() => { if (!text && !cancelled && Date.now() - t0 > firstWordLimit(m, chain)) { stalled = true; ac.abort(); } }, 5_000);
       try {
         const result = streamText({ model: m, system: SYSTEM, messages, maxOutputTokens: starter ? 9000 : 48000, abortSignal: ac.signal });
         for await (const part of result.fullStream) {

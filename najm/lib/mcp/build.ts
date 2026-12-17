@@ -6,7 +6,7 @@ import { rewriteImages } from '@/lib/images';
 import { qualityReview } from '@/lib/qa';
 import { guess, pickModel, planCeiling, reviewerFor, cleanBrain } from '@/lib/brain';
 import { op } from './db';
-import { healthyFirst, markAlive, markSilent } from '@/lib/modelHealth';
+import { healthyFirst, markAlive, markSilent, firstWordLimit } from '@/lib/modelHealth';
 import { strangeHosts } from '@/lib/untrusted';
 
 // A build or edit asked for through Claude. It runs after the tool call has answered (the work takes minutes),
@@ -54,7 +54,7 @@ export async function runBuild(grant: string, s: BuildStart, request: string, ch
       // the same rule as the build chat: a model with no word and no thinking for 45 s, or no word after 150 s, makes way
       // for the next one (the last model is left alone)
       const t0 = Date.now(); let lastAct = t0, stalled = false;
-      const slow = m === chain[chain.length - 1] ? null : setInterval(() => { if (!text && (Date.now() - lastAct > 45_000 || Date.now() - t0 > 150_000)) { stalled = true; ac.abort(); } }, 5_000);
+      const slow = m === chain[chain.length - 1] ? null : setInterval(() => { if (!text && Date.now() - t0 > firstWordLimit(m, chain)) { stalled = true; ac.abort(); } }, 5_000);
       let usage: { inputTokens?: number; outputTokens?: number } | null = null;
       let failed = false;
       try {
