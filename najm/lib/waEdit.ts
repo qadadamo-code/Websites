@@ -12,6 +12,7 @@ import { findImgRefs, signedUrl } from '@/lib/genimg';
 import { qualityReview } from '@/lib/qa';
 import { serverChecks } from '@/lib/sitecheck';
 import { cleanBrain, understand, ledgerBlock, pickModel, reviewerFor } from '@/lib/brain';
+import { strangeHosts } from '@/lib/untrusted';
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://najm.theplanetco.com';
 const SECRET = () => process.env.NAJM_CRON_SECRET || '';
@@ -89,13 +90,23 @@ export async function waEdit(phone: string, projectId: string, change: string, d
         const crit = serverChecks(html).filter((i) => i.level === 'critical');
         if (crit.length) { toDraft = true; gateLine = `\n\nلقيت بالتعديل مشكلة بتمنع نشره (${crit.map((i) => i.ar).join('، ')})، فحفظته مسودة وموقعك المنشور ما تغيّر. اطلب مني أصلحها.`; }
       }
-      const draftLine = toDraft && !gateLine ? `\n\nعندك مسودة مفتوحة، فحطيت التعديل عليها وموقعك المنشور ما تغيّر. اعتمدها من ${SITE}/build/${b.project_id}` : '';
+      // Same protection as the chat: a new outside address the page now loads code from or sends data to, that the
+      // owner's WhatsApp message did not name, keeps a published site's edit as a draft and is told to the owner.
+      const strange = strangeHosts(html, baseHtml, text);
+      let secLine = '', secDraft = false;
+      if (strange.length) {
+        console.error('wa edit strange hosts', b.project_id, strange.join(','));
+        secDraft = b.published && !toDraft;
+        if (secDraft) toDraft = true;
+        secLine = `\n\nتنبيه أمان: صار الموقع يحمّل شيفرة من عنوان خارجي ما ذكرته في طلبك، أو يرسل له بيانات: ${strange.join('، ')}.` + (secDraft ? ' لذلك حفظت التعديل مسودة وموقعك المنشور ما تغيّر.' : '') + ` إذا ما طلبت هذا اكتب «احذف ${strange[0]} من الموقع».`;
+      }
+      const draftLine = toDraft && !gateLine && !secDraft ? `\n\nعندك مسودة مفتوحة، فحطيت التعديل عليها وموقعك المنشور ما تغيّر. اعتمدها من ${SITE}/build/${b.project_id}` : '';
       const key = (Object.keys(MODELS) as (keyof typeof MODELS)[]).find((k) => MODELS[k].id === m) || chosen;
       const inTok = usage?.inputTokens || Math.round((SYSTEM.length + brief.length) / 3.6);
       const outTok = usage?.outputTokens || Math.round(out.length / 3.6);
       const charge = usageCost(key, inTok, outTok);
       const url = b.slug ? `${SITE}/s/${b.slug}` : null;
-      const body = (note || 'تم التعديل.') + qaLine + (gateLine || draftLine);
+      const body = (note || 'تم التعديل.') + qaLine + (gateLine || draftLine) + secLine;
       const { data: fin, error: fe } = await sb.rpc('najm_wa_edit_finish', {
         p_secret: SECRET(), p_phone: phone, p_project: b.project_id, p_html: html, p_to_draft: toDraft, p_label: text,
         p_reply: body + `\n\nكلفة هذا التعديل: ${charge.toLocaleString('en-US')} نجمة`, p_charge: charge, p_reason: m, p_brain: brain,
