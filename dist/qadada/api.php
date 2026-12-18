@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 105;
+const DATA_VERSION = 106;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1716,6 +1716,13 @@ function migrate(array &$t): void {
         $has = function ($id) use (&$M) { foreach ($M as $x) if (($x['id'] ?? '') === $id) return true; return false; };
         foreach ([['z105_1', 's93_23', 'سند'], ['z105_2', 's5x2', 'ورد']] as [$id, $par, $n])
             if ($has($par) && !$has($id)) $M[] = ['id' => $id, 'parent' => $par, 'name' => $n, 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'غزة'];
+    }
+    if ($v < 106) {
+        // 2026-12-18 (طلب الوالد): محمد بن عبد الكريم (y28_21)، مالك بن محمود (y28_22)، حاتم ومحمد بن محمد بن أحمد (y28_20)، فرع يافا
+        $has = function ($id) use (&$M) { foreach ($M as $x) if (($x['id'] ?? '') === $id) return true; return false; };
+        $kid = function ($par, $n) use (&$M) { foreach ($M as $x) if (($x['parent'] ?? '') === $par && trim($x['name'] ?? '') === $n) return true; return false; };
+        foreach ([['z106_1', 'y28_21', 'محمد'], ['z106_2', 'y28_22', 'مالك'], ['z106_3', 'y28_20', 'حاتم'], ['z106_4', 'y28_20', 'محمد']] as [$id, $par, $n])
+            if ($has($par) && !$has($id) && !$kid($par, $n)) $M[] = ['id' => $id, 'parent' => $par, 'name' => $n, 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'يافا'];
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
