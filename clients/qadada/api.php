@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 108;
+const DATA_VERSION = 109;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1735,6 +1735,15 @@ function migrate(array &$t): void {
         foreach ($M as &$x) if (($x['id'] ?? '') === 'z107_b') {
             $x['photo'] = 'assets/img/hussein-saleh.webp'; $x['title'] = 'الحاج المرحوم'; $x['deceased'] = true; $x['featured'] = true;
             if (empty($x['note'])) $x['note'] = 'الحاج المرحوم حسين صالح حسن قدادة، رحمه الله، من فرع يافا.';
+        } unset($x);
+    }
+    if ($v < 109) {
+        // 2026-12-18 (طلب الوالد): عائلة صالح بن حسن تنتقل من فرع علي (يافا) إلى فرع عبد: صالح (z107_a) ابن حسن بن عبد (z104_2)
+        foreach ($M as &$x) {
+            $id = $x['id'] ?? '';
+            if ($id === 'z107_a') $x['parent'] = 'z104_2';
+            if (strpos($id, 'z107_') === 0) unset($x['branch']);
+            if ($id === 'z107_b') $x['note'] = 'الحاج المرحوم حسين صالح حسن عبد قدادة، رحمه الله، من فرع عبد.';
         } unset($x);
     }
     $t['members'] = $M;
