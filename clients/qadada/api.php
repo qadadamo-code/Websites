@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 107;
+const DATA_VERSION = 108;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1729,6 +1729,13 @@ function migrate(array &$t): void {
         $has = function ($id) use (&$M) { foreach ($M as $x) if (($x['id'] ?? '') === $id) return true; return false; };
         foreach ([['z107_a', 'y38_26', 'صالح'], ['z107_b', 'z107_a', 'حسين'], ['z107_c', 'z107_b', 'صلاح'], ['z107_d', 'z107_b', 'صالح'], ['z107_c1', 'z107_c', 'حسين'], ['z107_c2', 'z107_c', 'محمد'], ['z107_c3', 'z107_c', 'أحمد'], ['z107_c4', 'z107_c', 'محمود'], ['z107_c5', 'z107_c', 'عمرو'], ['z107_c6', 'z107_c', 'مجد'], ['z107_c1a', 'z107_c1', 'صلاح'], ['z107_c1b', 'z107_c1', 'أمير'], ['z107_c1c', 'z107_c1', 'حمزة'], ['z107_c3a', 'z107_c3', 'ريان'], ['z107_d1', 'z107_d', 'محمد'], ['z107_d2', 'z107_d', 'عبيدة'], ['z107_d1a', 'z107_d1', 'صالح']] as [$id, $par, $n])
             if ($has($par) && !$has($id)) $M[] = ['id' => $id, 'parent' => $par, 'name' => $n, 'gender' => 'm', 'status' => 'confirmed', 'branch' => 'يافا'];
+    }
+    if ($v < 108) {
+        // 2026-12-18 (طلب الوالد): صورة الحاج المرحوم حسين صالح حسن قدادة (z107_b)، فرع يافا
+        foreach ($M as &$x) if (($x['id'] ?? '') === 'z107_b') {
+            $x['photo'] = 'assets/img/hussein-saleh.webp'; $x['title'] = 'الحاج المرحوم'; $x['deceased'] = true; $x['featured'] = true;
+            if (empty($x['note'])) $x['note'] = 'الحاج المرحوم حسين صالح حسن قدادة، رحمه الله، من فرع يافا.';
+        } unset($x);
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
