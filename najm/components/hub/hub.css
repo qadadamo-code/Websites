@@ -286,3 +286,6 @@
 /* site customer activity */
 .cu-act{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:10px;background:rgba(91,46,255,.05);margin-top:4px}
 .cu-ev{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:13px}
+
+.db-log th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start;font-weight:700;white-space:nowrap}
+.bl-good{color:#15803d}.bl-mid{color:#b45309}.bl-bad{color:#b91c1c}
