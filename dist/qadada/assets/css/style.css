@@ -758,3 +758,5 @@ strong,b{font-weight:600}
 .wm-logo{position:fixed;inset:0;background:url(../img/family-wm.webp) center center/min(78vw,78vh) auto no-repeat;opacity:.15;pointer-events:none;z-index:40}
 .martyrs__col li.has-ph{display:flex;align-items:center;justify-content:center;gap:12px}
 .martyr__ph{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);flex:none}
+
+.martyr__yr{display:block;font-style:normal;font-weight:500;font-size:13px;color:var(--gold-d);margin-top:2px}
