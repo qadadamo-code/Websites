@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 109;
+const DATA_VERSION = 110;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1744,6 +1744,16 @@ function migrate(array &$t): void {
             if ($id === 'z107_a') $x['parent'] = 'z104_2';
             if (strpos($id, 'z107_') === 0) unset($x['branch']);
             if ($id === 'z107_b') $x['note'] = 'الحاج المرحوم حسين صالح حسن عبد قدادة، رحمه الله، من فرع عبد.';
+        } unset($x);
+    }
+    if ($v < 110) {
+        // 2026-12-19 (طلب الوالد): صورتا الحاج المرحوم حسن أحمد علي (y28_1) وابنه المرحوم صبحي حسن أحمد علي (y28_2)، فرع يافا
+        foreach ($M as &$x) {
+            $id = $x['id'] ?? '';
+            if ($id === 'y28_1') { $x['photo'] = 'assets/img/hassan-ahmad-ali.webp'; $x['title'] = 'الحاج المرحوم'; $x['deceased'] = true; $x['featured'] = true;
+                if (empty($x['note'])) $x['note'] = 'الحاج المرحوم حسن أحمد علي قدادة، رحمه الله، من فرع علي (يافا).'; }
+            if ($id === 'y28_2') { $x['photo'] = 'assets/img/sobhi-hassan.webp'; $x['title'] = 'المرحوم'; $x['deceased'] = true; $x['featured'] = true;
+                if (empty($x['note'])) $x['note'] = 'المرحوم صبحي حسن أحمد علي قدادة، رحمه الله، من فرع علي (يافا).'; }
         } unset($x);
     }
     $t['members'] = $M;
