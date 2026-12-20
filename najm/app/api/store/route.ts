@@ -1,6 +1,6 @@
 import { sbServer } from '@/lib/supabase/server';
 import { normName, pagePrices } from '@/lib/paymob';
-import { cleanProduct, seedFromPage } from '@/lib/catalog';
+import { cleanProduct, parseProductsCsv, seedFromPage } from '@/lib/catalog';
 import { allowStrict } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -47,6 +47,17 @@ export async function POST(req: Request) {
     const rows = seed.filter((x) => !known.has(x.key)).map((x, i) => ({ project_id: p.id, key: x.key, name: x.name, price: x.price, options: x.options, sort: known.size + i }));
     if (rows.length) { const { error } = await s.from('najm_products').insert(rows); if (error) return Response.json({ error: 'SAVE' }, { status: 500 }); }
     return Response.json({ ok: true, added: rows.length, unsure: seed.filter((x) => x.unsure && !known.has(x.key)).map((x) => x.name).slice(0, 20) });
+  }
+  if (body?.action === 'sheet') {
+    // a CSV product sheet: new names are added, known names get the sheet's values (a hidden product stays hidden)
+    const parsed = parseProductsCsv(String((body as { csv?: unknown }).csv || ''));
+    if (parsed.error) return Response.json({ error: 'SHEET_' + parsed.error }, { status: 400 });
+    if (parsed.products.length) {
+      const now = new Date().toISOString();
+      const { error } = await s.from('najm_products').upsert(parsed.products.map((x) => { const { active: _keep, ...rest } = x.product; void _keep; return { ...rest, key: x.key, project_id: p.id, updated_at: now }; }), { onConflict: 'project_id,key' });
+      if (error) return Response.json({ error: 'SAVE' }, { status: 500 });
+    }
+    return Response.json({ ok: true, saved: parsed.products.length, bad: parsed.bad.slice(0, 30) });
   }
   if (body?.action === 'save') {
     const c = cleanProduct(body.product);

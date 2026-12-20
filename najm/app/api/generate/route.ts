@@ -619,6 +619,12 @@ export async function POST(req: Request) {
     // the owner's message stays in the conversation even when the run fails
     push(`\n<najm-error>${code}</najm-error>`);
     outcome = String(code || 'error');
+    // attempts that never reach a save are evidence too: every model gave no real change, or a page that cannot run
+    if (code === 'NO_CHANGE' || code === 'BROKEN') {
+      await recordGate('web', { project: project.id, kind: project.kind, model: outModel, ms: Date.now() - buildT0 },
+        { html: baseHtml || '', baseHtml: isEdit ? baseHtml : '', published: !!project.published },
+        { verdict: code === 'NO_CHANGE' ? 'no_change' : 'reject', critical: [], fresh: [], needs: 0, partial: false }).catch(() => {});
+    }
     done();
   })();
   after(job.then(() => Promise.all([liveQ, logP]))); // let the last progress write (the clean-up) finish too

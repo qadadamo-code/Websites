@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { applyCatalog, catalogCheck, catalogPrice, cleanOptions, cleanProduct, readCatalog, seedFromPage, type CatRow } from '../lib/catalog';
+import { applyCatalog, catalogCheck, catalogPrice, cleanOptions, cleanProduct, parseProductsCsv, readCatalog, seedFromPage, type CatRow } from '../lib/catalog';
 import { checkPrices } from '../lib/paymob';
 
 const rows: CatRow[] = readCatalog([
@@ -67,4 +67,14 @@ assert.deepEqual(cleanProduct({ name: 'a', price: 5, image: 'javascript:alert(1)
 const ok = cleanProduct({ name: ' قميص  أبيض ', price: '249.999', options: [{ label: 'L' }, { label: 'l' }, { label: 'XL', price: 270 }, 'S'] });
 assert.ok(ok.ok); if (ok.ok) { assert.equal(ok.key, 'قميص أبيض'); assert.equal(ok.product.price, 250); assert.deepEqual(ok.product.options, [{ label: 'L' }, { label: 'XL', price: 270 }, { label: 'S' }]); }
 assert.equal(cleanOptions('x').length, 0);
+// a product sheet (CSV)
+const sheet = parseProductsCsv('\uFEFFالاسم,السعر,الخيارات,التصنيف,image\n"عباية, مطرزة",١٢٠٠,M | L | XL=1300,عبايات,https://x.test/a.jpg\nطرحة,150,,,\nبدون سعر,,,,\nطرحة,160,,,\n');
+assert.equal(sheet.error, undefined); assert.deepEqual(sheet.bad, [4], 'a row without a price is reported by its sheet line');
+assert.equal(sheet.products.length, 2, 'a repeated name keeps the last row');
+assert.equal(sheet.products[0].product.name, 'عباية, مطرزة'); assert.equal(sheet.products[0].product.price, 1200);
+assert.deepEqual(sheet.products[0].product.options, [{ label: 'M' }, { label: 'L' }, { label: 'XL', price: 1300 }]);
+assert.equal(sheet.products[0].product.category, 'عبايات'); assert.equal(sheet.products[1].product.price, 160);
+assert.equal(parseProductsCsv('name;price\nCap;90\n').products[0].product.price, 90, 'semicolon sheets');
+assert.equal(parseProductsCsv('a,b\n1,2').error, 'HEADER'); assert.equal(parseProductsCsv('').error, 'EMPTY');
+assert.equal(parseProductsCsv('name,price,image\nx,5,javascript:alert(1)').bad.length, 1);
 console.log('catalog: ok (checkout authority, served prices, seed, input)');

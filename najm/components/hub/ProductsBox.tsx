@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Download, Plus, Trash2 } from 'lucide-react';
+import { Download, Plus, Trash2, Upload } from 'lucide-react';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 
@@ -27,13 +27,14 @@ export function ProductsBox({ projectId, say }: { projectId: string; say: (ok: s
 
   const ERR: Record<string, [string, string]> = {
     NAME: ['اكتب اسم المنتج.', 'Enter the product name.'], PRICE: ['اكتب سعراً صحيحاً أكبر من صفر.', 'Enter a valid price above zero.'],
+    SHEET_HEADER: ['الملف يحتاج صفاً أول فيه عمودا «الاسم» و«السعر».', 'The file needs a first row with "name" and "price" columns.'], SHEET_EMPTY: ['الملف فارغ.', 'The file is empty.'],
     IMAGE: ['رابط الصورة يجب أن يبدأ بـ https.', 'The image link must start with https.'], DUPLICATE: ['يوجد منتج بهذا الاسم.', 'A product with this name exists.'],
   };
   async function call(body: Record<string, unknown>) {
     const r = await fetch('/api/store', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: projectId, ...body }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = ERR[j.error as string]; say('', e ? t(e[0], e[1]) : t('لم يُحفظ.', 'Not saved.')); return null; }
-    return j as { ok: true; added?: number; unsure?: string[] };
+    return j as { ok: true; added?: number; unsure?: string[]; saved?: number; bad?: number[] };
   }
   async function save(p: Product, patch: Partial<Product>) {
     const next = { ...p, ...patch };
@@ -49,6 +50,14 @@ export function ProductsBox({ projectId, say }: { projectId: string; say: (ok: s
     say(j.added ? t(`أُضيف ${j.added} منتج من الصفحة.`, `${j.added} products added from the page.`) + (j.unsure?.length ? ' ' + t('راجع سعر: ', 'Check the price of: ') + j.unsure.join('، ') : '') : t('لا منتجات جديدة في الصفحة.', 'No new products on the page.'));
     load();
   }
+  async function sheet(f: File | undefined) {
+    if (!f) return;
+    if (f.size > 400000) return say('', t('الملف أكبر من المسموح (400 ك.ب).', 'The file is too large (400 KB max).'));
+    const j = await call({ action: 'sheet', csv: await f.text() });
+    if (!j) return;
+    say(t(`حُفظ ${j.saved} منتج من الملف.`, `${j.saved} products saved from the file.`) + (j.bad?.length ? ' ' + t('صفوف لم تُقرأ: ', 'Rows not read: ') + j.bad.join('، ') : ''));
+    load();
+  }
   async function del(p: Product) {
     if (delAsk !== p.id) { setDelAsk(p.id); return; }
     setDelAsk(null); await sb().from('najm_products').delete().eq('project_id', projectId).eq('id', p.id); load();
@@ -58,19 +67,22 @@ export function ProductsBox({ projectId, say }: { projectId: string; say: (ok: s
     <div className="db-main">
       <div className="db-tools">
         <button className="btn btn-ghost sm" onClick={fromPage}><Download size={14} />{t('اجلب المنتجات من الصفحة', 'Import products from the page')}</button>
+        <label className="btn btn-ghost sm" style={{ cursor: 'pointer' }}><Upload size={14} />{t('ارفع ملف CSV', 'Upload a CSV file')}<input type="file" accept=".csv,text/csv" hidden onChange={(e) => { sheet(e.target.files?.[0]); e.target.value = ''; }} /></label>
         <input className="input st-in" dir="auto" placeholder={t('اسم المنتج كما في الصفحة', 'Product name as on the page')} value={nw.name} onChange={(e) => setNw({ ...nw, name: e.target.value })} />
         <input className="input st-qty" type="number" min={0} step="0.01" placeholder={t('السعر', 'Price')} value={nw.price} onChange={(e) => setNw({ ...nw, price: e.target.value })} />
         <button className="btn btn-ghost sm" onClick={add} aria-label={t('أضف', 'Add')}><Plus size={14} /></button>
       </div>
       <p className="muted sm">{t('سعر المنتج هنا هو السعر الذي يُحصَّل عند الطلب، ويظهر على زر الطلب في الموقع. إذا كان السعر مكتوباً كنص في مكان آخر من الصفحة ولم يتغيّر، اطلب من نجم تحديثه.', 'The price here is the price charged at checkout and shown on the order button. If the price is also written as plain text elsewhere on the page and did not change, ask Najm to update it.')}</p>
+      <p className="muted sm">{t('ملف CSV: الصف الأول عناوين (الاسم، السعر، الرمز، التصنيف، الصورة، الخيارات)، ثم منتج في كل صف. الاسم الموجود يُحدَّث والجديد يُضاف.', 'CSV file: first row is headers (name, price, sku, category, image, options), then one product per row. Known names are updated, new ones added.')}</p>
       <p className="muted sm">{t('الخيارات (مقاس، لون): اكتبها مفصولة بفاصلة، ولخيار بسعر مختلف اكتب «XL=270».', 'Options (size, colour): separate with commas; for an option with its own price write "XL=270".')}</p>
       {rows === null ? null : rows.length === 0 ? <p className="muted db-empty">{t('لا منتجات بعد. المتجر يعمل بأسعار الصفحة كما هي.', 'No products yet. The store uses the page prices as they are.')}</p> : (
-        <div className="db-tb"><table><thead><tr><th>{t('المنتج', 'Product')}</th><th>{t('السعر', 'Price')}</th><th>{t('الخيارات', 'Options')}</th><th>{t('الرمز', 'SKU')}</th><th>{t('معروض', 'On sale')}</th><th /></tr></thead><tbody>
+        <div className="db-tb"><table><thead><tr><th>{t('المنتج', 'Product')}</th><th>{t('السعر', 'Price')}</th><th>{t('الخيارات', 'Options')}</th><th>{t('التصنيف', 'Category')}</th><th>{t('الرمز', 'SKU')}</th><th>{t('معروض', 'On sale')}</th><th /></tr></thead><tbody>
           {rows.map((p) => (
             <tr key={p.id}>
               <td><input className="input st-in" dir="auto" defaultValue={p.name} onBlur={(e) => e.target.value.trim() !== p.name && save(p, { name: e.target.value })} /></td>
               <td><input className="input st-qty" type="number" min={0} step="0.01" defaultValue={p.price} onBlur={(e) => Number(e.target.value) !== Number(p.price) && save(p, { price: Number(e.target.value) })} /></td>
               <td><input className="input st-in" dir="auto" defaultValue={optText(p.options)} onBlur={(e) => e.target.value !== optText(p.options) && save(p, { options: optParse(e.target.value) })} /></td>
+              <td><input className="input st-in" dir="auto" defaultValue={p.category || ''} onBlur={(e) => e.target.value.trim() !== (p.category || '') && save(p, { category: e.target.value })} /></td>
               <td><input className="input st-qty" dir="ltr" defaultValue={p.sku || ''} onBlur={(e) => e.target.value.trim() !== (p.sku || '') && save(p, { sku: e.target.value })} /></td>
               <td><input type="checkbox" checked={p.active} onChange={(e) => save(p, { active: e.target.checked })} /></td>
               <td><button className="btn btn-ghost sm db-del" onClick={() => del(p)}><Trash2 size={13} />{delAsk === p.id ? t('مجدداً', 'Again') : ''}</button></td>

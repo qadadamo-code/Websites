@@ -133,3 +133,43 @@ export function applyCatalog(html: string, rows: CatRow[]): string {
   const block = `<style>[data-najm-off]{display:none!important}</style><script type="application/json" id="najm-catalog">${json}</script>`;
   return /<\/body>/i.test(out) ? out.replace(/<\/body>/i, block + '</body>') : out + block;
 }
+
+const HEAD: Record<string, keyof ProductInput> = {
+  name: 'name', 'الاسم': 'name', 'المنتج': 'name', 'اسم المنتج': 'name', product: 'name', title: 'name',
+  price: 'price', 'السعر': 'price', sku: 'sku', 'الرمز': 'sku', 'الكود': 'sku',
+  category: 'category', 'التصنيف': 'category', 'القسم': 'category', image: 'image', 'الصورة': 'image',
+  options: 'options', 'الخيارات': 'options', compare_at: 'compare_at', 'السعر قبل الخصم': 'compare_at',
+};
+function csvRows(text: string): string[][] {
+  const t = text.replace(/^\uFEFF/, ''); const sep = (t.split(/\r?\n/)[0] || '').split(';').length > (t.split(/\r?\n/)[0] || '').split(',').length ? ';' : ',';
+  const rows: string[][] = []; let row: string[] = [], cell = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; continue; }
+    if (c === '"') q = true;
+    else if (c === sep) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cell); cell = ''; if (row.some((x) => x.trim())) rows.push(row); row = []; }
+    else cell += c;
+  }
+  row.push(cell); if (row.some((x) => x.trim())) rows.push(row);
+  return rows;
+}
+/** A product sheet saved as CSV: a header row (name, price, sku, category, image, options; Arabic headers work too),
+ *  then one product per row. Options are written "M | L | XL=270". Rows that cannot be read are reported by number. */
+export function parseProductsCsv(text: string): { products: { key: string; product: ProductInput }[]; bad: number[]; error?: 'HEADER' | 'EMPTY' } {
+  const rows = csvRows(String(text || '').slice(0, 400000));
+  if (rows.length < 2) return { products: [], bad: [], error: 'EMPTY' };
+  const cols = rows[0].map((h) => HEAD[normName(h)]);
+  if (!cols.includes('name') || !cols.includes('price')) return { products: [], bad: [], error: 'HEADER' };
+  const out = new Map<string, { key: string; product: ProductInput }>(); const bad: number[] = [];
+  rows.slice(1, 501).forEach((r, n) => {
+    const o: Record<string, unknown> = {};
+    cols.forEach((k, i) => { if (k) o[k] = (r[i] ?? '').trim(); });
+    if (typeof o.options === 'string') o.options = o.options.split('|').map((x) => x.trim()).filter(Boolean).map((x) => { const m = x.match(/^(.*?)\s*=\s*([0-9٠-٩.]+)$/); return m ? { label: m[1], price: toNum(m[2]) } : { label: x }; });
+    o.price = toNum(o.price); if (o.compare_at) o.compare_at = toNum(o.compare_at);
+    const c = cleanProduct(o);
+    if (c.ok) out.set(c.key, { key: c.key, product: c.product }); else bad.push(n + 2);
+  });
+  return { products: Array.from(out.values()), bad };
+}
+const toNum = (v: unknown) => Number(String(v ?? '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[^0-9.]/g, ''));
