@@ -9,6 +9,7 @@ import { guess, pickModel, planCeiling, reviewerFor, cleanBrain } from '@/lib/br
 import { op } from './db';
 import { healthyFirst, markAlive, markSilent, firstWordLimit } from '@/lib/modelHealth';
 import { strangeHosts } from '@/lib/untrusted';
+import { qualityGate, partialLine, logGate } from '@/lib/qualityGate';
 
 // A build or edit asked for through Claude. It runs after the tool call has answered (the work takes minutes),
 // with the same prompts, model choice, patch edits and quality review as the builder. The result is saved by
@@ -71,9 +72,10 @@ export async function runBuild(grant: string, s: BuildStart, request: string, ch
       if (stalled) { markSilent(m); console.error('najm mcp model silent, moving on', m, Math.round((Date.now() - t0) / 1000)); lastErr = 'SILENT'; continue; }
       if (failed && text.length < 200) continue;
       let { note, html } = extract(text);
+      let patchesTotal = 0, patchesMissed = 0;
       if (!html && isEdit && s.base_html) {
         const patches = parsePatches(text);
-        if (patches.length) { const r = applyPatches(s.base_html, patches); if (r.applied) html = r.html; }
+        if (patches.length) { const r = applyPatches(s.base_html, patches); if (r.applied) { html = r.html; patchesTotal = patches.length; patchesMissed = r.missed.length; } }
       }
       if (!html) { lastErr = 'NO_HTML'; if (text.length < 200) continue; break; }
       html = rewriteImages(html);
@@ -81,6 +83,14 @@ export async function runBuild(grant: string, s: BuildStart, request: string, ch
         const qa = await qualityReview(html, { request, kind: s.kind, phone: s.phone, timeoutMs: Math.min(90_000, Math.max(10_000, deadline - Date.now() - 20_000)), reviewer: reviewerFor(m) });
         html = qa.html;
       } catch (e) { console.error('najm mcp qa', String((e as Error)?.message || e).slice(0, 200)); }
+      // The same gate as the build chat and WhatsApp: an edit that changed nothing, or that broke a working page, is not saved.
+      const gateIn = { html, baseHtml: s.base_html, published: s.published, draftOpen: s.to_draft, patchesTotal, patchesMissed };
+      const gate = qualityGate(gateIn);
+      logGate('mcp', { project: s.id, kind: s.kind, model: m, ms: Date.now() - started }, gateIn, gate);
+      if (gate.verdict === 'no_change') { lastErr = 'NO_CHANGE'; continue; }
+      if (gate.verdict === 'reject') { lastErr = 'BROKEN:' + gate.fresh.map((i) => i.id).join(','); continue; }
+      if (gate.fresh.length) note = (note || 'تم.') + `\n\nتنبيه: في هذه النسخة مشكلة تمنع نشرها (${gate.fresh.map((i) => i.ar).join('، ')}). اطلب مني إصلاحها قبل النشر.`;
+      note = (note || 'تم.') + partialLine(patchesTotal, patchesMissed);
       const used = (Object.keys(MODELS) as Key[]).find((k) => MODELS[k].id === m) || chosen;
       const u = usage as { inputTokens?: number; outputTokens?: number } | null;
       const inTok = u?.inputTokens || Math.round((SYSTEM.length + brief.length) / 3.6);

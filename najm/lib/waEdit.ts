@@ -11,9 +11,9 @@ import { extract, parsePatches, applyPatches } from '@/lib/extract';
 import { rewriteImages } from '@/lib/images';
 import { findImgRefs, signedUrl } from '@/lib/genimg';
 import { qualityReview } from '@/lib/qa';
-import { serverChecks } from '@/lib/sitecheck';
 import { cleanBrain, understand, ledgerBlock, pickModel, reviewerFor } from '@/lib/brain';
 import { strangeHosts } from '@/lib/untrusted';
+import { qualityGate, partialLine, logGate } from '@/lib/qualityGate';
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://najm.theplanetco.com';
 const SECRET = () => process.env.NAJM_CRON_SECRET || '';
@@ -70,9 +70,10 @@ export async function waEdit(phone: string, projectId: string, change: string, d
         out = r.text; usage = r.totalUsage;
       } catch (e) { console.error('wa edit model failed', m, String((e as Error)?.message || e).slice(0, 200)); continue; }
       let { note, html } = extract(out);
+      let patchesTotal = 0, patchesMissed = 0;
       if (!html) {
         const patches = parsePatches(out);
-        if (patches.length) { const r = applyPatches(baseHtml, patches); if (r.applied) html = r.html; }
+        if (patches.length) { const r = applyPatches(baseHtml, patches); if (r.applied) { html = r.html; patchesTotal = patches.length; patchesMissed = r.missed.length; } }
       }
       if (!html) { if (out.length < 200) continue; break; }
       html = rewriteImages(html);
@@ -85,10 +86,15 @@ export async function waEdit(phone: string, projectId: string, change: string, d
         if (qa.fixed.length) qaLine = `\nراجعتُ الجودة وأصلحتُ ${qa.fixed.length} ملاحظة.`;
       } catch (e) { console.error('wa edit qa', String((e as Error)?.message || e).slice(0, 200)); }
       // Same gate as the chat: a waiting draft keeps collecting edits, and a published site never gets a broken page.
+      // The shared gate also refuses an edit that changed nothing, or that broke a working page that is not published yet.
+      const gateIn = { html, baseHtml, published: b.published, draftOpen: b.draft, patchesTotal, patchesMissed };
+      const gate = qualityGate(gateIn);
+      logGate('wa', { project: b.project_id, kind: b.kind, model: m }, gateIn, gate);
+      if (gate.verdict === 'no_change' || gate.verdict === 'reject') { console.error('wa edit gate', gate.verdict, gate.fresh.map((i) => i.id).join(',')); continue; }
       let toDraft = b.draft;
       let gateLine = '';
       if (!toDraft && b.published) {
-        const crit = serverChecks(html).filter((i) => i.level === 'critical');
+        const crit = gate.fresh;
         if (crit.length) { toDraft = true; gateLine = `\n\nلقيت بالتعديل مشكلة بتمنع نشره (${crit.map((i) => i.ar).join('، ')})، فحفظته مسودة وموقعك المنشور ما تغيّر. اطلب مني أصلحها.`; }
       }
       // Same protection as the chat: a new outside address the page now loads code from or sends data to, that the
@@ -107,7 +113,7 @@ export async function waEdit(phone: string, projectId: string, change: string, d
       const outTok = usage?.outputTokens || Math.round(out.length / 3.6);
       const charge = usageCost(key, inTok, outTok);
       const url = b.slug ? `${SITE}/s/${b.slug}` : null;
-      const body = (note || 'تم التعديل.') + qaLine + (gateLine || draftLine) + secLine;
+      const body = (note || 'تم التعديل.') + qaLine + partialLine(patchesTotal, patchesMissed) + (gateLine || draftLine) + secLine;
       const { data: fin, error: fe } = await sb.rpc('najm_wa_edit_finish', {
         p_secret: SECRET(), p_phone: phone, p_project: b.project_id, p_html: html, p_to_draft: toDraft, p_label: text,
         p_reply: body + `\n\nكلفة هذا التعديل: ${charge.toLocaleString('en-US')} نجمة`, p_charge: charge, p_reason: m, p_brain: brain,

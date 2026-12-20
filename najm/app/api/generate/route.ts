@@ -4,6 +4,7 @@ import { strangeHosts } from '@/lib/untrusted';
 import { healthyFirst, markAlive, markSilent, firstWordLimit } from '@/lib/modelHealth';
 import { ownerWords } from '@/lib/localPlan';
 import { serverChecks } from '@/lib/sitecheck';
+import { qualityGate, logGate } from '@/lib/qualityGate';
 import { after } from 'next/server';
 import { createHash } from 'node:crypto';
 import { sbServer, sbAnon } from '@/lib/supabase/server';
@@ -498,6 +499,7 @@ export async function POST(req: Request) {
           gateLine = `\n\nموقعك منشور، ووجدتُ في هذا التعديل مشكلة تمنع نشره (${crit.map((i) => i.ar).join('، ')})، فحفظته مسودةً ولم يتغيّر موقعك المنشور. اطلب مني إصلاحها ثم اعتمد المسودة.`;
         }
       }
+      { const gi = { html, baseHtml: isEdit ? baseHtml : '', published: !!project.published, draftOpen: toDraft }; logGate('web', { project: project.id, kind: project.kind, model: m }, gi, qualityGate(gi)); }
       clearInterval(watch); // from here the result is saved: too late to stop
       let draftLine = '';
       if (toDraft) {
