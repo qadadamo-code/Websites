@@ -2,6 +2,7 @@ import { sbServer } from '@/lib/supabase/server';
 import { normName, pagePrices } from '@/lib/paymob';
 import { cleanProduct, parseProductsCsv, seedFromPage } from '@/lib/catalog';
 import { allowStrict } from '@/lib/rateLimit';
+import { profitOf, type ProfitOrder } from '@/lib/profit';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,10 +55,21 @@ export async function POST(req: Request) {
     if (parsed.error) return Response.json({ error: 'SHEET_' + parsed.error }, { status: 400 });
     if (parsed.products.length) {
       const now = new Date().toISOString();
-      const { error } = await s.from('najm_products').upsert(parsed.products.map((x) => { const { active: _keep, ...rest } = x.product; void _keep; return { ...rest, key: x.key, project_id: p.id, updated_at: now }; }), { onConflict: 'project_id,key' });
+      const { error } = await s.from('najm_products').upsert(parsed.products.map((x) => { const { active: _keep, cost, ...rest } = x.product; void _keep; return { ...rest, ...(cost == null ? {} : { cost }), key: x.key, project_id: p.id, updated_at: now }; }), { onConflict: 'project_id,key' });
       if (error) return Response.json({ error: 'SAVE' }, { status: 500 });
     }
     return Response.json({ ok: true, saved: parsed.products.length, bad: parsed.bad.slice(0, 30) });
+  }
+  if (body?.action === 'profit') {
+    // profit on the paid and cash-on-delivery orders of the period, from the cost typed for each product
+    const days = Math.min(365, Math.max(1, Math.floor(Number((body as { days?: unknown }).days) || 30)));
+    const since = new Date(Date.now() - days * 86400000).toISOString();
+    const [o, c] = await Promise.all([
+      s.from('najm_pay_orders').select('items,discount').eq('project_id', p.id).in('status', ['paid', 'cod']).gte('created_at', since).order('id', { ascending: false }).limit(2000),
+      s.from('najm_products').select('key,cost').eq('project_id', p.id).not('cost', 'is', null),
+    ]);
+    if (o.error || c.error) return Response.json({ error: 'NOT_READY' }, { status: 503 });
+    return Response.json({ ok: true, days, capped: (o.data || []).length >= 2000, profit: profitOf((o.data || []) as ProfitOrder[], c.data || []) }, { headers: { 'cache-control': 'no-store' } });
   }
   if (body?.action === 'save') {
     const c = cleanProduct(body.product);

@@ -6,9 +6,11 @@ import { normName, pagePrices, type PayItem } from '@/lib/paymob';
 
 export type CatOption = { label: string; price?: number | null };
 export type CatRow = { key: string; active: boolean; name?: string; price?: number; compare_at?: number | null; image?: string | null; category?: string | null; sku?: string | null; options?: CatOption[] };
-export type ProductInput = { name: string; price: number; sku: string | null; compare_at: number | null; image: string | null; category: string | null; options: CatOption[]; active: boolean };
+export type ProductInput = { name: string; price: number; sku: string | null; compare_at: number | null; image: string | null; category: string | null; options: CatOption[]; active: boolean; cost: number | null };
 
 const money = (v: unknown) => { const n = Math.round(Number(v) * 100) / 100; return Number.isFinite(n) && n > 0 && n <= 500000 ? n : null; };
+/** What the product costs the owner: empty means unknown, zero is allowed. */
+const costOf = (v: unknown) => { if (v == null || v === '') return null; const n = Math.round(Number(v) * 100) / 100; return Number.isFinite(n) && n >= 0 && n <= 500000 ? n : null; };
 const text = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
 /** What the public catalogue function returns, read defensively. */
@@ -52,7 +54,7 @@ export function cleanProduct(raw: unknown): { ok: true; product: ProductInput; k
   if (price == null) return { ok: false, error: 'PRICE' };
   const image = text(o.image, 500);
   if (image && !/^https:\/\//i.test(image)) return { ok: false, error: 'IMAGE' };
-  return { ok: true, key, product: { name, price, sku: text(o.sku, 60) || null, compare_at: money(o.compare_at), image: image || null, category: text(o.category, 80) || null, options: cleanOptions(o.options), active: o.active !== false } };
+  return { ok: true, key, product: { name, price, sku: text(o.sku, 60) || null, compare_at: money(o.compare_at), image: image || null, category: text(o.category, 80) || null, options: cleanOptions(o.options), active: o.active !== false, cost: costOf(o.cost) } };
 }
 
 /** The price the catalogue holds for a line: the chosen option's own price when it has one, otherwise the product's. */
@@ -138,7 +140,7 @@ const HEAD: Record<string, keyof ProductInput> = {
   name: 'name', 'الاسم': 'name', 'المنتج': 'name', 'اسم المنتج': 'name', product: 'name', title: 'name',
   price: 'price', 'السعر': 'price', sku: 'sku', 'الرمز': 'sku', 'الكود': 'sku',
   category: 'category', 'التصنيف': 'category', 'القسم': 'category', image: 'image', 'الصورة': 'image',
-  options: 'options', 'الخيارات': 'options', compare_at: 'compare_at', 'السعر قبل الخصم': 'compare_at',
+  options: 'options', 'الخيارات': 'options', compare_at: 'compare_at', 'السعر قبل الخصم': 'compare_at', cost: 'cost', 'التكلفة': 'cost', 'تكلفة': 'cost', 'سعر الشراء': 'cost',
 };
 function csvRows(text: string): string[][] {
   const t = text.replace(/^\uFEFF/, ''); const sep = (t.split(/\r?\n/)[0] || '').split(';').length > (t.split(/\r?\n/)[0] || '').split(',').length ? ';' : ',';
@@ -166,7 +168,7 @@ export function parseProductsCsv(text: string): { products: { key: string; produ
     const o: Record<string, unknown> = {};
     cols.forEach((k, i) => { if (k) o[k] = (r[i] ?? '').trim(); });
     if (typeof o.options === 'string') o.options = o.options.split('|').map((x) => x.trim()).filter(Boolean).map((x) => { const m = x.match(/^(.*?)\s*=\s*([0-9٠-٩.]+)$/); return m ? { label: m[1], price: toNum(m[2]) } : { label: x }; });
-    o.price = toNum(o.price); if (o.compare_at) o.compare_at = toNum(o.compare_at);
+    o.price = toNum(o.price); if (o.compare_at) o.compare_at = toNum(o.compare_at); if (o.cost != null && o.cost !== '') o.cost = toNum(o.cost);
     const c = cleanProduct(o);
     if (c.ok) out.set(c.key, { key: c.key, product: c.product }); else bad.push(n + 2);
   });

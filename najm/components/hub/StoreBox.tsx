@@ -5,6 +5,7 @@ import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { toXlsx, downloadBlob } from '@/lib/xlsx';
 import { ProductsBox } from './ProductsBox';
+import type { Profit } from '@/lib/profit';
 import { invoiceHtml } from '@/lib/invoice';
 import './hub.css';
 
@@ -40,6 +41,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
   const [stock, setStock] = useState<Stock[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [rep, setRep] = useState<Report | null>(null);
+  const [prof, setProf] = useState<Profit | null>(null);
   const [days, setDays] = useState(30);
   const [wish, setWish] = useState<{ item: string; adds: number; removes: number }[] | null>(null);
   const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
@@ -69,6 +71,9 @@ export function StoreBox({ projectId }: { projectId: string }) {
   useEffect(() => {
     if (view !== 'report') return;
     sb().rpc('najm_store_report', { p_project: projectId, p_days: days }).then(({ data }) => setRep(data as Report));
+    setProf(null);
+    fetch('/api/store', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: projectId, action: 'profit', days }) })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => setProf(j?.profit || null)).catch(() => setProf(null));
     sb().from('najm_wishes').select('item,adds,removes').eq('project_id', projectId).order('adds', { ascending: false }).limit(10).then(({ data, error }) => setWish(error ? null : ((data as { item: string; adds: number; removes: number }[]) || [])));
   }, [view, days, projectId]);
 
@@ -226,6 +231,16 @@ export function StoreBox({ projectId }: { projectId: string }) {
                 {wish && <><b style={{ marginTop: 10, display: 'block' }}>{t('الأكثر إضافة للمفضلة', 'Most wished for')}</b>{wish.length ? wish.map((x) => <div key={x.item} className="st-li"><span>{x.item}</span><span title={t('أُضيف · أُزيل', 'Added · removed')}>{x.adds} · {x.removes}</span></div>) : <p className="muted sm">{t('لم يُضف أحد منتجاً للمفضلة بعد.', 'No one has saved a product yet.')}</p>}</>}
                 <b style={{ marginTop: 10, display: 'block' }}>{t('مخزون منخفض', 'Low stock')}</b>{rep.low.length ? rep.low.map((x) => <div key={x.name} className="st-li"><span>{x.name}</span><span>{x.qty}</span></div>) : <p className="muted sm">—</p>}</div>
             </div>
+            {prof && prof.sales > 0 && (prof.known_sales > 0 ? (
+              <div className="st-cols"><div>
+                <b>{t('الربح من المنتجات', 'Profit on products')}</b>
+                <div className="st-li"><span>{t('مبيعات المنتجات المعروفة تكلفتها', 'Sales of products with a known cost')}</span><span dir="ltr">{fmt(prof.known_sales)}</span></div>
+                <div className="st-li"><span>{t('تكلفتها', 'Their cost')}</span><span dir="ltr">{fmt(prof.cost)}</span></div>
+                <div className="st-li"><span><b>{t('الربح', 'Profit')}</b></span><span dir="ltr"><b>{fmt(prof.profit)}</b>{prof.margin != null ? ` · ${prof.margin}%` : ''}</span></div>
+                <p className="muted sm">{t(`قبل خصم الكوبونات (${fmt(prof.discounts)}) وتكلفة التوصيل.`, `Before coupon discounts (${fmt(prof.discounts)}) and delivery cost.`)}{prof.missing.length ? ' ' + t('بلا تكلفة مسجلة: ', 'No cost entered for: ') + prof.missing.join('، ') : ''}</p>
+              </div>
+              <div><b>{t('الأعلى ربحاً', 'Most profitable')}</b>{prof.rows.slice(0, 8).map((x) => <div key={x.name} className="st-li"><span>{x.name}</span><span>{x.qty} · <span dir="ltr">{fmt(x.profit)}</span></span></div>)}</div></div>
+            ) : <p className="muted sm">{t('لمعرفة الربح: اكتب تكلفة كل منتج في تبويب «المنتجات».', 'To see profit: enter each product\'s cost in the Products tab.')}</p>)}
             <p className="muted sm">{t(`بطاقة: ${rep.card} · عند الاستلام: ${rep.cod} · خصومات: ${fmt(rep.discounts)} · توصيل: ${fmt(rep.shipping)} · ضريبة: ${fmt(rep.tax)}`, `Card: ${rep.card} · COD: ${rep.cod} · Discounts: ${fmt(rep.discounts)} · Delivery: ${fmt(rep.shipping)} · Tax: ${fmt(rep.tax)}`)}</p>
           </>}
         </div>
