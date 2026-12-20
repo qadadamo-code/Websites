@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 111;
+const DATA_VERSION = 112;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1767,6 +1767,10 @@ function migrate(array &$t): void {
             if ($has($id)) { foreach ($M as &$x) if (($x['id'] ?? '') === $id) $x['parent'] = $par; unset($x); }
             else $M[] = ['id' => $id, 'parent' => $par, 'name' => $names[$id], 'gender' => 'm', 'status' => 'confirmed'];
         }
+    }
+    if ($v < 112) {
+        // 2026-12-20 (طلب الوالد): «سعدو» بن المرحوم سعيد محمد مصطفى (s6) اسمه «سعد الدين»
+        foreach ($M as &$x) if (($x['id'] ?? '') === 's6' && trim($x['name'] ?? '') === 'سعدو') $x['name'] = 'سعد الدين'; unset($x);
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
