@@ -387,6 +387,8 @@ export default function Builder() {
           ? t('جرّبتُ الإصلاح وفحصتُ النتيجة فوجدتها ما زالت لا تعمل، فلم أحفظها ولم تُخصم منك نجوم. موقعك بقي كما هو. أعد إرسال الطلب، وإن تكرر فاستعد نسخة سابقة من سجل النسخ.', 'I tried the fix and tested the result: it still did not run, so I did not save it and no stars were used. Your site is unchanged. Send the request again; if it repeats, restore an earlier version.')
           : errCode === 'NO_CHANGE'
           ? t('كتبتُ التعديل لكنه لم يصل إلى صفحتك فعلياً، فلم أحفظ شيئاً ولم تُخصم منك نجوم، ولن أقول إنه تم. أعد إرسال الطلب واذكر اسم الزر أو القسم كما يظهر في الصفحة.', 'I wrote the change but it did not actually land in your page, so nothing was saved, no stars were used, and I will not call it done. Send the request again and name the button or section as it appears on the page.')
+          : errCode === 'MOVED'
+          ? t('صفحتك تغيّرت أثناء عملي (تعديل يدوي أو نسخة مستعادة)، فلم أحفظ نتيجتي حتى لا أمسح ذلك التغيير، ولم تُخصم منك نجوم. أعد إرسال الطلب لأعمل على الصفحة الحالية.', 'Your page changed while I was working (a manual edit or a restored version), so I did not save my result over it and no stars were used. Send the request again and I will work on the current page.')
           : errCode === 'TIMEOUT'
           ? t('الطلب أكبر من أن يكتمل بهذا النموذج في الوقت المتاح. لم تُخصم منك نجوم. قسّم الطلب إلى خطوتين وأعد المحاولة.', 'This request was too big to finish in time. No stars were used. Split it into two steps and try again.')
           : t('لم يكتمل البناء هذه المرة. لم تُخصم منك نجوم، حاول مجدداً.', 'The build did not finish. No stars were used. Please try again.') }]);

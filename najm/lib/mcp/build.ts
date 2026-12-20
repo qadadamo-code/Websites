@@ -9,7 +9,8 @@ import { guess, pickModel, planCeiling, reviewerFor, cleanBrain } from '@/lib/br
 import { op } from './db';
 import { healthyFirst, markAlive, markSilent, firstWordLimit } from '@/lib/modelHealth';
 import { strangeHosts } from '@/lib/untrusted';
-import { qualityGate, partialLine, logGate } from '@/lib/qualityGate';
+import { qualityGate, partialLine } from '@/lib/qualityGate';
+import { recordGate } from '@/lib/gateLog';
 
 // A build or edit asked for through Claude. It runs after the tool call has answered (the work takes minutes),
 // with the same prompts, model choice, patch edits and quality review as the builder. The result is saved by
@@ -86,7 +87,7 @@ export async function runBuild(grant: string, s: BuildStart, request: string, ch
       // The same gate as the build chat and WhatsApp: an edit that changed nothing, or that broke a working page, is not saved.
       const gateIn = { html, baseHtml: s.base_html, published: s.published, draftOpen: s.to_draft, patchesTotal, patchesMissed };
       const gate = qualityGate(gateIn);
-      logGate('mcp', { project: s.id, kind: s.kind, model: m, ms: Date.now() - started }, gateIn, gate);
+      await recordGate('mcp', { project: s.id, kind: s.kind, model: m, ms: Date.now() - started }, gateIn, gate);
       if (gate.verdict === 'no_change') { lastErr = 'NO_CHANGE'; continue; }
       if (gate.verdict === 'reject') { lastErr = 'BROKEN:' + gate.fresh.map((i) => i.id).join(','); continue; }
       if (gate.fresh.length) note = (note || 'تم.') + `\n\nتنبيه: في هذه النسخة مشكلة تمنع نشرها (${gate.fresh.map((i) => i.ar).join('، ')}). اطلب مني إصلاحها قبل النشر.`;

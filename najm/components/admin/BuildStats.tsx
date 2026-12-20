@@ -8,7 +8,7 @@ type Stats = { days: number; total: Agg; by_kind: (Agg & { kind: string })[]; by
 
 const sec = (ms: number) => (ms ? (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + 's' : '—');
 const pct = (a: Agg) => { const done = a.ok + a.failed; return done ? Math.round((a.ok / done) * 100) + '%' : '—'; };
-const OUT: Record<string, [string, string]> = { ok: ['نجح', 'Succeeded'], stopped: ['أوقفه صاحبه', 'Stopped by owner'], SAVE: ['تعذّر الحفظ', 'Could not save'], TIMEOUT: ['انتهى الوقت', 'Timed out'], error: ['خطأ', 'Error'] };
+const OUT: Record<string, [string, string]> = { ok: ['نجح', 'Succeeded'], stopped: ['أوقفه صاحبه', 'Stopped by owner'], SAVE: ['تعذّر الحفظ', 'Could not save'], MOVED: ['الصفحة تغيّرت أثناء العمل', 'Page changed meanwhile'], TIMEOUT: ['انتهى الوقت', 'Timed out'], error: ['خطأ', 'Error'] };
 const KIND: Record<string, [string, string]> = { build: ['بناء جديد', 'New build'], edit: ['تعديل', 'Edit'], fix: ['إصلاح بلاغ', 'Reported fix'] };
 
 /** Build success rate and build time: one row per finished build or edit, written by the build route. */

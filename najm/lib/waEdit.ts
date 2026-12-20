@@ -13,7 +13,8 @@ import { findImgRefs, signedUrl } from '@/lib/genimg';
 import { qualityReview } from '@/lib/qa';
 import { cleanBrain, understand, ledgerBlock, pickModel, reviewerFor } from '@/lib/brain';
 import { strangeHosts } from '@/lib/untrusted';
-import { qualityGate, partialLine, logGate } from '@/lib/qualityGate';
+import { qualityGate, partialLine } from '@/lib/qualityGate';
+import { recordGate } from '@/lib/gateLog';
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://najm.theplanetco.com';
 const SECRET = () => process.env.NAJM_CRON_SECRET || '';
@@ -89,7 +90,7 @@ export async function waEdit(phone: string, projectId: string, change: string, d
       // The shared gate also refuses an edit that changed nothing, or that broke a working page that is not published yet.
       const gateIn = { html, baseHtml, published: b.published, draftOpen: b.draft, patchesTotal, patchesMissed };
       const gate = qualityGate(gateIn);
-      logGate('wa', { project: b.project_id, kind: b.kind, model: m }, gateIn, gate);
+      await recordGate('wa', { project: b.project_id, kind: b.kind, model: m }, gateIn, gate);
       if (gate.verdict === 'no_change' || gate.verdict === 'reject') { console.error('wa edit gate', gate.verdict, gate.fresh.map((i) => i.id).join(',')); continue; }
       let toDraft = b.draft;
       let gateLine = '';

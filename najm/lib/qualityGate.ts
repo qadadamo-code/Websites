@@ -48,18 +48,30 @@ export function qualityGate(g: GateInput): GateResult {
   return { verdict, critical, fresh, needs, partial };
 }
 
+/** True when the stored page is no longer the one a request started from, so saving the result would write over someone's change. */
+export function pageMoved(startHtml: string | null | undefined, storedHtml: string | null | undefined): boolean {
+  return (startHtml || '') !== (storedHtml || '');
+}
+
 /** The line told to the owner when some changes could not be placed. Empty when all were placed. */
 export function partialLine(total: number, missed: number): string {
   if (!missed) return '';
   return `\n\nتنبيه: ${missed} من ${total} تغييرات لم أتمكن من وضعها في الصفحة، فالطلب لم يكتمل كله. راجع النتيجة واطلب ما بقي.`;
 }
 
-/** One log line per finished run: what the gate decided and on what evidence. No page text, no request text. */
-export function logGate(channel: GateChannel, info: { project: string; kind: string; model?: string; ms?: number }, g: GateInput, r: GateResult): void {
+export type GateInfo = { project: string; kind: string; model?: string; ms?: number };
+
+/** What is kept about one finished run: the decision and what it rests on. No page text, no request text. */
+export function gateEvidence(channel: GateChannel, info: GateInfo, g: GateInput, r: GateResult) {
   const route = routeEngine({ kind: info.kind, sells: /najm\.pay\.checkout/.test(g.html) });
-  console.log('najm gate ' + JSON.stringify({
+  return {
     channel, engine: route.serving, target: route.target, project: info.project, kind: info.kind, edit: !!(g.baseHtml || '').trim(), verdict: r.verdict,
     critical: r.critical.map((i) => i.id), fresh: r.fresh.map((i) => i.id), needs: r.needs,
     patches: g.patchesTotal || 0, missed: g.patchesMissed || 0, craft: CRAFT_VERSION, model: info.model || '', ms: info.ms || 0,
-  }));
+  };
+}
+
+/** One log line per finished run. */
+export function logGate(channel: GateChannel, info: GateInfo, g: GateInput, r: GateResult): void {
+  console.log('najm gate ' + JSON.stringify(gateEvidence(channel, info, g, r)));
 }

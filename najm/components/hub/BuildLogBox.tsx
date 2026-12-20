@@ -23,6 +23,7 @@ export function BuildLogBox({ projectId }: { projectId: string }) {
       case 'ok': return [t('تم', 'Done'), 'good'];
       case 'stopped': return [t('أوقفته أنت', 'Stopped by you'), 'mid'];
       case 'NO_CHANGE': return [t('لم يتغيّر شيء، بلا خصم', 'Nothing changed, not charged'), 'mid'];
+      case 'MOVED': return [t('الصفحة تغيّرت أثناء العمل، بلا خصم', 'Page changed meanwhile, not charged'), 'bad'];
       case 'SAVE': return [t('تعذّر الحفظ، بلا خصم', 'Could not save, not charged'), 'bad'];
       case 'BROKEN': return [t('النتيجة لا تعمل فلم تُحفظ', 'Result did not work, not saved'), 'bad'];
       case 'TIMEOUT': return [t('انتهى الوقت', 'Ran out of time'), 'bad'];

@@ -4,7 +4,8 @@ import { strangeHosts } from '@/lib/untrusted';
 import { healthyFirst, markAlive, markSilent, firstWordLimit } from '@/lib/modelHealth';
 import { ownerWords } from '@/lib/localPlan';
 import { serverChecks } from '@/lib/sitecheck';
-import { qualityGate, logGate } from '@/lib/qualityGate';
+import { qualityGate, pageMoved } from '@/lib/qualityGate';
+import { recordGate } from '@/lib/gateLog';
 import { after } from 'next/server';
 import { createHash } from 'node:crypto';
 import { sbServer, sbAnon } from '@/lib/supabase/server';
@@ -499,7 +500,7 @@ export async function POST(req: Request) {
           gateLine = `\n\nموقعك منشور، ووجدتُ في هذا التعديل مشكلة تمنع نشره (${crit.map((i) => i.ar).join('، ')})، فحفظته مسودةً ولم يتغيّر موقعك المنشور. اطلب مني إصلاحها ثم اعتمد المسودة.`;
         }
       }
-      { const gi = { html, baseHtml: isEdit ? baseHtml : '', published: !!project.published, draftOpen: toDraft }; logGate('web', { project: project.id, kind: project.kind, model: m }, gi, qualityGate(gi)); }
+      { const gi = { html, baseHtml: isEdit ? baseHtml : '', published: !!project.published, draftOpen: toDraft }; await recordGate('web', { project: project.id, kind: project.kind, model: m, ms: Date.now() - buildT0 }, gi, qualityGate(gi)); }
       clearInterval(watch); // from here the result is saved: too late to stop
       let draftLine = '';
       if (toDraft) {
@@ -527,15 +528,24 @@ export async function POST(req: Request) {
           draftLine = '\n\nحفظتُ هذا التعديل مسودةً، وموقعك الحالي لم يتغيّر. قارن قبل وبعد في المعاينة، ثم اعتمده أو تجاهله.';
         }
       } else {
-      const { data: savedPage, error: saveErr } = await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id).select('html').maybeSingle();
-      if (saveErr || savedPage?.html !== html) {
+      // The page may have been changed by another save while this request was being understood and built (a manual
+      // edit, a restored version, another channel). Writing over it would lose that change, so nothing is saved or charged.
+      let moved = false;
+      if (isEdit) {
+        const { data: nowPage } = await s.from('najm_projects').select('html').eq('id', project.id).maybeSingle();
+        moved = !!nowPage && pageMoved(project.html, nowPage.html);
+        if (moved) console.error('najm page moved during build, result not saved', project.id);
+      }
+      const { data: savedPage, error: saveErr } = moved ? { data: null, error: null }
+        : await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id).select('html').maybeSingle();
+      if (moved || saveErr || savedPage?.html !== html) {
         // the result could not be saved: nothing is charged and the site stays as it was
         console.error('najm save failed', project.id, (saveErr?.message || 'Saved content could not be verified').slice(0, 200));
         await s.from('najm_projects').update({ building_since: null }).eq('id', project.id);
         if (freeFix) await s.rpc('najm_issue_finish', { p_issue: issueId, p_ok: false });
         if (userMsg?.id) await s.from('najm_messages').delete().eq('id', userMsg.id);
-        push('\n<najm-error>SAVE</najm-error>');
-        outcome = 'SAVE'; outModel = m;
+        push(moved ? '\n<najm-error>MOVED</najm-error>' : '\n<najm-error>SAVE</najm-error>');
+        outcome = moved ? 'MOVED' : 'SAVE'; outModel = m;
         done();
         return;
       }

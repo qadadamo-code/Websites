@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { qualityGate, partialLine } from '../lib/qualityGate';
+import { qualityGate, partialLine, pageMoved, gateEvidence } from '../lib/qualityGate';
 
 const page = (body: string, script = 'var a = 1;') =>
   `<!doctype html><html lang="ar" dir="rtl"><head><title>t</title></head><body>${body}${'<p>نص</p>'.repeat(30)}<script>${script}</script></body></html>`;
@@ -38,4 +38,18 @@ assert.equal(qualityGate({ html: edited, baseHtml: good, published: false, patch
 assert.equal(partialLine(3, 0), '');
 assert.match(partialLine(3, 1), /1 من 3/);
 
+// A build must not write over a page that changed while it was running.
+assert.equal(pageMoved(good, good), false);
+assert.equal(pageMoved(good, edited), true);
+assert.equal(pageMoved(null, ''), false);
+
+// The kept evidence names the engine and never carries page or request text.
+{
+  const gi = { html: edited, baseHtml: good, published: true, patchesTotal: 3, patchesMissed: 1 };
+  const ev = gateEvidence('wa', { project: 'p1', kind: 'system', model: 'm' }, gi, qualityGate(gi));
+  assert.equal(ev.engine, 'FAST'); assert.equal(ev.target, 'FULL_STACK'); assert.equal(ev.edit, true); assert.equal(ev.missed, 1);
+  assert.ok(!JSON.stringify(ev).includes('أهلا'), 'no page text in the evidence');
+  const shop = { html: good.replace('var a = 1;', 'najm.pay.checkout([])'), published: false };
+  assert.equal(gateEvidence('web', { project: 'p2', kind: 'website' }, shop, qualityGate(shop)).engine, 'COMMERCE');
+}
 console.log('Quality gate cases passed');
