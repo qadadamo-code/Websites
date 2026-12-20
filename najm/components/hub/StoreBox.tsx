@@ -1,10 +1,11 @@
 'use client';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ShoppingBag, Plus, Trash2, Save, Truck, Ticket, Boxes, BarChart3, Settings2, Download, Undo2, FileDown } from 'lucide-react';
+import { ShoppingBag, Printer, Plus, Trash2, Save, Truck, Ticket, Boxes, BarChart3, Settings2, Download, Undo2, FileDown } from 'lucide-react';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { toXlsx, downloadBlob } from '@/lib/xlsx';
 import { ProductsBox } from './ProductsBox';
+import { invoiceHtml } from '@/lib/invoice';
 import './hub.css';
 
 // The store behind a site's checkout: orders with their delivery status and tracking number, coupons,
@@ -110,6 +111,15 @@ export function StoreBox({ projectId }: { projectId: string }) {
     if (error) return say('', t('تعذّر الجلب.', 'Could not import.'));
     say(t(`أُضيف ${rows.length} منتج. فعّل التتبّع واكتب الكمية لكل منتج تريد عدّه.`, `${rows.length} products added. Turn tracking on and set quantities.`)); load();
   }
+  // A printable invoice, built here from the order row and shown in a frame that cannot run scripts.
+  async function printInvoice(o: Order) {
+    const { data } = await sb().from('najm_projects').select('name').eq('id', projectId).maybeSingle();
+    const f = document.createElement('iframe');
+    f.setAttribute('sandbox', 'allow-same-origin allow-modals'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;inset-inline-end:0;bottom:0';
+    f.srcdoc = invoiceHtml(o, { store: String(data?.name || ''), ar: lang === 'ar' });
+    f.onload = () => { try { f.contentWindow?.focus(); f.contentWindow?.print(); } catch { /* the browser refused to print */ } setTimeout(() => f.remove(), 60000); };
+    document.body.appendChild(f);
+  }
   async function delStock(key: string) {
     if (delAsk !== 's' + key) { setDelAsk('s' + key); return; }
     setDelAsk(null); await sb().from('najm_stock').delete().eq('project_id', projectId).eq('key', key); load();
@@ -167,6 +177,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
                 <select value={o.fulfillment} onChange={(e) => fulfill(o, e.target.value)}>{FUL.map(([k, a, b]) => <option key={k} value={k}>{t(a, b)}</option>)}</select>
                 <input className="input" placeholder={t('رقم الشحنة', 'Tracking number')} defaultValue={o.tracking || ''} onBlur={(e) => e.target.value !== (o.tracking || '') && fulfill(o, o.fulfillment === 'new' || o.fulfillment === 'preparing' ? 'shipped' : o.fulfillment, e.target.value)} />
                 <input className="input" list={'carriers-' + projectId} placeholder={t('شركة الشحن', 'Carrier')} defaultValue={o.carrier || ''} onBlur={(e) => e.target.value !== (o.carrier || '') && fulfill(o, o.fulfillment, o.tracking || '', e.target.value)} />
+                <button className="btn btn-ghost sm" onClick={() => printInvoice(o)}><Printer size={14} />{t('فاتورة', 'Invoice')}</button>
               </div>
             </div>
           ))}
