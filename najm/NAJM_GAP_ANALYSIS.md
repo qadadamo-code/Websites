@@ -1,16 +1,32 @@
 # Najm gap analysis
 
-Checked against the code on 11 Dec 2026 after batch 14 (commit 6144937), item by item for the 271-item development backlog. The table is that count; the list below is updated after batch 23.
+Updated 20 Dec 2026. The item-by-item record is now `NAJM_BACKLOG_INVENTORY.md` (all 271 items, each with its status and the file that proves it). This file keeps the summary and the history.
 
-| Status | Items |
-| --- | --- |
-| Built end to end | 98 |
-| Partial | 125 |
-| Missing | 22 |
-| Waits on the owner (keys, DNS, store accounts) | 6 |
-| Needs an engine decision | 20 |
+| Status | 11 Dec | 20 Dec |
+| --- | --- | --- |
+| Built (code exists, by reading) | 98 | 116 |
+| Partial | 125 | 118 |
+| Missing | 22 | 9 |
+| Waits on the owner (keys, DNS, accounts) | 6 | 7 |
+| Needs an engine or business decision | 20 | 21 |
 
-## Missing: status after batch 23 (11 Dec 2026)
+"Built" means the code is there and does the item. It does not mean tried end to end with a real owner account or a real model build; `NAJM_ENGINE_ACCEPTANCE.md` says what was actually tested.
+
+## Missing on 20 Dec 2026 (9 items)
+Can be built without the owner, each is large (also partial and large: continuing a cut-off build automatically; today its finished sections are saved and the owner asks for the rest):
+- Branching a chat from an earlier message ("edit and resend" exists).
+- Reusable Studio components with variants.
+- A preview per branch.
+
+Need the owner, an account or a decision:
+- Shipping companies (sandbox accounts).
+- Outside databases, an integrations store, ad campaign management, enterprise access and retention policies (product decisions).
+- Load test and capacity limits (the script exists; running it on production needs approval).
+- One shared benchmark of Najm against competitors (needs accounts on each product). Najm's own before/after benchmark is ready at /admin/bench and waits for the owner to run it (5 USD cap).
+
+Known open risk, not a missing item: online payment does not hold stock for an unpaid order, so the last piece can be paid for twice. The fix changes live order functions and needs a test store first.
+
+## History: status after batch 23 (11 Dec 2026)
 Closed since batch 14:
 - Databases: import from Google Sheets or a CSV link (batch 18); test orders kept apart from real ones (batch 20); owner-chosen data retention (batch 19).
 - Code and Git: formatting and checks in Files (batch 17); GitLab (batch 22) and Bitbucket (batch 23) next to GitHub.

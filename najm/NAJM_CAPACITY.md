@@ -1,6 +1,6 @@
 # Najm: capacity limits and load test plan
 
-Last written: 12 Dec 2026. This file lists the limits that are set in Najm's own code today, how to measure the rest, and what to do as use grows. Nothing here is a measured result until the "Results" table is filled in from a real run.
+Last written: 12 Dec 2026, limits re-read from the code on 20 Dec 2026. This file lists the limits that are set in Najm's own code today, how to measure the rest, and what to do as use grows. Nothing here is a measured result until the "Results" table is filled in from a real run.
 
 ## 1. Limits set in the code
 
@@ -8,11 +8,13 @@ Last written: 12 Dec 2026. This file lists the limits that are set in Najm's own
 | Route | Limit | Why |
 |---|---|---|
 | `/api/generate` (site builds) | 800 s | a full build streams for minutes; progress is saved server-side every 3 s so a dropped phone connection does not lose it |
-| `/api/wa` (WhatsApp edits) | 800 s | runs a build from a WhatsApp message |
+| `/api/wa` (WhatsApp edits), `/api/mcp` (builds from MCP clients), `/api/bench` (admin benchmark) | 800 s | each runs a build |
 | `/api/cron/report`, `/api/cron/flows` | 300 s | daily report and scheduled automations |
 | `/api/content`, `/api/logo` | 90 s | content and logo generation |
 | `/api/ask`, `/api/plan`, `/api/agents`, `/api/agent/[slug]`, `/api/img`, `/api/transcribe`, `/api/report`, `/api/flows`, `/api/account` | 60 s | single model calls |
-| `/api/pay/[slug]` | 30 s | checkout |
+| `/api/pay/[slug]`, `/api/help`, `/api/brain-check` | 30 s | checkout, help assistant |
+| `/s/[slug]/najm-call/[name]` | 20 s | a site's server call |
+| `/api/intent` | 15 s | reads what a message asks for |
 
 ### Builds at once
 A project carries `building_since` while a build runs, and a second build request on the same project is refused (409 BUSY) until it clears. One account can run at most 2 builds at once (a third gets 429 BUSY). Each running build holds one function for up to 800 s.
@@ -32,8 +34,9 @@ A project carries `building_since` while a build runs, and a second build reques
 | automation mail / SMS per project | 24 h | 200 each |
 | site health per site | 1 h | 3000 |
 | return requests per order | 1 h | 5 |
+| product reviews `review:` | 1 h | 6 (plus 60 waiting reviews a day and 5,000 in all per store, in the database) |
 
-If the limiter itself is unreachable, requests are allowed (a missing database function never takes a public page down).
+If the limiter itself is unreachable: public read paths (visit tracking, health, wishlist, abuse reports, quotes) are allowed, so a missing database function never takes a public page down. Since 20 Dec 2026 the 20 sensitive routes (pay, secrets, connections, AI help and code, agents, imports, GitHub, Figma, MCP sign-in, site calls, automation mail and SMS, account export, reviews) use `allowStrict`, which falls back to an in-memory limiter on that server instance and logs an error instead of letting everything through.
 
 ### Data limits per project
 | Item | Limit |
