@@ -34,7 +34,7 @@ export const CAPABILITIES: Capability[] = [
   cap('quality.browser_probe', 'Buttons, forms and widths checked in the owner\'s browser', 'available', 'available', 'missing'),
   cap('versions.restore', 'Version archive and restore', 'enforced', 'enforced', 'missing'),
   cap('forms.whatsapp', 'Contact and booking forms sent to the owner on WhatsApp', 'prompt', 'prompt', 'missing'),
-  cap('forms.capture', 'Form submissions saved on the server', 'missing', 'missing', 'missing'),
+  cap('forms.capture', 'Form submissions saved on the server', 'enforced', 'enforced', 'missing'),
   cap('visitors.accounts', 'Visitor accounts on a published site', 'enforced', 'enforced', 'missing'),
   cap('records.store', 'Shared record store with per-collection rules', 'enforced', 'enforced', 'missing'),
   cap('records.members', 'Staff sign-in with roles for a system', 'enforced', 'enforced', 'missing'),

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "test": "for f in tests/*.test.ts; do npx --yes tsx \"$f\" || exit 1; done",
-    "test:browser": "npx --yes tsx tests/browser/run.ts"
+    "test:browser": "npx --yes tsx tests/browser/run.ts && npx --yes tsx tests/browser/runtime.ts"
   },
   "dependencies": {
     "@elevenlabs/client": "^1.40.1",

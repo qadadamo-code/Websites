@@ -72,6 +72,35 @@
     var a = e.target && e.target.closest && e.target.closest('a[href]');
     if (a) capture(a.href);
   }, true);
+  // Fallback capture for forms: a contact or booking form the page handles itself without telling najm (no najm.track
+  // call and no WhatsApp hand-off within a moment of the submit) is still saved for the owner. Only what the visitor
+  // typed and sent; never a sign-in form, files, hidden fields, search boxes, najm's own windows or a system's screens.
+  function formData(f) {
+    var out = {}, n = 0;
+    Array.prototype.forEach.call(f.elements || [], function (el) {
+      var ty = (el.type || '').toLowerCase(), tag = (el.tagName || '').toLowerCase();
+      if (!/^(input|textarea|select)$/.test(tag) || /^(password|hidden|file|submit|button|reset|image)$/.test(ty)) return;
+      if ((ty === 'checkbox' || ty === 'radio') && !el.checked) return;
+      var ac = (el.getAttribute('autocomplete') || '').toLowerCase();
+      if (/cc-|password|one-time-code/.test(ac)) return;
+      var v = String(el.value || '').trim(); if (!v || n >= 20) return;
+      var lab = el.name || el.id || el.getAttribute('aria-label') || el.placeholder || ('field' + (n + 1));
+      out[String(lab).slice(0, 40)] = v.slice(0, ty === 'textarea' || tag === 'textarea' ? 2000 : 200); n++;
+    });
+    return n ? out : null;
+  }
+  if (kind !== 'system') document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f || !f.elements || (f.closest && f.closest('.nj-pay,[id^="nj-"],[class^="nj-"],[data-najm-skip]')) || f.getAttribute('role') === 'search' || f.querySelector('input[type="search"],input[type="password"]')) return;
+    var at = Date.now(), d = formData(f);
+    if (!d || Object.keys(d).length < 2) return;
+    var txt = (f.textContent || '').slice(0, 2000) + ' ' + Object.keys(d).join(' ');
+    setTimeout(function () {
+      if (lastTrack >= at) return; // the page told najm itself, or handed the message to WhatsApp
+      d.auto = true; d.path = location.pathname.slice(0, 120);
+      najm.track(/حجز|موعد|book|appointment|reserv/i.test(txt) ? 'booking' : 'contact', d, null);
+    }, 1500);
+  }, true);
   var _open = window.open;
   window.open = function (u) { if (u) capture(String(u)); return _open.apply(window, arguments); };
 
