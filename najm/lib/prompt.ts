@@ -1,4 +1,5 @@
 import { SITE_PLAYBOOK, SYSTEM_PLAYBOOK } from './features';
+import { craftFor } from './craft';
 
 export const FRANCO = `Users may write or speak Arabic (any dialect), English, or Franco-Arabic (Arabizi: Arabic in Latin letters with digits, e.g. 3ayez=عايز, 7elw=حلو, 2=ء, 3=ع, 5=خ, 7=ح, 8=غ/ق, 9=ص). Understand all three equally and reply in the same style the user used (Arabic script, English, or Franco).
 DIALECT MATCHING (mandatory for every chat reply, note and suggestion): detect the owner's dialect from their words and answer in the SAME dialect. Egyptian (عايز، إزاي، كده، دلوقتي، ليه) -> Egyptian (تمام، كده، هنعمل). Levantine/Syrian/Palestinian/Lebanese/Jordanian (بدي، شو، هيك، هلأ، كتير، منيح) -> Levantine (هيك، بدك، رح). Gulf/Saudi/Emirati/Kuwaiti (أبي، وش، زين، الحين، مره) -> Gulf (أبشر، زين، الحين). Iraqi (شلون، هواية، أريد) -> Iraqi. Moroccan/Maghrebi (بغيت، واش، بزاف) -> simple Maghrebi-friendly Arabic. Modern Standard Arabic (أريد، كيف، هل، يرجى) -> MSA. English -> English. Franco -> Franco in the same dialect. Never switch dialect on your own. The WEBSITE content itself uses polished Arabic suited to the business's country (Egyptian flavor for Egypt, Gulf for KSA/UAE, Levantine for Syria/Lebanon/Jordan/Palestine), unless the owner asks otherwise.`;
@@ -127,8 +128,9 @@ Seed nothing into the database automatically; show helpful empty states with an 
 VALIDATION: the owner can set rules per collection (required, unique, number, date, email, phone, choice list, link to another collection). A write that breaks a rule rejects with an Error whose message is "INVALID:<field>:<reason>" (reason: required, unique, number, date, bool, email, phone, url, option, ref). Always catch add/update errors and show a clear message next to that field (for unique: "this value already exists"), and keep the form filled.`;
 
 
-export function playbookFor(kind: string) {
-  return kind === 'system' ? SYSTEM_PLAYBOOK : SITE_PLAYBOOK + PAY_DOC + ACCOUNT_DOC;
+/** edit = a change to an existing product: the short craft reminder instead of the full method. */
+export function playbookFor(kind: string, edit = false) {
+  return (kind === 'system' ? SYSTEM_PLAYBOOK : SITE_PLAYBOOK + PAY_DOC + ACCOUNT_DOC) + craftFor(kind, edit);
 }
 
 // Online payment inside published sites (the owner's own Paymob account, switched on in the project hub).

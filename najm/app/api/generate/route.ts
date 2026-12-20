@@ -229,7 +229,7 @@ export async function POST(req: Request) {
   const keepSite = isEdit && !freeFix && !REBUILD_RE.test(userText);
   const KEEP_RULE = keepSite ? '\n\nTHIS IS A CHANGE TO AN EXISTING SITE, NOT A NEW BUILD. The owner did not ask to start over, so the site stays as it is and only what the request names changes. Answer with <najm-patch> blocks only, as many as the request needs, and never output the full HTML document. Do not restyle, reorder, rename or rewrite any section, text, image or feature the request does not mention.' : '';
   const brief0 = isEdit
-    ? `${playbookFor(project.kind)}\n\nCurrent website HTML:\n${baseHtml}\n${mem}${isSystem ? SYSTEM_DB_DOC + SYSTEM_DELIVERY_RULES : ''}\n${freeFix ? 'The owner REPORTED A DEFECT in the current page. Find its root cause and fix it completely without changing anything else. Defect report:' : 'Requested change from the owner:'}\n"""${userText}"""`
+    ? `${playbookFor(project.kind, und.scope !== 'rebuild')}\n\nCurrent website HTML:\n${baseHtml}\n${mem}${isSystem ? SYSTEM_DB_DOC + SYSTEM_DELIVERY_RULES : ''}\n${freeFix ? 'The owner REPORTED A DEFECT in the current page. Find its root cause and fix it completely without changing anything else. Defect report:' : 'Requested change from the owner:'}\n"""${userText}"""`
     : briefMessage(userText, project.kind, profile.phone, project.memory) + (starter ? STARTER_RULE : '') + (tplBuild ? TEMPLATE_RULE : '');
   // Keys the owner saved and opened to the site: the page may call those services through najm.call (names only).
   let SECRETS = '';
