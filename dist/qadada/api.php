@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 113;
+const DATA_VERSION = 114;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1780,6 +1780,11 @@ function migrate(array &$t): void {
             foreach ($M as $x) { if (($x['id'] ?? '') === $par) $ok = true; if (($x['id'] ?? '') === $id || (($x['parent'] ?? '') === $par && trim($x['name'] ?? '') === $nm)) $dup = true; }
             if ($ok && !$dup) $M[] = ['id' => $id, 'parent' => $par, 'name' => $nm, 'gender' => 'm', 'status' => 'confirmed'];
         }
+    }
+    if ($v < 114) {
+        // 2026-12-20 (طلب الوالد): صورة المرحوم نبيل صبحي حسن (y28_13)، فرع يافا
+        foreach ($M as &$x) if (($x['id'] ?? '') === 'y28_13') { $x['photo'] = 'assets/img/nabil-sobhi.webp'; $x['title'] = 'المرحوم'; $x['deceased'] = true; $x['featured'] = true;
+            if (empty($x['note'])) $x['note'] = 'المرحوم نبيل صبحي حسن قدادة، رحمه الله، من فرع علي (يافا).'; } unset($x);
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
