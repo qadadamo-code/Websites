@@ -14,8 +14,8 @@
 
 | الحالة | العدد | في تقرير الأساس صباح 20 ديسمبر |
 |---|---|---|
-| مبني | 114 | 110 |
-| جزئي | 117 | 116 |
+| مبني | 115 | 110 |
+| جزئي | 116 | 116 |
 | مفقود | 12 | 16 |
 | ينتظر المالك | 7 | 7 |
 | قرار | 21 | 22 |
@@ -247,7 +247,7 @@
 | حسابات العملاء وضيف وكوبونات وضرائب | مبني | lib/store.ts، supabase/schema_v35_commerce.sql، tests/store.test.ts |
 | شحن وتتبع ودفع إلكتروني وعند الاستلام | جزئي | components/hub/StoreBox.tsx، app/api/pay/[slug] (مناطق وتتبع يدوي؛ لا شركات شحن) |
 | طلبات ومرتجعات واسترداد وفواتير | جزئي | components/hub/StoreBox.tsx، lib/invoice.ts، app/s/[slug]/order/[ref]/invoice (الاسترداد عبر البوابة يدوي) |
-| سلة متروكة وتقييمات ومفضلة | جزئي | supabase/schema_v44_store_more.sql، app/api/wish (لا تقييمات منتجات) |
+| سلة متروكة وتقييمات ومفضلة | مبني | supabase/schema_v44_store_more.sql، app/api/wish، تقييمات المنتجات: supabase/schema_v91_product_reviews.sql، app/api/reviews، components/hub/ReviewsBox.tsx (لم تجرب بحساب مالك حقيقي) |
 | منتجات رقمية واشتراكات وعملات ولغات | جزئي | supabase/schema_v44_store_more.sql (رقمية؛ لا اشتراكات) |
 | تقارير المبيعات والمخزون والفروع | جزئي | najm_store_report، lib/profit.ts، tests/profit.test.ts (لا فروع) |
 | فصل مدفوعات نجم عن التجار | مبني | lib/paddle.ts مقابل lib/payServer.ts |

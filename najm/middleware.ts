@@ -22,7 +22,8 @@ async function siteFor(host: string): Promise<string | null> {
 // (SITES_HOST), never from the app origin, so that code cannot read an app session or call the app as a signed-in user.
 const SITES_HOST = (process.env.NEXT_PUBLIC_SITES_HOST || 'najm-six.vercel.app').toLowerCase();
 const APP_HOST = (process.env.NEXT_PUBLIC_APP_HOST || 'najm.theplanetco.com').toLowerCase();
-const SITE_PATH = /^\/(s\/|api\/(track|agent|db|img|pay)(\/|$))/;
+// Every /api path the published-site runtime calls must be listed here, or the call is redirected to the app and lost (tests/site-paths.test.ts).
+const SITE_PATH = /^\/(s\/|api\/(track|agent|db|img|pay|reviews|wish|health)(\/|$))/;
 const FILE = /\.[a-z0-9]{2,5}$/i;
 
 /** The cleaned request for a published site: a visitor's own x-najm-domain is dropped and app session cookies cleared. */
