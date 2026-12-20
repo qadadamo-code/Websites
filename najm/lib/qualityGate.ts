@@ -1,5 +1,6 @@
 import { serverChecks, type CheckItem } from './sitecheck';
 import { CRAFT_VERSION } from './craft';
+import { routeEngine } from './engine/router';
 
 // One decision, shared by the build chat, WhatsApp edits and builds through Claude (MCP), on what may happen to a
 // page the model produced: save it, keep it as a draft, or refuse it. It reads the page code only (no model),
@@ -55,8 +56,9 @@ export function partialLine(total: number, missed: number): string {
 
 /** One log line per finished run: what the gate decided and on what evidence. No page text, no request text. */
 export function logGate(channel: GateChannel, info: { project: string; kind: string; model?: string; ms?: number }, g: GateInput, r: GateResult): void {
+  const route = routeEngine({ kind: info.kind, sells: /najm\.pay\.checkout/.test(g.html) });
   console.log('najm gate ' + JSON.stringify({
-    channel, project: info.project, kind: info.kind, edit: !!(g.baseHtml || '').trim(), verdict: r.verdict,
+    channel, engine: route.serving, target: route.target, project: info.project, kind: info.kind, edit: !!(g.baseHtml || '').trim(), verdict: r.verdict,
     critical: r.critical.map((i) => i.id), fresh: r.fresh.map((i) => i.id), needs: r.needs,
     patches: g.patchesTotal || 0, missed: g.patchesMissed || 0, craft: CRAFT_VERSION, model: info.model || '', ms: info.ms || 0,
   }));
