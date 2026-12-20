@@ -365,7 +365,7 @@
 | حماية الحقن و XSS و CSRF و SSRF والرفع | مبني | lib/safeFetch.ts، lib/svgSafe.ts، lib/untrusted.ts، lib/invoice.ts |
 | حدود المعدل ومكافحة الإساءة | مبني | lib/rateLimit.ts، tests/rate-limit.test.ts |
 | تشفير وإدارة أسرار وتدويرها | جزئي | lib/secrets.ts، supabase/schema_v50_vault_notify.sql (لا تدوير آلي) |
-| فحص التبعيات ورؤوس الأمان والكوكيز | جزئي | next.config.mjs (رؤوس الأمان)، supabase/schema_v30_security.sql (لا فحص تبعيات في CI) |
+| فحص التبعيات ورؤوس الأمان والكوكيز | جزئي | next.config.mjs (رؤوس الأمان)، supabase/schema_v30_security.sql، فحص الحزم في ../.github/workflows/najm-ci.yml (باقٍ ثغرة postcss مع Next 15) |
 | عزل تنفيذ الأكواد | قرار | lib/safeRuntime.ts (الصفحات على نطاق مواقع منفصل؛ تنفيذ خادم ينتظر المحرك) |
 | فحص أمان المشاريع الناتجة | مبني | lib/scan.ts، lib/sitecheck.ts |
 | منع النشر عند خطر حرج | مبني | supabase/schema_v31_quality.sql، supabase/schema_v84_require_system_pin_for_publication.sql |
