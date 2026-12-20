@@ -1,7 +1,7 @@
 import { isRefreshToken, mintPair, pkceChallenge, readClient, sha256hex, verifierOk, sameResource, CODE_RE, ACCESS_TTL_S } from '@/lib/mcp/oauth';
 import { mcpResource, NO_STORE } from '@/lib/mcp/http';
 import { exchangeCode, refreshGrant, mcpConfigured } from '@/lib/mcp/db';
-import { allow, visitorKey } from '@/lib/rateLimit';
+import { visitorKey, allowStrict } from '@/lib/rateLimit';
 
 // Token endpoint (OAuth 2.1): authorization_code with PKCE S256, and refresh_token with rotation.
 // Public client, no secret: the guard is the one-time code with its code_verifier, or the current refresh token.
@@ -11,7 +11,7 @@ const fail = (error: string, description: string, status = 400) => Response.json
 
 export async function POST(req: Request) {
   if (!mcpConfigured()) return fail('temporarily_unavailable', 'connector is not configured', 503);
-  if (!(await allow('mcp-tok:' + visitorKey(req), 60, 120))) return fail('temporarily_unavailable', 'Too many requests, retry later', 429);
+  if (!(await allowStrict('mcp-tok:' + visitorKey(req), 60, 120))) return fail('temporarily_unavailable', 'Too many requests, retry later', 429);
   let form: URLSearchParams;
   try {
     const raw = await req.text();

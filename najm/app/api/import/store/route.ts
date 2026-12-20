@@ -1,6 +1,6 @@
 import { sbServer } from '@/lib/supabase/server';
 import { safeFetch, readCapped } from '@/lib/safeFetch';
-import { allow } from '@/lib/rateLimit';
+import { allowStrict } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -52,7 +52,7 @@ export async function POST(req: Request) {
   const s = await sbServer();
   const { data: auth } = await s.auth.getUser();
   if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
-  if (!(await allow('storeimport:' + auth.user.id, 600, 10))) return Response.json({ error: 'RATE' }, { status: 429 });
+  if (!(await allowStrict('storeimport:' + auth.user.id, 600, 10))) return Response.json({ error: 'RATE' }, { status: 429 });
   const b = (await req.json().catch(() => ({}))) as { url?: string };
   let base: URL;
   try { base = new URL(/^https?:\/\//i.test(String(b.url || '')) ? String(b.url) : 'https://' + String(b.url || '')); } catch { return Response.json({ error: 'BAD_URL' }, { status: 400 }); }

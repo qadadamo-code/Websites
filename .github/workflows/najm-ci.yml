@@ -1,0 +1,39 @@
+name: Najm checks
+
+on:
+  push:
+    branches: [claude/project-thread-fgtbv0]
+    paths: ['najm/**', '.github/workflows/najm-ci.yml']
+  pull_request:
+    paths: ['najm/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: najm-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: najm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: najm/package-lock.json
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit -p .
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npx next build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://localhost:3198

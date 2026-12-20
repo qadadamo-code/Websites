@@ -2,7 +2,7 @@ import { generateText } from 'ai';
 import { FAST_MODEL } from '@/lib/models';
 import { HELP } from '@/lib/helpKb';
 import { normAr } from '@/lib/categories';
-import { allow, visitorKey } from '@/lib/rateLimit';
+import { allowStrict, visitorKey } from '@/lib/rateLimit';
 
 export const maxDuration = 30;
 export const dynamic = 'force-dynamic';
@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   const b = (await req.json().catch(() => ({}))) as { q?: string; lang?: string };
   const q = String(b.q || '').replace(/\s+/g, ' ').trim().slice(0, 600);
   if (q.length < 2) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
-  if (!(await allow('help:' + visitorKey(req), 3600, 30))) return Response.json({ error: 'RATE' }, { status: 429 });
+  if (!(await allowStrict('help:' + visitorKey(req), 3600, 30))) return Response.json({ error: 'RATE' }, { status: 429 });
   const en = b.lang === 'en';
   const refs = closest(q);
   const kb = (refs.length ? refs : HELP.slice(0, 8)).map((h) => `[${h.id}] Q: ${en ? h.qEn : h.qAr}\nA: ${en ? h.aEn : h.aAr}`).join('\n\n');

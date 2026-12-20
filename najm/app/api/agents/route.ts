@@ -1,7 +1,7 @@
 import { sbServer } from '@/lib/supabase/server';
 import { cleanAgentInput } from '@/lib/agentsCore';
 import { AGENT_COST, executeTask, runAgent } from '@/lib/agents';
-import { allow } from '@/lib/rateLimit';
+import { allowStrict } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -69,7 +69,7 @@ export async function POST(req: Request) {
     if (!a) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
     const { data: payer } = await s.rpc('najm_payer', { p_project: p.id });
     if (((payer as { credits?: number } | null)?.credits ?? 0) < AGENT_COST) return Response.json({ error: 'NO_CREDITS' }, { status: 402 });
-    if (!(await allow('agentrun:' + a.id, 3600, 6))) return Response.json({ error: 'RATE' }, { status: 429 });
+    if (!(await allowStrict('agentrun:' + a.id, 3600, 6))) return Response.json({ error: 'RATE' }, { status: 429 });
     const r = await runAgent(a.id, 'manual', uid);
     return Response.json(r, { status: r.status === 'error' ? 502 : 200 });
   }

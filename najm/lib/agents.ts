@@ -2,7 +2,7 @@ import { generateText } from 'ai';
 import { sbAnon } from '@/lib/supabase/server';
 import { FAST_MODEL, ACTION_CREDITS } from '@/lib/models';
 import { mailReady, sendMail } from '@/lib/mail';
-import { allow } from '@/lib/rateLimit';
+import { allowStrict } from '@/lib/rateLimit';
 import { ROLE_INFO, parseAgentOutput, type AgentRole, type AgentTask } from '@/lib/agentsCore';
 
 /** Stars one agent run costs the project owner. */
@@ -81,7 +81,7 @@ export async function executeTask(task: { id: number; kind: string; project_id: 
     const { data: known } = await sb.rpc('najm_agent_known_email', { p_secret: secret, p_project: task.project_id, p_email: to });
     if (known !== true) r = { ok: false, result: 'this address never contacted the site' };
     else if (!mailReady()) r = { ok: false, result: 'email sending is not set up yet' };
-    else if (!(await allow('flowmail:' + task.project_id, 86400, 200))) r = { ok: false, result: 'daily customer email limit reached' };
+    else if (!(await allowStrict('flowmail:' + task.project_id, 86400, 200))) r = { ok: false, result: 'daily customer email limit reached' };
     else {
       const m = await sendMail(to, subject, `<div dir="auto" style="font-family:Tahoma,Arial,sans-serif;font-size:15px;line-height:1.7;color:#1A0B3D;white-space:pre-wrap">${esc(body)}</div><p style="margin-top:22px;font:12px Tahoma,Arial;color:#8a84a3">${esc(projectName)} · Najm</p>`, body + `\n\n${projectName} · Najm`);
       r = m.ok ? { ok: true, result: 'sent to ' + to } : { ok: false, result: 'sending failed' };

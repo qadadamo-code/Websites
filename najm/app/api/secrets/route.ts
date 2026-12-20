@@ -1,5 +1,5 @@
 import { sbServer, sbAnon } from '@/lib/supabase/server';
-import { allow } from '@/lib/rateLimit';
+import { allowStrict } from '@/lib/rateLimit';
 import { SECRET_NAME, SECRET_BASE, METHODS, secretUse, targetUrl, withKey } from '@/lib/secrets';
 import { assertPublicUrl, pinnedFetch } from '@/lib/safeFetch';
 
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   if (c instanceof Response) return c;
   const name = String(b.name || '').trim().toUpperCase();
   if (!SECRET_NAME.test(name)) return Response.json({ error: 'BAD_NAME' }, { status: 400 });
-  if (!(await allow('secrets:' + c.uid, 600, 40))) return Response.json({ error: 'RATE' }, { status: 429 });
+  if (!(await allowStrict('secrets:' + c.uid, 600, 40))) return Response.json({ error: 'RATE' }, { status: 429 });
 
   if (b.action === 'remove') {
     const { error } = await c.s.rpc('najm_secret_remove', { p_project: c.p.id, p_name: name });

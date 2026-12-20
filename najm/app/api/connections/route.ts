@@ -2,7 +2,7 @@ import { sbServer, sbAnon } from '@/lib/supabase/server';
 import { verifyGitlab } from '@/lib/gitlab';
 import { verifyBitbucket } from '@/lib/bitbucket';
 import { connection, sendSlack, sendTelegram, sendResend, sendSms, SLACK_URL, verifyGithub, verifyStripe, verifyTelegram, verifyResend, verifyTwilio, verifyHubspot, verifyOdoo, odooUrl, verifySendgrid, verifyMailgun, sendSendgrid, sendMailgun, type Kind } from '@/lib/connections';
-import { allow } from '@/lib/rateLimit';
+import { allowStrict } from '@/lib/rateLimit';
 import { verifyPaypal } from '@/lib/paypalPay';
 
 export const dynamic = 'force-dynamic';
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
   if (!['telegram', 'slack', 'stripe', 'github', 'resend', 'twilio', 'hubspot', 'odoo', 'gitlab', 'bitbucket', 'sendgrid', 'mailgun', 'paypal'].includes(kind)) return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
   const secret = process.env.NAJM_CRON_SECRET;
   if (!secret) return Response.json({ error: 'NOT_CONFIGURED' }, { status: 503 });
-  if (!(await allow('conn:' + c.uid, 600, 20))) return Response.json({ error: 'RATE' }, { status: 429 });
+  if (!(await allowStrict('conn:' + c.uid, 600, 20))) return Response.json({ error: 'RATE' }, { status: 429 });
 
   if (b.action === 'remove') {
     const { error } = await c.s.rpc('najm_connection_remove', { p_project: c.p.id, p_kind: kind });

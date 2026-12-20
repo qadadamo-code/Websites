@@ -3,7 +3,7 @@ import type { sbServer } from '@/lib/supabase/server';
 import { githubFor, pullFiles, pushFiles, FILE_PATH, commitHistory, compareFiles, pushAsPull } from '@/lib/github';
 import { gitlabFor, pullGitlab, pushGitlab } from '@/lib/gitlab';
 import { bitbucketFor, pullBitbucket, pushBitbucket } from '@/lib/bitbucket';
-import { allow } from '@/lib/rateLimit';
+import { allowStrict } from '@/lib/rateLimit';
 import { serverChecks } from '@/lib/sitecheck';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const g = await codeGate(String(b.projectId || ''));
   if ('err' in g) return g.err;
   const { s, p, uid } = g;
-  if (!(await allow('gh:' + p.id, 600, 10))) return Response.json({ error: 'RATE' }, { status: 429 });
+  if (!(await allowStrict('gh:' + p.id, 600, 10))) return Response.json({ error: 'RATE' }, { status: 429 });
   const c = bkt ? await bitbucketFor(p.id) : lab ? await gitlabFor(p.id) : await githubFor(p.id);
   if (!c) return Response.json({ error: bkt ? 'BB_OFF' : lab ? 'GL_OFF' : 'GH_OFF' }, { status: 404 });
 

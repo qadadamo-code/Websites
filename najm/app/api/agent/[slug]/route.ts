@@ -7,7 +7,7 @@ import { memoryBlock } from '@/lib/prompt';
 import { addDays, cairoNow, DAYS_EN, normDate, normTime, weekday } from '@/lib/cairo';
 import { clampCap, clampSlot, freeSlots, nextOpen, takesBookings, weekFromCfg, weekFromText, type BookingCfg, type Taken, type Week } from '@/lib/booking';
 import { afterEvent } from '@/lib/events';
-import { allow, visitorKey } from '@/lib/rateLimit';
+import { visitorKey, allowStrict } from '@/lib/rateLimit';
 
 export const maxDuration = 60;
 
@@ -86,7 +86,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (!b) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
   const secret = process.env.NAJM_CRON_SECRET || '';
   // Each message costs the owner stars: one visitor gets 40 messages an hour on a site (the database also caps stars per site per day).
-  if (!(await allow('agent:' + slug + ':' + visitorKey(req), 3600, 40))) return new Response('رسائل كثيرة في وقت قصير، حاول بعد قليل أو تواصل عبر واتساب. / Too many messages, please try again later or use WhatsApp.', { status: 429, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  if (!(await allowStrict('agent:' + slug + ':' + visitorKey(req), 3600, 40))) return new Response('رسائل كثيرة في وقت قصير، حاول بعد قليل أو تواصل عبر واتساب. / Too many messages, please try again later or use WhatsApp.', { status: 429, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const { data: paid } = await sbAnon().rpc('najm_charge_site_s', { p_secret: secret, p_slug: slug, p_cost: ACTION_CREDITS.chat });
   if (!paid) return new Response('المساعد غير متاح حالياً. تواصل معنا مباشرة عبر زر واتساب في الموقع. / The assistant is unavailable right now, please use the WhatsApp button.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const clean = messages.slice(-12).map((m) => ({ role: m.role === 'assistant' ? 'assistant' as const : 'user' as const, content: String(m.content || '').slice(0, 1200) }));

@@ -3,7 +3,7 @@ import { generateObject } from 'ai';
 import { z } from 'zod';
 import { sbServer } from '@/lib/supabase/server';
 import { safeFetch } from '@/lib/safeFetch';
-import { allow } from '@/lib/rateLimit';
+import { allowStrict } from '@/lib/rateLimit';
 import { FAST_MODEL } from '@/lib/models';
 import { readProfile, parseLink, socialKeys, PLATFORM_NAMES, type Profile, type Platform } from '@/lib/social';
 import { CATEGORIES } from '@/lib/categories';
@@ -56,7 +56,7 @@ export async function POST(req: Request) {
   const s = await sbServer();
   const { data: auth } = await s.auth.getUser();
   if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
-  if (!(await allow('social:' + auth.user.id, 3600, 20))) return Response.json({ error: 'RATE' }, { status: 429 });
+  if (!(await allowStrict('social:' + auth.user.id, 3600, 20))) return Response.json({ error: 'RATE' }, { status: 429 });
   const b = (await req.json().catch(() => ({}))) as { links?: unknown; logo?: unknown };
   // a logo the client uploaded themselves (only from their own upload folder) wins over profile pictures
   const own = typeof b.logo === 'string' && b.logo.startsWith(`${SUPABASE_URL}/storage/v1/object/public/najm-uploads/${auth.user.id}/`) ? b.logo : '';

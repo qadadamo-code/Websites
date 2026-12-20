@@ -3,7 +3,7 @@ import { sbServer } from '@/lib/supabase/server';
 import { FAST_MODEL, gatewayErrorCode, ACTION_CREDITS } from '@/lib/models';
 import { charge, chargeKey } from '@/lib/charge';
 import { flagOn, pausedResponse } from '@/lib/flags';
-import { allow, visitorKey } from '@/lib/rateLimit';
+import { visitorKey, allowStrict } from '@/lib/rateLimit';
 
 export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   const { data: auth } = await s.auth.getUser();
   if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
   if (await flagOn('studio_paused')) return pausedResponse();
-  if (!(await allow('code-ai:' + auth.user.id + ':' + visitorKey(req), 60, 12))) return Response.json({ error: 'RATE' }, { status: 429 });
+  if (!(await allowStrict('code-ai:' + auth.user.id + ':' + visitorKey(req), 60, 12))) return Response.json({ error: 'RATE' }, { status: 429 });
   const [{ data: p }, { data: payer }] = await Promise.all([
     s.from('najm_projects').select('id,owner,name').eq('id', b.projectId).single(),
     s.rpc('najm_payer', { p_project: b.projectId }),

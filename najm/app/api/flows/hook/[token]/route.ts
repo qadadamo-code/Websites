@@ -1,5 +1,5 @@
 import { sbAnon } from '@/lib/supabase/server';
-import { allow, visitorKey } from '@/lib/rateLimit';
+import { visitorKey, allowStrict } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,7 +9,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   const token = (await params).token;
   const secret = process.env.NAJM_CRON_SECRET;
   if (!secret || !/^[0-9a-f]{20,64}$/.test(token)) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
-  if (!(await allow('flowhook:' + visitorKey(req), 3600, 120)) || !(await allow('flowhook:t:' + token, 3600, 300))) return Response.json({ error: 'RATE' }, { status: 429 });
+  if (!(await allowStrict('flowhook:' + visitorKey(req), 3600, 120)) || !(await allowStrict('flowhook:t:' + token, 3600, 300))) return Response.json({ error: 'RATE' }, { status: 429 });
   const raw = await req.text();
   if (raw.length > 20000) return Response.json({ error: 'TOO_LARGE' }, { status: 413 });
   let body: unknown = {};

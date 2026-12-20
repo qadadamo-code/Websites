@@ -2,7 +2,7 @@ import { sbAnon } from '@/lib/supabase/server';
 import { waNotify, waReady } from '@/lib/wa';
 import { mailReady, sendMail } from '@/lib/mail';
 import { deliver } from '@/lib/hooks';
-import { allow } from '@/lib/rateLimit';
+import { allowStrict } from '@/lib/rateLimit';
 import { generateText } from 'ai';
 import { FAST_MODEL } from '@/lib/models';
 import { siteUrl } from '@/lib/env';
@@ -249,7 +249,7 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
     const { ownerMailer } = await import('@/lib/connections');
     const rs = await ownerMailer(ctx.project.id);
     if (!rs && !mailReady()) { steps.push({ i, type, ok: false, note: 'email is not set up yet' }); return; }
-    if (who === 'customer' && !(await allow('flowmail:' + ctx.project.id, 86400, 200))) { steps.push({ i, type, ok: false, note: 'daily customer email limit reached' }); return; }
+    if (who === 'customer' && !(await allowStrict('flowmail:' + ctx.project.id, 86400, 200))) { steps.push({ i, type, ok: false, note: 'daily customer email limit reached' }); return; }
     const r = rs
       ? await retry(async () => ({ ok: await rs(to, subj, mailHtml(body, ctx.project.name, link), body + `\n\n${ctx.project.name}`, ctx.project.name) }), 2)
       : await retry(() => sendMail(to, subj, mailHtml(body, ctx.project.name, link), body + `\n\n${ctx.project.name} · Najm`), 2);
@@ -313,7 +313,7 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
         const { connection, sendSms } = await import('@/lib/connections');
         const k = await connection<{ sid: string; token: string; from: string }>(ctx.project.id, 'twilio');
         if (!k) { steps.push({ i, type: a.type, ok: false, note: 'Twilio is not connected' }); return; }
-        if (a.to === 'customer' && !(await allow('flowsms:' + ctx.project.id, 86400, 200))) { steps.push({ i, type: a.type, ok: false, note: 'daily customer text limit reached' }); return; }
+        if (a.to === 'customer' && !(await allowStrict('flowsms:' + ctx.project.id, 86400, 200))) { steps.push({ i, type: a.type, ok: false, note: 'daily customer text limit reached' }); return; }
         const r = await retry(async () => ({ ok: await sendSms(k.sid, k.token, k.from, intl, fill(a.body, d, 600)) }), 2);
         steps.push({ i, type: a.type, ok: r.ok, tries: r.tries, note: r.ok ? 'sent to the ' + a.to : 'sending failed' });
       } else if (a.type === 'hubspot') {

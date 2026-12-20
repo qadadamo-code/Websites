@@ -1,4 +1,4 @@
-import { allow, visitorKey } from '@/lib/rateLimit';
+import { visitorKey, allowStrict } from '@/lib/rateLimit';
 import { secretUse, targetUrl, withKey, type Method } from '@/lib/secrets';
 import { assertPublicUrl, pinnedFetch, readCapped } from '@/lib/safeFetch';
 
@@ -21,8 +21,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   let b: { path?: string; method?: string; query?: Record<string, unknown>; body?: unknown };
   try { b = JSON.parse(raw || '{}'); } catch { return Response.json({ error: 'BAD_INPUT' }, { status: 400 }); }
   const vk = visitorKey(req);
-  if (!(await allow('scall:v:' + slug + ':' + vk, 60, 30))) return Response.json({ error: 'RATE' }, { status: 429 });
-  if (!(await allow('scall:s:' + slug + ':' + name, 3600, 3000))) return Response.json({ error: 'RATE' }, { status: 429 });
+  if (!(await allowStrict('scall:v:' + slug + ':' + vk, 60, 30))) return Response.json({ error: 'RATE' }, { status: 429 });
+  if (!(await allowStrict('scall:s:' + slug + ':' + name, 3600, 3000))) return Response.json({ error: 'RATE' }, { status: 429 });
   const sx = await secretUse({ slug }, name);
   if (!sx) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
   const method = String(b.method || 'GET').toUpperCase() as Method;

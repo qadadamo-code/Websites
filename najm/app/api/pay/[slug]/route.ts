@@ -1,6 +1,6 @@
 import { sbAnon } from '@/lib/supabase/server';
 import { SITES_ORIGIN } from '@/lib/env';
-import { allow, visitorKey } from '@/lib/rateLimit';
+import { allow, visitorKey, allowStrict } from '@/lib/rateLimit';
 import { checkPrices, checkoutUrl, cleanItems, createIntention, itemKey, newRef, normName, phoneOk, type PayCustomer } from '@/lib/paymob';
 import { stripeCheckout, sweepStripe } from '@/lib/stripePay';
 import { paypalCheckout, sweepPaypal } from '@/lib/paypalPay';
@@ -44,7 +44,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const method = body?.method === 'cod' ? 'cod' : body?.method === 'stripe' ? 'stripe' : body?.method === 'paypal' ? 'paypal' : 'card';
   const couponAsked = String(body?.coupon || '').trim().toUpperCase().slice(0, 30);
   const zoneName = String(body?.zone || '').trim().slice(0, 60);
-  if (!(await allow((isQuote ? 'quote:' : 'pay:') + visitorKey(req), 600, isQuote ? 60 : 8))) return fail('RATE', 429);
+  if (!(await (isQuote ? allow : allowStrict)((isQuote ? 'quote:' : 'pay:') + visitorKey(req), 600, isQuote ? 60 : 8))) return fail('RATE', 429);
 
   const sb = sbAnon();
   const keyed = items.map((i) => ({ ...i, key: itemKey(i), base: normName(i.name).slice(0, 160) }));

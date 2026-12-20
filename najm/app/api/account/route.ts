@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { sbServer } from '@/lib/supabase/server';
 import { SUPABASE_URL } from '@/lib/env';
-import { allow } from '@/lib/rateLimit';
+import { allowStrict } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -20,7 +20,7 @@ async function me() {
 export async function GET() {
   const { s, u } = await me();
   if (!u) return Response.json({ error: 'AUTH' }, { status: 401 });
-  if (!(await allow('acct-export:' + u.id, 3600, 5))) return Response.json({ error: 'RATE' }, { status: 429 });
+  if (!(await allowStrict('acct-export:' + u.id, 3600, 5))) return Response.json({ error: 'RATE' }, { status: 429 });
   const { data: projects } = await s.from('najm_projects').select('id,name,kind,slug,published,html,prompt,memory,created_at,updated_at').eq('owner', u.id).order('created_at');
   const ids = (projects || []).map((p) => p.id);
   const [prof, records, files, messages, colls, credits, orders] = await Promise.all([
