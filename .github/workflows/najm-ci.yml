@@ -33,6 +33,19 @@ jobs:
         run: npx tsc --noEmit -p .
       - name: Unit tests
         run: npm test
+      - name: Browser checks (Chromium, six widths)
+        run: |
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+          npm run test:browser
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: najm-browser-screenshots
+          path: najm/tests/browser/out
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Build
         run: npx next build
         env:

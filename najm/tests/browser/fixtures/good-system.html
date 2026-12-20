@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نظام العيادة</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;color:#0f172a;background:#f8fafc}
+.app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+aside{background:#0f172a;padding:16px;display:flex;flex-direction:column;gap:6px}
+aside a{color:#f8fafc;text-decoration:none;padding:12px;border-radius:8px;min-height:44px}aside a.on{background:#1d4ed8}
+main{padding:20px;min-width:0}h1{margin:0 0 16px;font-size:24px}
+.wrap{overflow-x:auto;background:#fff;border:1px solid #cbd5e1;border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:420px}th,td{padding:12px;text-align:right;border-bottom:1px solid #e2e8f0}
+form{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}label{display:grid;gap:4px;font-weight:600;flex:1 1 180px;min-width:0}
+input{font:inherit;padding:10px;border:1px solid #64748b;border-radius:8px;min-height:44px;width:100%;min-width:0}
+button{font:inherit;background:#1d4ed8;color:#fff;border:0;border-radius:8px;padding:10px 18px;min-height:44px;cursor:pointer;align-self:end}
+.view{display:none}.view.on{display:block}
+@media(max-width:700px){.app{grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{flex-direction:row;flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside aria-label="القائمة"><a href="#/patients" data-r="patients">المرضى</a><a href="#/visits" data-r="visits">الزيارات</a><a href="#/reports" data-r="reports">التقارير</a></aside>
+<main>
+<div class="view" id="v-patients"><h1>المرضى</h1>
+<form id="add"><label>اسم المريض<input name="name" required></label><label>الهاتف<input name="phone" type="tel" required></label><button type="submit">أضف مريضاً</button></form>
+<div class="wrap"><table><thead><tr><th>الاسم</th><th>الهاتف</th></tr></thead><tbody id="rows"></tbody></table></div><p id="count" role="status"></p></div>
+<div class="view" id="v-visits"><h1>الزيارات</h1><p>لا زيارات مسجلة اليوم.</p></div>
+<div class="view" id="v-reports"><h1>التقارير</h1><p id="rep"></p></div>
+</main></div>
+<script>
+var patients=[{name:'سلمى أحمد',phone:'01000000001'}];
+function draw(){var t=document.getElementById('rows');t.innerHTML='';patients.forEach(function(p){var r=document.createElement('tr');[p.name,p.phone].forEach(function(v){var c=document.createElement('td');c.textContent=v;r.appendChild(c)});t.appendChild(r)});
+document.getElementById('count').textContent='عدد المرضى: '+patients.length;document.getElementById('rep').textContent='إجمالي المرضى المسجلين: '+patients.length}
+function route(){var r=(location.hash.replace('#/','')||'patients');[].forEach.call(document.querySelectorAll('.view'),function(v){v.classList.toggle('on',v.id==='v-'+r)});
+[].forEach.call(document.querySelectorAll('aside a'),function(a){a.classList.toggle('on',a.dataset.r===r)})}
+window.addEventListener('hashchange',route);
+document.getElementById('add').addEventListener('submit',function(e){e.preventDefault();var f=e.target;patients.push({name:f.name.value,phone:f.phone.value});f.reset();draw()});
+draw();route();
+</script>
+</body></html>

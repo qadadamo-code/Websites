@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مخبز السنابل</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;color:#1c1917;background:#fffaf3;line-height:1.7}
+header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding:14px 5vw;background:#fff;border-bottom:1px solid #e7e0d4}
+nav{display:flex;flex-wrap:wrap;gap:6px}nav a{color:#1c1917;text-decoration:none;padding:10px 12px;display:inline-block;min-height:44px}
+section{padding:48px 5vw;max-width:1100px;margin:auto}h1{font-size:clamp(26px,6vw,52px);margin:0 0 12px;overflow-wrap:anywhere}
+.btn{background:#7c2d12;color:#fff;border:0;border-radius:10px;padding:12px 20px;font-size:16px;min-height:44px;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px}
+.card{background:#fff;border:1px solid #e7e0d4;border-radius:14px;padding:18px}
+form{display:grid;gap:12px;max-width:460px}label{display:grid;gap:6px;font-weight:600}
+input,textarea{font:inherit;padding:12px;border:1px solid #a8a29e;border-radius:10px;width:100%;min-height:44px}
+#msg{color:#14532d;font-weight:700}footer{padding:24px 5vw;background:#1c1917;color:#f5f5f4}
+</style>
+</head>
+<body>
+<header><strong>مخبز السنابل</strong>
+<nav aria-label="الأقسام"><a href="#menu">أصنافنا</a><a href="#about">عن المخبز</a><a href="#contact">اطلب الآن</a></nav></header>
+<main>
+<section><h1>خبز يُخبز كل صباح قبل الفجر</h1><p>نعجن بالخميرة الطبيعية ونخبز على الحجر، ثم نوصل إلى بيتك وهو دافئ.</p>
+<button class="btn" id="go">شاهد الأصناف</button></section>
+<section id="menu"><h2>أصنافنا</h2><div class="grid">
+<div class="card"><h3>خبز القمح الكامل</h3><p>رغيف كبير بقشرة مقرمشة.</p><button class="btn add" data-name="خبز القمح الكامل">أضف للطلب</button></div>
+<div class="card"><h3>كعك السمسم</h3><p>طري من الداخل ومحمص من الخارج.</p><button class="btn add" data-name="كعك السمسم">أضف للطلب</button></div>
+<div class="card"><h3>فطائر الزعتر</h3><p>زعتر بلدي وزيت زيتون.</p><button class="btn add" data-name="فطائر الزعتر">أضف للطلب</button></div>
+</div><p id="cart" aria-live="polite">طلبك فارغ.</p></section>
+<section id="about"><h2>عن المخبز</h2><p>مخبز عائلي صغير. نخبز كميات محدودة كل يوم حتى لا يبيت عندنا رغيف.</p></section>
+<section id="contact"><h2>اطلب الآن</h2>
+<form id="order"><label>الاسم<input name="name" required></label><label>رقم الهاتف<input name="phone" type="tel" required></label>
+<label>ملاحظات<textarea name="note" rows="3"></textarea></label><button class="btn" type="submit">أرسل الطلب</button><p id="msg" role="status"></p></form></section>
+</main>
+<footer>مخبز السنابل. نخبز من السبت إلى الخميس.</footer>
+<script>
+var items=[];
+document.getElementById('go').addEventListener('click',function(){document.getElementById('menu').scrollIntoView()});
+[].forEach.call(document.querySelectorAll('.add'),function(b){b.addEventListener('click',function(){items.push(b.dataset.name);document.getElementById('cart').textContent='في طلبك: '+items.join('، ')})});
+document.getElementById('order').addEventListener('submit',function(e){e.preventDefault();var f=e.target;
+fetch('/api/order',{method:'POST',body:JSON.stringify({name:f.name.value,phone:f.phone.value,items:items})}).then(function(){document.getElementById('msg').textContent='وصلنا طلبك، سنتصل بك للتأكيد.'}).catch(function(){document.getElementById('msg').textContent='تعذر الإرسال، حاول مرة أخرى.'})});
+</script>
+</body></html>
