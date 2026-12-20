@@ -211,12 +211,26 @@
       location.href = j.url || j.order; return j;
     });
   }
+  // Product catalogue (when the owner keeps products in the store panel): the page arrives with the list as JSON.
+  // najm.catalog.list() gives the products on sale; najm.catalog.price(name[, option]) the price the checkout charges.
+  var catRows = [], catBy = {};
+  function nkey(t) { return String(t == null ? '' : t).replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x660); }).replace(/\u0640/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  try { var catEl = document.getElementById('najm-catalog'); if (catEl) { catRows = JSON.parse(catEl.textContent || '[]'); if (!Array.isArray(catRows)) catRows = []; } } catch (e) { catRows = []; }
+  catRows.forEach(function (r) { if (r && r.key) catBy[r.key] = r; });
+  najm.catalog = {
+    list: function () { return catRows.map(function (r) { return { name: r.name, price: r.price, compareAt: r.compare_at || null, image: r.image || null, category: r.category || null, sku: r.sku || null, options: (r.options || []).slice() }; }); },
+    price: function (name, option) {
+      var r = catBy[nkey(name)]; if (!r) return null;
+      var v = nkey(option), o = v ? (r.options || []).filter(function (x) { return nkey(x.label) === v && x.price != null; })[0] : null;
+      return o ? o.price : r.price;
+    }
+  };
   najm.pay = {
     enabled: shopOn, card: payOn, cod: codOn, stripe: stripeOn, paypal: paypalOn, currency: CUR,
     quote: function (items, coupon, zone) { return payCall({ action: 'quote', items: items, coupon: coupon || '', zone: zone || '' }); },
     checkout: function (items, customer) {
       if (!shopOn) return Promise.reject(new Error('OFF'));
-      items = (Array.isArray(items) ? items : [items]).map(function (i) { var x = { name: i.name || i.title, price: Number(i.price), qty: Math.max(1, parseInt(i.qty || i.quantity || 1, 10)) }; var v = String(i.variant || i.option || '').trim(); if (v) x.variant = v.slice(0, 60); return x; });
+      items = (Array.isArray(items) ? items : [items]).map(function (i) { var x = { name: i.name || i.title, price: Number(i.price), qty: Math.max(1, parseInt(i.qty || i.quantity || 1, 10)) }; var v = String(i.variant || i.option || '').trim(); if (v) x.variant = v.slice(0, 60); var cp = najm.catalog.price(x.name, v); if (cp != null) x.price = cp; return x; });
       if (customer && customer.name && customer.phone && customer.method) return startPay(items, customer, customer);
       return new Promise(function (resolve, reject) {
         var total = items.reduce(function (a, i) { return a + i.price * i.qty; }, 0), q = null, method = payOn ? 'card' : stripeOn ? 'stripe' : paypalOn ? 'paypal' : 'cod';

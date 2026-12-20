@@ -4,6 +4,7 @@ import { rewriteImages } from '@/lib/images';
 import { sitePaths } from '@/lib/blog';
 import { siteSeoHead } from '@/lib/siteSeo';
 import { sitePixelsHead } from '@/lib/sitePixels';
+import { applyCatalog, readCatalog } from '@/lib/catalog';
 const BADGE = `<a href="/" target="_blank" style="position:fixed;bottom:14px;left:14px;z-index:2147483646;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;background:#1A0B3D;color:#F3EFFA;font:600 12px/1 'Inter Tight',system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.25)"><svg width="12" height="12" viewBox="-50 -50 100 100" fill="#FCBB00"><path d="M0-50C4-18 18-4 50 0 18 4 4 18 0 50-4 18-18 4-50 0-18-4-4-18 0-50Z"/></svg>Built with najm</a>`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 
@@ -20,7 +21,7 @@ export function linkFiles(html: string, paths: string[], slug: string) {
 
 export async function renderSite(req: Request, slug: string, page?: string) {
   const sb = sbAnon();
-  const [{ data }, { data: brain }, { data: payOn }, { data: acctOn }, { data: codOn }, { data: shop }, { data: pathList }, { data: file }] = await Promise.all([sb.rpc('najm_public_site', { p_slug: slug }), sb.rpc('najm_site_brain', { p_slug: slug }), sb.rpc('najm_pay_enabled', { p_slug: slug }), sb.rpc('najm_site_accounts_enabled', { p_slug: slug }), sb.rpc('najm_store_cod', { p_slug: slug }), sb.rpc('najm_store_public', { p_slug: slug }), sb.rpc('najm_public_paths', { p_slug: slug }), page ? sb.rpc('najm_public_file', { p_slug: slug, p_path: page }) : Promise.resolve({ data: null })]);
+  const [{ data }, { data: brain }, { data: payOn }, { data: acctOn }, { data: codOn }, { data: shop }, { data: pathList }, { data: file }, { data: catRaw }] = await Promise.all([sb.rpc('najm_public_site', { p_slug: slug }), sb.rpc('najm_site_brain', { p_slug: slug }), sb.rpc('najm_pay_enabled', { p_slug: slug }), sb.rpc('najm_site_accounts_enabled', { p_slug: slug }), sb.rpc('najm_store_cod', { p_slug: slug }), sb.rpc('najm_store_public', { p_slug: slug }), sb.rpc('najm_public_paths', { p_slug: slug }), page ? sb.rpc('najm_public_file', { p_slug: slug, p_path: page }) : Promise.resolve({ data: null }), sb.rpc('najm_catalog_public', { p_slug: slug })]);
   const row = Array.isArray(data) ? data[0] : data;
   const b = Array.isArray(brain) ? brain[0] : brain;
   if (!row?.html) {
@@ -30,6 +31,8 @@ export async function renderSite(req: Request, slug: string, page?: string) {
   const source: string = page ? String(file.content) : row.html;
   // notes for the owner about what a control still needs are for the builder only, never for visitors
   let html: string = withSafeHead(rewriteImages(linkFiles(source, Array.isArray(pathList) ? pathList : [], slug))).replace(/\sdata-najm-needs=(?:"[^"]*"|'[^']*')/g, '');
+  // a store with products in the catalogue is served with the catalogue's prices (what the checkout charges)
+  html = applyCatalog(html, readCatalog(catRaw));
   const kind = b?.kind || 'website';
   const chat = b?.memory?.chat_enabled === false ? '0' : '1';
   const head = `<link rel="manifest" href="/s/${slug}/manifest.webmanifest"><link rel="apple-touch-icon" href="/s/${slug}/icon"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="${esc(b?.name || 'najm')}">`;
@@ -40,7 +43,7 @@ export async function renderSite(req: Request, slug: string, page?: string) {
   const abFix = !page && typeof b?.memory?.ab_fix === 'string' ? b.memory.ab_fix.trim().slice(0, 160) : '';
   if (abFix) html = html.replace(/(<h1\b[^>]*>)[\s\S]*?(<\/h1>)/i, (_m, o: string, c: string) => o + esc(abFix) + c);
   const abAttr = abOn && !abFix ? ` data-ab="${esc(abB)}" data-abk="${esc(String(b.memory.ab_since).replace(/[^0-9]/g, '').slice(0, 14))}"` : '';
-  const script = `<script src="/najm-runtime.js?v=15" defer data-slug="${slug}" data-kind="${kind}" data-pay="${(shop ? shop.paymob === true : payOn === true) ? '1' : '0'}" data-cod="${codOn === true ? '1' : '0'}" data-stripe="${shop?.stripe === true ? '1' : '0'}" data-paypal="${shop?.paypal === true ? '1' : '0'}" data-cur="${/^[A-Z]{3}$/.test(shop?.currency || '') ? shop.currency : 'EGP'}" data-remind="${shop?.remind === true ? '1' : '0'}" data-acct="${acctOn === true && kind !== 'system' ? '1' : '0'}" data-chat="${kind === 'system' ? '0' : chat}" data-name="${esc(b?.name || '')}"${abAttr}></script>`;
+  const script = `<script src="/najm-runtime.js?v=16" defer data-slug="${slug}" data-kind="${kind}" data-pay="${(shop ? shop.paymob === true : payOn === true) ? '1' : '0'}" data-cod="${codOn === true ? '1' : '0'}" data-stripe="${shop?.stripe === true ? '1' : '0'}" data-paypal="${shop?.paypal === true ? '1' : '0'}" data-cur="${/^[A-Z]{3}$/.test(shop?.currency || '') ? shop.currency : 'EGP'}" data-remind="${shop?.remind === true ? '1' : '0'}" data-acct="${acctOn === true && kind !== 'system' ? '1' : '0'}" data-chat="${kind === 'system' ? '0' : chat}" data-name="${esc(b?.name || '')}"${abAttr}></script>`;
   // SEO settings the owner saved in the project hub (title, description, share image)
   const seo = (k: string) => { const v = b?.memory?.[k]; return typeof v === 'string' ? v.trim().slice(0, k === 'seo_title' ? 90 : 300) : ''; };
   const sTitle = seo('seo_title'); const sDesc = seo('seo_desc'); const sImg = /^https:\/\//.test(seo('seo_image')) ? seo('seo_image') : '';

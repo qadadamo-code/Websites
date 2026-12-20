@@ -1,0 +1,83 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { Download, Plus, Trash2 } from 'lucide-react';
+import { useUI } from '@/components/providers';
+import { sb } from '@/lib/supabase/client';
+
+// The store's product catalogue (schema v89). Once a product is here, its price in this list is the price the
+// site shows on its order button and the price the checkout charges.
+
+type Opt = { label: string; price?: number | null };
+type Product = { id: string; name: string; price: number; sku: string | null; category: string | null; image: string | null; compare_at: number | null; options: Opt[]; active: boolean };
+const optText = (o: Opt[]) => (o || []).map((x) => (x.price != null ? `${x.label}=${x.price}` : x.label)).join('، ');
+const optParse = (t: string): Opt[] => t.split(/[,،\n]/).map((x) => x.trim()).filter(Boolean).map((x) => { const m = x.match(/^(.*?)\s*=\s*([0-9.]+)$/); return m ? { label: m[1].trim(), price: Number(m[2]) } : { label: x }; });
+
+export function ProductsBox({ projectId, say }: { projectId: string; say: (ok: string, err?: string) => void }) {
+  const { t } = useUI();
+  const [rows, setRows] = useState<Product[] | null>(null);
+  const [off, setOff] = useState(false);
+  const [nw, setNw] = useState({ name: '', price: '' });
+  const [delAsk, setDelAsk] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const { data, error } = await sb().from('najm_products').select('id,name,price,sku,category,image,compare_at,options,active').eq('project_id', projectId).order('sort').order('name');
+    if (error) { setOff(true); setRows([]); return; }
+    setRows((data as Product[]) || []);
+  }, [projectId]);
+  useEffect(() => { load(); }, [load]);
+
+  const ERR: Record<string, [string, string]> = {
+    NAME: ['اكتب اسم المنتج.', 'Enter the product name.'], PRICE: ['اكتب سعراً صحيحاً أكبر من صفر.', 'Enter a valid price above zero.'],
+    IMAGE: ['رابط الصورة يجب أن يبدأ بـ https.', 'The image link must start with https.'], DUPLICATE: ['يوجد منتج بهذا الاسم.', 'A product with this name exists.'],
+  };
+  async function call(body: Record<string, unknown>) {
+    const r = await fetch('/api/store', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: projectId, ...body }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = ERR[j.error as string]; say('', e ? t(e[0], e[1]) : t('لم يُحفظ.', 'Not saved.')); return null; }
+    return j as { ok: true; added?: number; unsure?: string[] };
+  }
+  async function save(p: Product, patch: Partial<Product>) {
+    const next = { ...p, ...patch };
+    if (await call({ action: 'save', id: p.id, product: next })) { say(t('حُفظ. يظهر في الموقع خلال دقيقة.', 'Saved. The site shows it within a minute.')); load(); } else load();
+  }
+  async function add() {
+    if (!nw.name.trim()) return;
+    if (await call({ action: 'save', product: { name: nw.name, price: nw.price } })) { setNw({ name: '', price: '' }); say(t('أُضيف المنتج.', 'Product added.')); load(); }
+  }
+  async function fromPage() {
+    const j = await call({ action: 'import' });
+    if (!j) return;
+    say(j.added ? t(`أُضيف ${j.added} منتج من الصفحة.`, `${j.added} products added from the page.`) + (j.unsure?.length ? ' ' + t('راجع سعر: ', 'Check the price of: ') + j.unsure.join('، ') : '') : t('لا منتجات جديدة في الصفحة.', 'No new products on the page.'));
+    load();
+  }
+  async function del(p: Product) {
+    if (delAsk !== p.id) { setDelAsk(p.id); return; }
+    setDelAsk(null); await sb().from('najm_products').delete().eq('project_id', projectId).eq('id', p.id); load();
+  }
+  if (off) return <div className="db-main"><p className="muted db-empty">{t('قائمة المنتجات غير مفعّلة بعد على هذا الخادم.', 'The product list is not switched on yet.')}</p></div>;
+  return (
+    <div className="db-main">
+      <div className="db-tools">
+        <button className="btn btn-ghost sm" onClick={fromPage}><Download size={14} />{t('اجلب المنتجات من الصفحة', 'Import products from the page')}</button>
+        <input className="input st-in" dir="auto" placeholder={t('اسم المنتج كما في الصفحة', 'Product name as on the page')} value={nw.name} onChange={(e) => setNw({ ...nw, name: e.target.value })} />
+        <input className="input st-qty" type="number" min={0} step="0.01" placeholder={t('السعر', 'Price')} value={nw.price} onChange={(e) => setNw({ ...nw, price: e.target.value })} />
+        <button className="btn btn-ghost sm" onClick={add} aria-label={t('أضف', 'Add')}><Plus size={14} /></button>
+      </div>
+      <p className="muted sm">{t('سعر المنتج هنا هو السعر الذي يُحصَّل عند الطلب، ويظهر على زر الطلب في الموقع. إذا كان السعر مكتوباً كنص في مكان آخر من الصفحة ولم يتغيّر، اطلب من نجم تحديثه.', 'The price here is the price charged at checkout and shown on the order button. If the price is also written as plain text elsewhere on the page and did not change, ask Najm to update it.')}</p>
+      <p className="muted sm">{t('الخيارات (مقاس، لون): اكتبها مفصولة بفاصلة، ولخيار بسعر مختلف اكتب «XL=270».', 'Options (size, colour): separate with commas; for an option with its own price write "XL=270".')}</p>
+      {rows === null ? null : rows.length === 0 ? <p className="muted db-empty">{t('لا منتجات بعد. المتجر يعمل بأسعار الصفحة كما هي.', 'No products yet. The store uses the page prices as they are.')}</p> : (
+        <div className="db-tb"><table><thead><tr><th>{t('المنتج', 'Product')}</th><th>{t('السعر', 'Price')}</th><th>{t('الخيارات', 'Options')}</th><th>{t('الرمز', 'SKU')}</th><th>{t('معروض', 'On sale')}</th><th /></tr></thead><tbody>
+          {rows.map((p) => (
+            <tr key={p.id}>
+              <td><input className="input st-in" dir="auto" defaultValue={p.name} onBlur={(e) => e.target.value.trim() !== p.name && save(p, { name: e.target.value })} /></td>
+              <td><input className="input st-qty" type="number" min={0} step="0.01" defaultValue={p.price} onBlur={(e) => Number(e.target.value) !== Number(p.price) && save(p, { price: Number(e.target.value) })} /></td>
+              <td><input className="input st-in" dir="auto" defaultValue={optText(p.options)} onBlur={(e) => e.target.value !== optText(p.options) && save(p, { options: optParse(e.target.value) })} /></td>
+              <td><input className="input st-qty" dir="ltr" defaultValue={p.sku || ''} onBlur={(e) => e.target.value.trim() !== (p.sku || '') && save(p, { sku: e.target.value })} /></td>
+              <td><input type="checkbox" checked={p.active} onChange={(e) => save(p, { active: e.target.checked })} /></td>
+              <td><button className="btn btn-ghost sm db-del" onClick={() => del(p)}><Trash2 size={13} />{delAsk === p.id ? t('مجدداً', 'Again') : ''}</button></td>
+            </tr>
+          ))}
+        </tbody></table></div>
+      )}
+    </div>
+  );
+}

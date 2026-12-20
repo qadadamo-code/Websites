@@ -40,7 +40,7 @@ export const CAPABILITIES: Capability[] = [
   cap('records.members', 'Staff sign-in with roles for a system', 'enforced', 'enforced', 'missing'),
   cap('records.own_schema', 'Own SQL schema and migrations per project', 'missing', 'missing', 'missing'),
   cap('server.custom_logic', 'Custom server code per project', 'missing', 'missing', 'missing'),
-  cap('commerce.catalog_db', 'Product catalogue kept in the database', 'missing', 'missing', 'missing'),
+  cap('commerce.catalog_db', 'Product catalogue kept in the database', 'available', 'available', 'missing'),
   cap('commerce.price_server', 'Order amounts computed on the server', 'missing', 'enforced', 'missing'),
   cap('commerce.coupons', 'Coupons checked on the server', 'missing', 'enforced', 'missing'),
   cap('commerce.stock', 'Stock taken on paid or cash orders', 'missing', 'enforced', 'missing'),

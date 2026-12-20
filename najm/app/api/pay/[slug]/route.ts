@@ -5,6 +5,7 @@ import { checkPrices, checkoutUrl, cleanItems, createIntention, itemKey, newRef,
 import { stripeCheckout, sweepStripe } from '@/lib/stripePay';
 import { paypalCheckout, sweepPaypal } from '@/lib/paypalPay';
 import { quote, type Coupon, type StoreCfg } from '@/lib/store';
+import { catalogCheck, readCatalog } from '@/lib/catalog';
 import { afterEvent } from '@/lib/events';
 
 export const maxDuration = 30;
@@ -53,8 +54,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const site: Site | null = siteErr ? await legacySite(sb, secret, slug) : (siteRaw as Site | null);
   if (!site) return fail('OFF', 404);
   // Every line must match the owner's published page, so a visitor cannot change a price before paying.
-  const check = checkPrices(items, String(site.html || ''));
-  if (!check.ok) return fail('PRICE', 409, { items: check.bad.slice(0, 5) });
+  // Products the owner keeps in the catalogue (schema v89) are charged at the catalogue price; the rest follow the page.
+  const cat = catalogCheck(items, readCatalog((await sb.rpc('najm_catalog_public', { p_slug: slug })).data));
+  const check = cat.rest.length ? checkPrices(cat.rest, String(site.html || '')) : { ok: true, bad: [] as string[] };
+  const badPrice = [...cat.bad, ...check.bad];
+  if (badPrice.length) return fail('PRICE', 409, { items: badPrice.slice(0, 5) });
   const q = quote(items, site.store, site.coupon, couponAsked, zoneName);
   const out = keyed.filter((i) => site.stock?.[i.key] != null && site.stock[i.key] < i.qty).map((i) => i.name);
   if (isQuote) return Response.json({ ...q, stock: out, pay: site.pay, cod: !!site.store?.cod, stripe: !!site.stripe, paypal: !!site.paypal, currency: site.currency || 'EGP', remind: !!site.store?.remind }, { headers: { 'cache-control': 'no-store' } });

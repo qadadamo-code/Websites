@@ -1,0 +1,135 @@
+import { normName, pagePrices, type PayItem } from '@/lib/paymob';
+
+// Product catalogue (schema v89). When a store has products in the database they are the source of truth:
+// the published page is served with their prices and the checkout charges them. A store with no products
+// keeps the older rule (every price is checked against the published page).
+
+export type CatOption = { label: string; price?: number | null };
+export type CatRow = { key: string; active: boolean; name?: string; price?: number; compare_at?: number | null; image?: string | null; category?: string | null; sku?: string | null; options?: CatOption[] };
+export type ProductInput = { name: string; price: number; sku: string | null; compare_at: number | null; image: string | null; category: string | null; options: CatOption[]; active: boolean };
+
+const money = (v: unknown) => { const n = Math.round(Number(v) * 100) / 100; return Number.isFinite(n) && n > 0 && n <= 500000 ? n : null; };
+const text = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** What the public catalogue function returns, read defensively. */
+export function readCatalog(raw: unknown): CatRow[] {
+  if (!Array.isArray(raw)) return [];
+  const out: CatRow[] = [];
+  for (const r of raw) {
+    if (!r || typeof r !== 'object') continue;
+    const o = r as Record<string, unknown>;
+    const key = normName(String(o.key ?? ''));
+    if (!key) continue;
+    if (o.active === false) { out.push({ key, active: false }); continue; }
+    const price = money(o.price);
+    if (price == null) continue;
+    out.push({ key, active: true, name: text(o.name, 120) || key, price, compare_at: money(o.compare_at), image: typeof o.image === 'string' ? o.image : null,
+      category: typeof o.category === 'string' ? o.category : null, sku: typeof o.sku === 'string' ? o.sku : null, options: cleanOptions(o.options) });
+  }
+  return out;
+}
+
+export function cleanOptions(raw: unknown): CatOption[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>(); const out: CatOption[] = [];
+  for (const r of raw.slice(0, 60)) {
+    const o = (r && typeof r === 'object' ? r : { label: r }) as Record<string, unknown>;
+    const label = text(o.label, 60); const k = normName(label);
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    const p = o.price == null || o.price === '' ? null : money(o.price);
+    out.push(p == null ? { label } : { label, price: p });
+  }
+  return out;
+}
+
+/** Validate what the owner typed for one product. */
+export function cleanProduct(raw: unknown): { ok: true; product: ProductInput; key: string } | { ok: false; error: 'NAME' | 'PRICE' | 'IMAGE' } {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const name = text(o.name, 120); const key = normName(name).slice(0, 160);
+  if (!key) return { ok: false, error: 'NAME' };
+  const price = money(o.price);
+  if (price == null) return { ok: false, error: 'PRICE' };
+  const image = text(o.image, 500);
+  if (image && !/^https:\/\//i.test(image)) return { ok: false, error: 'IMAGE' };
+  return { ok: true, key, product: { name, price, sku: text(o.sku, 60) || null, compare_at: money(o.compare_at), image: image || null, category: text(o.category, 80) || null, options: cleanOptions(o.options), active: o.active !== false } };
+}
+
+/** The price the catalogue holds for a line: the chosen option's own price when it has one, otherwise the product's. */
+export function catalogPrice(row: CatRow, variant?: string): number | null {
+  if (!row.active || row.price == null) return null;
+  if (variant) {
+    const v = normName(variant);
+    const hit = (row.options || []).find((x) => normName(x.label) === v);
+    if (hit && hit.price != null) return hit.price;
+  }
+  return row.price;
+}
+
+/**
+ * Checkout: lines whose product is in the catalogue must carry the catalogue price; a hidden product is refused.
+ * Lines the catalogue does not know are returned in `rest` for the older check against the published page.
+ */
+export function catalogCheck(items: PayItem[], rows: CatRow[]): { bad: string[]; rest: PayItem[] } {
+  const by = new Map(rows.map((r) => [r.key, r]));
+  const bad: string[] = []; const rest: PayItem[] = [];
+  for (const i of items) {
+    const row = by.get(normName(i.name).slice(0, 160));
+    if (!row) { rest.push(i); continue; }
+    const p = catalogPrice(row, i.variant);
+    if (p == null || Math.round(p * 100) !== Math.round(i.price * 100)) bad.push(i.name);
+  }
+  return { bad, rest };
+}
+
+/** First fill: the products and prices the page itself declares, as catalogue rows. "A / B" becomes option B of product A. */
+export function seedFromPage(html: string): { key: string; name: string; price: number; options: CatOption[]; unsure: boolean }[] {
+  const prices = pagePrices(html);
+  const shown = (key: string) => { const m = html.match(new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')); return (m ? m[0] : key).slice(0, 120); };
+  const out = new Map<string, { key: string; name: string; price: number; options: CatOption[]; unsure: boolean }>();
+  const keys = Array.from(prices.keys());
+  for (const key of keys) {
+    if (key.includes(' / ') && prices.has(key.slice(0, key.indexOf(' / ')))) continue;
+    const set = Array.from(prices.get(key)!);
+    out.set(key, { key, name: shown(key), price: Math.min(...set) / 100, options: [], unsure: set.length > 1 });
+  }
+  for (const key of keys) {
+    const at = key.indexOf(' / '); const base = at > 0 ? out.get(key.slice(0, at)) : undefined;
+    if (!base) continue;
+    const label = shown(key).slice(base.name.length).replace(/^\s*\/\s*/, '').trim() || key.slice(at + 3);
+    base.options.push({ label: label.slice(0, 60), price: Math.min(...Array.from(prices.get(key)!)) / 100 });
+  }
+  return Array.from(out.values()).slice(0, 300);
+}
+
+const fmt = (n: number) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const unent = (t: string) => t.replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const attrOf = (tag: string, k: string) => { const m = tag.match(new RegExp(`\\b${k}\\s*=\\s*("([^"]*)"|'([^']*)')`, 'i')); return m ? unent(m[2] ?? m[3] ?? '') : null; };
+
+/**
+ * Serve the page with the catalogue's prices, so what a visitor reads is what the checkout charges:
+ * - pay buttons (data-najm-pay with data-name): data-price becomes the catalogue price; a hidden product's button is switched off;
+ * - price texts marked data-najm-price="<product name>": their text becomes the catalogue price;
+ * - the catalogue itself is added as JSON for the page's own scripts (najm.catalog).
+ * Nothing changes when the catalogue is empty.
+ */
+export function applyCatalog(html: string, rows: CatRow[]): string {
+  if (!rows.length) return html;
+  const by = new Map(rows.map((r) => [r.key, r]));
+  let out = html.replace(/<[a-z][^>]*\bdata-najm-pay\b[^>]*>/gi, (tag) => {
+    if (/\bdata-items\s*=/i.test(tag)) return tag;
+    const name = attrOf(tag, 'data-name'); const row = name ? by.get(normName(name).slice(0, 160)) : undefined;
+    if (!row) return tag;
+    if (!row.active) return /\bdata-najm-off\b/i.test(tag) ? tag : tag.replace(/\s*\/?>$/, (e) => ' data-najm-off="1" disabled' + e);
+    const p = catalogPrice(row, attrOf(tag, 'data-variant') || undefined);
+    if (p == null) return tag;
+    return /\bdata-price\s*=/i.test(tag) ? tag.replace(/\bdata-price\s*=\s*("[^"]*"|'[^']*')/i, `data-price="${p}"`) : tag.replace(/\s*\/?>$/, (e) => ` data-price="${p}"` + e);
+  });
+  out = out.replace(/(<[a-z][^>]*\bdata-najm-price\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>)([^<]*)(?=<)/gi, (m, open: string, a: string | undefined, b: string | undefined) => {
+    const row = by.get(normName(unent(a ?? b ?? '')).slice(0, 160));
+    return row && row.active && row.price != null ? open + fmt(row.price) : m;
+  });
+  const json = JSON.stringify(rows.filter((r) => r.active)).replace(/</g, '\\u003c');
+  const block = `<style>[data-najm-off]{display:none!important}</style><script type="application/json" id="najm-catalog">${json}</script>`;
+  return /<\/body>/i.test(out) ? out.replace(/<\/body>/i, block + '</body>') : out + block;
+}

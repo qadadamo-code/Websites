@@ -4,6 +4,7 @@ import { ShoppingBag, Plus, Trash2, Save, Truck, Ticket, Boxes, BarChart3, Setti
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { toXlsx, downloadBlob } from '@/lib/xlsx';
+import { ProductsBox } from './ProductsBox';
 import './hub.css';
 
 // The store behind a site's checkout: orders with their delivery status and tracking number, coupons,
@@ -27,7 +28,7 @@ const fmt = (n: number) => Number(n || 0).toLocaleString('en-US', { maximumFract
 
 export function StoreBox({ projectId }: { projectId: string }) {
   const { t, lang, day } = useUI();
-  const [view, setView] = useState<'orders' | 'returns' | 'report' | 'coupons' | 'stock' | 'digital' | 'settings'>('orders');
+  const [view, setView] = useState<'orders' | 'returns' | 'report' | 'coupons' | 'products' | 'stock' | 'digital' | 'settings'>('orders');
   const [rets, setRets] = useState<Ret[]>([]);
   const [digi, setDigi] = useState<Digital[]>([]);
   const [newD, setNewD] = useState({ name: '', url: '', note: '' });
@@ -145,7 +146,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
   }
 
   if (ready === false) return <div className="card db"><h3><ShoppingBag size={18} /> {t('المتجر', 'Store')}</h3><p className="muted">{t('المتجر غير مفعّل بعد على هذا الخادم.', 'The store is not switched on yet.')}</p></div>;
-  const V: [typeof view, string, string, ReactNode][] = [['orders', 'الطلبات', 'Orders', <Truck key="o" size={14} />], ['report', 'المبيعات', 'Sales', <BarChart3 key="r" size={14} />], ['coupons', 'الكوبونات', 'Coupons', <Ticket key="c" size={14} />], ['returns', 'المرتجعات', 'Returns', <Undo2 key="rt" size={14} />], ['stock', 'المخزون', 'Stock', <Boxes key="s" size={14} />], ['digital', 'منتجات رقمية', 'Digital', <FileDown key="dg" size={14} />], ['settings', 'الإعدادات', 'Settings', <Settings2 key="g" size={14} />]];
+  const V: [typeof view, string, string, ReactNode][] = [['orders', 'الطلبات', 'Orders', <Truck key="o" size={14} />], ['report', 'المبيعات', 'Sales', <BarChart3 key="r" size={14} />], ['coupons', 'الكوبونات', 'Coupons', <Ticket key="c" size={14} />], ['returns', 'المرتجعات', 'Returns', <Undo2 key="rt" size={14} />], ['products', 'المنتجات', 'Products', <ShoppingBag key="p" size={14} />], ['stock', 'المخزون', 'Stock', <Boxes key="s" size={14} />], ['digital', 'منتجات رقمية', 'Digital', <FileDown key="dg" size={14} />], ['settings', 'الإعدادات', 'Settings', <Settings2 key="g" size={14} />]];
   return (
     <div className="card db st">
       <div className="db-top">
@@ -243,6 +244,8 @@ export function StoreBox({ projectId }: { projectId: string }) {
           ))}
         </div>
       )}
+
+      {view === 'products' && <ProductsBox projectId={projectId} say={say} />}
 
       {view === 'stock' && (
         <div className="db-main">
