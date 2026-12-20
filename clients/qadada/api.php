@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 110;
+const DATA_VERSION = 111;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1755,6 +1755,18 @@ function migrate(array &$t): void {
             if ($id === 'y28_2') { $x['photo'] = 'assets/img/sobhi-hassan.webp'; $x['title'] = 'المرحوم'; $x['deceased'] = true; $x['featured'] = true;
                 if (empty($x['note'])) $x['note'] = 'المرحوم صبحي حسن أحمد علي قدادة، رحمه الله، من فرع علي (يافا).'; }
         } unset($x);
+    }
+    if ($v < 111) {
+        // 2026-12-20 (طلب الوالد): أحفاد المرحوم إبراهيم حلمي حسين: أبناء محمد (h21): إبراهيم، عبد الرحمن، خالد / أبناء سعيد (h22): إبراهيم، أحمد، يوسف
+        // (يُرجعون من z102_2/z102_3 إلى h21/h22، وتصحيح لنقل v102)
+        $map = ['h21x1' => 'h21', 'h21x2' => 'h21', 'h21x3' => 'h21', 'h22x1' => 'h22', 'h22x2' => 'h22', 'h22x3' => 'h22'];
+        $names = ['h21x1' => 'إبراهيم', 'h21x2' => 'عبد الرحمن', 'h21x3' => 'خالد', 'h22x1' => 'إبراهيم', 'h22x2' => 'أحمد', 'h22x3' => 'يوسف'];
+        $has = function ($id) use (&$M) { foreach ($M as $x) if (($x['id'] ?? '') === $id) return true; return false; };
+        foreach ($map as $id => $par) {
+            if (!$has($par)) continue;
+            if ($has($id)) { foreach ($M as &$x) if (($x['id'] ?? '') === $id) $x['parent'] = $par; unset($x); }
+            else $M[] = ['id' => $id, 'parent' => $par, 'name' => $names[$id], 'gender' => 'm', 'status' => 'confirmed'];
+        }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
