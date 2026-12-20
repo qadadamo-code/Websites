@@ -19,18 +19,19 @@ const rt = readFileSync(join(__dirname, '../../public/najm-runtime.js'), 'utf8')
 type Najm = { catalog: { list(): unknown[]; price(n: string, o?: string): number | null }; pay: { checkout(i: unknown[]): Promise<unknown> }; track(t: string, d: unknown): void };
 declare const najm: Najm;
 
-async function open(browser: { newPage(): Promise<Page> }, body: string, kind = 'website') {
+async function open(browser: { newPage(): Promise<Page> }, body: string, kind = 'website', reviews = '{}') {
   const page = await browser.newPage(); const sent: { url: string; body: Record<string, unknown> }[] = [];
   const html = `<!doctype html><html lang="ar" dir="rtl"><body>${body}<script data-slug="demo" data-kind="${kind}" data-cod="1" data-pay="0" data-chat="0">${rt}</script></body></html>`;
   await page.route('**/*', (r) => {
     const u = r.request().url();
     if (u === 'http://x.test/') return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html });
+    if (u.includes('/api/reviews?')) return r.fulfill({ status: 200, contentType: 'application/json', body: reviews });
     let b: Record<string, unknown> = {}; try { b = JSON.parse(r.request().postData() || '{}'); } catch { /* not json */ }
     sent.push({ url: u.replace('http://x.test', ''), body: b });
     return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
   });
   await page.goto('http://x.test/');
-  return { page, events: () => sent.filter((s) => s.url === '/api/track' && s.body.type !== 'visit').map((s) => s.body as { type: string; data: Record<string, unknown> }) };
+  return { page, sent: () => sent, events: () => sent.filter((s) => s.url === '/api/track' && s.body.type !== 'visit').map((s) => s.body as { type: string; data: Record<string, unknown> }) };
 }
 const FORM = (extra = '') => `<form id="f" onsubmit="event.preventDefault();${extra}"><h3>تواصل معنا</h3><input name="name"><input name="phone"><input type="hidden" name="h" value="x"><textarea name="msg"></textarea><button id="go">إرسال</button></form>`;
 
@@ -75,6 +76,21 @@ const FORM = (extra = '') => `<form id="f" onsubmit="event.preventDefault();${ex
     await t.page.evaluate(() => { document.getElementById('nj-pin')?.remove(); const f = document.getElementById('f') as HTMLFormElement; (f.elements.namedItem('name') as HTMLInputElement).value = 'a'; (f.elements.namedItem('phone') as HTMLInputElement).value = 'b'; f.requestSubmit(); });
     await t.page.waitForTimeout(2000);
     assert.equal(t.events().length, 0, 'records typed inside a system are never copied'); await t.page.close();
-    console.log('Runtime browser cases passed (catalogue, form fallback)');
+
+    // 5. reviews: approved ones and the average are painted as text, and a new review goes to /api/reviews only
+    const RV = JSON.stringify({ reviews: [{ key: 'عباية سوداء', product: 'عباية سوداء', name: '<b>منى</b>', rating: 5, body: 'خامة ممتازة', verified: true, at: '2026-12-20' }], summary: { 'عباية سوداء': { count: 1, avg: 5 } } });
+    t = await open(browser, `<span id="r1" data-najm-rating="عباية  سوداء"></span><span id="r2" data-najm-rating="شنطة">x</span><div id="box" data-najm-reviews="عباية سوداء"></div>`, 'store', RV);
+    await t.page.waitForSelector('#box .nj-rv form');
+    const rv = await t.page.evaluate(() => ({ mark: document.getElementById('r1')!.textContent, none: (document.getElementById('r2') as HTMLElement).hidden, text: document.getElementById('box')!.textContent || '', bold: document.querySelectorAll('#box b').length }));
+    assert.match(rv.mark || '', /^5 ★ \(1\)$/); assert.equal(rv.none, true, 'no rating shown for a product without reviews');
+    assert.match(rv.text, /خامة ممتازة/); assert.match(rv.text, /<b>منى<\/b>/, 'a name is shown as text'); assert.equal(rv.bold, 0, 'markup in a review is never rendered');
+    await t.page.fill('#box input', 'هدى'); await t.page.fill('#box textarea', 'وصلت سريعاً'); await t.page.click('#box button');
+    await t.page.waitForTimeout(2200);
+    const posted = t.sent().filter((x) => x.url === '/api/reviews');
+    assert.equal(posted.length, 1); assert.equal(posted[0].body.product, 'عباية سوداء'); assert.equal(posted[0].body.name, 'هدى'); assert.equal(posted[0].body.rating, 5); assert.equal(posted[0].body.slug, 'demo');
+    assert.equal(t.events().length, 0, 'the review form is not copied as a contact message');
+    assert.match(await t.page.evaluate(() => document.querySelector('#box [role=status]')!.textContent || ''), /بعد مراجعة المتجر/);
+    await t.page.close();
+    console.log('Runtime browser cases passed (catalogue, form fallback, reviews)');
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

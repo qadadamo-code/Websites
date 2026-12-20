@@ -485,6 +485,67 @@
   } else if (acctOn) najm.account.me();
   window.dispatchEvent(new Event('najm-account-ready'));
 
+  // Product reviews: approved ones are read once per page; a new one waits for the owner's approval before it shows.
+  var rvP = null;
+  function rvLoad() { return rvP || (rvP = fetch('/api/reviews?slug=' + encodeURIComponent(slug)).then(function (r) { return r.ok ? r.json() : { reviews: [], summary: {} }; }).catch(function () { return { reviews: [], summary: {} }; })); }
+  function rvStars(n) { n = Math.max(0, Math.min(5, Math.round(n))); return '\u2605\u2605\u2605\u2605\u2605'.slice(0, n) + '\u2606\u2606\u2606\u2606\u2606'.slice(0, 5 - n); }
+  najm.reviews = {
+    list: function (product) { return rvLoad().then(function (d) { var k = product ? nkey(product) : ''; return (d.reviews || []).filter(function (x) { return !k || x.key === k; }); }); },
+    summary: function (product) { return rvLoad().then(function (d) { return (d.summary || {})[nkey(product)] || { count: 0, avg: 0 }; }); },
+    add: function (rv) {
+      rv = rv || {};
+      return post('/api/reviews', { slug: slug, product: rv.product, name: rv.name, rating: rv.rating, body: rv.body || '', ref: rv.ref || '' })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'FAILED'); return j; }); });
+    }
+  };
+  function rvPaint() {
+    if (kind === 'system') return;
+    var boxes = document.querySelectorAll('[data-najm-reviews]:not([data-najm-rv-on])'), marks = document.querySelectorAll('[data-najm-rating]:not([data-najm-rv-on])');
+    if (!boxes.length && !marks.length) return;
+    rvLoad().then(function (d) {
+      Array.prototype.forEach.call(marks, function (el) {
+        el.setAttribute('data-najm-rv-on', '1');
+        var s = (d.summary || {})[nkey(el.getAttribute('data-najm-rating'))];
+        if (s && s.count) { el.textContent = s.avg + ' \u2605 (' + s.count + ')'; el.hidden = false; } else el.hidden = true;
+      });
+      Array.prototype.forEach.call(boxes, function (host) {
+        host.setAttribute('data-najm-rv-on', '1');
+        var product = host.getAttribute('data-najm-reviews') || '', k = nkey(product); if (!k) return;
+        var mk = function (tag, txt, css) { var e = document.createElement(tag); if (txt != null) e.textContent = txt; if (css) e.style.cssText = css; return e; };
+        var wrap = mk('div', null, 'display:grid;gap:12px;text-align:start'); wrap.className = 'nj-rv';
+        var rows = (d.reviews || []).filter(function (x) { return x.key === k; }), s = (d.summary || {})[k];
+        wrap.appendChild(mk('div', s && s.count ? s.avg + ' ' + rvStars(s.avg) + ' \u00b7 ' + s.count + ' ' + T('\u062a\u0642\u064a\u064a\u0645', s.count === 1 ? 'review' : 'reviews') : T('\u0644\u0627 \u062a\u0642\u064a\u064a\u0645\u0627\u062a \u0628\u0639\u062f. \u0643\u0646 \u0623\u0648\u0644 \u0645\u0646 \u064a\u0642\u064a\u0651\u0645.', 'No reviews yet. Be the first.'), 'font-weight:700'));
+        rows.slice(0, 12).forEach(function (r) {
+          var it = mk('div', null, 'display:grid;gap:2px;padding-top:10px;border-top:1px solid rgba(128,128,128,.25)');
+          it.appendChild(mk('div', rvStars(r.rating) + ' ' + r.name + (r.verified ? ' \u00b7 ' + T('\u0627\u0634\u062a\u0631\u0649 \u0627\u0644\u0645\u0646\u062a\u062c', 'Bought it') : ''), 'font-weight:600'));
+          if (r.body) it.appendChild(mk('div', r.body, 'opacity:.85;white-space:pre-wrap;overflow-wrap:anywhere'));
+          wrap.appendChild(it);
+        });
+        var f = mk('form', null, 'display:grid;gap:8px;padding-top:10px;border-top:1px solid rgba(128,128,128,.25)'), fcss = 'font:inherit;padding:10px 12px;border:1px solid rgba(128,128,128,.45);border-radius:10px;background:transparent;color:inherit;min-width:0;width:100%;box-sizing:border-box';
+        var nm = mk('input', null, fcss); nm.required = true; nm.maxLength = 60; nm.dir = 'auto'; nm.placeholder = T('\u0627\u0633\u0645\u0643', 'Your name'); nm.setAttribute('aria-label', nm.placeholder);
+        var rt = mk('select', null, fcss); rt.setAttribute('aria-label', T('\u0627\u0644\u062a\u0642\u064a\u064a\u0645', 'Rating'));
+        [5, 4, 3, 2, 1].forEach(function (n) { var o = mk('option', rvStars(n) + ' ' + n); o.value = String(n); rt.appendChild(o); });
+        var bd = mk('textarea', null, fcss + ';min-height:84px;resize:vertical'); bd.maxLength = 800; bd.dir = 'auto'; bd.placeholder = T('\u0631\u0623\u064a\u0643 \u0641\u064a \u0627\u0644\u0645\u0646\u062a\u062c', 'What do you think of it?'); bd.setAttribute('aria-label', bd.placeholder);
+        var bt = mk('button', T('\u0623\u0631\u0633\u0644 \u062a\u0642\u064a\u064a\u0645\u0643', 'Send your review'), 'font:inherit;font-weight:700;padding:11px 16px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;justify-self:start'); bt.type = 'submit';
+        var msg = mk('div', '', 'font-size:.92em'); msg.setAttribute('role', 'status');
+        f.appendChild(nm); f.appendChild(rt); f.appendChild(bd); f.appendChild(bt); f.appendChild(msg);
+        f.addEventListener('submit', function (e) {
+          e.preventDefault(); if (bt.disabled) return; bt.disabled = true; msg.textContent = '';
+          var ref = ''; try { ref = new URLSearchParams(location.search).get('ref') || ''; } catch (er) {}
+          najm.reviews.add({ product: product, name: nm.value, rating: Number(rt.value), body: bd.value, ref: ref }).then(function () {
+            f.reset(); msg.textContent = T('\u0634\u0643\u0631\u0627\u064b. \u064a\u0638\u0647\u0631 \u062a\u0642\u064a\u064a\u0645\u0643 \u0628\u0639\u062f \u0645\u0631\u0627\u062c\u0639\u0629 \u0627\u0644\u0645\u062a\u062c\u0631.', 'Thank you. Your review shows after the store checks it.');
+          }).catch(function (er) {
+            var c = er && er.message;
+            msg.textContent = c === 'LINK' ? T('\u0627\u0643\u062a\u0628 \u0631\u0623\u064a\u0643 \u0628\u0644\u0627 \u0631\u0648\u0627\u0628\u0637.', 'Write your review without links.') : c === 'RATE' || c === 'LIMIT' ? T('\u0645\u062d\u0627\u0648\u0644\u0627\u062a \u0643\u062b\u064a\u0631\u0629. \u062c\u0631\u0651\u0628 \u0644\u0627\u062d\u0642\u0627\u064b.', 'Too many tries. Try later.') : c === 'TWICE' ? T('\u0633\u0628\u0642 \u0623\u0646 \u0642\u064a\u0651\u0645\u062a \u0647\u0630\u0627 \u0627\u0644\u0637\u0644\u0628.', 'You already reviewed this order.') : T('\u0644\u0645 \u064a\u064f\u0631\u0633\u0644. \u062c\u0631\u0651\u0628 \u0645\u0631\u0629 \u0623\u062e\u0631\u0649.', 'Not sent. Try again.');
+          }).then(function () { bt.disabled = false; });
+        });
+        wrap.appendChild(f); host.textContent = ''; host.appendChild(wrap);
+      });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', rvPaint); else rvPaint();
+  najm.reviews.refresh = rvPaint;
+
   // Wishlist: kept on the visitor's device; the owner sees which products are wished for most (names only, no visitor data).
   var wkey = 'najm-wish-' + slug, wishes = [];
   try { wishes = JSON.parse(localStorage.getItem(wkey) || '[]'); if (!Array.isArray(wishes)) wishes = []; } catch (e) { wishes = []; }
