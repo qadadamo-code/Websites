@@ -2,6 +2,7 @@
 // understanding step and standing requirements, the same model choice and prompt, find/replace patches,
 // quality review, the published-site safety gate, drafts, version history and usage-based stars.
 // Only the owner of the verified WhatsApp number can edit, and only their own projects (checked in SQL).
+import { REBUILD_RE } from '@/lib/intent';
 import { generateText } from 'ai';
 import { sbAnon } from '@/lib/supabase/server';
 import { SYSTEM, memoryBlock, SYSTEM_DB_DOC, playbookFor } from '@/lib/prompt';
@@ -57,7 +58,7 @@ export async function waEdit(phone: string, projectId: string, change: string, d
     brain.reqs = und.reqs;
     const chosen = pickModel({ kind: b.kind, isEdit: true, paid: true, plan: b.plan, isAdmin: b.is_admin, balance: b.credits ?? 0, u: und, hasFiles: false, text });
     const baseHtml = b.html;
-    const brief = `${playbookFor(b.kind, true)}\n\nCurrent website HTML:\n${baseHtml}\n${memoryBlock(b.memory)}${b.kind === 'system' ? SYSTEM_DB_DOC : ''}\nRequested change from the owner (sent on WhatsApp):\n"""${text}"""` + ledgerBlock(und, brain);
+    const brief = `${playbookFor(b.kind, !REBUILD_RE.test(text))}\n\nCurrent website HTML:\n${baseHtml}\n${memoryBlock(b.memory)}${b.kind === 'system' ? SYSTEM_DB_DOC : ''}\nRequested change from the owner (sent on WhatsApp):\n"""${text}"""` + ledgerBlock(und, brain);
 
     for (const m of modelChain(chosen)) {
       const left = deadlineMs - Date.now();

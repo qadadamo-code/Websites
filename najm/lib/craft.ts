@@ -2,6 +2,9 @@
 // features.ts lists WHAT a product contains; this file is HOW a senior builder thinks and finishes,
 // so a Najm build reads as designed for one business and not as a filled template.
 
+/** Bump when the craft text changes, so a build log line can say which craft a page was made with. */
+export const CRAFT_VERSION = '2026-12-20.2';
+
 /** The thinking order for every order, site or system. Silent: it shapes the work, it is never printed. */
 export const CRAFT_METHOD = `
 HOW A SENIOR BUILDER HANDLES AN ORDER (work through this silently, in this order, before the first line of code):
@@ -15,6 +18,8 @@ HOW A SENIOR BUILDER HANDLES AN ORDER (work through this silently, in this order
 /** Site craft: the signature idea, the visual depth and the writing that our client sites carry. */
 export const SITE_CRAFT = `
 PLANET STUDIO CRAFT FOR WEBSITES (this is how our studio's client sites are made; when a design direction is chosen in the brief, its colours, fonts and layout win and this craft is applied inside it):
+FIT BEFORE DECORATION (this rule wins over every technique below): the owner's own logo, colours, fonts and stated creative direction always come first. Each technique in this craft is a tool, not a checklist: use an opening moment, drawn SVG, grain, a pinned scroll scene or an interactive piece only where it serves THIS business and its visitors, and leave it out where it would slow the page, distract from the content or look out of character (a law office does not need a playful intro). Content and speed come before ornament. The examples below show the level expected; never reuse an example's idea for a different business, and never build two businesses the same way.
+FACTS ARE THE OWNER'S: never present as fact a number, rating, review, award, client name, price, opening time or commercial claim the owner did not give. Where the page needs one, write a clearly sensible stand-in and mark it with data-najm-needs so the owner replaces it; counters and testimonials that have no real data behind them are marked the same way or left out.
 SIGNATURE IDEA FROM THE BUSINESS ITSELF: take the concept from the trade's own object, action or name, and let the hero perform it. Examples of the level expected: a wood and doors workshop whose hero opens like a door onto the work; a lighting showroom whose hero switches from day to night when the visitor flips a switch; a furniture maker where a pencil sketch fills into the finished sofa as you scroll; a restaurant named after a station built as a journey with stops instead of sections; a trademark office dressed in the fine line patterns of a security certificate; a crepe cafe drawn on a chalkboard. Never a stock photo with a headline as the whole idea.
 ONE INTERACTIVE PIECE THE VISITOR PLAYS WITH, chosen for the trade and fully working: a "build your own" studio (crepe, ice cream scoop, pizza, gift box) that updates a picture or a list and the price and sends the result as an order; a room or taste selector that recommends products; a before/after slider; a price or instalment calculator; a "which service fits me" in 3 questions; a live open/closed line with the next opening time; a map of branches or countries served. One strong piece, not five weak ones.
 DRAWN, NOT ONLY PHOTOGRAPHED: write custom inline SVG for the things that carry the brand: the hero ornament, section dividers shaped from the trade (a wave of steam, a stitched line, a blueprint grid, a film strip), icons drawn as one family with the same stroke, and line art that draws itself on scroll with stroke-dasharray. A page whose only visuals are rectangles and photos looks like a template.

@@ -1,4 +1,5 @@
 import { streamText } from 'ai';
+import { REBUILD_RE } from '@/lib/intent';
 import { SYSTEM, briefMessage, memoryBlock, SYSTEM_DB_DOC, playbookFor } from '@/lib/prompt';
 import { modelChain, MODELS, usageCost, modelKey } from '@/lib/models';
 import { extract, parsePatches, applyPatches } from '@/lib/extract';
@@ -39,7 +40,7 @@ export async function runBuild(grant: string, s: BuildStart, request: string, ch
   const isEdit = !!s.base_html;
   const mem = memoryBlock(s.memory);
   const brief = isEdit
-    ? `${playbookFor(s.kind, true)}\n\nCurrent website HTML:\n${s.base_html}\n${mem}${s.kind === 'system' ? SYSTEM_DB_DOC : ''}\nRequested change from the owner:\n"""${request}"""`
+    ? `${playbookFor(s.kind, !REBUILD_RE.test(request))}\n\nCurrent website HTML:\n${s.base_html}\n${mem}${s.kind === 'system' ? SYSTEM_DB_DOC : ''}\nRequested change from the owner:\n"""${request}"""`
     : briefMessage(request || s.prompt || s.name, s.kind, s.phone, s.memory);
   const finish = (args: Record<string, unknown>) => op(grant, 'build_finish', { project: s.id, building_since: s.building_since, ...args });
 
