@@ -14,9 +14,9 @@
 
 | الحالة | العدد | في تقرير الأساس صباح 20 ديسمبر |
 |---|---|---|
-| مبني | 115 | 110 |
-| جزئي | 116 | 116 |
-| مفقود | 12 | 16 |
+| مبني | 116 | 110 |
+| جزئي | 117 | 116 |
+| مفقود | 10 | 16 |
 | ينتظر المالك | 7 | 7 |
 | قرار | 21 | 22 |
 | **المجموع** | **271** | **271** |
@@ -49,7 +49,7 @@
 | أوضاع الإصلاح والتصميم والمراجعة والتحسين | مبني | lib/intent.ts (نجم يختار الوضع؛ لا قائمة أوضاع بقرار المالك) |
 | مرفقات متعددة وتسجيل صوتي إلى متطلبات | مبني | lib/attach.ts، app/api/transcribe |
 | تحديد عنصر أو ملف داخل الطلب | مبني | app/api/visual، lib/visualEdit.ts |
-| تعديل رسالة سابقة وتفريع المحادثة | مفقود | المحادثات المتعددة موجودة (supabase/schema_v24_chats.sql) بلا تعديل رسالة ولا تفريع |
+| تعديل رسالة سابقة وتفريع المحادثة | جزئي | زر «عدّل وأعد الإرسال» على كل رسالة للمالك في app/build/[id]/page.tsx، والمحادثات المتعددة في supabase/schema_v24_chats.sql (لا تفريع للمحادثة من رسالة سابقة؛ تصحيح 20 ديسمبر) |
 | بحث في المحادثات واقتراح الخطوة التالية | جزئي | app/build/[id]/page.tsx (اقتراح الخطوة؛ البحث محدود) |
 | الملفات المتغيرة ومقارنة قبل وبعد | مبني | app/api/check/diff، app/api/versions |
 | موافقة على التعديلات الحساسة | مبني | lib/projectGate.ts، supabase/schema_v54_charges_roles_approvals.sql |
@@ -219,7 +219,7 @@
 | محرر مرئي للعقد | مبني | components/hub/FlowCanvas.tsx |
 | محفزات (سجل، نموذج، طلب، دفع، وقت، Webhook) | مبني | lib/flows.ts، app/api/flows/hook/[token]، app/api/cron/flows |
 | إجراءات (بيانات، بريد، واتساب، API، تقرير، ذكاء، موافقة) | مبني | lib/flows.ts |
-| شروط وفروع وحلقات وتأخير | جزئي | lib/flows.ts، supabase/schema_v52_wish_waits.sql (لا حلقات) |
+| شروط وفروع وحلقات وتأخير | مبني | lib/flows.ts (خطوة `repeat` لكل عنصر من قائمة بحد 20 دورة)، components/hub/FlowCanvas.tsx، supabase/schema_v52_wish_waits.sql، tests/flows.test.ts (تصحيح 20 ديسمبر: الحلقات كانت مبنية) |
 | إعادة محاولة ومعالجة أخطاء ومنع تكرار | جزئي | lib/flows.ts |
 | وضع تجربة وسجل وإصدارات | مبني | app/api/hooks/test، supabase/schema_v79_flow_versions.sql، supabase/schema_v82_flow_report.sql |
 | إنشاء مسار من وصف طبيعي | مبني | app/api/flows |
@@ -232,7 +232,7 @@
 | إدارة الأسرار والتحقق من الاتصال وصحته | جزئي | app/api/connections، components/hub/ConnectionsBox.tsx |
 | بوابات الدفع (10) | جزئي | lib/paymob.ts، lib/stripePay.ts، lib/paypalPay.ts (3 من 10) |
 | المراسلة | جزئي | lib/wa.ts، lib/mail.ts، lib/connections.ts (Telegram و Twilio و Resend؛ واتساب ينتظر المفاتيح) |
-| أدوات الإنتاجية (Google و Microsoft و Slack و Notion) | مفقود | لا يوجد |
+| أدوات الإنتاجية (Google و Microsoft و Slack و Notion) | جزئي | Slack فقط كخطوة في سير العمل: lib/connections.ts (لا Google ولا Microsoft ولا Notion) |
 | أنظمة الأعمال (Odoo و Zoho و HubSpot وغيرها) | جزئي | supabase/schema_v60_odoo.sql، lib/connections.ts، app/api/import/store |
 | شركات الشحن | مفقود | لا يوجد (يحتاج حسابات تجريبية) |
 | التحليلات (GA4 و GTM و Meta و TikTok و Clarity) | مبني | lib/sitePixels.ts |
