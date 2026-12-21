@@ -2,21 +2,18 @@
 
 Updated 20 Dec 2026. The item-by-item record is now `NAJM_BACKLOG_INVENTORY.md` (all 271 items, each with its status and the file that proves it). This file keeps the summary and the history.
 
-| Status | 11 Dec | 20 Dec |
+| Status | 11 Dec | 21 Dec |
 | --- | --- | --- |
-| Built (code exists, by reading) | 98 | 116 |
-| Partial | 125 | 118 |
-| Missing | 22 | 9 |
+| Built (code exists, by reading) | 98 | 118 |
+| Partial | 125 | 117 |
+| Missing | 22 | 7 |
 | Waits on the owner (keys, DNS, accounts) | 6 | 7 |
-| Needs an engine or business decision | 20 | 21 |
+| Needs an engine or business decision | 20 | 22 |
 
 "Built" means the code is there and does the item. It does not mean tried end to end with a real owner account or a real model build; `NAJM_ENGINE_ACCEPTANCE.md` says what was actually tested.
 
-## Missing on 20 Dec 2026 (9 items)
-Can be built without the owner, each is large (also partial and large: continuing a cut-off build automatically; today its finished sections are saved and the owner asks for the rest):
-- Branching a chat from an earlier message ("edit and resend" exists).
-- Reusable Studio components with variants.
-- A preview per branch.
+## Missing on 21 Dec 2026 (7 items)
+Closed on 21 Dec: continuing a cut-off build from its save point, and branching a chat from an earlier request. Reclassified after reading the code: saved sections reusable in every project already exist (partial: no variants, no linked updates); a preview per Git branch needs the full-project engine (decision).
 
 Need the owner, an account or a decision:
 - Shipping companies (sandbox accounts).

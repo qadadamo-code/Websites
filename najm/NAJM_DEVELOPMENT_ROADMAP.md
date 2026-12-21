@@ -14,7 +14,7 @@ Updated 20 Dec 2026. Day-by-day progress is in `NAJM_PROGRESS_TRACKER.md`; the f
 2. A test store, then: order journey test through the server, and stock holds for unpaid online orders.
 
 ## Next, no owner needed (each is large)
-Continue a cut-off build automatically, chat branching, reusable Studio components, preview per branch, Next 16 upgrade (clears the remaining high advisory in postcss).
+Variants and linked updates for saved Studio sections, Next 16 upgrade (clears the remaining high advisory in postcss).
 
 ## Later, needs a decision
 FULL_STACK engine (hosting choice), shipping companies and Egyptian payment gateways (sandbox accounts), integrations that need a registered developer app (Zoho, Salesforce, QuickBooks, Xero, Salla, Zid), load test on production.
