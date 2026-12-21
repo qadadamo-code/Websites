@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 116;
+const DATA_VERSION = 117;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1801,6 +1801,13 @@ function migrate(array &$t): void {
     if ($v < 116) {
         // 2026-12-21 (تصحيح الوالد): ابن محمد بن خليل اسمه «عبدالله» مش «عبد العزيز»
         foreach ($M as &$x) if (($x['id'] ?? '') === 'z115_1' && trim($x['name'] ?? '') === 'عبد العزيز') $x['name'] = 'عبدالله'; unset($x);
+    }
+    if ($v < 117) {
+        // 2026-12-21 (الوالد): عبدالله (z115_1) ابن محمود بن محمد بن خليل (y52_12) مش ابن محمد؛ والمرحوم بدوي بن معاذ بن موسى بن علي (m6)
+        foreach ($M as &$x) if (($x['id'] ?? '') === 'z115_1') $x['parent'] = 'y52_12'; unset($x);
+        $ok = false; $dup = false;
+        foreach ($M as $x) { if (($x['id'] ?? '') === 'm6') $ok = true; if (($x['id'] ?? '') === 'z117_1' || (($x['parent'] ?? '') === 'm6' && in_array(trim($x['name'] ?? ''), ['بدوي', 'بدوى'], true))) $dup = true; }
+        if ($ok && !$dup) $M[] = ['id' => 'z117_1', 'parent' => 'm6', 'name' => 'بدوي', 'title' => 'المرحوم', 'deceased' => true, 'gender' => 'm', 'status' => 'confirmed'];
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
