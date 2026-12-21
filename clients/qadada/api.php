@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 114;
+const DATA_VERSION = 115;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1785,6 +1785,18 @@ function migrate(array &$t): void {
         // 2026-12-20 (طلب الوالد): صورة المرحوم نبيل صبحي حسن (y28_13)، فرع يافا
         foreach ($M as &$x) if (($x['id'] ?? '') === 'y28_13') { $x['photo'] = 'assets/img/nabil-sobhi.webp'; $x['title'] = 'المرحوم'; $x['deceased'] = true; $x['featured'] = true;
             if (empty($x['note'])) $x['note'] = 'المرحوم نبيل صبحي حسن قدادة، رحمه الله، من فرع علي (يافا).'; } unset($x);
+    }
+    if ($v < 115) {
+        // 2026-12-20/21 (طلب الوالد): عبدالعزيز بن محمد بن خليل (y52_7)؛ جود بن فؤاد بن أنور (y69_38) وهو الأكبر قبل جواد ومحمد
+        $has = function ($par, $nm) use (&$M) { foreach ($M as $x) if (($x['parent'] ?? '') === $par && trim($x['name'] ?? '') === $nm) return true; return false; };
+        $ids = array_column($M, 'id');
+        if (in_array('y52_7', $ids, true) && !$has('y52_7', 'عبدالعزيز') && !$has('y52_7', 'عبد العزيز'))
+            $M[] = ['id' => 'z115_1', 'parent' => 'y52_7', 'name' => 'عبد العزيز', 'gender' => 'm', 'status' => 'confirmed'];
+        if (in_array('y69_38', $ids, true) && !$has('y69_38', 'جود')) {
+            $new = ['id' => 'z115_2', 'parent' => 'y69_38', 'name' => 'جود', 'gender' => 'm', 'status' => 'confirmed'];
+            $pos = array_search('y69_39', array_column($M, 'id'), true);
+            if ($pos === false) $M[] = $new; else array_splice($M, $pos, 0, [$new]);
+        }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
