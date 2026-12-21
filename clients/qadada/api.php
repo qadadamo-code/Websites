@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 115;
+const DATA_VERSION = 116;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1797,6 +1797,10 @@ function migrate(array &$t): void {
             $pos = array_search('y69_39', array_column($M, 'id'), true);
             if ($pos === false) $M[] = $new; else array_splice($M, $pos, 0, [$new]);
         }
+    }
+    if ($v < 116) {
+        // 2026-12-21 (تصحيح الوالد): ابن محمد بن خليل اسمه «عبدالله» مش «عبد العزيز»
+        foreach ($M as &$x) if (($x['id'] ?? '') === 'z115_1' && trim($x['name'] ?? '') === 'عبد العزيز') $x['name'] = 'عبدالله'; unset($x);
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
