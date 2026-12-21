@@ -483,3 +483,39 @@ PRIVACY = {
         ],
     },
 }
+
+# ---------------------------------------------------------------- holiday hours (owner, 2026-12-21)
+HOLIDAY = {
+    "until": "2027-01-07",  # section disappears on this date (ordinary hours resume)
+    "days": [
+        ("2026-12-24", None), ("2026-12-25", None), ("2026-12-26", None),
+        ("2026-12-28", "11–15"), ("2026-12-29", "11–15"), ("2026-12-30", "11–15"),
+        ("2026-12-31", None), ("2027-01-01", None), ("2027-01-02", None),
+        ("2027-01-04", "11–15"), ("2027-01-05", "11–15"), ("2027-01-06", None),
+    ],
+    "urgent": [("072-217 22 51", "+46722172251"), ("070-046 22 42", "+46700462242")],
+    "sv": {
+        "eyebrow": "Julöppettider 2026/2027",
+        "h": "God Jul & Gott Nytt År",
+        "p": "Tack för att ni har valt Alashi under året. Under jul- och nyårshelgerna har vi särskilda öppettider – planera gärna in hämtning och lämning i god tid.",
+        "closed": "Stängt", "open": "Öppet",
+        "after": "Från 7 januari 2027 gäller ordinarie öppettider",
+        "after_h": "11–15",
+        "urgent": "Vid akuta ärenden, ring",
+        "wd": ["mån", "tis", "ons", "tor", "fre", "lör", "sön"],
+        "mo": ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"],
+        "sign": "Varma hälsningar, hela teamet på Alashi",
+    },
+    "en": {
+        "eyebrow": "Holiday opening hours 2026/2027",
+        "h": "Merry Christmas & Happy New Year",
+        "p": "Thank you for choosing Alashi this year. During the Christmas and New Year holidays we have special opening hours – please plan drop-offs and pick-ups in good time.",
+        "closed": "Closed", "open": "Open",
+        "after": "From 7 January 2027 our regular opening hours apply",
+        "after_h": "11–15",
+        "urgent": "For urgent matters, call",
+        "wd": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+        "mo": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+        "sign": "Warm wishes from the whole Alashi team",
+    },
+}

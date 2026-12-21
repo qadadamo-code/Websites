@@ -8,7 +8,7 @@ Both builds point canonical/hreflang at https://alashi.se/...
 """
 import json, os, shutil, sys, html, datetime
 sys.path.insert(0, os.path.dirname(__file__))
-from content import BIZ, SERVICES, T, PAGES, HOME, ABOUT, CONTACT, PRIVACY
+from content import BIZ, SERVICES, T, PAGES, HOME, ABOUT, CONTACT, PRIVACY, HOLIDAY
 
 PROD = "--prod" in sys.argv
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -16,7 +16,7 @@ REPO = os.path.abspath(os.path.join(ROOT, "..", ".."))
 BASE = "/" if PROD else "/alashi/"
 OUT = os.path.join(REPO, "dist", "alashi-se" if PROD else "alashi")
 DOMAIN = BIZ["domain"]
-V = "5"
+V = "6"
 TODAY = datetime.date.today().isoformat()
 esc = html.escape
 
@@ -192,6 +192,37 @@ def hours_html(lang):
     rows = "".join(f'<li><span>{t["days"][d]}</span><span>{o}–{c}</span></li>' for d, o, c in BIZ["hours"])
     return f'<ul class="hours">{rows}</ul>'
 
+def holiday_block(lang):
+    H = HOLIDAY
+    if datetime.date.today().isoformat() >= H["until"]:
+        return ""
+    t = H[lang]
+    tiles = ""
+    for i, (ds, hrs) in enumerate(H["days"]):
+        d = datetime.date.fromisoformat(ds)
+        st = f'<span class="hd-st">{hrs}</span>' if hrs else f'<span class="hd-st">{t["closed"]}</span>'
+        tiles += (f'<li class="hd-day {"is-open" if hrs else "is-closed"} reveal" style="--d:{i % 6}" data-date="{ds}">'
+                  f'<span class="tag-hole"></span><span class="hd-wd">{t["wd"][d.weekday()]}</span>'
+                  f'<b class="hd-n">{d.day}</b><span class="hd-mo">{t["mo"][d.month-1]} {d.year}</span>{st}</li>')
+    urgent = " · ".join(f'<a href="tel:{e}">{n}</a>' for n, e in H["urgent"])
+    flakes = "".join(f'<i style="--x:{(i*37)%100}%;--s:{6+(i*5)%9}px;--t:{9+(i*7)%9}s;--dl:-{(i*3)%11}s"></i>' for i in range(22))
+    return f'''<section class="holiday" id="jul" data-until="{H["until"]}">
+  <div class="hd-snow" aria-hidden="true">{flakes}</div>
+  <div class="wrap hd-in">
+    <div class="hd-copy reveal">
+      <p class="eyebrow">{t["eyebrow"]}</p>
+      <h2>{t["h"]}</h2>
+      <p class="lead">{t["p"]}</p>
+      <p class="hd-sign">{t["sign"]}</p>
+    </div>
+    <ol class="hd-grid">{tiles}</ol>
+    <div class="hd-foot reveal">
+      <div class="hd-after"><span>{t["after"]}</span><b>{t["after_h"]}</b></div>
+      <div class="hd-urgent">{PHONE_ICO}<span>{t["urgent"]}</span> {urgent}</div>
+    </div>
+  </div>
+</section>'''
+
 def visit_block(lang, h=None):
     t = T[lang]
     return f'''<section class="visit" id="besok">
@@ -297,6 +328,7 @@ def page_home(lang):
   </div>
 </section>
 <div class="marquee" aria-hidden="true"><div class="mq-track">{marquee}{marquee}</div></div>
+{holiday_block(lang)}
 
 <section class="services" id="tjanster">
   <div class="wrap">
@@ -361,6 +393,7 @@ def page_service(s, lang):
 {steps_block(lang)}
 {faq_block(lang, s["faq"][lang])}
 <section class="services more"><div class="wrap"><h2 class="reveal">{t["other_services"]}</h2><div class="tags tags-3">{others}</div></div></section>
+{holiday_block(lang)}
 {visit_block(lang)}'''
     return head(lang, k, s["title"][lang], s["desc"][lang], graph) + header(lang, k) + body + footer(lang, k)
 
@@ -379,7 +412,7 @@ def page_about(lang):
     paras = "".join(f'<p class="reveal">{p}</p>' for p in d["paras"])
     stats = "".join(f'<div class="stat reveal" style="--d:{i}"><b data-count="{n}">{n}</b><span>{l}</span></div>' for i, (n, l) in enumerate(h["stats"]))
     inner = f'<section class="prose"><div class="wrap prose-in prose-about"><div class="about-text">{paras}</div><div class="stats stats-col">{stats}</div></div></section>' + \
-            f'<section class="services more"><div class="wrap"><div class="tags">{"".join(tag_card(s, lang, i) for i, s in enumerate(SERVICES))}</div></div></section>' + visit_block(lang)
+            f'<section class="services more"><div class="wrap"><div class="tags">{"".join(tag_card(s, lang, i) for i, s in enumerate(SERVICES))}</div></div></section>' + holiday_block(lang) + visit_block(lang)
     return simple_page(lang, "about", d, inner, [{"@type": "AboutPage", "url": canon("about", lang), "name": d["title"], "about": {"@id": DOMAIN + "/#business"}}])
 
 def page_contact(lang):
@@ -392,7 +425,7 @@ def page_contact(lang):
 <button class="btn btn-red" type="submit">{d["f_send"]}{ARROW}</button>
 <small class="muted">{d["f_note"]}</small>
 </form></div></section>'''
-    inner = visit_block(lang, d["h1"]) + form
+    inner = holiday_block(lang) + visit_block(lang, d["h1"]) + form
     return simple_page(lang, "contact", d, inner, [{"@type": "ContactPage", "url": canon("contact", lang), "name": d["title"], "about": {"@id": DOMAIN + "/#business"}}])
 
 def page_privacy(lang):

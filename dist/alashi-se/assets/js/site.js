@@ -122,5 +122,12 @@
     location.href = 'mailto:' + form.getAttribute('data-mail') + '?subject=' + encodeURIComponent('Fråga via alashi.se – ' + (f.get('name') || '')) + '&body=' + encodeURIComponent(body);
   });
 
+  // ---- holiday hours: hide after end date, mark today
+  d.querySelectorAll('.holiday').forEach(function (h) {
+    var now = new Date(), iso = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
+    if (iso >= h.getAttribute('data-until')) { h.remove(); return; }
+    var td = h.querySelector('[data-date="' + iso + '"]'); if (td) td.classList.add('today');
+  });
+
   onScroll();
 })();
