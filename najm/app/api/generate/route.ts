@@ -23,6 +23,7 @@ import { findImgRefs, genImage, hashKey, pool, signedUrl, IMG_CREDITS } from '@/
 import { cleanAttachments, material, attachmentFooter, findLinks, ownsLinks } from '@/lib/attach';
 import { directionById } from '@/lib/directions';
 import { keepHistory } from '@/lib/brain';
+import { isResume, makeCut, resumeBlock } from '@/lib/resume';
 import { flagOn, pausedResponse } from '@/lib/flags';
 import { cleanBrain, understand, ledgerBlock, lessonsBlock, pickModel, canUseModel, reviewerFor, mentionsLogo, quickPlan, titleName, autoNamed, tradeLessons, tradeBlock, type Lesson } from '@/lib/brain';
 
@@ -186,6 +187,9 @@ export async function POST(req: Request) {
     compBack = await refund(uid, brain.pay.key, 'repeat');
     if (compBack > 0) { brain.comp = new Date().toISOString(); console.log('najm auto compensation', project.id, compBack); }
   }
+  // "continue" after a build that the time limit cut: carry on from the save point, never a rebuild
+  const resume = isEdit && !!brain.cut && isResume(userText) ? brain.cut : null;
+  if (resume && und.scope === 'rebuild') und.scope = 'medium';
   const prevReqs = brain.reqs;
   brain.reqs = und.reqs;
   if (und.trade) brain.trade = und.trade;
@@ -282,7 +286,7 @@ export async function POST(req: Request) {
       }
     } catch (e) { console.error('najm archive failed', String((e as Error)?.message || e).slice(0, 160)); }
   }
-  const brief = brief0 + BRAND + SECRETS + ledgerBlock(und, brain) + lessonsBlock(lessons, userText) + tradeBlock(lessons, brain.trade || '', isEdit) + ARCHIVE + MODE + BROKEN + TESTED + HONEST + KEEP_RULE;
+  const brief = brief0 + BRAND + SECRETS + ledgerBlock(und, brain) + lessonsBlock(lessons, userText) + tradeBlock(lessons, brain.trade || '', isEdit) + ARCHIVE + MODE + BROKEN + TESTED + HONEST + KEEP_RULE + (resume && keepSite ? resumeBlock(resume, baseHtml || '') : '');
   const messages = [{ role: 'user' as const, content: [{ type: 'text' as const, text: brief }, ...extra] }];
 
   const enc = new TextEncoder();
@@ -347,6 +351,7 @@ export async function POST(req: Request) {
 
   const job = (async () => {
     let lastErr: unknown = null;
+    let wasCut = false; // this run was cut by the time limit and saved with its finished sections
     // a model that went silent a few minutes ago waits behind the others instead of costing the owner its wait again
     const chain = healthyFirst(modelChain(chosen));
     try {
@@ -356,7 +361,7 @@ export async function POST(req: Request) {
       let text = '';
       let failed = false;
       let usage: { inputTokens?: number; outputTokens?: number } | null = null;
-      let timedOut = false;
+      let timedOut = false; wasCut = false;
       const ac = new AbortController();
       curAc = ac;
       const timer = setTimeout(() => { timedOut = true; ac.abort(); }, Math.max(1000, deadline - Date.now()));
@@ -422,6 +427,7 @@ export async function POST(req: Request) {
       if (!html && (timedOut || failed)) {
         html = salvage(text);
         if (html) {
+          wasCut = true;
           note = (isEdit ? 'التعديل كان كبير، فحفظتلك كل الأقسام اللي خلصت.' : 'الموقع كان كبير، فحفظتلك كل الأقسام اللي خلصت.') + ' اكتب «كمّل الباقي» وبكمّل الأقسام الناقصة على نفس التصميم.';
           suggest = ['كمّل الباقي', ...suggest].slice(0, 4);
         }
@@ -601,7 +607,11 @@ export async function POST(req: Request) {
       else push(`\n<najm-reply>${encodeURIComponent(replyText)}</najm-reply>`); // shown once on this screen, never stored
       // the whole cost in one charge, once for this request (never split, never twice)
       if (charge) await chargeStars(s, project.id, charge, (isEdit ? 'edit ' : 'build ') + project.id + ' ' + m + (guest ? ' member' : ''), payKey);
-      if (charge && !guest) await s.from('najm_projects').update({ brain: { ...brain, pay: { key: payKey, at: new Date().toISOString(), cost: charge } } }).eq('id', project.id);
+      // the save point: kept when this run was cut, cleared once a "continue" or a fresh rebuild finished whole
+      const hadCut = !!brain.cut;
+      if (wasCut && !priv) brain.cut = makeCut(userText, und.reqs, brain.cut) || brain.cut;
+      else if (resume || (hadCut && !keepSite)) delete brain.cut;
+      if ((charge && !guest) || hadCut !== !!brain.cut || (wasCut && !priv)) await s.from('najm_projects').update({ brain: charge && !guest ? { ...brain, pay: { key: payKey, at: new Date().toISOString(), cost: charge } } : brain }).eq('id', project.id);
       push(`\n<najm-cost>${charge}</najm-cost>`);
       // A long build may finish after the owner left the page: tell them in Najm (and on their phone, when the app is installed).
       if (Date.now() - (deadline - (maxDuration - 40) * 1000) > 40_000 && process.env.NAJM_CRON_SECRET) {
