@@ -1,4 +1,5 @@
 'use client';
+import { branchRows, branchTitle, MAX_CHATS } from '@/lib/chatBranch';
 import { INTENTS, INTENT_LABEL, REBUILD_RE, localIntent, type Intent } from '@/lib/intent';
 import { withSafeHead, PREVIEW_NAV, PREVIEW_NEEDS, needsOf } from '@/lib/safeRuntime';
 import { rewriteImages } from '@/lib/images';
@@ -654,6 +655,21 @@ export default function Builder() {
     if (!data) { setChatMenu(false); return; }
     setChats((c) => [...(c || []), data as { id: string; title: string }]); openChat((data as { id: string }).id);
   }
+  // A new chat that starts with a copy of what was said before this request, with the request ready to edit.
+  async function branchFrom(m: Msg, text: string) {
+    if (!project || busy || talking || !chats || chats.length >= MAX_CHATS || typeof m.id !== 'number') return;
+    const { data: u } = await sb().auth.getUser(); if (!u.user) return;
+    const rows = branchRows(msgs, m.id);
+    const { data } = await sb().from('najm_chats').insert({ project_id: project.id, owner: u.user.id, title: branchTitle(text, lang === 'ar') }).select('id,title').single();
+    if (!data) return;
+    const nid = (data as { id: string }).id;
+    if (rows.length) {
+      const { error } = await sb().from('najm_messages').insert(rows.map((r) => ({ project_id: project.id, owner: u.user!.id, chat_id: nid, role: r.role, content: r.content })));
+      if (error) { await sb().from('najm_chats').delete().eq('id', nid); return; } // never leave a half-copied branch
+    }
+    setChats((c) => [...(c || []), data as { id: string; title: string }]); openChat(nid);
+    setInput(text); setTimeout(() => taRef.current?.focus(), 60);
+  }
   async function removeChat() {
     const at = chatRef.current; if (!at || busy || talking) return;
     if (!delAsk) { setDelAsk(true); return; }
@@ -675,7 +691,7 @@ export default function Builder() {
         <div className="chs-menu" role="menu">
           <button type="button" role="menuitem" className={!priv && !chatId ? 'on' : ''} onClick={() => openChat('')}><MessagesSquare size={15} /><span>{t('المحادثة الرئيسية', 'Main chat')}</span></button>
           {(chats || []).map((c) => <button key={c.id} type="button" role="menuitem" className={!priv && chatId === c.id ? 'on' : ''} onClick={() => openChat(c.id)}><MessagesSquare size={15} /><span>{c.title}</span></button>)}
-          {chats && chats.length < 12 && <button type="button" role="menuitem" onClick={newChat}><Plus size={15} /><span>{t('محادثة جديدة', 'New chat')}</span></button>}
+          {chats && chats.length < MAX_CHATS && <button type="button" role="menuitem" onClick={newChat}><Plus size={15} /><span>{t('محادثة جديدة', 'New chat')}</span></button>}
           <button type="button" role="menuitem" className={priv ? 'on' : ''} onClick={openPrivate}><Lock size={15} /><span>{t('محادثة خاصة', 'Private chat')}<small>{t('لا يُحفظ نصها', 'Its text is not saved')}</small></span></button>
           {!priv && chatId && <button type="button" role="menuitem" className="del" onClick={removeChat}><Trash2 size={15} /><span>{delAsk ? t('اضغط مرة أخرى لتأكيد الحذف', 'Press again to delete') : t('حذف هذه المحادثة', 'Delete this chat')}</span></button>}
         </div>
@@ -1166,6 +1182,7 @@ export default function Builder() {
                       : <a key={a.url} className="att-file" href={a.url} target="_blank">{a.name}</a>)}</div>}
                   </div>
                   {m.role === 'user' && !busy && !member && p.text && <button type="button" className="msg-redo" onClick={() => { setInput(String(p.text)); setTimeout(() => taRef.current?.focus(), 30); }} title={t('ينسخ الطلب إلى خانة الكتابة لتعدّله وترسله من جديد', 'Copies the request into the box to edit and send again')}>{t('عدّل وأعد الإرسال', 'Edit and resend')}</button>}
+                  {m.role === 'user' && !busy && !talking && !member && !priv && p.text && typeof m.id === 'number' && !!chats && chats.length < MAX_CHATS && <button type="button" className="msg-redo" onClick={() => branchFrom(m, String(p.text))} title={t('يفتح محادثة جديدة فيها كل ما قيل قبل هذا الطلب، والطلب جاهز للتعديل. المحادثة الحالية تبقى كما هي، والموقع نفسه لا يتغير.', 'Opens a new chat holding everything said before this request, with the request ready to edit. This chat stays as it is, and the site itself does not change.')}>{t('فرّع من هنا', 'Branch from here')}</button>}
                   {last && plan !== 'free' && !member && !!project?.html && !running && m.role === 'assistant' && /نجمة/.test(p.text) && <button type="button" className="msg-redo msg-ref" onClick={() => { setIssueNote(''); setModal('issue'); }}>{t('النتيجة لم تحل المشكلة؟ اطلب إصلاحاً مجانياً أو استرداد نجومك', 'Did this not solve it? Ask for a free fix or your stars back')}</button>}
                   {last && plan === 'free' && !!project?.html && !busy && m.role === 'assistant' ? (
                     <div className="nx">
