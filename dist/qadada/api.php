@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 117;
+const DATA_VERSION = 118;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1808,6 +1808,15 @@ function migrate(array &$t): void {
         $ok = false; $dup = false;
         foreach ($M as $x) { if (($x['id'] ?? '') === 'm6') $ok = true; if (($x['id'] ?? '') === 'z117_1' || (($x['parent'] ?? '') === 'm6' && in_array(trim($x['name'] ?? ''), ['بدوي', 'بدوى'], true))) $dup = true; }
         if ($ok && !$dup) $M[] = ['id' => 'z117_1', 'parent' => 'm6', 'name' => 'بدوي', 'title' => 'المرحوم', 'deceased' => true, 'gender' => 'm', 'status' => 'confirmed'];
+    }
+    if ($v < 118) {
+        // 2026-12-22 (تصحيح الوالد): المرحوم بدوي (z117_1) أخو معاذ الأكبر، ابن موسى (m5)، مش ابن معاذ؛ ييجي قبل معاذ
+        $i = array_search('z117_1', array_column($M, 'id'), true);
+        if ($i !== false) {
+            $b = $M[$i]; $b['parent'] = 'm5'; array_splice($M, $i, 1);
+            $pos = array_search('m6', array_column($M, 'id'), true);
+            if ($pos === false) $M[] = $b; else array_splice($M, $pos, 0, [$b]);
+        }
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
