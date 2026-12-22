@@ -413,7 +413,7 @@
     $('.intro-skip').addEventListener('click', () => tl.progress(1));
     function finish(){
       if (done) return; done = true;
-      const out = gsap.timeline({ onComplete: () => { I.remove(); document.body.classList.remove('is-loading'); ScrollTrigger.refresh(); } });
+      const out = gsap.timeline({ onComplete: () => { I.remove(); document.body.classList.remove('is-loading'); ScrollTrigger.refresh(); const hv = $('.hero-video'); if (hv && hv.src) { const pp = hv.play(); if (pp) pp.then(() => hv.classList.add('on')).catch(() => {}); } } });
       out.to('.intro-stage, .intro-line, .intro-skip', { opacity: 0, scale: 1.06, duration: .45, ease: 'power2.in' })
         .to('.intro-cur.l', { yPercent: -101, duration: .9, ease: 'power4.inOut' }, '-=.1')
         .to('.intro-cur.r', { yPercent: 101, duration: .9, ease: 'power4.inOut' }, '<')
