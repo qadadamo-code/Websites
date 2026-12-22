@@ -30,11 +30,11 @@
     pages.push({ t: 'back' });
     if (spread && pages.length % 2 === 1) pages.splice(pages.length - 1, 0, { t: 'notes' });
   }
-  const foot = i => `<footer class="pg-f"><span dir="ltr">THE TASTY SIDE OF LIFE</span><b dir="ltr">${i}</b></footer>`;
+  const foot = i => `<footer class="pg-f"><span>${L('الجانب اللذيذ من الحياة', 'THE TASTY SIDE OF LIFE')}</span><b dir="ltr">${i}</b></footer>`;
   const addBtn = (id, big) => `<button type="button" class="${big ? 'pg-add' : 'pg-mini'}" data-add="${esc(id)}" aria-label="${L('أضف للسلة', 'Add to basket')}">${big ? `<span>+</span>${L('أضف للسلة', 'Add to basket')}` : '+'}</button>`;
   function pageHTML(p, i){
-    if (p.t === 'cover') return `<div class="pg pg-cover"><div class="pc-frame"><img src="assets/img/logo.svg" alt="Tasty Bites"><b dir="ltr">MENU</b><small dir="ltr">THE TASTY SIDE OF LIFE</small><em>${L('اسحب أو دوس عشان تفتح', 'Swipe or tap to open')}</em></div></div>`;
-    if (p.t === 'back') return `<div class="pg pg-cover pg-backc"><div class="pc-frame"><img src="assets/img/logo.svg" alt=""><small>${L('كرافت زون B3 · مدينتي', 'Craft Zone B3 · Madinaty')}</small><small dir="ltr">11 AM – 1 AM · 0120 310 1104</small><em>${L('بالهنا والشفا', 'Enjoy every bite')}</em></div></div>`;
+    if (p.t === 'cover') return `<div class="pg pg-cover"><div class="pc-frame"><img src="assets/img/logo.svg" alt="Tasty Bites"><b>${L('المنيو', 'MENU')}</b><small>${L('الجانب اللذيذ من الحياة', 'THE TASTY SIDE OF LIFE')}</small><em>${L('اسحب أو دوس عشان تفتح', 'Swipe or tap to open')}</em></div></div>`;
+    if (p.t === 'back') return `<div class="pg pg-cover pg-backc"><div class="pc-frame"><img src="assets/img/logo.svg" alt=""><small>${L('كرافت زون B3 · مدينتي', 'Craft Zone B3 · Madinaty')}</small><small>${L('كل يوم 11 ص – 1 ص', 'Daily 11 AM – 1 AM')} · <span dir="ltr">0120 310 1104</span></small><em>${L('بالهنا والشفا', 'Enjoy every bite')}</em></div></div>`;
     if (p.t === 'notes') return `<div class="pg pg-notes"><div class="pn-in"><img src="assets/img/cut/sw2-s.webp" alt="" class="pn-plate"><p>${L('الطعم اللي هيبقى مكانك المفضل.', 'The taste that becomes your favourite spot.')}</p></div>${foot(i)}</div>`;
     if (p.t === 'index') {
       const cats = Z.data.menu;
@@ -50,7 +50,7 @@
     const plate = src ? `<div class="pg-plate ${cut ? 'cut' : 'photo'}"><img src="${esc(src)}" alt="" loading="lazy" decoding="async"></div>` : `<div class="pg-plate none"><img src="assets/img/favicon.svg" alt=""></div>`;
     return `<div class="pg pg-dish">
       <header class="pg-h"><span>${esc(N(p.c, 'name'))}${p.first ? '' : ` <i>${L('تابع', 'cont.')}</i>`}</span><img src="assets/img/favicon.svg" alt=""></header>
-      <div class="pg-hero" data-dish="${esc(f.id)}">${plate}<div class="steam"><i></i><i></i><i></i></div><span class="pg-price"><b>${fmt(f.price)}</b><small>EGP</small></span></div>
+      <div class="pg-hero" data-dish="${esc(f.id)}">${plate}<div class="steam"><i></i><i></i><i></i><i></i><i></i></div><span class="pg-price"><b>${fmt(f.price)}</b><small>${L('ج.م', 'EGP')}</small></span></div>
       <h3 class="pg-name" data-dish="${esc(f.id)}">${esc(N(f, 'name'))}</h3><p class="pg-desc">${esc(N(f, 'desc'))}</p>
       ${f.off ? `<span class="pg-off">${L('خلص النهارده', 'Sold out today')}</span>` : addBtn(f.id, true)}
       <ul class="pg-list">${p.items.slice(1).map(it => `<li data-dish="${esc(it.id)}"><span class="pl-n">${esc(N(it, 'name'))}</span><i></i><b dir="ltr">${fmt(it.price)}</b>${it.off ? '' : addBtn(it.id)}</li>`).join('')}</ul>

@@ -48,7 +48,7 @@
 
   function render() {
     const d = $('#zaDrawer'); if (!d) return;
-    $('.zo-title', d).textContent = A.acc ? t('حسابي في Tasty Bites', 'My Tasty Bites account') : t('دائرة Tasty Bites', 'The Tasty Bites Circle');
+    $('.zo-title', d).textContent = A.acc ? t('حسابي في تيستي بايتس', 'My Tasty Bites account') : t('دائرة تيستي بايتس', 'The Tasty Bites Circle');
     const body = $('.za-body', d);
     body.innerHTML = A.acc ? signedIn() : signedOut();
     (A.acc ? bindIn : bindOut)(body);
@@ -106,12 +106,12 @@
     const a = A.acc, L = a.loyalty || {}, tier = L.tier || { id: 'silver', nameAr: 'فضي', nameEn: 'Silver' }, nx = L.next;
     const pct = nx ? Math.max(4, Math.min(100, Math.round((L.orders / nx.minOrders) * 100))) : 100;
     return `<div class="za-card t-${esc(tier.id)}">
-        <div class="za-card-top"><span class="za-card-logo">Tasty Bites</span><span class="za-card-tier">${t('عضو ' + esc(tier.nameAr), esc(tier.nameEn) + ' member')}</span></div>
+        <div class="za-card-top"><span class="za-card-logo">${t('تيستي بايتس', 'Tasty Bites')}</span><span class="za-card-tier">${t('عضو ' + esc(tier.nameAr), esc(tier.nameEn) + ' member')}</span></div>
         <div class="za-card-name">${esc(a.name)}</div>
-        <div class="za-card-row"><span><small>${t('نقاطك', 'Points')}</small><b>${fmt(L.points)}</b></span><span><small>${t('طلباتك', 'Orders')}</small><b>${fmt(L.orders)}</b></span><span><small>${t('رصيد الخصم', 'Redeemable')}</small><b>${fmt(L.redeemable)} <i>${t('ج', 'EGP')}</i></b></span></div>
+        <div class="za-card-row"><span><small>${t('نقاطك', 'Points')}</small><b>${fmt(L.points)}</b></span><span><small>${t('طلباتك', 'Orders')}</small><b>${fmt(L.orders)}</b></span><span><small>${t('رصيد الخصم', 'Redeemable')}</small><b>${fmt(L.redeemable)} <i>${t('ج.م', 'EGP')}</i></b></span></div>
         <div class="za-card-no" dir="ltr">${esc(a.ref)} · ${t('عضو منذ', 'since')} ${esc(String(a.since).slice(0, 7))}</div>
       </div>
-      <div class="za-prog"><div class="za-prog-bar"><i style="width:${pct}%"></i></div><p>${nx ? t(`فاضل ${fmt(nx.need)} طلب وتوصل للمستوى ${esc(nx.nameAr)}`, `${fmt(nx.need)} more orders to reach ${esc(nx.nameEn)}`) : t('إنت في أعلى مستوى، شكرًا لحبك لـ Tasty Bites', 'You are at the top tier. Thank you for loving Tasty Bites')}</p></div>
+      <div class="za-prog"><div class="za-prog-bar"><i style="width:${pct}%"></i></div><p>${nx ? t(`فاضل ${fmt(nx.need)} طلب وتوصل للمستوى ${esc(nx.nameAr)}`, `${fmt(nx.need)} more orders to reach ${esc(nx.nameEn)}`) : t('إنت في أعلى مستوى، شكرًا لحبك لـ تيستي بايتس', 'You are at the top tier. Thank you for loving Tasty Bites')}</p></div>
       ${(L.perks || []).length ? `<ul class="za-perks">${L.perks.map(p => `<li>${esc(t(p.ar, p.en))}</li>`).join('')}</ul>` : ''}
       ${(L.rewards || []).length ? `<div class="za-rewards"><h4>${t('هداياك', 'Your rewards')}</h4>${L.rewards.map(r => `<div class="za-rw"><b dir="ltr">${esc(r.code)}</b><span>${esc(t(r.noteAr || '', r.noteEn || r.noteAr || ''))}</span><button type="button" class="za-copy" data-copy="${esc(r.code)}">${t('نسخ', 'Copy')}</button></div>`).join('')}</div>` : ''}`;
   }
@@ -119,7 +119,7 @@
     const a = A.acc, rf = ((Z.data && Z.data.config) || {}).referral || {};
     if (!rf.enabled) return '';
     const link = siteUrl() + '?ref=' + encodeURIComponent(a.ref);
-    const msg = t(`جرّب Tasty Bites! سجّل من اللينك ده وخد ${fmt(rf.pct)}% خصم على أول طلب: ${link}`, `Try Tasty Bites! Sign up with this link and get ${fmt(rf.pct)}% off your first order: ${link}`);
+    const msg = t(`جرّب تيستي بايتس! سجّل من اللينك ده وخد ${fmt(rf.pct)}% خصم على أول طلب: ${link}`, `Try Tasty Bites! Sign up with this link and get ${fmt(rf.pct)}% off your first order: ${link}`);
     return `<div class="za-invite"><div><h4>${t('ادعُ صحابك', 'Invite your friends')}</h4><p>${t(`صاحبك ياخد ${fmt(rf.pct)}% خصم على أول طلب، وإنت تاخد ${fmt(rf.points)} نقطة لما يطلب.`, `Your friend gets ${fmt(rf.pct)}% off their first order and you get ${fmt(rf.points)} points when they order.`)}</p>
       ${a.referred ? `<small>${t(`دعيت ${fmt(a.referred)} لحد دلوقتي`, `${fmt(a.referred)} friends joined so far`)}</small>` : ''}</div>
       <div class="za-invite-row"><input readonly value="${esc(link)}" dir="ltr" aria-label="link"><button type="button" class="za-copy" data-copy="${esc(link)}">${t('نسخ', 'Copy')}</button><a class="za-wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}" aria-label="WhatsApp">WhatsApp</a></div></div>`;
@@ -129,7 +129,7 @@
     return `<ul class="za-list">${A.orders.map((o, i) => `<li class="za-o">
       <div class="za-o-h"><b dir="ltr">#${esc(o.no)}</b><span class="za-st s-${esc(o.status)}">${esc(t(o.statusAr, o.statusEn))}</span></div>
       <p>${esc(o.items.map(l => `${l.qty}× ${t(l.nameAr, l.nameEn)}`).join('، '))}</p>
-      <div class="za-o-f"><small>${esc(date(o.at))} · ${esc(branchName(o.branch))}</small><b>${fmt(o.total)} ${t('ج', 'EGP')}</b></div>
+      <div class="za-o-f"><small>${esc(date(o.at))} · ${esc(branchName(o.branch))}</small><b>${fmt(o.total)} ${t('ج.م', 'EGP')}</b></div>
       <div class="za-o-a"><button type="button" class="zo-btn sm" data-reorder="${i}">↻ ${t('اطلب تاني', 'Reorder')}</button><a class="zo-btn sm ghost" href="track.php?k=${esc(o.track)}">${t('تتبع', 'Track')}</a>${o.status === 'done' && !o.reviewed ? `<button type="button" class="zo-btn sm ghost" data-rate="${i}">★ ${t('قيّم', 'Rate')}</button>` : ''}</div></li>`).join('')}</ul>`;
   }
   const RST = { pending: ['في انتظار التأكيد', 'Awaiting confirmation'], confirmed: ['مؤكد', 'Confirmed'], awaiting_deposit: ['مستني العربون', 'Awaiting deposit'], waitlist: ['قائمة الانتظار', 'Waitlist'], seated: ['وصلت', 'Seated'], done: ['تمت', 'Completed'], cancelled: ['ملغي', 'Cancelled'], noshow: ['لم يحضر', 'No-show'] };
@@ -215,7 +215,7 @@
   A.review = (o = {}) => {
     const cfg = (Z.data && Z.data.config) || {}, pts = cfg.reviewPoints || 0, it = o.item ? Z.item(o.item) : null;
     let rating = 0;
-    const m = modal(`<h3 class="za-m-t">${it ? t('قيّم الطبق', 'Rate this dish') : t('قيّم تجربتك مع Tasty Bites', 'Rate your Tasty Bites experience')}</h3>
+    const m = modal(`<h3 class="za-m-t">${it ? t('قيّم الطبق', 'Rate this dish') : t('قيّم تجربتك مع تيستي بايتس', 'Rate your Tasty Bites experience')}</h3>
       ${it ? `<p class="za-m-s">${esc(N(it, 'name'))}</p>` : ''}
       ${pts ? `<p class="za-m-gift">🎁 ${t(`تاخد ${fmt(pts)} نقطة هدية بعد مراجعة تقييمك`, `Get ${fmt(pts)} bonus points once your review is approved`)}</p>` : ''}
       <div class="za-rate" role="radiogroup">${[1,2,3,4,5].map(i => `<button type="button" data-r="${i}" aria-label="${i}">★</button>`).join('')}</div>
@@ -250,8 +250,8 @@
     const a = A.acc || {};
     const payBox = () => method === 'instapay' && pay.instapay ? `<b dir="ltr">${esc(pay.instapay.handle)}</b><span>${esc(pay.instapay.name || '')}</span>${pay.instapay.link ? `<a href="${esc(pay.instapay.link)}" target="_blank" rel="noopener">${t('افتح InstaPay', 'Open InstaPay')}</a>` : ''}<button type="button" class="za-copy" data-copy="${esc(pay.instapay.handle)}">${t('نسخ', 'Copy')}</button>`
       : pay.vodafone ? `<b dir="ltr">${esc(pay.vodafone.number)}</b><span>${esc(pay.vodafone.name || '')}</span><button type="button" class="za-copy" data-copy="${esc(pay.vodafone.number)}">${t('نسخ', 'Copy')}</button>` : '';
-    const m = modal(`<div class="za-gc-art"><span>Tasty Bites</span><b>${t('كارت هدية', 'Gift card')}</b><output data-amt>${fmt(amount)}</output></div>
-      <h3 class="za-m-t">${t('هادي حد بتحبه بعزومة من Tasty Bites', 'Treat someone to a Tasty Bites meal')}</h3>
+    const m = modal(`<div class="za-gc-art"><span>${t('تيستي بايتس', 'Tasty Bites')}</span><b>${t('كارت هدية', 'Gift card')}</b><output data-amt>${fmt(amount)}</output></div>
+      <h3 class="za-m-t">${t('هادي حد بتحبه بعزومة من تيستي بايتس', 'Treat someone to a Tasty Bites meal')}</h3>
       <form class="zo-form za-form" novalidate>
         <div class="za-amts">${amounts.map(v => `<button type="button" data-amt-v="${v}" class="${v === amount ? 'on' : ''}">${fmt(v)}</button>`).join('')}<label class="za-amt-c"><input name="custom" type="number" inputmode="numeric" min="${g.min || 200}" placeholder="${t('مبلغ تاني', 'Other')}" dir="ltr"></label></div>
         <div class="za-2"><label><span>${t('اسمك', 'Your name')}</span><input name="fromName" value="${esc(a.name || '')}" required></label><label><span>${t('موبايلك', 'Your mobile')}</span><input name="phone" type="tel" value="${esc(a.phone || '')}" dir="ltr" required></label></div>
@@ -262,7 +262,7 @@
         <label class="zo-upload"><input type="file" accept="image/*,application/pdf" data-up><span data-up-l>📎 ${t('ارفع صورة التحويل', 'Upload the transfer screenshot')}</span></label>
         <input class="zo-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
         <p class="za-mini">${t('هنراجع التحويل ونبعت الكارت على واتساب للشخص اللي هتهاديه.', 'We verify the transfer and send the card to the recipient on WhatsApp.')}</p>
-        <p class="za-msg" role="alert"></p><button class="zo-btn" type="submit">${t('اشتري الكارت', 'Buy the card')} · <span data-amt>${fmt(amount)}</span> ${t('ج', 'EGP')}</button></form>`, 'za-gift');
+        <p class="za-msg" role="alert"></p><button class="zo-btn" type="submit">${t('اشتري الكارت', 'Buy the card')} · <span data-amt>${fmt(amount)}</span> ${t('ج.م', 'EGP')}</button></form>`, 'za-gift');
     const paint = () => $$('[data-amt]', m).forEach(x => x.textContent = fmt(amount));
     m.addEventListener('click', e => {
       const b = e.target.closest('[data-amt-v]'); if (b) { amount = +b.dataset.amtV; $('[name=custom]', m).value = ''; $$('[data-amt-v]', m).forEach(x => x.classList.toggle('on', x === b)); paint(); }
@@ -299,12 +299,12 @@
     const R = Z.data.reviews || { rows: [], avg: 0, count: 0 };
     const rows = R.rows.filter(r => r.text).slice(0, 12);
     const head = $('[data-rv-sum]', root);
-    if (head) head.innerHTML = R.count ? `<b>${R.avg.toFixed(1)}</b>${stars(R.avg)}<span>${t(`من ${fmt(R.count)} تقييم`, `from ${fmt(R.count)} reviews`)}</span>` : `<span>${t('كن أول من يقيّم Tasty Bites', 'Be the first to review Tasty Bites')}</span>`;
+    if (head) head.innerHTML = R.count ? `<b>${R.avg.toFixed(1)}</b>${stars(R.avg)}<span>${t(`من ${fmt(R.count)} تقييم`, `from ${fmt(R.count)} reviews`)}</span>` : `<span>${t('كن أول من يقيّم تيستي بايتس', 'Be the first to review Tasty Bites')}</span>`;
     const track = $('[data-rv-track]', root); if (!track) return;
     track.innerHTML = rows.length ? rows.map(r => {
       const it = r.item ? Z.item(r.item) : null;
-      return `<figure class="rv-c">${stars(r.rating)}<blockquote>${esc(r.text)}</blockquote>${r.reply ? `<p class="rv-reply"><b>Tasty Bites:</b> ${esc(r.reply)}</p>` : ''}<figcaption><b>${esc(r.name)}</b>${r.verified ? `<span class="rv-v">✓ ${t('طلب موثّق', 'Verified order')}</span>` : ''}<small>${esc(it ? N(it, 'name') : branchName(r.branch))}</small></figcaption></figure>`;
-    }).join('') : `<div class="rv-empty"><span class="rv-empty-s">★★★★★</span><h3>${t('رأيك يهمنا', 'Your opinion matters')}</h3><p>${t('جربت Tasty Bites؟ قولنا رأيك في الأكل والخدمة، والتقييمات بتظهر هنا بعد مراجعتها.', 'Tried Tasty Bites? Tell us about the food and service. Reviews appear here once approved.')}</p></div>`;
+      return `<figure class="rv-c">${stars(r.rating)}<blockquote>${esc(r.text)}</blockquote>${r.reply ? `<p class="rv-reply"><b>${t('تيستي بايتس', 'Tasty Bites')}:</b> ${esc(r.reply)}</p>` : ''}<figcaption><b>${esc(r.name)}</b>${r.verified ? `<span class="rv-v">✓ ${t('طلب موثّق', 'Verified order')}</span>` : ''}<small>${esc(it ? N(it, 'name') : branchName(r.branch))}</small></figcaption></figure>`;
+    }).join('') : `<div class="rv-empty"><span class="rv-empty-s">★★★★★</span><h3>${t('رأيك يهمنا', 'Your opinion matters')}</h3><p>${t('جربت تيستي بايتس؟ قولنا رأيك في الأكل والخدمة، والتقييمات بتظهر هنا بعد مراجعتها.', 'Tried Tasty Bites? Tell us about the food and service. Reviews appear here once approved.')}</p></div>`;
     root.classList.toggle('rv-has', !!rows.length);
   };
 

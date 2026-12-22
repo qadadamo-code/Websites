@@ -830,7 +830,7 @@
   {
    "id": "sw-turkey",
    "cat": "sandwiches",
-   "nameAr": "ديك رومي مدخن PRM",
+   "nameAr": "ديك رومي مدخن بالبيستو والرانش",
    "nameEn": "Smoked Turkey PRM",
    "descAr": "ديك رومي مدخن مع الشيدر ومايونيز البيستو والخس والمخلل والطماطم.",
    "descEn": "Smoked turkey, cheddar and pesto mayo with lettuce, pickles and tomato.",
@@ -891,7 +891,7 @@
   {
    "id": "sw-plt",
    "cat": "sandwiches",
-   "nameAr": "PLT بالبيكون والجبن",
+   "nameAr": "ساندويتش البيكون والجبن",
    "nameEn": "PLT Bacon & Cheese",
    "descAr": "بيكون بقري مع الشيدر ومايونيز البيستو والخس والطماطم المشوية والخيار المخلل.",
    "descEn": "Beef bacon with cheddar and pesto mayo, lettuce, roasted tomato and gherkins.",

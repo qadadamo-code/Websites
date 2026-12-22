@@ -10,9 +10,10 @@
   const fmt = n => Math.round(+n || 0).toLocaleString('en-US');
   const lang = () => document.documentElement.lang === 'en' ? 'en' : 'ar';
   const t = (ar, en) => lang() === 'en' ? en : ar;
+  const CUR = () => t('ج.م', 'EGP');
   const N = (o, f) => o ? (lang() === 'en' ? (o[f + 'En'] || o[f + 'Ar']) : (o[f + 'Ar'] || o[f + 'En'])) || '' : '';
   const big = src => String(src || '').replace(/-s\.webp$/, '.webp');
-  const TAGS = { sig: ['طبق Tasty Bites', 'Tasty Bites signature'], pop: ['الأكثر طلبًا', 'Most loved'], veg: ['نباتي', 'Vegetarian'], spicy: ['حار', 'Spicy'], new: ['جديد', 'New'], share: ['للمشاركة', 'To share'] };
+  const TAGS = { sig: ['طبق تيستي بايتس', 'Tasty Bites signature'], pop: ['الأكثر طلبًا', 'Most loved'], veg: ['نباتي', 'Vegetarian'], spicy: ['حار', 'Spicy'], new: ['جديد', 'New'], share: ['للمشاركة', 'To share'] };
   const ICONS = {
     pot:'<path d="M4 11h16M5 11v4a5 5 0 0 0 5 5h4a5 5 0 0 0 5-5v-4M2 11h2M20 11h2M9 7c0-1 1-1 1-2M13 7c0-1 1-1 1-2"/>',
     fire:'<path d="M12 21c-4 0-6-3-6-6 0-4 4-6 4-10 3 2 4 4 4 6 1-1 1-2 1-3 2 2 3 4 3 7 0 3-2 6-6 6z"/>',
@@ -115,7 +116,7 @@
     const f = $('#zoFab'); if (!f) return;
     const n = cartCount();
     $('.zo-fab-n', f).textContent = n;
-    $('.zo-fab-l', f).textContent = n ? `${t('السلة', 'Cart')} · ${fmt(cartSub())} EGP` : (Z.mode === 'web' ? t('اطلب أونلاين', 'Order online') : t('طلبك', 'Your order'));
+    $('.zo-fab-l', f).textContent = n ? `${t('السلة', 'Cart')} · ${fmt(cartSub())} ${CUR()}` : (Z.mode === 'web' ? t('اطلب أونلاين', 'Order online') : t('طلبك', 'Your order'));
     f.classList.toggle('has', n > 0);
   }
   function bump(){ const f = $('#zoFab'); if (!f) return; f.classList.remove('bump'); void f.offsetWidth; f.classList.add('bump'); }
@@ -149,7 +150,7 @@
           <div class="zd-head"><h3>${esc(N(it, 'name'))}</h3><div class="zd-alt">${esc(lang() === 'ar' ? it.nameEn : it.nameAr)}</div>
             ${it.rating ? `<div class="zd-rate">${stars(it.rating)} <b>${it.rating}</b> <small>(${it.ratingN})</small></div>` : ''}</div>
           ${N(it, 'desc') ? `<p class="zd-desc">${esc(N(it, 'desc'))}</p>` : ''}
-          ${it.price2 ? `<div class="zd-sec"><h4>${t('الحجم', 'Size')}</h4><div class="zd-seg">${[1, 2].map(v => `<button type="button" data-v="${v}" class="${st.v === v ? 'on' : ''}"><b>${esc(v === 1 ? (N(it, 'l1') || t('عادي', 'Regular')) : N(it, 'l2'))}</b><small>${fmt(basePrice(it, v))} EGP</small></button>`).join('')}</div></div>` : ''}
+          ${it.price2 ? `<div class="zd-sec"><h4>${t('الحجم', 'Size')}</h4><div class="zd-seg">${[1, 2].map(v => `<button type="button" data-v="${v}" class="${st.v === v ? 'on' : ''}"><b>${esc(v === 1 ? (N(it, 'l1') || t('عادي', 'Regular')) : N(it, 'l2'))}</b><small>${fmt(basePrice(it, v))} ${CUR()}</small></button>`).join('')}</div></div>` : ''}
           ${it.choice && it.choice.opts ? `<div class="zd-sec"><h4>${esc(N(it.choice, 'name'))} <em>${t('إجباري', 'Required')}</em></h4><div class="zd-opts">${it.choice.opts.map(o => `<label class="zd-opt"><input type="radio" name="zdCh" value="${esc(o.id)}" ${st.ch === o.id ? 'checked' : ''}><span>${esc(N(o, 'name'))}</span></label>`).join('')}</div></div>` : ''}
           ${it.addons && it.addons.length ? `<div class="zd-sec"><h4>${t('إضافات', 'Add-ons')} <em>${t('اختياري', 'Optional')}</em></h4><div class="zd-opts">${it.addons.map(a => `<label class="zd-opt chk"><input type="checkbox" value="${esc(a.id)}" ${st.add.includes(a.id) ? 'checked' : ''}><span>${esc(N(a, 'name'))}</span><b>+${fmt(a.price)}</b></label>`).join('')}</div></div>` : ''}
           <div class="zd-sec"><h4>${t('ملاحظات للمطبخ', 'Notes for the kitchen')}</h4>
@@ -160,14 +161,14 @@
         </div>
         <div class="zd-foot">${it.off ? `<div class="zd-off">${t('الطبق ده خلص النهارده، جرّب طبق تاني 🤍', 'Sold out today, try another dish')}</div>` : `
           <div class="zd-qty"><button type="button" data-q="-1" aria-label="-">−</button><output>${st.qty}</output><button type="button" data-q="1" aria-label="+">+</button></div>
-          <button class="zd-add" type="button"><span>${preset && preset._edit !== undefined ? t('حفظ التعديل', 'Update') : t('أضف للسلة', 'Add to cart')}</span><b>${fmt(total())} EGP</b></button>`}</div></div>`;
+          <button class="zd-add" type="button"><span>${preset && preset._edit !== undefined ? t('حفظ التعديل', 'Update') : t('أضف للسلة', 'Add to cart')}</span><b>${fmt(total())} ${CUR()}</b></button>`}</div></div>`;
       $$('[data-v]', sh).forEach(b => b.onclick = () => { st.v = +b.dataset.v; paint(); });
       $$('input[name=zdCh]', sh).forEach(r => r.onchange = () => { st.ch = r.value; });
-      $$('.zd-opt.chk input', sh).forEach(c => c.onchange = () => { st.add = $$('.zd-opt.chk input:checked', sh).map(x => x.value); $('.zd-add b', sh).textContent = fmt(total()) + ' EGP'; });
+      $$('.zd-opt.chk input', sh).forEach(c => c.onchange = () => { st.add = $$('.zd-opt.chk input:checked', sh).map(x => x.value); $('.zd-add b', sh).textContent = fmt(total()) + ' ' + CUR(); });
       $$('[data-chip]', sh).forEach(b => b.onclick = () => { const c = b.dataset.chip, ta = $('.zd-note', sh); let parts = ta.value.split('،').map(s => s.trim()).filter(Boolean);
         parts = parts.includes(c) ? parts.filter(p => p !== c) : parts.concat(c); ta.value = parts.join('، '); st.note = ta.value; b.classList.toggle('on'); });
       const ta = $('.zd-note', sh); ta.oninput = () => { st.note = ta.value; };
-      $$('[data-q]', sh).forEach(b => b.onclick = () => { st.qty = Math.max(1, Math.min(50, st.qty + +b.dataset.q)); $('.zd-qty output', sh).textContent = st.qty; $('.zd-add b', sh).textContent = fmt(total()) + ' EGP'; });
+      $$('[data-q]', sh).forEach(b => b.onclick = () => { st.qty = Math.max(1, Math.min(50, st.qty + +b.dataset.q)); $('.zd-qty output', sh).textContent = st.qty; $('.zd-add b', sh).textContent = fmt(total()) + ' ' + CUR(); });
       const addB = $('.zd-add', sh); if (addB) addB.onclick = () => {
         const line = { id, v: st.v, qty: st.qty, add: st.add.slice(), ch: st.ch, note: st.note.trim() };
         if (preset && preset._edit !== undefined) { Z.cart.splice(preset._edit, 1); }
@@ -194,7 +195,7 @@
       const price = it.price2 ? `${fmt(it.price)} <i>/</i> ${fmt(it.price2)}` : `${it.was ? `<s>${fmt(it.was)}</s> ` : ''}${fmt(it.price)}`;
       return `<button type="button" class="zr${it.off ? ' off' : ''}" data-dish="${esc(it.id)}">
         <span class="zr-th">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" decoding="async" width="72" height="72">` : '<i></i>'}</span>
-        <span class="zr-b"><span class="zr-l"><b class="zr-n">${esc(N(it, 'name'))}</b><span class="zr-dots" aria-hidden="true"></span><b class="zr-p">${price} <small>EGP</small></b></span>
+        <span class="zr-b"><span class="zr-l"><b class="zr-n">${esc(N(it, 'name'))}</b><span class="zr-dots" aria-hidden="true"></span><b class="zr-p">${price} <small>${CUR()}</small></b></span>
           <span class="zr-d">${esc(N(it, 'desc'))}</span>
           <span class="zr-m">${(it.tags || []).filter(x => TAGS[x]).slice(0, 2).map(x => `<em class="tg tg-${x}">${t(...TAGS[x])}</em>`).join('')}${it.rating ? `<em class="zr-r">★ ${it.rating}</em>` : ''}${it.off ? `<em class="tg tg-off">${t('خلص النهارده', 'Sold out today')}</em>` : ''}${Z.qty(it.id) ? `<em class="zr-q">${Z.qty(it.id)} ${t('في السلة', 'in cart')}</em>` : ''}</span></span>
         <span class="zr-plus" aria-hidden="true">+</span></button>`;
@@ -208,7 +209,7 @@
         const from = Math.min(...c.items.map(i => i.price));
         return `<section class="zacc-c${isOpen ? ' open' : ''}" data-c="${esc(c.id)}">
           <h3><button type="button" class="zacc-h" aria-expanded="${isOpen}" aria-controls="zp-${esc(c.id)}"><span class="zacc-ic"><svg viewBox="0 0 24 24">${ICONS[c.icon] || ICONS.plate}</svg></span>
-            <span class="zacc-t"><b>${esc(N(c, 'name'))}</b><small>${searching ? list.length : c.items.length} ${t('طبق', 'dishes')} · ${t('من', 'from')} ${fmt(from)} EGP</small></span><span class="zacc-ch" aria-hidden="true"></span></button></h3>
+            <span class="zacc-t"><b>${esc(N(c, 'name'))}</b><small>${searching ? list.length : c.items.length} ${t('طبق', 'dishes')} · ${t('من', 'from')} ${fmt(from)} ${CUR()}</small></span><span class="zacc-ch" aria-hidden="true"></span></button></h3>
           <div class="zacc-p" id="zp-${esc(c.id)}" role="region"><div class="zacc-in">${N(c, 'note') ? `<p class="zacc-note">${esc(N(c, 'note'))}</p>` : ''}${list.map(row).join('')}</div></div></section>`;
       }).join('') || `<p class="zacc-empty">${t('مفيش أطباق بالبحث ده… جرّب كلمة تانية', 'No dishes found, try another word')}</p>`;
       $$('.zacc-h', box).forEach(h => h.onclick = () => { const c = h.closest('.zacc-c'), id = c.dataset.c, was = c.classList.contains('open');
@@ -252,7 +253,7 @@
     ids = ids.slice(0, kind === 'upsell' ? 6 : 4);
     if (!ids.length) return '';
     return `<div class="zo-reco"><h4>${kind === 'upsell' ? t('تكمّلها بحاجة حلوة أو مشروب؟', 'Finish with a dessert or a drink?') : t('ترشيحات الشيف', "Chef's recommendations")}</h4><div class="zo-reco-row">${ids.map(id => { const it = itemsById[id];
-      return `<button type="button" class="zo-reco-i" data-dish="${esc(id)}">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span><b>${esc(N(it, 'name'))}</b><small>${fmt(it.price)} EGP</small></span><i>+</i></button>`; }).join('')}</div></div>`;
+      return `<button type="button" class="zo-reco-i" data-dish="${esc(id)}">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span><b>${esc(N(it, 'name'))}</b><small>${fmt(it.price)} ${CUR()}</small></span><i>+</i></button>`; }).join('')}</div></div>`;
   }
   function bindReco(root){ $$('.zo-reco [data-dish]', root).forEach(b => b.addEventListener('click', () => { const it = itemsById[b.dataset.dish]; if (needsSheet(it)) Z.dish(it.id); else { Z.addLine({ id: it.id }); render(); } })); }
 
@@ -268,7 +269,7 @@
       return `<li class="zo-line${it.off ? ' off' : ''}" data-i="${i}">
         <button type="button" class="zo-line-th" data-edit aria-label="${t('تعديل', 'Edit')}">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy">` : '<span class="ph"></span>'}</button>
         <div class="zo-line-b"><b>${esc(N(it, 'name'))}</b>${meta ? `<em>${esc(meta)}</em>` : ''}${l.note ? `<small class="zo-line-n">📝 ${esc(l.note)}</small>` : ''}
-          <small>${fmt(linePrice(l))} EGP${it.off ? ' · ' + t('غير متاح الآن', 'unavailable now') : ''} · <button type="button" class="zo-link" data-edit>${t('تعديل', 'Edit')}</button></small></div>
+          <small>${fmt(linePrice(l))} ${CUR()}${it.off ? ' · ' + t('غير متاح الآن', 'unavailable now') : ''} · <button type="button" class="zo-link" data-edit>${t('تعديل', 'Edit')}</button></small></div>
         <div class="zo-qty"><button type="button" data-q="1" aria-label="+">+</button><output>${l.qty}</output><button type="button" data-q="-1" aria-label="-">−</button></div>
       </li>`; }).join('')}</ul>${Z.mode === 'web' || Z.mode === 'preorder' ? recoHTML('upsell') : ''}`;
     $$('.zo-line', body).forEach(li => {
@@ -277,7 +278,7 @@
       $$('[data-edit]', li).forEach(b => b.addEventListener('click', () => { const l = Z.cart[i]; Z.dish(l.id, { v: l.v, qty: l.qty, add: (l.add || []).slice(), ch: l.ch, note: l.note, _edit: i }); }));
     });
     bindReco(body);
-    foot.innerHTML = `<div class="zo-sum"><span>${t('المجموع', 'Subtotal')} · ${cartCount()} ${t('صنف', 'items')}</span><b>${fmt(cartSub())} EGP</b></div><button class="zo-btn" type="button" id="zoNext">${t('كمّل الطلب', 'Continue to checkout')}</button>`;
+    foot.innerHTML = `<div class="zo-sum"><span>${t('المجموع', 'Subtotal')} · ${cartCount()} ${t('صنف', 'items')}</span><b>${fmt(cartSub())} ${CUR()}</b></div><button class="zo-btn" type="button" id="zoNext">${t('كمّل الطلب', 'Continue to checkout')}</button>`;
     $('#zoNext').addEventListener('click', () => { step = 'details'; render(); $('.zo-body').scrollTop = 0; });
   }
 
@@ -343,7 +344,7 @@
       ${!table ? `<label><span>${t('الإيميل', 'Email')} <i>${t('(لرسالة التأكيد)', '(for your confirmation)')}</i></span><input name="email" type="email" value="${esc(form.email)}" autocomplete="email" dir="ltr"></label>` : ''}
       <div class="zo-loyal" id="zoLoyal" hidden></div>
       ${web ? `<div class="zo-addr" ${form.type === 'delivery' ? '' : 'hidden'}>
-          ${zones ? `<label><span>${t('منطقة التوصيل', 'Delivery area')}</span><select name="zone" required><option value="">${t('اختار منطقتك…', 'Choose your area…')}</option>${zones.map(z => `<option value="${esc(z.id)}" ${form.zone === z.id ? 'selected' : ''}>${esc(N(z, 'name'))} · ${fmt(z.fee)} EGP · ~${z.eta} ${t('د', 'min')}</option>`).join('')}</select></label>` : `<label><span>${t('المنطقة', 'Area')}</span><input name="area" value="${esc(form.area)}" placeholder="${t('الزمالك، جاردن سيتي…', 'Zamalek, Garden City…')}"></label>`}
+          ${zones ? `<label><span>${t('منطقة التوصيل', 'Delivery area')}</span><select name="zone" required><option value="">${t('اختار منطقتك…', 'Choose your area…')}</option>${zones.map(z => `<option value="${esc(z.id)}" ${form.zone === z.id ? 'selected' : ''}>${esc(N(z, 'name'))} · ${fmt(z.fee)} ${CUR()} · ~${z.eta} ${t('د', 'min')}</option>`).join('')}</select></label>` : `<label><span>${t('المنطقة', 'Area')}</span><input name="area" value="${esc(form.area)}" placeholder="${t('الزمالك، جاردن سيتي…', 'Zamalek, Garden City…')}"></label>`}
           ${A && A.addresses && A.addresses.length ? `<div class="zo-saved">${A.addresses.map((a, i) => `<button type="button" data-addr="${i}">${esc(a.label || t('عنوان', 'Address'))}</button>`).join('')}</div>` : ''}
           <label><span>${t('العنوان بالتفصيل', 'Full address')}</span><textarea name="address" rows="2" placeholder="${t('الشارع، رقم العمارة، الدور، الشقة، علامة مميزة', 'Street, building, floor, flat, landmark')}">${esc(form.address)}</textarea></label></div>
         <div class="zo-row">
@@ -360,7 +361,7 @@
       ${web ? `<fieldset class="zo-fs"><legend>${t('طريقة الدفع', 'Payment')}</legend><div class="zo-pays">${payOpts()}</div><div id="zoPayBox">${payBox()}</div></fieldset>` : ''}
       <div class="zo-coupon"><input name="coupon" placeholder="${t('كود خصم أو هدية', 'Promo or reward code')}" dir="ltr" autocapitalize="characters"><button type="button" class="zo-btn ghost sm" id="zoApply">${t('تطبيق', 'Apply')}</button></div>
       <p class="zo-cmsg" id="zoCmsg"></p>
-      ${cfg.gift && cfg.gift.enabled && !table ? `<details class="zo-gift"><summary>🎁 ${t('معاك كارت هدية Tasty Bites؟', 'Have a Tasty Bites gift card?')}</summary><div class="zo-coupon"><input name="gift" placeholder="GC-XXXX-XXXX" dir="ltr" autocapitalize="characters"><button type="button" class="zo-btn ghost sm" id="zoGift">${t('استخدم', 'Use')}</button></div><p class="zo-cmsg" id="zoGmsg"></p></details>` : ''}
+      ${cfg.gift && cfg.gift.enabled && !table ? `<details class="zo-gift"><summary>🎁 ${t('معاك كارت هدية تيستي بايتس؟', 'Have a Tasty Bites gift card?')}</summary><div class="zo-coupon"><input name="gift" placeholder="GC-XXXX-XXXX" dir="ltr" autocapitalize="characters"><button type="button" class="zo-btn ghost sm" id="zoGift">${t('استخدم', 'Use')}</button></div><p class="zo-cmsg" id="zoGmsg"></p></details>` : ''}
       ${L.enabled && L.points.enabled ? `<label class="zo-check" id="zoPtsWrap" hidden><input type="checkbox" name="usePoints"> <span id="zoPtsL"></span></label>` : ''}
       <input name="website" tabindex="-1" autocomplete="off" class="zo-hp" aria-hidden="true">
       <p class="zo-err" id="zoErr" role="alert"></p>
@@ -411,37 +412,37 @@
     try {
       const q = lastQuote = await api('quote', payload());
       const row = (l, v, cls = '') => `<div class="zo-b ${cls}"><span>${l}</span><b>${v}</b></div>`;
-      bill.innerHTML = row(t('المجموع', 'Subtotal'), fmt(q.subtotal) + ' EGP')
-        + q.discounts.map(d => row(esc(lang() === 'en' ? d.labelEn : d.labelAr), '− ' + fmt(d.amount) + ' EGP', 'disc')).join('')
-        + (q.service ? row(`${t('خدمة', 'Service')} ${q.servicePct}%`, fmt(q.service) + ' EGP') : '')
-        + (q.vat ? row(`${t('ضريبة', 'VAT')} ${q.vatPct}%`, fmt(q.vat) + ' EGP') : '')
-        + (q.delivery ? row(t('توصيل', 'Delivery'), fmt(q.delivery) + ' EGP') : '')
-        + row(t('الإجمالي', 'Total'), fmt(q.total) + ' EGP', 'tot')
-        + (q.giftUsed ? row(`🎁 ${t('كارت الهدية', 'Gift card')}`, '− ' + fmt(q.giftUsed) + ' EGP', 'disc') + row(t('المطلوب منك', 'You pay'), fmt(q.due) + ' EGP', 'tot') : '');
+      bill.innerHTML = row(t('المجموع', 'Subtotal'), fmt(q.subtotal) + ' ' + CUR())
+        + q.discounts.map(d => row(esc(lang() === 'en' ? d.labelEn : d.labelAr), '− ' + fmt(d.amount) + ' ' + CUR(), 'disc')).join('')
+        + (q.service ? row(`${t('خدمة', 'Service')} ${q.servicePct}%`, fmt(q.service) + ' ' + CUR()) : '')
+        + (q.vat ? row(`${t('ضريبة', 'VAT')} ${q.vatPct}%`, fmt(q.vat) + ' ' + CUR()) : '')
+        + (q.delivery ? row(t('توصيل', 'Delivery'), fmt(q.delivery) + ' ' + CUR()) : '')
+        + row(t('الإجمالي', 'Total'), fmt(q.total) + ' ' + CUR(), 'tot')
+        + (q.giftUsed ? row(`🎁 ${t('كارت الهدية', 'Gift card')}`, '− ' + fmt(q.giftUsed) + ' ' + CUR(), 'disc') + row(t('المطلوب منك', 'You pay'), fmt(q.due) + ' ' + CUR(), 'tot') : '');
       const f = $('#zoForm');
       const cm = $('#zoCmsg'); if (cm) { const code = f.coupon.value.trim(); cm.textContent = code ? q.couponMsg : ''; cm.className = 'zo-cmsg ' + (q.couponOk ? 'ok' : (code ? 'bad' : '')); }
-      const gm = $('#zoGmsg'); if (gm && f.gift) { const g = f.gift.value.trim(); gm.textContent = g ? (q.giftUsed ? t(`اتخصم ${fmt(q.giftUsed)} EGP من الكارت`, `${fmt(q.giftUsed)} EGP from the card`) : q.giftMsg) : ''; gm.className = 'zo-cmsg ' + (q.giftUsed ? 'ok' : (g ? 'bad' : '')); }
+      const gm = $('#zoGmsg'); if (gm && f.gift) { const g = f.gift.value.trim(); gm.textContent = g ? (q.giftUsed ? t(`اتخصم ${fmt(q.giftUsed)} ${CUR()} من الكارت`, `${fmt(q.giftUsed)} ${CUR()} from the card`) : q.giftMsg) : ''; gm.className = 'zo-cmsg ' + (q.giftUsed ? 'ok' : (g ? 'bad' : '')); }
       paintLoyal(q.loyalty);
       const err = $('#zoErr');
       if (q.unavailable && q.unavailable.length) err.textContent = t('غير متاح في الفرع ده الآن: ', 'Not available at this branch now: ') + q.unavailable.join('، ');
-      else if (q.zone && q.subtotal < q.zone.min) err.textContent = t(`أقل طلب للمنطقة دي ${fmt(q.zone.min)} EGP`, `Minimum order for this area is ${fmt(q.zone.min)} EGP`);
+      else if (q.zone && q.subtotal < q.zone.min) err.textContent = t(`أقل طلب للمنطقة دي ${fmt(q.zone.min)} ${CUR()}`, `Minimum order for this area is ${fmt(q.zone.min)} ${CUR()}`);
       else if (err.dataset.kind !== 'submit') err.textContent = '';
-    } catch (e) { bill.innerHTML = `<div class="zo-b"><span>${t('المجموع', 'Subtotal')}</span><b>${fmt(cartSub())} EGP</b></div>`; }
+    } catch (e) { bill.innerHTML = `<div class="zo-b"><span>${t('المجموع', 'Subtotal')}</span><b>${fmt(cartSub())} ${CUR()}</b></div>`; }
   }
   function paintLoyal(L){
     const box = $('#zoLoyal'); if (!box) return;
     const cfg = Z.data.loyalty;
     if (!cfg.enabled || !L) { box.hidden = true; const w = $('#zoPtsWrap'); if (w) w.hidden = true; return; }
     box.hidden = false;
-    const wv = cfg.welcome.type === 'fixed' ? fmt(cfg.welcome.value) + ' EGP' : cfg.welcome.value + '%';
+    const wv = cfg.welcome.type === 'fixed' ? fmt(cfg.welcome.value) + ' ' + CUR() : cfg.welcome.value + '%';
     let h = '';
-    if (L.isNew) h = `<b>${t('أهلاً بيك في Tasty Bites 🤍', 'Welcome to Tasty Bites')}</b><span>${t(`أول طلب ليك؟ بعد ما يوصلك هتاخد هدية خصم ${wv} على طلبك الجاي، وكل طلب بيكسبك نقاط.`, `First order? Once it is completed you get ${wv} off your next order, and every order earns points.`)}</span>`;
+    if (L.isNew) h = `<b>${t('أهلاً بيك في تيستي بايتس 🤍', 'Welcome to Tasty Bites')}</b><span>${t(`أول طلب ليك؟ بعد ما يوصلك هتاخد هدية خصم ${wv} على طلبك الجاي، وكل طلب بيكسبك نقاط.`, `First order? Once it is completed you get ${wv} off your next order, and every order earns points.`)}</span>`;
     else h = `<b>${t('أهلاً بعودتك', 'Welcome back')} ${L.tier ? `<em class="tier ${esc(L.tier.id)}">${esc(N(L.tier, 'name'))}</em>` : ''}</b><span>${t('رصيدك', 'Balance')}: ${fmt(L.points)} ${t('نقطة', 'pts')}${L.tier && L.tier.pct ? ` · ${t('خصم عضويتك', 'Member discount')} ${L.tier.pct}% ${t('مطبّق تلقائيًا', 'applied automatically')}` : ''}</span>`;
-    if (L.rewards && L.rewards.length) h += `<div class="zo-gifts">${L.rewards.map(r => `<button type="button" data-gift="${esc(r.code)}">🎁 ${esc(r.code)} · ${r.type === 'fixed' ? fmt(r.value) + ' EGP' : r.value + '%'}</button>`).join('')}</div>`;
+    if (L.rewards && L.rewards.length) h += `<div class="zo-gifts">${L.rewards.map(r => `<button type="button" data-gift="${esc(r.code)}">🎁 ${esc(r.code)} · ${r.type === 'fixed' ? fmt(r.value) + ' ' + CUR() : r.value + '%'}</button>`).join('')}</div>`;
     box.innerHTML = h;
     $$('[data-gift]', box).forEach(b => b.addEventListener('click', () => { $('#zoForm').coupon.value = b.dataset.gift; quote(); }));
     const w = $('#zoPtsWrap');
-    if (w) { w.hidden = !(L.redeemable > 0); $('#zoPtsL').textContent = t(`استخدم نقاطك (${fmt(L.points)} نقطة = خصم حتى ${fmt(L.redeemable)} EGP)`, `Use my points (${fmt(L.points)} pts = up to ${fmt(L.redeemable)} EGP off)`); }
+    if (w) { w.hidden = !(L.redeemable > 0); $('#zoPtsL').textContent = t(`استخدم نقاطك (${fmt(L.points)} نقطة = خصم حتى ${fmt(L.redeemable)} ج.م)`, `Use my points (${fmt(L.points)} pts = up to ${fmt(L.redeemable)} ${CUR()} off)`); }
   }
 
   async function place(){
@@ -474,7 +475,7 @@
   function done(r){
     render();
     const body = $('.zo-body'), foot = $('.zo-foot');
-    const cfg = Z.data.loyalty, wv = cfg.welcome.type === 'fixed' ? fmt(cfg.welcome.value) + ' EGP' : cfg.welcome.value + '%';
+    const cfg = Z.data.loyalty, wv = cfg.welcome.type === 'fixed' ? fmt(cfg.welcome.value) + ' ' + CUR() : cfg.welcome.value + '%';
     body.innerHTML = `<div class="zo-done"><div class="zo-done-ring"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div>
       <h4>${t('شكرًا ليك! طلبك وصلنا', 'Thank you! Your order is in')}</h4>
       <p class="zo-done-no">${t('رقم الطلب', 'Order no.')} <b>#${esc(r.no)}</b></p>

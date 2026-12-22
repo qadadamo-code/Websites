@@ -10,6 +10,7 @@
   let lang = store.get('tb-lang') || 'ar';
   const T = o => (o && typeof o === 'object') ? o[lang] : o;
   const L = (ar, en) => lang === 'en' ? en : ar;
+  const CUR = () => L('ج.م', 'EGP');
   const IN = (o, f) => o ? (lang === 'en' ? (o[f + 'En'] || o[f + 'Ar']) : (o[f + 'Ar'] || o[f + 'En'])) || '' : '';
   const escH = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const fmt = n => Math.round(+n || 0).toLocaleString('en-US');
@@ -44,7 +45,7 @@
     html.lang = lang; html.dir = lang === 'ar' ? 'rtl' : 'ltr';
     $$('[data-en]').forEach(el => el.innerHTML = lang === 'ar' ? el.dataset.ar : el.dataset.en);
     $$('[data-ph-en]').forEach(el => el.placeholder = lang === 'ar' ? el.dataset.phAr : el.dataset.phEn);
-    document.title = lang === 'ar' ? 'Tasty Bites | مكانك المفضل الجديد في مدينتي' : 'Tasty Bites | The tasty side of life';
+    document.title = lang === 'ar' ? 'تيستي بايتس | مكانك المفضل الجديد في مدينتي' : 'Tasty Bites | The tasty side of life';
     buildMarquee(); buildTM(); buildReel(); buildBranches(); buildExtras(); paintLive(); paintDep(); paintHeroTag(); paintWA();
     document.dispatchEvent(new CustomEvent('tb:lang', { detail: lang })); paintCircle(); paintReviews();
   }
@@ -59,14 +60,14 @@
 
   const waLink = msg => `https://wa.me/${D.config.whatsapp}?text=${encodeURIComponent(msg)}`;
   function paintWA(){
-    $('#waFab').href = waLink(L('أهلًا Tasty Bites، عندي سؤال', 'Hi Tasty Bites, I have a question'));
-    $$('[data-wa-order]').forEach(a => a.href = waLink(L('أهلًا Tasty Bites، عايز أطلب', 'Hi Tasty Bites, I would like to order')));
+    $('#waFab').href = waLink(L('أهلًا تيستي بايتس، عندي سؤال', 'Hi Tasty Bites, I have a question'));
+    $$('[data-wa-order]').forEach(a => a.href = waLink(L('أهلًا تيستي بايتس، عايز أطلب', 'Hi Tasty Bites, I would like to order')));
     $$('[data-talabat]').forEach(a => a.href = (CFG && CFG.talabat) || D.config.talabat);
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-wa-book]'); if (!b) return; e.preventDefault();
     const f = $('#bookForm'); const name = f && f.name ? f.name.value.trim() : '';
-    const msg = name && f.date ? bookWA(f, BR[0]) : L(`أهلًا Tasty Bites، عايز أحجز ترابيزة\nالتاريخ: \nالساعة: \nعدد الأفراد: `, `Hi Tasty Bites, I'd like to book a table\nDate: \nTime: \nGuests: `);
+    const msg = name && f.date ? bookWA(f, BR[0]) : L(`أهلًا تيستي بايتس، عايز أحجز ترابيزة\nالتاريخ: \nالساعة: \nعدد الأفراد: `, `Hi Tasty Bites, I'd like to book a table\nDate: \nTime: \nGuests: `);
     window.open(waLink(msg), '_blank', 'noopener');
   });
 
@@ -107,7 +108,7 @@
   }
   function paintHeroTag(){
     const it = itm(HERO[heroI]); if (!it) return;
-    $('.th-tag-n', stage).textContent = IN(it, 'name'); $('.th-tag-p', stage).textContent = fmt(it.price) + ' EGP';
+    $('.th-tag-n', stage).textContent = IN(it, 'name'); $('.th-tag-p', stage).textContent = fmt(it.price) + ' ' + CUR();
   }
 
   /* ---------- signature reel ---------- */
@@ -115,9 +116,9 @@
     $('#reelTrack').innerHTML = SIGS.map((id, i) => {
       const it = itm(id); if (!it) return '';
       return `<article class="sig" data-dish="${id}"><span class="sig-n" dir="ltr">${String(i + 1).padStart(2, '0')}</span>
-        <div class="sig-plate"><img src="${cutSrc(id, !isMobile)}" alt="${escH(IN(it, 'name'))}" loading="lazy" decoding="async"></div>
+        <div class="sig-plate"><img src="${cutSrc(id, !isMobile)}" alt="${escH(IN(it, 'name'))}" loading="lazy" decoding="async"><div class="steam"><i></i><i></i><i></i><i></i><i></i></div></div>
         <h3>${escH(IN(it, 'name'))}</h3><p>${escH(IN(it, 'desc'))}</p>
-        <div class="sig-f"><b>${fmt(it.price)} <small>EGP</small></b><button type="button" class="sig-add" data-add="${id}" aria-label="${L('أضف', 'Add')}">+</button></div></article>`;
+        <div class="sig-f"><b>${fmt(it.price)} <small>${CUR()}</small></b><button type="button" class="sig-add" data-add="${id}" aria-label="${L('أضف', 'Add')}">+</button></div></article>`;
     }).join('');
     $$('#reelTrack .sig').forEach(c => c.addEventListener('click', e => { if (!Z || !Z.data) return; const a = e.target.closest('[data-add]'); if (a) Z.add(a.dataset.add, 1, a); else Z.dish(c.dataset.dish); }));
   }
@@ -130,7 +131,7 @@
     const price = it.price2 ? `${fmt(it.price)} / ${fmt(it.price2)}` : `${it.was ? `<s>${fmt(it.was)}</s> ` : ''}${fmt(it.price)}`;
     const img = it.image ? `<img src="${escH(it.image)}" alt="" loading="lazy" decoding="async" width="132" height="132">` : `<span class="tc-ph"><img src="assets/img/favicon.svg" alt=""></span>`;
     return `<article class="tc${it.off ? ' off' : ''}" data-dish="${escH(it.id)}"><div class="tc-b"><h4>${escH(IN(it, 'name'))}</h4><p>${escH(IN(it, 'desc'))}</p>
-      <div class="tc-f"><b class="tc-p">${price} <small>EGP</small></b>${tags(it)}${it.off ? `<em class="tg tg-off">${L('خلص النهارده', 'Sold out')}</em>` : ''}</div></div>
+      <div class="tc-f"><b class="tc-p">${price} <small>${CUR()}</small></b>${tags(it)}${it.off ? `<em class="tg tg-off">${L('خلص النهارده', 'Sold out')}</em>` : ''}</div></div>
       <div class="tc-im">${img}<span class="tc-q" data-q="${escH(it.id)}">${it.off ? '' : qtyHTML(it)}</span></div></article>`;
   };
   function buildTM(){
@@ -139,7 +140,7 @@
     $('#tmCats').innerHTML = cats.map((c, i) => `<button type="button" data-cat="${c.id}"${i ? '' : ' class="on"'}>${escH(IN(c, 'name'))}</button>`).join('');
     const filt = it => Z.match(it, tmQ);
     const pop = Z.items().filter(it => !it.off && ((it.tags || []).includes('pop') || it.sig) && it.image).slice(0, 8);
-    body.innerHTML = (tmQ ? '' : `<section class="tm-s tm-pop" data-c="_pop"><h3>${L('الأكثر طلبًا', 'Most ordered')} <small>🔥</small></h3><div class="tm-row">${pop.map(it => `<article class="tp" data-dish="${it.id}"><div class="tp-im"><img src="${escH(it.image)}" alt="" loading="lazy"><span class="tc-q" data-q="${it.id}">${qtyHTML(it)}</span></div><b>${escH(IN(it, 'name'))}</b><span>${fmt(it.price)} EGP</span></article>`).join('')}</div></section>`)
+    body.innerHTML = (tmQ ? '' : `<section class="tm-s tm-pop" data-c="_pop"><h3>${L('الأكثر طلبًا', 'Most ordered')} <small>🔥</small></h3><div class="tm-row">${pop.map(it => `<article class="tp" data-dish="${it.id}"><div class="tp-im"><img src="${escH(it.image)}" alt="" loading="lazy"><span class="tc-q" data-q="${it.id}">${qtyHTML(it)}</span></div><b>${escH(IN(it, 'name'))}</b><span>${fmt(it.price)} ${CUR()}</span></article>`).join('')}</div></section>`)
       + cats.map(c => { const list = c.items.filter(filt); if (!list.length) return '';
         return `<section class="tm-s" id="tm-${c.id}" data-c="${c.id}"><h3>${escH(IN(c, 'name'))} <small>${list.length}</small></h3>${IN(c, 'note') ? `<p class="tm-note">${escH(IN(c, 'note'))}</p>` : ''}<div class="tm-grid">${list.map(card).join('')}</div></section>`; }).join('')
       || `<p class="zacc-empty">${L('مفيش أطباق بالبحث ده… جرّب كلمة تانية', 'No dishes found, try another word')}</p>`;
@@ -174,7 +175,7 @@
   }
 
   /* ---------- live status ---------- */
-  const h12 = s => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ''); if (!m) return s; let h = +m[1]; const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `${h}${m[2] !== '00' ? ':' + m[2] : ''} ${ap}`; };
+  const h12 = s => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ''); if (!m) return s; let h = +m[1]; const ap = h >= 12 ? L('م', 'PM') : L('ص', 'AM'); h = h % 12 || 12; return `${h}${m[2] !== '00' ? ':' + m[2] : ''} ${ap}`; };
   function paintLive(){
     const chip = $('#openChip'); if (!chip || !Z) return;
     const b0 = BR[0] || {}; const open = Z.isOpen(b0);
@@ -191,7 +192,7 @@
       const open = Z && Z.isOpen ? Z.isOpen(b) : true;
       return `<article class="vc"><span class="vc-st ${open ? 'on' : 'off'}">${open ? L('مفتوح دلوقتي', 'Open now') : L('مقفول دلوقتي', 'Closed now')}</span>
         <h3>${escH(IN(b, 'name'))}</h3><p>${escH(IN(b, 'addr'))}</p>
-        <p class="vc-h"><svg><use href="#i-clock"/></svg><span dir="ltr">${escH(h12(b.open || '11:00'))} – ${escH(h12(b.close || '01:00'))}</span></p>
+        <p class="vc-h"><svg><use href="#i-clock"/></svg><span>${escH(h12(b.open || '11:00'))} – ${escH(h12(b.close || '01:00'))}</span></p>
         <div class="vc-acts">${b.phone ? `<a href="tel:${escH(b.phone)}">${L('اتصل', 'Call')}</a>` : ''}<a href="#book">${L('احجز', 'Book')}</a><a href="#menu" data-order-open>${L('اطلب', 'Order')}</a></div></article>`;
     }).join('');
     const sel = $('#brSelect'), keep = sel.value;
@@ -207,14 +208,14 @@
   function buildExtras(){
     const box = $('#bkExtras'); if (!box) return;
     const ev = (CFG && CFG.events) || []; const on = $$('input:checked', box).map(x => x.value);
-    box.innerHTML = ev.length ? `<span class="bk-l">${L('عندك مناسبة؟ نجهزلك', 'Celebrating? We can prepare')}</span><div class="bk-chips">${ev.map(e => `<label class="bk-chip"><input type="checkbox" value="${escH(e.id)}" ${on.includes(e.id) ? 'checked' : ''}><span>${escH(IN(e, 'name'))}${e.price ? ` · ${fmt(e.price)} EGP` : ''}</span></label>`).join('')}</div>` : '';
+    box.innerHTML = ev.length ? `<span class="bk-l">${L('عندك مناسبة؟ نجهزلك', 'Celebrating? We can prepare')}</span><div class="bk-chips">${ev.map(e => `<label class="bk-chip"><input type="checkbox" value="${escH(e.id)}" ${on.includes(e.id) ? 'checked' : ''}><span>${escH(IN(e, 'name'))}${e.price ? ` · ${fmt(e.price)} ${CUR()}` : ''}</span></label>`).join('')}</div>` : '';
   }
   const depFor = g => { const d = CFG && CFG.deposit; if (!d || !d.enabled || g < (d.minGuests || 1)) return 0; return d.mode === 'per_guest' ? d.amount * g : d.amount; };
   function paintDep(){
     const el = $('#bkDep'); if (!el) return; const a = depFor(guests);
     el.hidden = !a; if (a) el.innerHTML = `<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg><span>${L(`لتأكيد الحجز بنطلب عربون ${fmt(a)} جنيه بيتخصم من الفاتورة (InstaPay أو فودافون كاش).`, `To confirm, we ask for a ${fmt(a)} EGP deposit, deducted from your bill (InstaPay or Vodafone Cash).`)}</span>`;
   }
-  const bookWA = (f, br) => L(`حجز طاولة – Tasty Bites\nالاسم: ${f.name.value}\nالموبايل: ${f.phone.value}\nالفرع: ${IN(br, 'name')}\nالتاريخ: ${f.date.value}  الساعة: ${f.time.value}\nعدد الضيوف: ${guests}`, `Table reservation – Tasty Bites\nName: ${f.name.value}\nPhone: ${f.phone.value}\nBranch: ${IN(br, 'name')}\nDate: ${f.date.value}  Time: ${f.time.value}\nGuests: ${guests}`);
+  const bookWA = (f, br) => L(`حجز طاولة – تيستي بايتس\nالاسم: ${f.name.value}\nالموبايل: ${f.phone.value}\nالفرع: ${IN(br, 'name')}\nالتاريخ: ${f.date.value}  الساعة: ${f.time.value}\nعدد الضيوف: ${guests}`, `Table reservation – Tasty Bites\nName: ${f.name.value}\nPhone: ${f.phone.value}\nBranch: ${IN(br, 'name')}\nDate: ${f.date.value}  Time: ${f.time.value}\nGuests: ${guests}`);
   const bf = $('#bookForm');
   bf.addEventListener('submit', async e => {
     e.preventDefault(); const f = bf; let ok = true; const msg = $('#fMsg');
@@ -283,7 +284,7 @@
     const tiers = LY ? LY.tiers : [{ id:'silver', nameAr:'فضي', nameEn:'Silver', minOrders:1, pct:0 }, { id:'gold', nameAr:'ذهبي', nameEn:'Gold', minOrders:5, pct:5 }, { id:'black', nameAr:'بلاك', nameEn:'Black', minOrders:15, pct:10 }];
     box.innerHTML = tiers.map(t => `<div class="ct ${escH(t.id)}"><b>${escH(IN(t, 'name'))}</b><span class="pct">${t.pct ? t.pct + '%' : '★'}</span><small>${(t.perks || []).slice(0, 2).map(p => escH(L(p.ar, p.en))).join('<br>') || (t.pct ? L(`خصم دائم ${t.pct}%`, `${t.pct}% off always`) : L('نقاط وهدايا', 'Points and gifts'))}<br><i>${L(`من ${t.minOrders} طلب`, `From ${t.minOrders} order${t.minOrders > 1 ? 's' : ''}`)}</i></small></div>`).join('');
     if (LY) {
-      const w = LY.welcome.type === 'fixed' ? LY.welcome.value + ' EGP' : LY.welcome.value + '%';
+      const w = LY.welcome.type === 'fixed' ? LY.welcome.value + ' ' + CUR() : LY.welcome.value + '%';
       $('#circleRule').textContent = L(`كل ${LY.points.earnPer} جنيه = نقطة · كل ${LY.points.redeemPoints} نقطة = ${LY.points.redeemValue} جنيه خصم · هدية ${w} بعد أول طلب`, `1 point per ${LY.points.earnPer} EGP · ${LY.points.redeemPoints} points = ${LY.points.redeemValue} EGP off · ${w} gift after your first order`);
     }
     const j = $('#circleJoin span');
@@ -294,7 +295,7 @@
       if (j) j.textContent = L('افتح حسابي وكارت العضوية', 'Open my account & card');
       $('#lookupForm').hidden = true; $('#lookupMsg').hidden = true;
     } else {
-      if (j) j.textContent = L('انضم لـ Tasty Club', 'Join the Tasty Club');
+      if (j) j.textContent = L('انضم لنادي تيستي', 'Join the Tasty Club');
       $('#lookupForm').hidden = false; $('#lookupMsg').hidden = false;
     }
     const gb = $('.gift-band'); if (gb) gb.hidden = !(CFG && CFG.gift && CFG.gift.enabled);
@@ -311,9 +312,9 @@
       if (!j.ok) throw new Error(j.msg);
       $('#zcPts').textContent = fmt(j.points);
       $('#zcTier').textContent = j.tier ? IN(j.tier, 'name') : L('عضو جديد', 'New member');
-      $('#zcName').textContent = j.name || L('ضيف Tasty Bites', 'Tasty Bites guest');
-      m.innerHTML = j.known ? L(`${j.orders} طلب · رصيدك يساوي خصم ${fmt(j.redeemable)} EGP`, `${j.orders} orders · worth ${fmt(j.redeemable)} EGP off`)
-        + (j.rewards.length ? `<div class="lookup-gifts">${j.rewards.map(g => `<span>🎁 ${escH(g.code)} · ${g.type === 'fixed' ? g.value + ' EGP' : g.value + '%'}</span>`).join('')}</div>` : '')
+      $('#zcName').textContent = j.name || L('ضيف تيستي بايتس', 'Tasty Bites guest');
+      m.innerHTML = j.known ? L(`${j.orders} طلب · رصيدك يساوي خصم ${fmt(j.redeemable)} ج.م`, `${j.orders} orders · worth ${fmt(j.redeemable)} EGP off`)
+        + (j.rewards.length ? `<div class="lookup-gifts">${j.rewards.map(g => `<span>🎁 ${escH(g.code)} · ${g.type === 'fixed' ? g.value + ' ' + CUR() : g.value + '%'}</span>`).join('')}</div>` : '')
         : L('الرقم ده لسه مش مسجل. اعمل حساب أو اطلب أول طلب ويتفتح لك الكارت.', 'Not registered yet. Create an account or place your first order to open your card.');
     } catch (err) { m.textContent = err.message || L('تعذّر البحث', 'Lookup failed'); }
   });
@@ -328,7 +329,8 @@
 
   /* ---------- header / nav ---------- */
   const hdr = $('#hdr');
-  ScrollTrigger.create({ start: 80, onUpdate: s => hdr.classList.toggle('solid', s.scroll() > 80) });
+  let lastY = 0;
+  ScrollTrigger.create({ start: 0, onUpdate: s => { const y = s.scroll(); hdr.classList.toggle('solid', y > 80); const down = y > lastY + 4, up = y < lastY - 4; if (document.body.classList.contains('nav-open') || y < 160) hdr.classList.remove('hide'); else if (down) hdr.classList.add('hide'); else if (up) hdr.classList.remove('hide'); if (down || up) lastY = y; } });
   ScrollTrigger.create({ trigger: '#signature', start: 'top 80%', onEnter: () => $('#waFab').classList.add('on'), onLeaveBack: () => $('#waFab').classList.remove('on') });
   $('#burger').addEventListener('click', () => document.body.classList.toggle('nav-open'));
   $$('#nav a').forEach(a => a.addEventListener('click', () => document.body.classList.remove('nav-open')));
