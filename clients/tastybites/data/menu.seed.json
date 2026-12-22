@@ -1,0 +1,2003 @@
+{
+ "categories": [
+  {
+   "id": "breakfast",
+   "icon": "sun",
+   "nameAr": "فطار",
+   "nameEn": "Breakfast",
+   "noteAr": "يُقدَّم مع خل الليمون ومكعبات البطاطس المشوية وسلطة إيطالية",
+   "noteEn": "Omelets come with lemon vinaigrette, roasted potato cubes and a fresh Italian salad",
+   "order": 10,
+   "visible": true
+  },
+  {
+   "id": "toast",
+   "icon": "layers",
+   "nameAr": "فرنش توست",
+   "nameEn": "French Toast",
+   "noteAr": "",
+   "noteEn": "",
+   "order": 20,
+   "visible": true
+  },
+  {
+   "id": "appetizers",
+   "icon": "fire",
+   "nameAr": "مقبلات",
+   "nameEn": "Appetizers",
+   "noteAr": "",
+   "noteEn": "",
+   "order": 30,
+   "visible": true
+  },
+  {
+   "id": "salads",
+   "icon": "leaf",
+   "nameAr": "سلطات",
+   "nameEn": "Salads",
+   "noteAr": "",
+   "noteEn": "",
+   "order": 40,
+   "visible": true
+  },
+  {
+   "id": "sandwiches",
+   "icon": "plate",
+   "nameAr": "ساندويتشات",
+   "nameEn": "Sandwiches",
+   "noteAr": "كل الساندويتشات بتتقدم مع بطاطس مقلية وسلطة إيطالية",
+   "noteEn": "Every sandwich comes with french fries and an Italian salad",
+   "order": 50,
+   "visible": true
+  },
+  {
+   "id": "pasta",
+   "icon": "bowl",
+   "nameAr": "مكرونة",
+   "nameEn": "Pasta",
+   "noteAr": "",
+   "noteEn": "",
+   "order": 60,
+   "visible": true
+  },
+  {
+   "id": "healthy",
+   "icon": "star",
+   "nameAr": "هيلثي",
+   "nameEn": "Healthy",
+   "noteAr": "وجبات صحية متوازنة. الأسعار مبدئية لحين تأكيد المطعم",
+   "noteEn": "Balanced healthy meals. Prices are provisional until confirmed by the restaurant",
+   "order": 70,
+   "visible": true
+  },
+  {
+   "id": "drinks",
+   "icon": "cup",
+   "nameAr": "مشروبات",
+   "nameEn": "Drinks",
+   "noteAr": "",
+   "noteEn": "",
+   "order": 80,
+   "visible": true
+  }
+ ],
+ "items": [
+  {
+   "id": "omelet-spinach",
+   "cat": "breakfast",
+   "nameAr": "أومليت السبانخ والمشروم",
+   "nameEn": "Spinach & Mushroom Omelet",
+   "descAr": "أومليت ملفوف محشو بمرق المشروم والسبانخ الصغيرة وجبن البارميزان، مغطى بالزيتون الأسود وصوص الرانش.",
+   "descEn": "Rolled omelet filled with mushroom ragout, baby spinach and parmesan, topped with black olives and ranch sauce.",
+   "price": 180,
+   "image": "assets/img/menu/omelet-spinach-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 10,
+   "signature": false,
+   "tags": [
+    "veg",
+    "pop"
+   ],
+   "addons": []
+  },
+  {
+   "id": "omelet-sausage",
+   "cat": "breakfast",
+   "nameAr": "أومليت النقانق الأرمنية",
+   "nameEn": "Armenian Sausage Omelet",
+   "descAr": "أومليت ملفوف بالفلفل المشوي وخليط النقانق الأرمنية وجبن الشيدر الذائب، مغطى بالبقدونس وصوص الرانش.",
+   "descEn": "Rolled omelet with roasted peppers, Armenian sausage mixture and melted cheddar, topped with parsley and ranch sauce.",
+   "price": 230,
+   "image": "assets/img/menu/omelet-sausage-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 20,
+   "signature": true,
+   "tags": [
+    "sig"
+   ],
+   "addons": []
+  },
+  {
+   "id": "omelet-pastrami",
+   "cat": "breakfast",
+   "nameAr": "أومليت البسطرمة",
+   "nameEn": "Pastrami Omelet",
+   "descAr": "أومليت ملفوف بالبسطرمة المفرومة وجبن البارميزان، مغطى بصوص الرانش.",
+   "descEn": "Rolled omelet with chopped pastrami and parmesan, topped with ranch sauce.",
+   "price": 230,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 30,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "omelet-continental",
+   "cat": "breakfast",
+   "nameAr": "تايستي بايتس كونتيننتال",
+   "nameEn": "Tasty Bites Continental",
+   "descAr": "أومليت ملفوف بجبن البارميزان، يُقدم مع صوص مربى الفراولة وصوص الزبدة واللبن وصوص الرانش.",
+   "descEn": "Rolled parmesan omelet with a strawberry jam dip, a buttermilk dip and ranch sauce.",
+   "price": 180,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 40,
+   "signature": true,
+   "tags": [
+    "sig"
+   ],
+   "addons": []
+  },
+  {
+   "id": "granola",
+   "cat": "breakfast",
+   "nameAr": "طبق الجرانولا الصحي",
+   "nameEn": "Healthy Granola Bowl",
+   "descAr": "زبادي يوناني بالعسل والفانيليا مع الجرانولا والفاكهة الموسمية الطازجة، مغطى بالعسل ويُقدم مع آيس كريم الفانيليا.",
+   "descEn": "Honey-vanilla Greek yogurt with granola and fresh seasonal fruit, drizzled with honey and served with vanilla ice cream.",
+   "price": 260,
+   "image": "assets/img/menu/granola-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 50,
+   "signature": false,
+   "tags": [
+    "veg",
+    "new"
+   ],
+   "addons": []
+  },
+  {
+   "id": "ft-leche",
+   "cat": "toast",
+   "nameAr": "فرنش توست دي ليتشي",
+   "nameEn": "French Toast de Leche",
+   "descAr": "فرنش توست بكريمة الفانيليا المخفوقة ورشة عسل، يُقدم مع آيس كريم الفانيليا وشراب المابل.",
+   "descEn": "French toast with vanilla whipped cream and honey, served with vanilla ice cream and maple syrup.",
+   "price": 230,
+   "image": "assets/img/menu/ft-leche-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 60,
+   "signature": true,
+   "tags": [
+    "sig"
+   ],
+   "addons": []
+  },
+  {
+   "id": "ft-banana",
+   "cat": "toast",
+   "nameAr": "فرنش توست بالموز المكرمل",
+   "nameEn": "Caramelized Banana French Toast",
+   "descAr": "فرنش توست بصوص اللوتس والموز المكرمل، بالكريمة المخفوقة وآيس كريم الفانيليا وصوص الكراميل.",
+   "descEn": "French toast with Lotus spread and caramelized banana, whipped cream, vanilla ice cream and caramel sauce.",
+   "price": 180,
+   "image": "assets/img/menu/ft-banana-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 70,
+   "signature": false,
+   "tags": [
+    "pop"
+   ],
+   "addons": []
+  },
+  {
+   "id": "ft-cheesecake",
+   "cat": "toast",
+   "nameAr": "فرنش توست بتشيز كيك الفراولة",
+   "nameEn": "Strawberry Cheesecake French Toast",
+   "descAr": "فرنش توست بكريمة الفانيليا وتشيز كيك الفراولة، مع آيس كريم الفانيليا وصوص الفراولة.",
+   "descEn": "French toast with vanilla whipped cream and strawberry cheesecake, vanilla ice cream and strawberry sauce.",
+   "price": 200,
+   "image": "assets/img/menu/ft-cheesecake-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 80,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "ft-nutella",
+   "cat": "toast",
+   "nameAr": "فرنش توست النوتيلا والمارشميلو",
+   "nameEn": "Chocolate Nutella Marshmallow French Toast",
+   "descAr": "فرنش توست بالنوتيلا وكريمة الفانيليا، مغطى بالمارشميلو المحمص والمكسرات وصوص الشوكولاتة.",
+   "descEn": "Nutella and vanilla cream, toasted marshmallow and nuts torched tableside, finished with chocolate sauce.",
+   "price": 240,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 90,
+   "signature": false,
+   "tags": [
+    "new"
+   ],
+   "addons": []
+  },
+  {
+   "id": "ft-biscoff",
+   "cat": "toast",
+   "nameAr": "فرنش توست بيسكوف",
+   "nameEn": "Biscoff French Toast",
+   "descAr": "فرنش توست بصوص اللوتس وزبدة البيسكوف، بكريمة الفانيليا وآيس كريم الفانيليا والتوت.",
+   "descEn": "Lotus spread and Biscoff butter, vanilla whipped cream, vanilla ice cream and berries.",
+   "price": 180,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 100,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "fries",
+   "cat": "appetizers",
+   "nameAr": "بطاطس مقلية",
+   "nameEn": "French Fries",
+   "descAr": "بطاطس مقلية بخلطة الشرق الخاصة بنا ومسحوق الثوم والبقدونس.",
+   "descEn": "Fries with our Eastern seasoning and garlic powder, topped with parsley.",
+   "price": 70,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 110,
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "loaded-fries",
+   "cat": "appetizers",
+   "nameAr": "بطاطس لودد",
+   "nameEn": "Loaded Fries",
+   "descAr": "بطاطس متبلة بصوص الشيدر والبيكو دي غايو والهالابينو، مع الرانش والبقدونس.",
+   "descEn": "Seasoned fries with cheddar sauce, pico de gallo and jalapeños, ranch and parsley.",
+   "price": 80,
+   "image": "assets/img/menu/loaded-fries-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 120,
+   "signature": false,
+   "tags": [
+    "pop",
+    "spicy"
+   ],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "chili-fries",
+   "cat": "appetizers",
+   "nameAr": "بطاطس تشيلي تشيز",
+   "nameEn": "Chili Cheese Fries",
+   "descAr": "بطاطس مغطاة بلحم بقري خالص مفروم في صوص المارينارا وصوص الشيدر والبيكو دي غايو.",
+   "descEn": "Fries topped with 100% minced beef in marinara, cheddar sauce and pico de gallo.",
+   "price": 140,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 130,
+   "signature": false,
+   "tags": [
+    "spicy"
+   ],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "chicken-fries",
+   "cat": "appetizers",
+   "nameAr": "بطاطس الدجاج المقرمش",
+   "nameEn": "Crispy Chicken Fries",
+   "descAr": "دجاج مقرمش على بطاطس مقلية بصوص الشيدر والبيكو دي غايو.",
+   "descEn": "Seasoned crispy chicken over fries with cheddar sauce and pico de gallo.",
+   "price": 155,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 140,
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "panko",
+   "cat": "appetizers",
+   "nameAr": "أصابع البطاطس المقلية بالبانكو",
+   "nameEn": "Panko Fried Potato Fingers",
+   "descAr": "أصابع بطاطس ذهبية بالأعشاب وفتات البانكو على صوص الرانش.",
+   "descEn": "Golden potato fingers with mixed herbs and panko crumbs on ranch sauce.",
+   "price": 80,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 150,
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "sausage-fries",
+   "cat": "appetizers",
+   "nameAr": "البطاطس مع النقانق الأرمنية",
+   "nameEn": "Armenian Sausage Fries",
+   "descAr": "بطاطس بالأعشاب مع صوص الشيدر والنقانق الأرمنية المشوية.",
+   "descEn": "Herb fries with cheddar sauce and grilled Armenian sausage.",
+   "price": 180,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 160,
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "fingers",
+   "cat": "appetizers",
+   "nameAr": "أصابع الدجاج المقلية",
+   "nameEn": "Fried Chicken Fingers",
+   "descAr": "أصابع دجاج بخليط الخبز المتبل الخاص بنا على صوص العسل والمسطردة مع الريمولاد.",
+   "descEn": "Chicken fingers in our seasoned crumb on honey mustard with remoulade.",
+   "price": 180,
+   "image": "assets/img/menu/fingers-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 170,
+   "signature": false,
+   "tags": [
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "corn-ribs",
+   "cat": "appetizers",
+   "nameAr": "أضلاع الذرة الحلوة المشوية",
+   "nameEn": "Grilled Sweet Corn Ribs",
+   "descAr": "5 قطع من أضلاع الذرة بالزبدة والبابريكا المدخنة والعسل والثوم وتوابل الكاجون.",
+   "descEn": "5 corn ribs with butter, smoked paprika, honey, garlic and herbed Cajun seasoning.",
+   "price": 100,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 180,
+   "signature": false,
+   "tags": [
+    "veg",
+    "new"
+   ],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "mac-balls",
+   "cat": "appetizers",
+   "nameAr": "كرات الماك آند تشيز بالدجاج",
+   "nameEn": "Chicken Mac & Cheese Balls",
+   "descAr": "5 كرات ماك آند تشيز محشوة بالدجاج المتبل والزيتون الأسود والشيدر.",
+   "descEn": "5 fried mac & cheese balls stuffed with seasoned chicken, black olives and cheddar.",
+   "price": 180,
+   "image": "assets/img/menu/mac-balls-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 190,
+   "signature": true,
+   "tags": [
+    "sig"
+   ],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "bombs",
+   "cat": "appetizers",
+   "nameAr": "كرات دجاج بافلو",
+   "nameEn": "Buffalo Chicken Bombs",
+   "descAr": "قطع دجاج مقلية بصوص البافلو المنزلي مع الرانش.",
+   "descEn": "Fried chicken bites in homemade Buffalo sauce with ranch.",
+   "price": 160,
+   "image": "assets/img/menu/bombs-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 200,
+   "signature": false,
+   "tags": [
+    "spicy",
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "nachos",
+   "cat": "appetizers",
+   "nameAr": "ناتشوز أمريكي",
+   "nameEn": "American Nachos",
+   "descAr": "ناتشوز بصوص الشيدر ولحم بقري مفروم وصوص المارينارا والبيكو دي غايو.",
+   "descEn": "Nachos with cheddar sauce, 100% minced beef, marinara and pico de gallo.",
+   "price": 200,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 210,
+   "signature": false,
+   "tags": [
+    "share"
+   ],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "cheese-balls",
+   "cat": "appetizers",
+   "nameAr": "كرات الجبن",
+   "nameEn": "Cheese Balls",
+   "descAr": "5 كرات ماك آند تشيز بجبن الشيدر على مايونيز المخلل.",
+   "descEn": "5 fried mac & cheese balls with cheddar on pickled mayonnaise.",
+   "price": 200,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 220,
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "wings",
+   "cat": "appetizers",
+   "nameAr": "أجنحة بافلو",
+   "nameEn": "Buffalo Wings",
+   "descAr": "أجنحة دجاج مقلية متبلة بصوص البافلو المنزلي مع الرانش.",
+   "descEn": "Seasoned fried wings in homemade Buffalo sauce with ranch.",
+   "price": 160,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 230,
+   "signature": false,
+   "tags": [
+    "spicy"
+   ],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "sal-caesar",
+   "cat": "salads",
+   "nameAr": "سيزر الدجاج المشوي",
+   "nameEn": "Grilled Chicken Caesar",
+   "descAr": "دجاج مشوي مع الخس المشكل وصوص السيزر ومكعبات الخبز المحمص والبارميزان.",
+   "descEn": "Grilled chicken, mixed lettuce, Caesar dressing, croutons and parmesan.",
+   "price": 230,
+   "image": "assets/img/menu/sal-caesar-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 240,
+   "signature": false,
+   "tags": [
+    "pop"
+   ],
+   "addons": []
+  },
+  {
+   "id": "sal-crispy",
+   "cat": "salads",
+   "nameAr": "سلطة الدجاج الكريسبي",
+   "nameEn": "Crispy Chicken Salad",
+   "descAr": "دجاج مقرمش مع الخس والبيكو دي غايو والذرة والشيدر وصوص تكساس والرانش.",
+   "descEn": "Crispy chicken, lettuce, pico de gallo, corn, cheddar and Texas sauce with ranch.",
+   "price": 240,
+   "image": "assets/img/menu/sal-crispy-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 250,
+   "signature": true,
+   "tags": [
+    "sig"
+   ],
+   "addons": []
+  },
+  {
+   "id": "sal-greek",
+   "cat": "salads",
+   "nameAr": "السلطة اليونانية بجبن الفيتا",
+   "nameEn": "Feta Cheese Greek Salad",
+   "descAr": "جبن فيتا مع الخس والزيتون الأسود والطماطم والفلفل والخيار وزيت الزيتون وخل الليمون.",
+   "descEn": "Feta, lettuce, olives, tomato, peppers, cucumber and olive oil with lemon vinaigrette.",
+   "price": 160,
+   "image": "assets/img/menu/sal-greek-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 260,
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": []
+  },
+  {
+   "id": "sal-fiesta",
+   "cat": "salads",
+   "nameAr": "سلطة اللحم البقري فييستا",
+   "nameEn": "Beef Arabic Fiesta Salad",
+   "descAr": "مكعبات لحم بقري مع الخس والذرة والأفوكادو والجزر والفلفل والبرتقال واللوز المحمص وخبز التورتيلا المقرمش.",
+   "descEn": "Beef cubes, lettuce, corn, avocado, carrot, peppers, orange, roasted almonds and tortilla strips.",
+   "price": 260,
+   "image": "assets/img/menu/sal-fiesta-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 270,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "sal-tuna",
+   "cat": "salads",
+   "nameAr": "سلطة التونة والأناناس",
+   "nameEn": "Tuna & Pineapple Salad",
+   "descAr": "تونة وأناناس مع خضار مشكلة وخس بصوص المايو بيستو والرانش.",
+   "descEn": "Mediterranean tuna and pineapple with vegetables and lettuce, mayo-pesto and ranch.",
+   "price": 245,
+   "image": "assets/img/menu/sal-tuna-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 280,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "sal-salmon",
+   "cat": "salads",
+   "nameAr": "سلطة السلمون",
+   "nameEn": "Gravlax Salmon Salad",
+   "descAr": "خس وجرجير مع سلمون جرافلكس والذرة والبصل الأحمر والطماطم المجففة واللوز.",
+   "descEn": "Lettuce and arugula with salmon gravlax, corn, red onion, sun-dried tomato and almonds.",
+   "price": 340,
+   "image": "assets/img/menu/sal-salmon-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 290,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "sal-shrimp",
+   "cat": "salads",
+   "nameAr": "سلطة الجمبري والأفوكادو والكينوا",
+   "nameEn": "Shrimp, Avocado & Quinoa Salad",
+   "descAr": "جمبري وأفوكادو مع الكينوا الملونة والخضار الطازجة واللوز.",
+   "descEn": "Shrimp and avocado with colored quinoa, fresh vegetables and almonds.",
+   "price": 370,
+   "image": "assets/img/menu/sal-shrimp-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 300,
+   "signature": false,
+   "tags": [
+    "new"
+   ],
+   "addons": []
+  },
+  {
+   "id": "sal-arugula",
+   "cat": "salads",
+   "nameAr": "سلطة الجرجير والتوت",
+   "nameEn": "Arugula & Berry Salad",
+   "descAr": "خس وجرجير مع الخيار والمشروم والبرتقال واللوز والبارميزان وصوص العسل والمسطردة.",
+   "descEn": "Lettuce and arugula with cucumber, mushroom and orange, almonds, parmesan and honey mustard.",
+   "price": 180,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 310,
+   "signature": false,
+   "tags": [
+    "veg"
+   ],
+   "addons": []
+  },
+  {
+   "id": "sw-pesto",
+   "cat": "sandwiches",
+   "nameAr": "دجاج مشوي بالبيستو",
+   "nameEn": "Roasted Pesto Chicken",
+   "descAr": "دجاج مشوي بالبيستو مع مايونيز البيستو والشيدر والفلفل المشوي والمخلل والخس.",
+   "descEn": "Pesto roasted chicken, pesto mayo, cheddar, roasted peppers, pickles and lettuce.",
+   "price": 240,
+   "image": "assets/img/menu/sw-pesto-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 320,
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "sw-turkey",
+   "cat": "sandwiches",
+   "nameAr": "ديك رومي مدخن PRM",
+   "nameEn": "Smoked Turkey PRM",
+   "descAr": "ديك رومي مدخن مع الشيدر ومايونيز البيستو والخس والمخلل والطماطم.",
+   "descEn": "Smoked turkey, cheddar and pesto mayo with lettuce, pickles and tomato.",
+   "price": 200,
+   "image": "assets/img/menu/sw-turkey-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 330,
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "sw-buffalo",
+   "cat": "sandwiches",
+   "nameAr": "دجاج بافلو ذهبي",
+   "nameEn": "Golden Buffalo Chicken",
+   "descAr": "دجاج مقلي ذهبي بصوص البافلو مع مايونيز الريمولاد والخس والرانش.",
+   "descEn": "Golden fried chicken in buffalo sauce with remoulade mayo, lettuce and ranch.",
+   "price": 270,
+   "image": "assets/img/menu/sw-buffalo-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 340,
+   "signature": false,
+   "tags": [
+    "spicy",
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "sw-plt",
+   "cat": "sandwiches",
+   "nameAr": "PLT بالبيكون والجبن",
+   "nameEn": "PLT Bacon & Cheese",
+   "descAr": "بيكون بقري مع الشيدر ومايونيز البيستو والخس والطماطم المشوية والخيار المخلل.",
+   "descEn": "Beef bacon with cheddar and pesto mayo, lettuce, roasted tomato and gherkins.",
+   "price": 330,
+   "image": "assets/img/menu/sw-plt-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 350,
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "sw-club",
+   "cat": "sandwiches",
+   "nameAr": "ساندويتش كلوب",
+   "nameEn": "Club Sandwich",
+   "descAr": "دجاج مشوي وديك رومي مدخن مع الشيدر وبيكون بقري والمايونيز والطماطم والخس.",
+   "descEn": "Grilled chicken, smoked turkey, cheddar and beef bacon with mayo, tomato and lettuce.",
+   "price": 290,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 360,
+   "signature": false,
+   "tags": [
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "sw-tuna",
+   "cat": "sandwiches",
+   "nameAr": "تونة بالأعشاب المشكلة",
+   "nameEn": "Tuna Mix Herb",
+   "descAr": "تونة بالأعشاب مع الخضار والمايونيز والزيتون الأسود والمخلل والبصل الأحمر والشبت.",
+   "descEn": "Herb tuna with vegetables, mayo, black olives, gherkins, red onion and dill.",
+   "price": 240,
+   "image": "assets/img/menu/sw-tuna-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 370,
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "sw-roastbeef",
+   "cat": "sandwiches",
+   "nameAr": "روست بيف بالتشيميتشوري",
+   "nameEn": "Pure Roast Beef Chimichurri",
+   "descAr": "روست بيف منزلي مع الفلفل المشوي ومايونيز التشيميتشوري والشيدر.",
+   "descEn": "Homemade roast beef with roasted peppers, chimichurri mayo and cheddar.",
+   "price": 390,
+   "image": "assets/img/menu/sw-roastbeef-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 380,
+   "signature": true,
+   "tags": [
+    "sig"
+   ],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "sw-salmon",
+   "cat": "sandwiches",
+   "nameAr": "سلمون جرافالكس مدخن وجبن",
+   "nameEn": "Gravlax Smoked Salmon & Cheese",
+   "descAr": "سلمون جرافلكس مدخن مع جبن الفيتا المخفوق والجرجير والبصل الأحمر والكابرز والشبت.",
+   "descEn": "Salmon gravlax with whipped feta, arugula, red onion, capers and dill.",
+   "price": 420,
+   "image": "assets/img/menu/sw-salmon-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 390,
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "sw-golden",
+   "cat": "sandwiches",
+   "nameAr": "دجاج مقلي ذهبي",
+   "nameEn": "Fried Golden Chicken",
+   "descAr": "دجاج مقلي ذهبي مع المايونيز والريمولاد والخس والمخلل وصوص الشيدر والرانش.",
+   "descEn": "Golden fried chicken with mayo and remoulade, lettuce, pickles, cheddar and ranch.",
+   "price": 260,
+   "image": "assets/img/menu/sw-golden-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 400,
+   "signature": false,
+   "tags": [
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "sw-burger",
+   "cat": "sandwiches",
+   "nameAr": "برجر أمريكي",
+   "nameEn": "American Burger",
+   "descAr": "برجر لحم بقري خالص 100% مع الشيدر والمشروم والبيكون البقري والريمولاد والرانش.",
+   "descEn": "100% beef burger with cheddar, mushrooms and beef bacon, remoulade and ranch.",
+   "price": 260,
+   "image": "assets/img/menu/sw-burger-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 410,
+   "signature": true,
+   "tags": [
+    "sig",
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ],
+   "choice": {
+    "nameAr": "استواء اللحم",
+    "nameEn": "Doneness",
+    "opts": [
+     {
+      "id": "mw",
+      "nameAr": "ميديم ويل",
+      "nameEn": "Medium well"
+     },
+     {
+      "id": "wd",
+      "nameAr": "ويل دن",
+      "nameEn": "Well done"
+     },
+     {
+      "id": "md",
+      "nameAr": "ميديم",
+      "nameEn": "Medium"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sw-avocado",
+   "cat": "sandwiches",
+   "nameAr": "دجاج مشوي بالأفوكادو",
+   "nameEn": "Grilled Chicken & Avocado",
+   "descAr": "دجاج مشوي مع الشيدر وصوص الأفوكادو والفلفل المشوي وشرائح الأفوكادو والرانش.",
+   "descEn": "Grilled chicken with cheddar and avocado spread, roasted peppers, avocado slices and ranch.",
+   "price": 230,
+   "image": "assets/img/menu/sw-avocado-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 420,
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "sw-caesar",
+   "cat": "sandwiches",
+   "nameAr": "دجاج سيزر بارميزان",
+   "nameEn": "Chicken Caesar Parmesan",
+   "descAr": "دجاج مشوي مع صوص السيزر والخس والخيار والطماطم والبارميزان.",
+   "descEn": "Grilled chicken with Caesar sauce, lettuce, cucumber, tomato and parmesan.",
+   "price": 240,
+   "image": "assets/img/menu/sw-caesar-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 430,
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "ranch",
+     "nameAr": "صوص رانش إضافي",
+     "nameEn": "Extra ranch",
+     "price": 20
+    },
+    {
+     "id": "cheddar",
+     "nameAr": "صوص شيدر إضافي",
+     "nameEn": "Extra cheddar sauce",
+     "price": 30
+    }
+   ]
+  },
+  {
+   "id": "pa-bolognese",
+   "cat": "pasta",
+   "nameAr": "بولونيز",
+   "nameEn": "Bolognese",
+   "descAr": "لحم بقري خالص 100% مفروم في صوص المارينارا الأحمر مع الفلفل المشوي والبارميزان.",
+   "descEn": "100% minced beef in red marinara sauce with roasted peppers and parmesan.",
+   "price": 190,
+   "image": "assets/img/menu/pa-bolognese-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 440,
+   "signature": false,
+   "tags": [
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "parm",
+     "nameAr": "بارميزان زيادة",
+     "nameEn": "Extra parmesan",
+     "price": 30
+    },
+    {
+     "id": "garlic",
+     "nameAr": "عيش بالثوم",
+     "nameEn": "Garlic bread",
+     "price": 35
+    }
+   ]
+  },
+  {
+   "id": "pa-alfredo",
+   "cat": "pasta",
+   "nameAr": "ألفريدو كريمي",
+   "nameEn": "Mediterranean Creamy Alfredo",
+   "descAr": "دجاج مشوي متبل في صوص البارميزان الكريمي مع المشروم المتبل والريحان.",
+   "descEn": "Grilled chicken in creamy parmesan sauce with marinated mushrooms and basil.",
+   "price": 260,
+   "image": "assets/img/menu/pa-alfredo-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 450,
+   "signature": true,
+   "tags": [
+    "sig",
+    "pop"
+   ],
+   "addons": [
+    {
+     "id": "parm",
+     "nameAr": "بارميزان زيادة",
+     "nameEn": "Extra parmesan",
+     "price": 30
+    },
+    {
+     "id": "garlic",
+     "nameAr": "عيش بالثوم",
+     "nameEn": "Garlic bread",
+     "price": 35
+    }
+   ]
+  },
+  {
+   "id": "pa-broccoli",
+   "cat": "pasta",
+   "nameAr": "دجاج وبروكلي",
+   "nameEn": "Sunset Chicken & Broccoli",
+   "descAr": "صوص البروكلي الكريمي مع الدجاج المشوي والطماطم المشوية والشيدر والفلفل المشوي.",
+   "descEn": "Creamy broccoli sauce with grilled chicken, roasted tomato, cheddar and roasted pepper.",
+   "price": 230,
+   "image": "assets/img/menu/pa-broccoli-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 460,
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "parm",
+     "nameAr": "بارميزان زيادة",
+     "nameEn": "Extra parmesan",
+     "price": 30
+    },
+    {
+     "id": "garlic",
+     "nameAr": "عيش بالثوم",
+     "nameEn": "Garlic bread",
+     "price": 35
+    }
+   ]
+  },
+  {
+   "id": "pa-shrimp",
+   "cat": "pasta",
+   "nameAr": "جمبري بيستو باللوز",
+   "nameEn": "Shrimp Pesto Almond",
+   "descAr": "صوص البيستو الكريمي مع الجمبري والطماطم المجففة وحبوب الصنوبر واللوز.",
+   "descEn": "Creamy pesto with shrimp, sun-dried tomato, pine nuts, roasted pepper and almonds.",
+   "price": 390,
+   "image": "assets/img/menu/pa-shrimp-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 470,
+   "signature": true,
+   "tags": [
+    "sig"
+   ],
+   "addons": [
+    {
+     "id": "parm",
+     "nameAr": "بارميزان زيادة",
+     "nameEn": "Extra parmesan",
+     "price": 30
+    },
+    {
+     "id": "garlic",
+     "nameAr": "عيش بالثوم",
+     "nameEn": "Garlic bread",
+     "price": 35
+    }
+   ]
+  },
+  {
+   "id": "pa-marinara",
+   "cat": "pasta",
+   "nameAr": "مارينارا بالريحان",
+   "nameEn": "Marinara Basil",
+   "descAr": "صوص المارينارا الأحمر مع الزيتون الأسود والريحان والفلفل المشوي الحار والبارميزان.",
+   "descEn": "Red marinara with black olives, basil, spicy roasted pepper and parmesan.",
+   "price": 180,
+   "image": "assets/img/menu/pa-marinara-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 480,
+   "signature": false,
+   "tags": [
+    "veg",
+    "spicy"
+   ],
+   "addons": [
+    {
+     "id": "parm",
+     "nameAr": "بارميزان زيادة",
+     "nameEn": "Extra parmesan",
+     "price": 30
+    },
+    {
+     "id": "garlic",
+     "nameAr": "عيش بالثوم",
+     "nameEn": "Garlic bread",
+     "price": 35
+    }
+   ]
+  },
+  {
+   "id": "pa-quattro",
+   "cat": "pasta",
+   "nameAr": "كواترو فورماجي",
+   "nameEn": "Quattro Formaggi",
+   "descAr": "دجاج مشوي في صوص الأربعة أجبان مع البارميزان والبقدونس والريحان.",
+   "descEn": "Grilled chicken in a four-cheese sauce with parmesan, parsley and basil.",
+   "price": 230,
+   "image": "assets/img/menu/pa-quattro-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 490,
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "parm",
+     "nameAr": "بارميزان زيادة",
+     "nameEn": "Extra parmesan",
+     "price": 30
+    },
+    {
+     "id": "garlic",
+     "nameAr": "عيش بالثوم",
+     "nameEn": "Garlic bread",
+     "price": 35
+    }
+   ]
+  },
+  {
+   "id": "pa-cajun",
+   "cat": "pasta",
+   "nameAr": "دجاج كاجون مقرمش",
+   "nameEn": "Crispy Cajun Chicken",
+   "descAr": "دجاج مقرمش في صوص الكاجون الكريمي مع البيكو دي غايو والشيدر والبارميزان.",
+   "descEn": "Crispy chicken in creamy Cajun sauce with pico de gallo, cheddar and parmesan.",
+   "price": 320,
+   "image": "assets/img/menu/pa-cajun-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 500,
+   "signature": false,
+   "tags": [
+    "spicy"
+   ],
+   "addons": [
+    {
+     "id": "parm",
+     "nameAr": "بارميزان زيادة",
+     "nameEn": "Extra parmesan",
+     "price": 30
+    },
+    {
+     "id": "garlic",
+     "nameAr": "عيش بالثوم",
+     "nameEn": "Garlic bread",
+     "price": 35
+    }
+   ]
+  },
+  {
+   "id": "pa-salmon",
+   "cat": "pasta",
+   "nameAr": "باستا سلمون جرافالكس والشبت",
+   "nameEn": "Gravlax Salmon & Dill",
+   "descAr": "صوص وردي بالشبت مع سلمون جرافلكس والشبت والكابرز المقلي والبارميزان.",
+   "descEn": "Pink dill sauce with salmon gravlax, dill, fried capers and parmesan.",
+   "price": 390,
+   "image": "assets/img/menu/pa-salmon-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 510,
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "parm",
+     "nameAr": "بارميزان زيادة",
+     "nameEn": "Extra parmesan",
+     "price": 30
+    },
+    {
+     "id": "garlic",
+     "nameAr": "عيش بالثوم",
+     "nameEn": "Garlic bread",
+     "price": 35
+    }
+   ]
+  },
+  {
+   "id": "pa-beef",
+   "cat": "pasta",
+   "nameAr": "لحم بقري بالسبانخ والفطر",
+   "nameEn": "Beef, Spinach & Mushroom",
+   "descAr": "لحم بقري خالص 100% في صوص البارميزان الكريمي مع السبانخ الصغيرة والمشروم والطماطم المجففة.",
+   "descEn": "100% beef in creamy parmesan with baby spinach, mushroom ragout and sun-dried tomato.",
+   "price": 300,
+   "image": "assets/img/menu/pa-beef-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 520,
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "parm",
+     "nameAr": "بارميزان زيادة",
+     "nameEn": "Extra parmesan",
+     "price": 30
+    },
+    {
+     "id": "garlic",
+     "nameAr": "عيش بالثوم",
+     "nameEn": "Garlic bread",
+     "price": 35
+    }
+   ]
+  },
+  {
+   "id": "pa-sausage",
+   "cat": "pasta",
+   "nameAr": "الجبن والنقانق الأرمنية",
+   "nameEn": "Cheese & Armenian Sausage",
+   "descAr": "نقانق أرمنية من لحم بقري خالص في صوص الشيدر الكريمي مع المشروم والفلفل المشوي.",
+   "descEn": "Beef Armenian sausage in creamy cheddar with mushroom ragout and roasted pepper.",
+   "price": 300,
+   "image": "assets/img/menu/pa-sausage-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 530,
+   "signature": false,
+   "tags": [],
+   "addons": [
+    {
+     "id": "parm",
+     "nameAr": "بارميزان زيادة",
+     "nameEn": "Extra parmesan",
+     "price": 30
+    },
+    {
+     "id": "garlic",
+     "nameAr": "عيش بالثوم",
+     "nameEn": "Garlic bread",
+     "price": 35
+    }
+   ]
+  },
+  {
+   "id": "pa-sriracha",
+   "cat": "pasta",
+   "nameAr": "دجاج سيراتشا حار",
+   "nameEn": "Spicy Chicken Sriracha",
+   "descAr": "دجاج مشوي في صوص سريراتشا كريمي حار مع الريحان والطماطم والبارميزان.",
+   "descEn": "Grilled chicken in creamy spicy sriracha sauce with basil, tomato and parmesan.",
+   "price": 230,
+   "image": "assets/img/menu/pa-sriracha-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 540,
+   "signature": false,
+   "tags": [
+    "spicy",
+    "new"
+   ],
+   "addons": [
+    {
+     "id": "parm",
+     "nameAr": "بارميزان زيادة",
+     "nameEn": "Extra parmesan",
+     "price": 30
+    },
+    {
+     "id": "garlic",
+     "nameAr": "عيش بالثوم",
+     "nameEn": "Garlic bread",
+     "price": 35
+    }
+   ]
+  },
+  {
+   "id": "h-omelet-mush",
+   "cat": "healthy",
+   "nameAr": "أومليت مشروم",
+   "nameEn": "Mushroom Omelet",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 140,
+   "image": "assets/img/menu/h-omelet-mush-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 550,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-omelet-onion",
+   "cat": "healthy",
+   "nameAr": "أومليت بالبصل الأخضر",
+   "nameEn": "Green Onion Omelet",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 130,
+   "image": "assets/img/menu/h-omelet-onion-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 560,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-omelet-cottage",
+   "cat": "healthy",
+   "nameAr": "أومليت بالجبنة القريش",
+   "nameEn": "Cottage Cheese Omelet",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 140,
+   "image": "assets/img/menu/h-omelet-cottage-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 570,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-potato",
+   "cat": "healthy",
+   "nameAr": "بطاطس مشوية بزيت الزيتون والأعشاب",
+   "nameEn": "Herb Roasted Potatoes",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 90,
+   "image": "assets/img/menu/h-potato-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 580,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-eggs",
+   "cat": "healthy",
+   "nameAr": "بيض بزيت الزيتون والزعتر",
+   "nameEn": "Eggs with Olive Oil & Thyme",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 110,
+   "image": "assets/img/menu/h-eggs-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 590,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-beef-rice",
+   "cat": "healthy",
+   "nameAr": "بيف هيلثي مع أرز",
+   "nameEn": "Healthy Beef & Rice",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 290,
+   "image": "assets/img/menu/h-beef-rice-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 600,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-beef-eggplant",
+   "cat": "healthy",
+   "nameAr": "بيف هيلثي مع باذنجان مشوي",
+   "nameEn": "Healthy Beef & Grilled Eggplant",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 290,
+   "image": "assets/img/menu/h-beef-eggplant-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 610,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-beef-butter",
+   "cat": "healthy",
+   "nameAr": "بيف بزبدة الأعشاب مع أرز",
+   "nameEn": "Herb Butter Beef & Rice",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 300,
+   "image": "assets/img/menu/h-beef-butter-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 620,
+   "signature": false,
+   "tags": [
+    "new"
+   ],
+   "addons": []
+  },
+  {
+   "id": "h-piccata-beef",
+   "cat": "healthy",
+   "nameAr": "بيكاتا بيف مع أرز",
+   "nameEn": "Beef Piccata & Rice",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 300,
+   "image": "assets/img/menu/h-piccata-beef-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 630,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-piccata-chicken",
+   "cat": "healthy",
+   "nameAr": "بيكاتا دجاج مع مكرونة",
+   "nameEn": "Chicken Piccata & Pasta",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 240,
+   "image": "assets/img/menu/h-piccata-chicken-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 640,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-fajita-chicken",
+   "cat": "healthy",
+   "nameAr": "فاهيتا دجاج مع مكرونة",
+   "nameEn": "Chicken Fajita & Pasta",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 240,
+   "image": "assets/img/menu/h-fajita-chicken-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 650,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-chicken-thyme",
+   "cat": "healthy",
+   "nameAr": "دجاج مشوي بالزعتر مع أرز",
+   "nameEn": "Thyme Grilled Chicken & Rice",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 230,
+   "image": "assets/img/menu/h-chicken-thyme-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 660,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-chicken-curry",
+   "cat": "healthy",
+   "nameAr": "دجاج مشوي بصوص الكاري",
+   "nameEn": "Grilled Chicken with Curry Sauce",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 240,
+   "image": "assets/img/menu/h-chicken-curry-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 670,
+   "signature": false,
+   "tags": [
+    "new"
+   ],
+   "addons": []
+  },
+  {
+   "id": "h-veg",
+   "cat": "healthy",
+   "nameAr": "خضار سوتيه",
+   "nameEn": "Sautéed Vegetables",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 90,
+   "image": "assets/img/menu/h-veg-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 680,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-dawood",
+   "cat": "healthy",
+   "nameAr": "داوود باشا مع مكرونة",
+   "nameEn": "Dawood Basha with Pasta",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 230,
+   "image": "assets/img/menu/h-dawood-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 690,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-rice-yellow",
+   "cat": "healthy",
+   "nameAr": "أرز أصفر بالكركم",
+   "nameEn": "Turmeric Yellow Rice",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 60,
+   "image": "assets/img/menu/h-rice-yellow-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 700,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-rice-white",
+   "cat": "healthy",
+   "nameAr": "أرز بسمتي أبيض",
+   "nameEn": "Plain Basmati Rice",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 60,
+   "image": "assets/img/menu/h-rice-white-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 710,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-fajita-beef",
+   "cat": "healthy",
+   "nameAr": "فاهيتا بيف مع أرز",
+   "nameEn": "Beef Fajita & Rice",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 290,
+   "image": "assets/img/menu/h-fajita-beef-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 720,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-pasta-veg",
+   "cat": "healthy",
+   "nameAr": "مكرونة مع خضار سوتيه",
+   "nameEn": "Pasta with Sautéed Vegetables",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 150,
+   "image": "assets/img/menu/h-pasta-veg-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 730,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "h-pasta",
+   "cat": "healthy",
+   "nameAr": "مكرونة",
+   "nameEn": "Plain Pasta",
+   "descAr": "وجبة صحية متوازنة من مطبخ تايستي بايتس.",
+   "descEn": "A balanced healthy meal from the Tasty Bites kitchen.",
+   "price": 80,
+   "image": "assets/img/menu/h-pasta-s.webp",
+   "available": true,
+   "visible": true,
+   "order": 740,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "water",
+   "cat": "drinks",
+   "nameAr": "مياه معدنية",
+   "nameEn": "Water",
+   "descAr": "",
+   "descEn": "",
+   "price": 15,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 750,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "sparkling",
+   "cat": "drinks",
+   "nameAr": "مياه فوارة",
+   "nameEn": "Sparkling Water",
+   "descAr": "",
+   "descEn": "",
+   "price": 15,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 760,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "pepsi",
+   "cat": "drinks",
+   "nameAr": "بيبسي",
+   "nameEn": "Pepsi",
+   "descAr": "",
+   "descEn": "",
+   "price": 30,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 770,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "diet-pepsi",
+   "cat": "drinks",
+   "nameAr": "بيبسي دايت",
+   "nameEn": "Diet Pepsi",
+   "descAr": "",
+   "descEn": "",
+   "price": 30,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 780,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "7up",
+   "cat": "drinks",
+   "nameAr": "سفن أب",
+   "nameEn": "7UP",
+   "descAr": "",
+   "descEn": "",
+   "price": 30,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 790,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  },
+  {
+   "id": "diet-7up",
+   "cat": "drinks",
+   "nameAr": "سفن أب دايت",
+   "nameEn": "Diet 7UP",
+   "descAr": "",
+   "descEn": "",
+   "price": 30,
+   "image": "",
+   "available": true,
+   "visible": true,
+   "order": 800,
+   "signature": false,
+   "tags": [],
+   "addons": []
+  }
+ ],
+ "branches": [
+  {
+   "id": "madinaty",
+   "nameAr": "مدينتي",
+   "nameEn": "Madinaty",
+   "cityAr": "القاهرة الجديدة",
+   "cityEn": "New Cairo",
+   "addrAr": "كرافت زون، بلوك B3، مدينتي",
+   "addrEn": "Craft Zone, Block B3, Madinaty",
+   "phone": "01203101104",
+   "whatsapp": "",
+   "email": "",
+   "map": "Tasty Bites, Craft Zone B3, Madinaty, New Cairo",
+   "img": "",
+   "tagAr": "كرافت زون",
+   "tagEn": "Craft Zone",
+   "active": true,
+   "online": true,
+   "delivery": true,
+   "pickup": true,
+   "dinein": true,
+   "reservations": true,
+   "deliveryFee": 25,
+   "minOrder": 150,
+   "prepMin": 25,
+   "open": "11:00",
+   "close": "01:00",
+   "order": 10,
+   "gallery": [],
+   "zones": [
+    {
+     "id": "z1",
+     "nameAr": "مدينتي",
+     "nameEn": "Madinaty",
+     "fee": 25,
+     "min": 150,
+     "eta": 30
+    },
+    {
+     "id": "z2",
+     "nameAr": "الرحاب",
+     "nameEn": "El Rehab",
+     "fee": 40,
+     "min": 250,
+     "eta": 40
+    },
+    {
+     "id": "z3",
+     "nameAr": "الشروق وبدر",
+     "nameEn": "El Shorouk & Badr",
+     "fee": 50,
+     "min": 300,
+     "eta": 50
+    },
+    {
+     "id": "z4",
+     "nameAr": "التجمع الخامس",
+     "nameEn": "Fifth Settlement",
+     "fee": 60,
+     "min": 350,
+     "eta": 55
+    }
+   ]
+  }
+ ],
+ "soon": []
+}

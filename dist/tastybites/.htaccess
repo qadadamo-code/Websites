@@ -1,0 +1,37 @@
+# Zaza: static home first, PHP pages and APIs alongside
+DirectoryIndex index.html index.php
+Options -Indexes
+<IfModule mod_headers.c>
+  <FilesMatch "\.(php|html)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+# private folders: seeds, shared code and live storage are never served
+RedirectMatch 404 ^.*/(data|inc|storage|src)/.*$
+<FilesMatch "\.(json|lock|md|gz|tmp|log|bak|sql|ini|sh|py|tpl)$">
+  Require all denied
+</FilesMatch>
+RedirectMatch 404 /\.(?!well-known)
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header unset X-Powered-By
+</IfModule>
+# speed: compress text, cache versioned assets for a year (files carry ?v=)
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript text/javascript application/json image/svg+xml
+</IfModule>
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType text/javascript "access plus 1 year"
+  ExpiresByType image/webp "access plus 1 year"
+  ExpiresByType image/svg+xml "access plus 1 year"
+  ExpiresByType video/mp4 "access plus 1 year"
+</IfModule>
+<IfModule mod_headers.c>
+  <FilesMatch "\.(css|js|webp|svg|mp4|woff2)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>
