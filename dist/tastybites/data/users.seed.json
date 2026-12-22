@@ -1,0 +1,20 @@
+[
+    {
+        "id": "u1",
+        "user": "admin",
+        "name": "المدير العام",
+        "role": "owner",
+        "branch": "",
+        "hash": "$2y$10$RjgBOH8LzXkzX1r6dKcnRuGPqH.bw8fcVK3uSGPVIQ\/HXVb5T3hsm",
+        "active": true
+    },
+    {
+        "id": "u2",
+        "user": "madinaty",
+        "name": "مدير فرع مدينتي",
+        "role": "branch",
+        "branch": "madinaty",
+        "hash": "$2y$10$BLxBOyXto\/25GzspXgCRcO3x2FMU.QtVJVpQbiC6YVlToN5xOt0Ka",
+        "active": true
+    }
+]

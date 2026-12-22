@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tasty Bites | The tasty side of life</title>
+<meta name="description" content="Tasty Bites – مطعمك المفضل الجديد في كرافت زون B3 مدينتي. فطار، فرنش توست، مقبلات، سلطات، ساندوتشات، باستا وهيلثي. اطلب أونلاين، احجز ترابيزة، أو قلّب المنيو زي الكتاب.">
+<meta name="theme-color" content="#0f0d0e">
+<meta property="og:title" content="Tasty Bites – The tasty side of life">
+<meta property="og:image" content="assets/img/og.jpg">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Rubik+Dirt&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css?v=44">
+<link rel="stylesheet" href="assets/css/order.css?v=44">
+<link rel="stylesheet" href="assets/css/v3.css?v=44">
+<link rel="stylesheet" href="assets/css/tb.css?v=44">
+<meta name="zz-api" content="api/site.php">
+</head>
+<body class="is-loading">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-wa" viewBox="0 0 32 32"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.7a10.7 10.7 0 0 1-5.5-1.5l-.4-.2-3.9 1 1-3.8-.2-.4A10.7 10.7 0 1 1 16 26.7zm5.9-8c-.3-.2-1.900-.9-2.200-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.600 3.600 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.4 14.4 0 0 0 5.5 4.9c2 .9 2.8.9 3.9.8a3.3 3.3 0 0 0 2.1-1.5 2.7 2.7 0 0 0 .2-1.5c-.1-.1-.3-.2-.6-.3z"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5M12 6.5C14 5 17 4.5 20.5 5v13c-3.5-.5-6.5 0-8.5 1.5M12 6.5v13"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 7h14l-1.3 11.1a2 2 0 0 1-2 1.9H8.3a2 2 0 0 1-2-1.9zM9 7V6a3 3 0 0 1 6 0v1"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-bike" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M5.5 17l4-7h5l4 7M9.5 10 8 6.5H5.5M14.5 10l1.5-3.5h2.5"/></g></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></symbol>
+  <filter id="grit"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.4 1.1"/><feComposite in="SourceGraphic" operator="in"/></filter>
+</svg>
+
+<!-- ========== INTRO: the flame lights up, the name burns in ========== -->
+<div class="intro" id="intro" aria-hidden="true">
+  <div class="intro-cur l"></div><div class="intro-cur r"></div>
+  <div class="intro-stage"><div class="intro-glow"></div><div class="intro-logo">{{LOGO}}</div></div>
+  <div class="intro-line"><span class="il-a" data-en="THE TASTY SIDE OF LIFE">الجانب اللذيذ من الحياة</span><span class="il-b" data-en="Craft Zone · Madinaty">كرافت زون · مدينتي</span></div>
+  <button class="intro-skip" type="button" data-en="Skip">تخطَّ</button>
+</div>
+
+<!-- ========== HEADER ========== -->
+<header class="hdr" id="hdr">
+  <a href="#top" class="hdr-logo" aria-label="Tasty Bites"><img src="assets/img/logo.svg" alt="Tasty Bites" width="44" height="59"></a>
+  <nav class="hdr-nav" id="nav">
+    <a href="#menu" data-en="Menu">المنيو</a>
+    <a href="#flipbook" data-book-open data-en="Menu book">كتاب المنيو</a>
+    <a href="#wa-order" data-en="WhatsApp order">اطلب واتساب</a>
+    <a href="#reviews" data-en="Reviews">الآراء</a>
+    <a href="#circle" data-en="Tasty Club">نادي تيستي</a>
+    <a href="#visit" data-en="Visit">زورنا</a>
+    <a href="#book" data-en="Reserve">احجز</a>
+  </nav>
+  <div class="hdr-tools">
+    <button class="pill" id="langBtn" type="button" aria-label="Language"><span class="ar-only">EN</span><span class="en-only">ع</span></button>
+    <button class="pill icon" id="themeBtn" type="button" aria-label="Day / Night">
+      <svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+    <button class="pill acc-btn" type="button" data-acc-btn aria-label="Account"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4 20.5c1.4-4 4.4-6 8-6s6.6 2 8 6"/></svg><span>حسابي</span></button>
+    <a href="#menu" class="btn btn-sm hdr-cta" data-order-open data-en="Order now">اطلب دلوقتي</a>
+    <button class="burger" id="burger" type="button" aria-label="Menu"><i></i><i></i></button>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ========== HERO ========== -->
+<section class="hero tb-hero" id="hero">
+  <div class="th-bg" aria-hidden="true">
+    <video class="hero-video" muted loop playsinline preload="none" poster="assets/video/hero.jpg" data-src="assets/video/hero.mp4"></video>
+    <div class="th-word" dir="ltr"><span class="en-only">TASTY</span><span class="ar-only">تيستي</span></div>
+    <svg class="th-brush" viewBox="0 0 600 600"><path d="M120 330c20-150 190-240 330-170 120 60 110 230-20 290-120 55-280 10-300-120" fill="none" stroke="url(#thg)" stroke-width="58" stroke-linecap="round" filter="url(#grit)"/><defs><linearGradient id="thg" x1="0" x2="1"><stop offset="0" stop-color="#ff2e7e"/><stop offset="1" stop-color="#c2185b"/></linearGradient></defs></svg>
+  </div>
+  <div class="wrap th-in">
+    <div class="th-copy hero-in">
+      <p class="eyebrow"><span class="live-chip" id="openChip"><i></i><span>…</span></span><span class="th-loc"><svg><use href="#i-pin"/></svg><span data-en="Craft Zone B3 · Madinaty">كرافت زون B3 · مدينتي</span></span></p>
+      <h1 class="hero-title"><span class="ln th-grunge en-only" dir="ltr"><span>THE TASTY</span></span><span class="ln th-grunge en-only" dir="ltr"><span>SIDE OF LIFE</span></span><span class="ln th-grunge th-art ar-only"><span>الجانب اللذيذ</span></span><span class="ln th-grunge th-art ar-only"><span>من الحياة</span></span><span class="ln th-ar"><span data-en="Your new favourite spot for tasty bites.">مكانك المفضل الجديد… لأطيب لقمة.</span></span></h1>
+      <p class="hero-sub" data-en="French toast at noon, loaded fries at midnight, creamy pasta and fresh salads in between. Order in a tap, book your table, or flip through our menu like a real book.">فرنش توست الضهر، لوديد فرايز بالليل، وباستا كريمي وسلطات فريش في النص. اطلب بضغطة، احجز ترابيزتك، أو قلّب المنيو كأنه كتاب حقيقي.</p>
+      <div class="hero-ctas">
+        <a href="#menu" class="btn btn-fire" data-order-open><svg><use href="#i-bag"/></svg><span data-en="Order now">اطلب دلوقتي</span></a>
+        <button type="button" class="btn btn-ghost" data-book-open><svg><use href="#i-book"/></svg><span data-en="Flip the menu book">قلّب كتاب المنيو</span></button>
+        <a href="#book" class="btn btn-ghost btn-wa" data-wa-book><svg><use href="#i-wa"/></svg><span data-en="Book on WhatsApp">احجز على واتساب</span></a>
+      </div>
+      <div class="dock">
+        <div><b id="dockEta">25–40</b><span data-en="min delivery">دقيقة توصيل</span></div>
+        <div><b data-en="11 AM – 1 AM">11 ص – 1 ص</b><span data-en="every day">كل يوم</span></div>
+        <div><b id="dockRate">80+</b><span data-en="dishes on the menu">صنف في المنيو</span></div>
+      </div>
+    </div>
+    <div class="th-stage" id="plateStage" aria-hidden="true">
+      <div class="th-ring"></div>
+      <div class="th-plates"></div>
+      <div class="steam"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="th-tag"><b class="th-tag-n"></b><span class="th-tag-p"></span></div>
+      <div class="th-dots"></div>
+    </div>
+  </div>
+  <a href="#signature" class="th-scroll" aria-label="Scroll"><i></i></a>
+</section>
+
+<div class="rope tb-marquee" aria-hidden="true"><div class="rope-track" id="ropeTrack"></div></div>
+
+<!-- ========== SIGNATURES (pinned horizontal plates) ========== -->
+<section class="reel" id="signature">
+  <div class="reel-pin">
+    <div class="wrap reel-head">
+      <div><p class="kicker" data-en="House favourites">الأكثر طلبًا</p>
+        <h2 class="h2" data-en="Plates people come back for.">أطباق بيرجعولها تاني.</h2></div>
+      <p class="lead" data-en="Every plate here is a real Tasty Bites dish, photographed in our kitchen.">كل طبق هنا من مطبخ تيستي بايتس نفسه، متصوّر عندنا.</p>
+    </div>
+    <div class="reel-track" id="reelTrack"></div>
+    <div class="reel-bar"><i id="reelBar"></i></div>
+  </div>
+</section>
+
+<!-- ========== MENU (talabat-style) ========== -->
+<section class="menu tm-sec-wrap" id="menu">
+  <div class="wrap">
+    <div class="tm-store">
+      <div class="tm-logo"><img src="assets/img/logo.svg" alt="" width="44" height="59"></div>
+      <div class="tm-info">
+        <h2 data-en="Tasty Bites">تيستي بايتس</h2>
+        <p data-en="Breakfast · French toast · Pasta · Sandwiches · Healthy">فطار · فرنش توست · باستا · ساندوتشات · هيلثي</p>
+        <div class="tm-meta">
+          <span><svg><use href="#i-star"/></svg><b id="tmRate">جديد</b></span>
+          <span><svg><use href="#i-clock"/></svg><b id="tmEta">25–40</b> <em data-en="min">دقيقة</em></span>
+          <span><svg><use href="#i-bike"/></svg><em data-en="Delivery from">التوصيل من</em> <b id="tmFee">25</b> <span data-en="EGP">ج.م</span></span>
+          <span class="tm-open" id="tmOpen"></span>
+        </div>
+      </div>
+      <div class="tm-acts">
+        <button type="button" class="tm-bookbtn" data-book-open><svg><use href="#i-book"/></svg><span data-en="Book view">عرض الكتاب</span></button>
+        <a class="tm-track" href="track.php" data-en="Track order">تابع طلبك</a>
+      </div>
+    </div>
+    <div class="tm-offers" id="tmOffers"></div>
+  </div>
+  <div class="tm-sticky">
+    <div class="wrap tm-bar">
+      <label class="tm-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="tmQ" dir="auto" placeholder="ابحث في المنيو: برجر، باستا، حار…" data-ph-en="Search the menu: burger, pasta, spicy…" aria-label="Search"></label>
+      <nav class="tm-cats" id="tmCats"></nav>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="tm-body" id="tmBody"><div class="zacc-skel"><i></i><i></i><i></i><i></i></div></div>
+    <p class="fine tm-fine" data-en="Prices in EGP. Healthy menu prices are being confirmed. Tap a dish for add-ons and kitchen notes.">الأسعار بالجنيه. أسعار منيو الهيلثي تحت التأكيد. اضغط على أي طبق للإضافات وملاحظات المطبخ.</p>
+  </div>
+</section>
+
+<!-- ========== FLIP BOOK TEASER ========== -->
+<section class="fb-teaser" id="flipbook">
+  <div class="wrap fbt-in">
+    <div class="fbt-copy">
+      <p class="kicker" data-en="New way to browse">طريقة عرض جديدة</p>
+      <h2 class="h2" data-en="A menu you can actually flip.">منيو بيتقلّب… بجد.</h2>
+      <p class="lead" data-en="Open the Tasty Bites menu book: turn the pages, watch every plate rise off the paper, and add it to your basket right from the page.">افتح كتاب منيو تيستي بايتس: قلّب الصفحات، شوف كل طبق بيطلع من الورق، وضيفه للسلة من الصفحة نفسها.</p>
+      <button type="button" class="btn btn-fire" data-book-open><svg><use href="#i-book"/></svg><span data-en="Open the menu book">افتح كتاب المنيو</span></button>
+    </div>
+    <button type="button" class="fbt-book" data-book-open aria-label="Open the menu book">
+      <span class="fbt-cover"><img src="assets/img/logo.svg" alt=""><b data-en="MENU">المنيو</b><small data-en="THE TASTY SIDE OF LIFE">الجانب اللذيذ من الحياة</small></span>
+      <span class="fbt-pages"></span>
+      <img class="fbt-plate" src="assets/img/cut/ft-banana-s.webp" alt="" loading="lazy">
+    </button>
+  </div>
+</section>
+
+<!-- ========== WHATSAPP ORDER FLOW ========== -->
+<section class="wa-flow" id="wa-order">
+  <div class="wrap waf-in">
+    <div class="waf-copy">
+      <p class="kicker" data-en="Order on WhatsApp">اطلب على واتساب</p>
+      <h2 class="h2" data-en="From one message to your door.">من رسالة واحدة… لحد باب بيتك.</h2>
+      <ol class="waf-steps">
+        <li><b data-en="Say hi on WhatsApp">ابعت لنا على واتساب</b><span data-en="You get a welcome and a button that opens our menu store.">بيوصلك ترحيب وزرار يفتح لك متجر المنيو.</span></li>
+        <li><b data-en="Pick from the photo menu">اختار من المنيو بالصور</b><span data-en="Sizes, add-ons and notes for the kitchen, then confirm.">الأحجام والإضافات وملاحظاتك للمطبخ، وبعدين أكّد.</span></li>
+        <li><b data-en="The kitchen gets it instantly">الطلب بيوصل المطبخ فورًا</b><span data-en="It lands on our order screen with an alert and a run number.">بيظهر على شاشة الطلبات بتنبيه ورقم تشغيل.</span></li>
+        <li><b data-en="Out with the rider">بيخرج مع الطيار</b><span data-en="You get a WhatsApp update and a live tracking link.">بيوصلك تحديث على واتساب ولينك تتبع لحظي.</span></li>
+        <li><b data-en="Enjoy, then rate it">بالهنا… وقيّم</b><span data-en="Every order is saved in your profile with points for the next one.">كل طلب بيتسجل في حسابك ونقاطه لطلبك الجاي.</span></li>
+      </ol>
+      <div class="waf-ctas">
+        <a class="btn btn-wa-solid" href="#" data-wa-order target="_blank" rel="noopener"><svg><use href="#i-wa"/></svg><span data-en="Order on WhatsApp">اطلب على واتساب</span></a>
+        <a class="btn btn-ghost" href="track.php" data-en="Track my order">تابع طلبي</a>
+      </div>
+    </div>
+    <div class="waf-phone" aria-hidden="true">
+      <div class="ph">
+        <div class="ph-top"><span class="ph-av"><img src="assets/img/logo.svg" alt=""></span><span><b data-en="Tasty Bites">تيستي بايتس</b><small data-en="Business account">حساب تجاري</small></span></div>
+        <div class="ph-chat">
+          <p class="bb me" data-en="Hi, I want to order">أهلًا، عايز أطلب</p>
+          <p class="bb" data-en="Welcome to Tasty Bites! Tap below to open our menu.">أهلًا بيك في تيستي بايتس! دوس تحت عشان تفتح المنيو.</p>
+          <p class="bb btn-bb" data-en="Open the menu store">افتح متجر المنيو</p>
+          <div class="bb me cart-bb"><img src="assets/img/cut/alfredo-s.webp" alt=""><span><b data-en="Creamy Alfredo × 1">ألفريدو × 1</b><b data-en="Banana French Toast × 2">فرنش توست موز × 2</b><em data-en="620 EGP">620 ج.م</em></span></div>
+          <p class="bb ok" data-en="Order TB-1042 confirmed. Preparing now, run #12.">طلب رقم 1042 اتأكد. بيتحضر دلوقتي، تشغيل رقم 12.</p>
+          <p class="bb ok" data-en="Out with the rider. Track live: tastybites/track">خرج مع الطيار. تابعه لحظة بلحظة من اللينك.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== REVIEWS ========== -->
+<section class="reviews" id="reviews">
+  <div class="wrap">
+    <div class="rv-head">
+      <div>
+        <p class="kicker" data-en="Guest reviews">آراء الضيوف</p>
+        <h2 class="h2" data-en="Straight from our guests.">من ضيوفنا… بالحرف.</h2>
+      </div>
+      <div class="rv-sum" data-rv-sum></div>
+    </div>
+    <div class="rv-track" data-rv-track></div>
+    <div class="rv-cta"><button type="button" class="btn btn-ghost" data-review-open data-en="Write a review">اكتب تقييمك</button><span class="fine" id="rvPts"></span></div>
+  </div>
+</section>
+
+<!-- ========== TASTY CLUB (accounts + loyalty) ========== -->
+<section class="circle" id="circle">
+  <div class="wrap circle-grid">
+    <div>
+      <p class="kicker" data-en="Tasty Club · membership">نادي تيستي · العضوية</p>
+      <h2 class="h2" data-en="Every bite earns you points.">كل لقمة… بنقطة.</h2>
+      <p class="lead" data-en="Create your account once: points on every order, one-tap reorder, a member card that moves from Silver to Gold and Black, and an invite link that gives your friends 10% off.">اعمل حسابك مرة واحدة: نقاط على كل طلب، تطلب تاني بضغطة، كارت عضوية بيطلع من الفضي للذهبي والبلاك، ولينك دعوة يدّي صحابك 10% خصم.</p>
+      <p class="fine" id="circleRule" style="color:var(--acc)"></p>
+      <div class="circle-tiers" id="circleTiers"></div>
+      <div class="circle-ctas"><button type="button" class="btn" data-acc-btn id="circleJoin"><span data-en="Join the Tasty Club">انضم لنادي تيستي</span></button><button type="button" class="btn btn-ghost" data-gift-open data-en="Gift cards">كروت الهدايا</button></div>
+    </div>
+    <div>
+      <div class="zcard" id="zcard">
+        <div class="zcard-top"><img src="assets/img/logo.svg" alt=""><span data-en="TASTY CLUB">نادي تيستي</span></div>
+        <div class="zcard-pts"><span id="zcPts">0</span><small data-en="PTS">نقطة</small></div>
+        <div class="zcard-row"><span id="zcName" data-en="Your name here">اسمك هنا</span><b id="zcTier" data-en="Member">عضو</b></div>
+      </div>
+      <form class="lookup" id="lookupForm"><input name="phone" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx" required aria-label="Mobile"><button class="btn" type="submit" data-en="My points">نقاطي</button></form>
+      <div class="lookup-msg" id="lookupMsg" data-en="No account? Enter your mobile to see your points.">مش عامل حساب؟ اكتب رقمك وشوف نقاطك.</div>
+      <div class="gift-band">
+        <div class="gc-mini"><span data-en="Tasty Bites">تيستي بايتس</span><b data-en="Gift card">كارت هدية</b></div>
+        <div><b data-en="Gift a Tasty Bites treat">هادي حد بعزومة من تيستي بايتس</b><p data-en="From 500 EGP, sent on WhatsApp, valid for a year.">من 500 جنيه، بيوصل على واتساب، صالح لمدة سنة.</p>
+          <form class="gc-check" id="gcCheck"><input name="code" dir="ltr" placeholder="GC-XXXX-XXXX" aria-label="Gift code"><button type="submit" data-en="Balance">الرصيد</button></form><small id="gcOut"></small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== VISIT ========== -->
+<section class="visit" id="visit">
+  <div class="wrap visit-in">
+    <div class="visit-copy">
+      <p class="kicker" data-en="Come hungry">تعالى جعان</p>
+      <h2 class="h2" data-en="Craft Zone, Block B3, Madinaty.">كرافت زون، بلوك B3، مدينتي.</h2>
+      <p class="lead" data-en="Every day from 11 AM until 1 AM. Dine in, pick up on your way, or get it delivered across Madinaty, Rehab, Shorouk and New Cairo.">كل يوم من 11 الصبح لحد 1 بالليل. اقعد عندنا، استلم وانت معدّي، أو اطلب توصيل لمدينتي والرحاب والشروق والتجمع.</p>
+      <div class="visit-cards" id="brGrid"></div>
+      <div class="visit-apps">
+        <span data-en="Also on">موجودين كمان على</span>
+        <a href="#" data-talabat target="_blank" rel="noopener" class="tlb" data-en="talabat">طلبات</a>
+        <a href="https://www.instagram.com/tastybites_eg/" target="_blank" rel="noopener" data-en="Instagram">انستجرام</a>
+      </div>
+      <div id="soonList" hidden></div>
+    </div>
+    <div class="visit-map">
+      <iframe title="Tasty Bites map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=Tasty%20Bites%20Craft%20Zone%20B3%20Madinaty&output=embed"></iframe>
+      <a class="btn btn-sm" href="https://www.google.com/maps/search/?api=1&query=Tasty%20Bites%20Craft%20Zone%20B3%20Madinaty" target="_blank" rel="noopener" data-en="Get directions">الاتجاهات</a>
+    </div>
+  </div>
+</section>
+
+<!-- ========== BOOK ========== -->
+<section class="book" id="book">
+  <div class="wrap book-grid">
+    <div class="book-txt">
+      <p class="kicker" data-en="Reservations">الحجز</p>
+      <h2 class="h2" data-en="Save your table at Craft Zone.">احجز ترابيزتك في كرافت زون.</h2>
+      <p class="lead" data-en="Brunch with friends, a birthday or a late night bite. Book online in a minute, or send it on WhatsApp.">بريك فاست مع الصحاب، عيد ميلاد، أو سهرة متأخرة. احجز أونلاين في دقيقة، أو ابعته على واتساب.</p>
+      <ul class="book-facts">
+        <li><b data-en="Open daily">مفتوح يوميًا</b><span data-en="11:00 AM – 1:00 AM">11 ص – 1 ص</span></li>
+        <li><b data-en="Call us">اتصل بينا</b><a href="tel:01203101104" dir="ltr">0120 310 1104</a></li>
+        <li><b data-en="Where">العنوان</b><span data-en="Craft Zone, B3, Madinaty">كرافت زون، B3، مدينتي</span></li>
+      </ul>
+      <a class="btn btn-ghost wa-book" href="#" data-wa-book><svg viewBox="0 0 32 32"><use href="#i-wa"/></svg><span data-en="Book on WhatsApp instead">أو احجز على واتساب</span></a>
+    </div>
+    <form class="book-form" id="bookForm" novalidate>
+      <div class="f-row">
+        <label><span data-en="Name">الاسم</span><input name="name" required autocomplete="name"></label>
+        <label><span data-en="Phone">الموبايل</span><input name="phone" required inputmode="tel" autocomplete="tel" dir="ltr"></label>
+      </div>
+      <label><span data-en="Email (for your confirmation)">الإيميل (لتأكيد الحجز)</span><input name="email" type="email" autocomplete="email" dir="ltr"></label>
+      <label><span data-en="Branch">الفرع</span><select name="branch" id="brSelect"></select></label>
+      <div class="f-row">
+        <label><span data-en="Date">التاريخ</span><input name="date" type="date" required></label>
+        <label><span data-en="Time">الساعة</span><input name="time" type="time" value="20:00" required></label>
+      </div>
+      <div class="guests">
+        <span data-en="Guests">عدد الضيوف</span>
+        <div class="stepper"><button type="button" data-g="-1">−</button><output id="gOut">4</output><button type="button" data-g="1">+</button></div>
+      </div>
+      <div class="f-row3">
+        <label><span data-en="Occasion (optional)">المناسبة (اختياري)</span><input name="note" placeholder="عيد ميلاد، اجتماع عمل…" data-ph-en="Birthday, business lunch…"></label>
+        <label><span data-en="Seating">مكان الجلوس</span><select name="seating"><option value="" data-en="No preference">بدون تفضيل</option><option value="indoor" data-en="Indoor">داخلي</option><option value="outdoor" data-en="Outdoor / terrace">خارجي / تراس</option><option value="view" data-en="By the window">جنب الشباك</option><option value="private" data-en="Private area">مكان هادي / خاص</option></select></label>
+      </div>
+      <div class="bk-extras" id="bkExtras"></div>
+      <label><span data-en="Requests (optional)">طلبات خاصة (اختياري)</span><input name="notes" placeholder="كرسي أطفال، تورتة، ديكور…" data-ph-en="High chair, cake, decoration…"></label>
+      <input name="website" tabindex="-1" autocomplete="off" class="zo-hp" aria-hidden="true">
+      <p class="bk-dep" id="bkDep" hidden></p>
+      <button class="btn btn-full" type="submit"><span data-en="Confirm booking">تأكيد الحجز</span></button>
+      <p class="f-msg" id="fMsg" role="status"></p>
+    </form>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <img src="assets/img/logo.svg" alt="Tasty Bites" class="foot-logo" width="96" height="129" loading="lazy">
+    <p class="foot-tag th-grunge" data-en="THE TASTY SIDE OF LIFE">الجانب اللذيذ من الحياة</p>
+    <div class="foot-links">
+      <a href="https://www.instagram.com/tastybites_eg/" target="_blank" rel="noopener" data-en="Instagram">انستجرام</a>
+      <a href="mailto:info@theplanetco.com">info@theplanetco.com</a>
+      <a href="tel:01203101104" dir="ltr">0120 310 1104</a>
+      <a href="#" data-wa-order target="_blank" rel="noopener" data-en="WhatsApp">واتساب</a>
+      <a href="track.php" data-en="Track your order">تابع طلبك</a>
+      <a href="#menu" data-en="Menu">المنيو</a>
+    </div>
+    <p class="foot-c">© <span id="yr"></span> <span data-en="Tasty Bites">تيستي بايتس</span> · <span data-en="Website concept by">تصميم وتطوير</span> <a href="https://theplanetco.com" target="_blank" rel="noopener" data-en="Planet Creative Marketing">بلانيت كرييتيف ماركتينج</a></p>
+  </div>
+</footer>
+
+<!-- ========== FLIP BOOK (built by flipbook.js) ========== -->
+<div class="fb" id="fb" aria-hidden="true" role="dialog" aria-label="Menu book">
+  <div class="fb-bg" data-fb-close></div>
+  <div class="fb-top">
+    <div class="fb-tabs" id="fbTabs"></div>
+    <button type="button" class="fb-cart" id="fbCart"><svg><use href="#i-bag"/></svg><b>0</b></button>
+    <button type="button" class="fb-x" data-fb-close aria-label="Close">✕</button>
+  </div>
+  <div class="fb-stage"><div class="fb-book" id="fbBook"></div></div>
+  <div class="fb-nav">
+    <button type="button" class="fb-prev" aria-label="Previous page">‹</button>
+    <span class="fb-pg" id="fbPg" dir="ltr">1 / 1</span>
+    <button type="button" class="fb-next" aria-label="Next page">›</button>
+  </div>
+  <p class="fb-hint" data-en="Swipe or drag the page corner to turn">اسحب الصفحة أو دوس على طرفها عشان تقلب</p>
+</div>
+
+<a class="wa-fab" id="waFab" href="#" target="_blank" rel="noopener" aria-label="WhatsApp"><svg viewBox="0 0 32 32"><use href="#i-wa"/></svg></a>
+
+<script src="assets/js/vendor/gsap.min.js"></script>
+<script src="assets/js/vendor/ScrollTrigger.min.js"></script>
+<script src="assets/js/vendor/lenis.min.js"></script>
+<script src="assets/js/data.js?v=44"></script>
+<script src="assets/js/order.js?v=44"></script>
+<script src="assets/js/account.js?v=44"></script>
+<script src="assets/js/flipbook.js?v=44"></script>
+<script src="assets/js/app.js?v=44"></script>
+</body>
+</html>
