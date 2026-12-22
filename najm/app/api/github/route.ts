@@ -1,6 +1,6 @@
 import { codeGate } from '@/lib/projectGate';
 import type { sbServer } from '@/lib/supabase/server';
-import { githubFor, pullFiles, pushFiles, FILE_PATH, commitHistory, compareFiles, pushAsPull } from '@/lib/github';
+import { githubFor, pullFiles, pushFiles, FILE_PATH, commitHistory, compareFiles, pushAsPull, listBranches, peekBranch } from '@/lib/github';
 import { gitlabFor, pullGitlab, pushGitlab } from '@/lib/gitlab';
 import { bitbucketFor, pullBitbucket, pushBitbucket } from '@/lib/bitbucket';
 import { allowStrict } from '@/lib/rateLimit';
@@ -12,7 +12,7 @@ export const maxDuration = 60;
 /** POST {projectId, action: 'push' | 'pull', provider?: 'github' | 'gitlab', message?}: send the project's files to the owner's GitHub repository as one
  *  commit, or bring the repository's files into the project (the earlier copies stay in each file's history). */
 export async function POST(req: Request) {
-  const b = (await req.json().catch(() => ({}))) as { projectId?: string; action?: string; message?: string; provider?: string };
+  const b = (await req.json().catch(() => ({}))) as { projectId?: string; action?: string; message?: string; provider?: string; branch?: string };
   const lab = b.provider === 'gitlab', bkt = b.provider === 'bitbucket';
   const g = await codeGate(String(b.projectId || ''));
   if ('err' in g) return g.err;
@@ -26,6 +26,17 @@ export async function POST(req: Request) {
     if (bkt || lab) return Response.json({ error: 'NOT_SUPPORTED' }, { status: 400 });
     const r = await commitHistory(c);
     return r.ok ? Response.json({ ok: true, commits: r.commits }) : Response.json({ error: r.error }, { status: 409 });
+  }
+
+  // GitHub only: the repository's branches, and a look at any of them. Neither writes anything to the project or the site.
+  if (b.action === 'branches' || b.action === 'peek') {
+    if (bkt || lab) return Response.json({ error: 'NOT_SUPPORTED' }, { status: 400 });
+    if (b.action === 'branches') {
+      const r = await listBranches(c);
+      return r.ok ? Response.json({ ok: true, branches: r.branches, current: c.branch }) : Response.json({ error: r.error }, { status: 409 });
+    }
+    const r = await peekBranch(c, String(b.branch || ''));
+    return r.ok ? Response.json({ ok: true, html: r.html, missing: r.missing }) : Response.json({ error: r.error }, { status: r.error === 'BAD_INPUT' ? 400 : 409 });
   }
 
   if (b.action === 'push' || b.action === 'changes' || b.action === 'pr') {

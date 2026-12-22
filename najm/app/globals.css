@@ -1416,6 +1416,10 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 .stu-add{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .stu-add>b{font-size:12.5px}
 .stu-blocks{display:flex;flex-wrap:wrap;gap:6px}
+.stu-keep{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line,rgba(127,127,127,.25));border-radius:10px}
+.stu-keep label{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.stu-comp{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;padding:3px 6px;border:1px dashed var(--line,rgba(127,127,127,.3));border-radius:10px}
+.stu-comp em{font-style:normal;font-size:12px;opacity:.75;margin-inline-end:2px}
 
 .stu-el{display:flex;flex-direction:column;gap:8px}
 .stu-crumbs{display:flex;gap:4px;flex-wrap:wrap}

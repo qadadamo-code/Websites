@@ -4,6 +4,7 @@ import { ArrowUp, ArrowDown, Copy, EyeOff, Eye, Trash2, Undo2, Redo2, Wand2, X, 
 import { annotate, applyOps, colorVars, parseTree, sectionsOf, type Anim, type GTarget, type Hover, type Op, type State, type StyleMap } from '@/lib/visualEdit';
 import { READY_BLOCKS } from '@/lib/blocks';
 import { listAssets, saveBlock, type Asset } from '@/lib/library';
+import { groupBlocks, variantName, nextVariant } from '@/lib/blockVariants';
 import { LibraryPicker } from '@/components/LibraryPicker';
 
 // NAJM Studio: click an element in the preview, change its look with controls, move, copy, hide or delete it,
@@ -116,7 +117,17 @@ export function StudioPanel({ studio, t, saving, note, onSave, onAsk, device = '
   const [adding, setAdding] = useState(false); const [saved, setSaved] = useState<Asset[] | null>(null);
   const [secMsg, setSecMsg] = useState(''); const [libImg, setLibImg] = useState(false);
   const [grad, setGrad] = useState<[string, string]>(['#6D28D9', '#F59E0B']);
-  useEffect(() => { if (adding && saved === null) listAssets(['block']).then((x) => setSaved(x || [])); }, [adding, saved]);
+  // saving a section: as a new component, or as another variant of one already in the library
+  const [keepAsk, setKeepAsk] = useState<{ nid: number; name: string; into: string; variant: string } | null>(null);
+  useEffect(() => { if ((adding || keepAsk) && saved === null) listAssets(['block']).then((x) => setSaved(x || [])); }, [adding, keepAsk, saved]);
+  const comps = groupBlocks(saved || []);
+  async function keepNow() {
+    if (!keepAsk) return;
+    const c = comps.find((x) => x.base === keepAsk.into);
+    const name = c ? variantName(c.base, nextVariant(c.variants.map((v) => v.label), keepAsk.variant, t('ar', 'en') === 'ar')) : variantName(keepAsk.name);
+    const k = keepAsk; setKeepAsk(null);
+    await keep(k.nid, name);
+  }
   function drop(i: number) {
     const from = dragI; setDragI(null); setOverI(null);
     if (from === null || from === i || !sections[from] || !sections[i]) return;
@@ -229,19 +240,33 @@ export function StudioPanel({ studio, t, saving, note, onSave, onAsk, device = '
           onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (overI !== i) setOverI(i); }}
           onDrop={(e) => { e.preventDefault(); drop(i); }} onDragEnd={() => { setDragI(null); setOverI(null); }}>
           <GripVertical size={14} className="stu-grip" aria-hidden /><span dir="auto">{label(s.name)} · {s.label}</span>
-          <button className="chip" onClick={() => keep(s.nid, s.label)} title={t('احفظه في مكتبتي', 'Save to my library')} aria-label="save"><Bookmark size={13} /></button>
+          <button className="chip" onClick={() => { setSecMsg(''); setKeepAsk({ nid: s.nid, name: s.label, into: '', variant: '' }); }} title={t('احفظه في مكتبتي', 'Save to my library')} aria-label="save"><Bookmark size={13} /></button>
           <button className="chip" disabled={i === 0} onClick={() => push({ t: 'up', nid: s.nid }, false)} aria-label="up"><ArrowUp size={13} /></button>
           <button className="chip" disabled={i === sections.length - 1} onClick={() => push({ t: 'down', nid: s.nid }, false)} aria-label="down"><ArrowDown size={13} /></button>
           <button className="chip" onClick={() => push({ t: s.hidden ? 'show' : 'hide', nid: s.nid }, false)} aria-label="hide">{s.hidden ? <Eye size={13} /> : <EyeOff size={13} />}</button>
         </li>))}{sections.length === 0 && <li className="muted">{t('لم أجد أقساماً واضحة في هذه الصفحة.', 'No clear sections found on this page.')}</li>}</ul>)}
       {tab === 'sections' && (<div className="stu-add">
+        {keepAsk && (<div className="stu-keep">
+          <b>{t('احفظ القسم في مكتبتك', 'Save the section to your library')}</b>
+          <label>{t('احفظه كـ', 'Save it as')}
+            <select value={keepAsk.into} onChange={(e) => setKeepAsk({ ...keepAsk, into: e.target.value })}>
+              <option value="">{t('مكوّن جديد', 'A new component')}</option>
+              {comps.map((c) => <option key={c.base} value={c.base}>{t('شكل آخر من: ', 'Another variant of: ') + c.base}</option>)}
+            </select></label>
+          {keepAsk.into
+            ? <label>{t('اسم هذا الشكل', 'Name of this variant')}<input dir="auto" maxLength={45} value={keepAsk.variant} placeholder={t('مثال: داكن، مختصر', 'e.g. Dark, Short')} onChange={(e) => setKeepAsk({ ...keepAsk, variant: e.target.value })} /></label>
+            : <label>{t('اسم المكوّن', 'Component name')}<input dir="auto" maxLength={70} value={keepAsk.name} onChange={(e) => setKeepAsk({ ...keepAsk, name: e.target.value })} /></label>}
+          <div className="stu-blocks"><button className="btn btn-primary sm" onClick={keepNow}>{t('احفظ', 'Save')}</button><button className="btn btn-ghost sm" onClick={() => setKeepAsk(null)}>{t('إلغاء', 'Cancel')}</button></div>
+        </div>)}
         {secMsg && <small className="muted">{secMsg}</small>}
         {!adding ? <button className="btn btn-ghost sm" onClick={() => setAdding(true)}><Plus size={14} />{t('أضف قسماً جاهزاً', 'Add a ready section')}</button> : (<>
           <b>{t('أقسام جاهزة', 'Ready sections')}</b>
           <div className="stu-blocks">{READY_BLOCKS.map((b) => <button key={b.id} className="chip" onClick={() => addBlock(b.html)}>{t(b.ar, b.en)}</button>)}</div>
           <b>{t('أقسامك المحفوظة', 'Your saved sections')}</b>
           <div className="stu-blocks">{saved === null ? <small className="muted">{t('جارٍ التحميل…', 'Loading…')}</small> : saved.length === 0 ? <small className="muted">{t('احفظ أي قسم بزر العلامة ليظهر هنا في كل مشاريعك.', 'Save any section with the bookmark button to reuse it in all your projects.')}</small>
-            : saved.map((b) => <button key={b.id} className="chip" dir="auto" onClick={() => b.html && addBlock(b.html)}>{b.name}</button>)}</div>
+            : comps.map((c) => c.variants.length === 1
+              ? <button key={c.base} className="chip" dir="auto" onClick={() => c.variants[0].block.html && addBlock(c.variants[0].block.html)}>{c.variants[0].block.name}</button>
+              : <span key={c.base} className="stu-comp" dir="auto"><em>{c.base}</em>{c.variants.map((v) => <button key={v.block.id} className="chip" dir="auto" onClick={() => v.block.html && addBlock(v.block.html)}>{v.label || t('الأصل', 'Original')}</button>)}</span>)}</div>
           <button className="btn btn-ghost sm" onClick={() => setAdding(false)}>{t('إغلاق', 'Close')}</button>
         </>)}
       </div>)}

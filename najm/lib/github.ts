@@ -2,6 +2,7 @@
 // The token is the owner's fine-grained token for that one repository, kept in najm_connections.
 import { createHash } from 'node:crypto';
 import { connection } from '@/lib/connections';
+import { okBranch, localAssets, inlineAssets } from '@/lib/branchPreview';
 
 type Gh = { token: string; repo: string; branch: string };
 export const FILE_PATH = /^[a-z0-9][a-z0-9_-]{0,60}(\/[a-z0-9][a-z0-9_-]{0,60}){0,3}\.(html|css|js|json|txt|svg|xml|md)$/;
@@ -56,6 +57,32 @@ export async function pullFiles(c: Gh): Promise<{ ok: true; files: { path: strin
     files.push({ path: x.path, content: Buffer.from(String(b.j.content || ''), 'base64').toString('utf8') });
   }
   return { ok: true, files, skipped: items.length - keep.length };
+}
+
+/** The repository's branches (up to 60), the connected one first. */
+export async function listBranches(c: Gh): Promise<{ ok: true; branches: string[] } | { ok: false; error: string }> {
+  const r = await fetch('https://api.github.com/repos/' + c.repo + '/branches?per_page=60', {
+    cache: 'no-store', signal: AbortSignal.timeout(20000),
+    headers: { authorization: 'Bearer ' + c.token, accept: 'application/vnd.github+json', 'user-agent': 'najm', 'x-github-api-version': '2022-11-28' },
+  });
+  if (!r.ok) return { ok: false, error: r.status === 401 ? 'GH_TOKEN' : 'GH_READ' };
+  const list = (await r.json().catch(() => [])) as { name?: string }[];
+  const names = (Array.isArray(list) ? list : []).map((x) => String(x?.name || '')).filter(okBranch);
+  return { ok: true, branches: [...names.filter((n) => n === c.branch), ...names.filter((n) => n !== c.branch)] };
+}
+
+/** The home page of any branch, with that branch's own CSS and JS inside it. Read only: nothing is saved anywhere. */
+export async function peekBranch(c: Gh, branch: string): Promise<{ ok: true; html: string; missing: string[] } | { ok: false; error: string }> {
+  if (!okBranch(branch)) return { ok: false, error: 'BAD_INPUT' };
+  const t = await gh(c, '/git/trees/' + encodeURIComponent(branch) + '?recursive=1');
+  if (!t.ok) return { ok: false, error: t.status === 401 ? 'GH_TOKEN' : t.status === 404 || t.status === 409 ? 'GH_EMPTY' : 'GH_READ' };
+  const blobs = new Map(((t.j.tree || []) as { path: string; type: string; sha: string; size?: number }[]).filter((x) => x.type === 'blob' && (x.size ?? 0) <= 400_000).map((x) => [x.path, x.sha]));
+  const read = async (path: string) => { const sha = blobs.get(path); if (!sha) return null; const b = await gh(c, '/git/blobs/' + sha); return b.ok ? Buffer.from(String(b.j.content || ''), 'base64').toString('utf8') : null; };
+  const html = await read('index.html');
+  if (html === null || !/<html[\s>]/i.test(html)) return { ok: false, error: 'GH_NOHOME' };
+  const files: Record<string, string> = {}, missing: string[] = [];
+  for (const p of localAssets(html)) { const body = await read(p); if (body === null) missing.push(p); else files[p] = body; }
+  return { ok: true, html: inlineAssets(html, files), missing };
 }
 
 /** The latest commits on the branch, newest first, for the history list in Files. */
