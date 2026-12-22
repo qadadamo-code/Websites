@@ -75,14 +75,18 @@ function zz_boot(): void {
 /* Tasty Bites: fill item photos added after launch (only empty images, never overwrites admin uploads) */
 function tb_img_migrate(): void {
     $meta = zz_load('meta');
-    if ((int)($meta['tbimg'] ?? 0) >= 1) return;
+    if ((int)($meta['tbimg'] ?? 0) >= 2) return;
     $seed = json_decode((string)@file_get_contents(ZZ_ROOT . '/data/menu.seed.json'), true);
     $map = [];
     foreach (($seed['items'] ?? []) as $s) if (!empty($s['image'])) $map[$s['id']] = $s['image'];
     $items = zz_load('items');
-    foreach ($items as &$it) if (empty($it['image']) && isset($map[$it['id']])) $it['image'] = $map[$it['id']];
+    $names = ['sw-turkey' => ['ديك رومي مدخن PRM', 'ديك رومي مدخن بالبيستو والرانش'], 'sw-plt' => ['PLT بالبيكون والجبن', 'ساندويتش البيكون والجبن']];
+    foreach ($items as &$it) {
+        if (empty($it['image']) && isset($map[$it['id']])) $it['image'] = $map[$it['id']];
+        if (isset($names[$it['id']]) && ($it['nameAr'] ?? '') === $names[$it['id']][0]) $it['nameAr'] = $names[$it['id']][1];
+    }
     unset($it); zz_save('items', $items);
-    $meta['tbimg'] = 1; zz_save('meta', $meta);
+    $meta['tbimg'] = 2; zz_save('meta', $meta);
 }
 require_once __DIR__ . '/v3.php';
 zz_boot();

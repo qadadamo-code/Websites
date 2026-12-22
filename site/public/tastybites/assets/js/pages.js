@@ -4,6 +4,7 @@ window.ZPage = (() => {
   const Q = new URLSearchParams(location.search);
   const lang = () => document.documentElement.lang === 'en' ? 'en' : 'ar';
   const t = (ar, en) => lang() === 'en' ? en : ar;
+  const CUR = () => t('ج.م', 'EGP');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const fmt = n => Math.round(+n || 0).toLocaleString('en-US');
   const hm = iso => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleTimeString(lang() === 'en' ? 'en-GB' : 'en-GB', { hour: '2-digit', minute: '2-digit' }); };
@@ -34,14 +35,14 @@ window.ZPage = (() => {
           ${o.discounts.map(d => `<div style="color:#3fa66b"><span>${esc(lang() === 'en' ? d.labelEn : d.labelAr)}</span><b>− ${fmt(d.amount)}</b></div>`).join('')}
           ${o.service ? `<div><span>${t('خدمة', 'Service')}</span><b>${fmt(o.service)}</b></div>` : ''}${o.vat ? `<div><span>${t('ضريبة', 'VAT')}</span><b>${fmt(o.vat)}</b></div>` : ''}
           ${o.delivery ? `<div><span>${t('توصيل', 'Delivery')}</span><b>${fmt(o.delivery)}</b></div>` : ''}
-          <div class="t"><span>${t('الإجمالي', 'Total')}</span><b>${fmt(o.total)} EGP</b></div></div>
+          <div class="t"><span>${t('الإجمالي', 'Total')}</span><b>${fmt(o.total)} ${CUR()}</b></div></div>
         <div class="zp-acts">${o.branch && o.branch.phone ? `<a class="zo-btn ghost" href="tel:${esc(o.branch.phone)}">${t('اتصل بالفرع', 'Call the branch')}</a>` : ''}<a class="zo-btn" href="./#menu">${t('اطلب تاني', 'Order again')}</a></div></section>`;
   }
   const PM = { cash: ['كاش عند الاستلام', 'Cash on delivery'], card: ['فيزا عند الاستلام', 'Card on delivery'], instapay: ['InstaPay', 'InstaPay'], vodafone: ['Vodafone Cash', 'Vodafone Cash'], online: ['أونلاين', 'Online'] };
   function payNote(o){
     const m = PM[o.payment] || PM.cash, st = o.payStatus;
     const s = st === 'review' ? t('بنراجع إيصال التحويل…', 'Checking your transfer…') : st === 'verified' ? t('تم تأكيد الدفع ✓', 'Payment confirmed ✓') : st === 'rejected' ? t('التحويل ما اتأكدش، الفرع هيكلمك', 'Transfer not confirmed, the branch will call you') : '';
-    return `<section class="zp-card zp-pay s-${esc(st || 'none')}"><span>${t('الدفع', 'Payment')}: <b>${esc(t(m[0], m[1]))}</b>${o.giftUsed ? ` · ${t('كارت هدية', 'Gift card')} −${fmt(o.giftUsed)}` : ''}</span>${s ? `<em>${s}</em>` : ''}${o.due !== o.total ? `<b class="zp-due">${t('المطلوب', 'Due')}: ${fmt(o.due)} EGP</b>` : ''}</section>`;
+    return `<section class="zp-card zp-pay s-${esc(st || 'none')}"><span>${t('الدفع', 'Payment')}: <b>${esc(t(m[0], m[1]))}</b>${o.giftUsed ? ` · ${t('كارت هدية', 'Gift card')} −${fmt(o.giftUsed)}` : ''}</span>${s ? `<em>${s}</em>` : ''}${o.due !== o.total ? `<b class="zp-due">${t('المطلوب', 'Due')}: ${fmt(o.due)} ${CUR()}</b>` : ''}</section>`;
   }
   function track(){
     const box = $('#trk'), k = Q.get('k');
@@ -82,7 +83,7 @@ window.ZPage = (() => {
           <div id="billPay" ${billOpen ? '' : 'hidden'} style="margin-top:14px"><p style="color:var(--tx-2);margin-bottom:8px">${t('هتدفع إزاي؟', 'How will you pay?')}</p><div class="zp-seg">${[['cash', 'كاش', 'Cash'], ['card', 'فيزا', 'Card'], ['instapay', 'InstaPay', 'InstaPay']].map(p => `<button type="button" data-pay="${p[0]}">${t(p[1], p[2])}</button>`).join('')}</div></div>
           <div class="tq-other"><input id="callNote" maxlength="160" placeholder="${t('طلب تاني؟ مثلاً: كرسي أطفال، شطة…', 'Something else? e.g. high chair, chili…')}"><button type="button" class="zo-btn sm" id="callOther">${t('ابعت', 'Send')}</button></div>
           <p id="callMsg" class="tq-msg">${esc(msg)}</p></section>
-        ${info.orders.length ? `<section class="zp-card"><h3 style="margin-bottom:6px">${t('طلبات الترابيزة', 'Table orders')}</h3>${info.orders.map(o => `<a class="zp-mini" href="track.php?k=${esc(o.track)}"><span><b>#${esc(o.no)}</b> · ${fmt(o.total)} EGP</span><span class="badge">${esc(lang() === 'en' ? o.statusEn : o.statusAr)}</span></a>`).join('')}</section>` : ''}
+        ${info.orders.length ? `<section class="zp-card"><h3 style="margin-bottom:6px">${t('طلبات الترابيزة', 'Table orders')}</h3>${info.orders.map(o => `<a class="zp-mini" href="track.php?k=${esc(o.track)}"><span><b>#${esc(o.no)}</b> · ${fmt(o.total)} ${CUR()}</span><span class="badge">${esc(lang() === 'en' ? o.statusEn : o.statusAr)}</span></a>`).join('')}</section>` : ''}
         <section class="zp-card tq-foot"><a class="zo-btn ghost" href="./#menu">${t('شوف المنيو', 'See the menu')}</a>${window.ZAcc ? `<button type="button" class="zo-btn ghost" data-rate>★ ${t('قيّم زيارتك', 'Rate your visit')}</button>` : ''}</section>`;
       $$('[data-kind]', box).forEach(b => b.addEventListener('click', () => { if (b.dataset.kind === 'bill' && !active('bill')) { billOpen = true; $('#billPay').hidden = false; return; } if (!active(b.dataset.kind)) send(b.dataset.kind); }));
       $$('[data-pay]', box).forEach(b => b.addEventListener('click', () => { billOpen = false; send('bill', { pay: b.dataset.pay }); }));
@@ -137,8 +138,8 @@ window.ZPage = (() => {
     const box = $('#rsv'), k = Q.get('k'); let r = null, method = 'instapay', token = '';
     const depCard = () => {
       const d = r.deposit; if (!d) return '';
-      if (r.status !== 'awaiting_deposit') return `<section class="zp-card zp-pay s-${d.status === 'verified' ? 'verified' : 'none'}"><span>${t('العربون', 'Deposit')}: <b>${fmt(d.amount)} EGP</b></span><em>${d.status === 'verified' ? t('مدفوع ✓ وبيتخصم من الفاتورة', 'Paid ✓, deducted from your bill') : d.status === 'review' ? t('بنراجع الإيصال…', 'Checking your receipt…') : ''}</em></section>`;
-      if (d.status === 'review') return `<section class="zp-card zp-pay s-review"><span>${t('العربون', 'Deposit')}: <b>${fmt(d.amount)} EGP</b></span><em>${t('وصل الإيصال، الكاشير بيراجعه وهيأكد الحجز.', 'Receipt received; the cashier is verifying it.')}</em></section>`;
+      if (r.status !== 'awaiting_deposit') return `<section class="zp-card zp-pay s-${d.status === 'verified' ? 'verified' : 'none'}"><span>${t('العربون', 'Deposit')}: <b>${fmt(d.amount)} ${CUR()}</b></span><em>${d.status === 'verified' ? t('مدفوع ✓ وبيتخصم من الفاتورة', 'Paid ✓, deducted from your bill') : d.status === 'review' ? t('بنراجع الإيصال…', 'Checking your receipt…') : ''}</em></section>`;
+      if (d.status === 'review') return `<section class="zp-card zp-pay s-review"><span>${t('العربون', 'Deposit')}: <b>${fmt(d.amount)} ${CUR()}</b></span><em>${t('وصل الإيصال، الكاشير بيراجعه وهيأكد الحجز.', 'Receipt received; the cashier is verifying it.')}</em></section>`;
       const P = r.pay || {}; if (!P.instapay) method = 'vodafone';
       const v = method === 'instapay' ? P.instapay : P.vodafone, val = v ? (v.handle || v.number) : '';
       return `<section class="zp-card zp-dep"><h3>${t('ادفع العربون لتأكيد الحجز', 'Pay the deposit to confirm')}</h3><p>${t(`${fmt(d.amount)} جنيه بيتخصم من الفاتورة. حوّل وارفع صورة التحويل.`, `${fmt(d.amount)} EGP, deducted from your bill. Transfer and upload the screenshot.`)}</p>
@@ -189,7 +190,7 @@ window.ZPage = (() => {
         return `<section class="zp-card dv ${o.status === 'done' ? 'off' : ''}"><div class="dv-h"><b dir="ltr">#${esc(o.no)}</b><span class="badge">${esc(t(...({ ready: ['جاهز', 'Ready'], out: ['معاك', 'With you'], arriving: ['قربت', 'Arriving'], done: ['اتسلم', 'Delivered'], cooking: ['بيتطبخ', 'Cooking'], confirmed: ['مؤكد', 'Confirmed'], new: ['جديد', 'New'] }[o.status] || [o.status, o.status])))}</span></div>
           <p><b>${esc(o.name)}</b> · <a href="tel:${esc(o.phone)}" dir="ltr">${esc(o.phone)}</a></p><p>${esc(o.address)}${o.area ? ' · ' + esc(o.area) : ''}</p>${o.notes ? `<p style="color:var(--tx-3)">📝 ${esc(o.notes)}</p>` : ''}
           <p class="dv-items">${esc(o.items.join(' · '))}</p>
-          <div class="dv-pay ${o.paid ? 'ok' : ''}">${o.paid ? t('مدفوع ✓', 'Paid ✓') : t(`حصّل ${fmt(o.due)} جنيه`, `Collect ${fmt(o.due)} EGP`)} · ${esc(PMs[o.payment] || o.payment)}</div>
+          <div class="dv-pay ${o.paid ? 'ok' : ''}">${o.paid ? t('مدفوع ✓', 'Paid ✓') : t(`حصّل ${fmt(o.due)} جنيه`, `Collect ${fmt(o.due)} ${CUR()}`)} · ${esc(PMs[o.payment] || o.payment)}</div>
           <div class="zp-acts"><a class="zo-btn ghost" target="_blank" rel="noopener" href="${maps}">${t('الخريطة', 'Map')}</a><a class="zo-btn ghost" href="https://wa.me/${esc(String(o.phone).replace(/^0/, '20'))}" target="_blank" rel="noopener">WhatsApp</a>${nx ? `<button type="button" class="zo-btn" data-st="${nx[0]}" data-id="${esc(o.id)}">${t(nx[1], nx[2])}</button>` : ''}</div></section>`; }).join('')
         : `<section class="zp-card">${t('مفيش طلبات معاك دلوقتي.', 'No orders assigned to you right now.')}</section>`;
       $$('[data-st]', box).forEach(b => b.addEventListener('click', async () => { b.disabled = true; const j = await post('drv.status', { k, id: b.dataset.id, status: b.dataset.st }); if (!j.ok) b.textContent = j.msg || 'Error'; setTimeout(load, j.ok ? 0 : 1500); }));
