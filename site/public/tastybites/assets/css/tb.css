@@ -456,3 +456,4 @@ html[lang="en"] .pg-biglist b{font-family:var(--f-en);font-weight:800;font-size:
 @media (max-width:760px){.th-stage{max-width:300px;width:80%}.th-tag{inset-inline-start:-4%}}
 .book .btn-ghost,[data-theme="light"] .book .btn-ghost{color:#fff!important;border-color:rgba(255,255,255,.45)!important}
 @media (max-width:760px){.tb-hero .hero-ctas .btn{flex:1 1 100%;white-space:nowrap}}
+.pg>*{flex-shrink:0}.pg>.pg-hero{flex:1 1 46%;min-height:0}.pg-plate{height:100%}
