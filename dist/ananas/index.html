@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="day" class="js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>أناناس للستائر والديكور | Ananas Curtains & Décor</title>
+<meta name="description" content="أناناس للستائر والديكور في مدينتي، كرافت زون، بلوك 10. ستائر تُفصَّل على مقاس نوافذك، ومتجر إلكتروني للستائر الجاهزة والأقمشة بالمتر وإكسسوارات الستائر.">
+<meta name="theme-color" content="#1D2470">
+<meta property="og:title" content="أناناس للستائر والديكور | Ananas">
+<meta property="og:description" content="ستائر تُكمل تفاصيل بيتك. معاينة، تفصيل، تنفيذ، تركيب.">
+<meta property="og:image" content="assets/og.jpg">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="assets/hero.jpg">
+<style>
+:root{
+  --navy:#1D2470;--navy-d:#11154A;--navy-dd:#0A0D30;--gold:#E9AE2B;--gold-d:#C48E17;--gold-l:#F6D98C;
+  --bg:#F7F1E6;--bg2:#EFE6D6;--card:#FFFBF4;--fg:#141833;--fg2:#5E6078;--line:rgba(20,24,51,.12);--acc:#1D2470;--logo-ink:#1D2470;
+  --ease:cubic-bezier(.22,1,.36,1);--ease2:cubic-bezier(.77,0,.18,1);
+  --ff:"IBM Plex Sans Arabic","Manrope",system-ui,sans-serif;--fl:"Manrope","IBM Plex Sans Arabic",sans-serif;
+  --r:18px;
+}
+[data-theme="night"]{--bg:#0B0E2C;--bg2:#10143A;--card:#141943;--fg:#F3ECDD;--fg2:#A9AAC4;--line:rgba(243,236,221,.13);--acc:#E9AE2B;--logo-ink:#F3ECDD}
+html[lang="en"]{--ff:"Manrope","IBM Plex Sans Arabic",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;overflow-x:clip}
+body{font-family:var(--ff);background:var(--bg);color:var(--fg);line-height:1.75;overflow-x:clip;transition:background .7s var(--ease),color .7s var(--ease);-webkit-font-smoothing:antialiased}
+img,video{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+::selection{background:var(--gold);color:var(--navy-dd)}
+.wrap{width:min(1320px,91vw);margin-inline:auto}
+.kicker{display:inline-flex;align-items:center;gap:12px;font-size:.78rem;font-weight:600;letter-spacing:.28em;text-transform:uppercase;color:var(--gold-d);font-family:var(--fl)}
+[data-theme="night"] .kicker{color:var(--gold)}
+html[lang="ar"] .kicker{letter-spacing:0;font-size:.98rem;font-family:var(--ff)}
+.kicker svg{width:34px;height:14px}
+h1,h2,h3{line-height:1.12;letter-spacing:-.03em;font-weight:600}
+html[lang="ar"] :is(h1,h2,h3){letter-spacing:0;line-height:1.4}
+h2{font-size:clamp(2rem,4.2vw,3.6rem)}
+h2 em,h1 em{font-style:normal;color:var(--gold-d)}
+[data-theme="night"] :is(h1,h2) em{color:var(--gold)}
+.lead{color:var(--fg2);font-size:clamp(1rem,1.2vw,1.1rem);max-width:54ch}
+.btn{display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 26px;border-radius:999px;font-weight:600;font-size:.98rem;transition:transform .4s var(--ease),background .3s,color .3s,box-shadow .3s;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn-gold{background:var(--gold);color:var(--navy-dd);box-shadow:0 10px 30px -12px rgba(233,174,43,.8)}
+.btn-gold:hover{background:var(--gold-l)}
+.btn-navy{background:var(--navy);color:#F7F1E6}
+.btn-navy:hover{background:var(--navy-d)}
+[data-theme="night"] .btn-navy{background:var(--gold);color:var(--navy-dd)}
+.btn-ghost{border:1px solid rgba(247,241,230,.45);color:#F7F1E6;backdrop-filter:blur(8px);background:rgba(255,255,255,.06)}
+.btn-ghost:hover{background:rgba(255,255,255,.16)}
+.btn-line{border:1px solid var(--line)}
+.btn-line:hover{border-color:var(--fg)}
+.btn svg{width:18px;height:18px}
+html[dir="rtl"] .flip{transform:scaleX(-1)}
+section{position:relative}
+.sec{padding:clamp(64px,8vw,110px) 0}
+.sec-head{display:flex;justify-content:space-between;align-items:end;gap:30px;flex-wrap:wrap;margin-bottom:clamp(28px,3.5vw,46px)}
+.sec-head h2{margin-top:10px}
+.reveal{opacity:0;transform:translateY(26px);transition:opacity 1s var(--ease),transform 1s var(--ease)}
+.reveal.in{opacity:1;transform:none}
+html:not(.js) .reveal{opacity:1;transform:none}
+[dir] input,[dir] textarea{unicode-bidi:plaintext}
+
+/* ---------- INTRO ---------- */
+#intro{position:fixed;inset:0;z-index:200;display:grid;place-items:center;pointer-events:auto}
+#intro .pan{position:absolute;top:0;bottom:0;width:50.5%;background:
+  linear-gradient(180deg,rgba(255,255,255,.35),transparent 30%,rgba(0,0,0,.04)),
+  repeating-linear-gradient(90deg,#F4ECDD 0 18px,#FBF6EC 26px,#EADFCB 44px,#F4ECDD 56px);
+  transition:transform 1.5s var(--ease2),filter 1.5s var(--ease2);box-shadow:0 0 60px rgba(0,0,0,.12)}
+#intro .pan.l{left:0;transform-origin:left center}
+#intro .pan.r{right:0;transform-origin:right center}
+#intro .pan::after{content:"";position:absolute;top:0;bottom:0;width:6px;background:linear-gradient(90deg,transparent,rgba(196,142,23,.5),transparent)}
+#intro .pan.l::after{right:0}#intro .pan.r::after{left:0}
+#intro .rod{position:absolute;top:0;left:0;right:0;height:10px;background:linear-gradient(#D9A532,#9A6E12);z-index:2;transition:opacity .6s}
+#intro .mark{position:relative;z-index:3;width:min(520px,74vw);aspect-ratio:2340/1260;transition:opacity .6s var(--ease),transform 1.2s var(--ease)}
+#intro .mark svg{position:absolute;inset:0;width:100%;height:100%}
+#intro .mark .g{clip-path:inset(0 100% 0 0);animation:wipeR 1.1s .25s var(--ease) forwards;filter:drop-shadow(0 4px 8px rgba(196,142,23,.25))}
+#intro .mark .n{clip-path:inset(0 0 0 100%);animation:wipeL 1.3s .7s var(--ease2) forwards}
+#intro .tag{position:absolute;z-index:3;top:calc(50% + min(170px,25vw));font-size:1rem;color:#7A6A4C;opacity:0;letter-spacing:.04em;animation:fadeUp .9s 1.5s var(--ease) forwards}
+@keyframes wipeR{to{clip-path:inset(0 0 0 0)}}
+@keyframes wipeL{to{clip-path:inset(0 0 0 0)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#intro.open .pan.l{transform:translateX(-102%) scaleX(.35);filter:brightness(.92)}
+#intro.open .pan.r{transform:translateX(102%) scaleX(.35);filter:brightness(.92)}
+#intro.open .mark{opacity:0;transform:scale(1.08)}
+#intro.open .tag,#intro.open .rod{opacity:0}
+#intro.gone{display:none}
+
+/* ---------- HEADER ---------- */
+header.top{position:fixed;top:0;left:0;right:0;z-index:90;transition:background .4s,box-shadow .4s,transform .5s var(--ease)}
+header.top .bar{display:flex;align-items:center;justify-content:space-between;height:78px;gap:20px}
+header.top.solid{background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(16px) saturate(1.4);box-shadow:0 1px 0 var(--line)}
+.logo{display:block;width:118px;aspect-ratio:2340/1260;position:relative}
+.logo svg{position:absolute;inset:0;width:100%;height:100%}
+header.top:not(.solid) .logo{--logo-ink:#F7F1E6}
+header.top:not(.solid){color:#F7F1E6}
+nav.main{display:flex;gap:30px;font-weight:500;font-size:.96rem}
+nav.main a{position:relative;opacity:.86;transition:opacity .3s}
+nav.main a:hover{opacity:1}
+nav.main a::after{content:"";position:absolute;inset-inline:0;bottom:-6px;height:2px;background:var(--gold);transform:scaleX(0);transition:transform .45s var(--ease)}
+nav.main a:hover::after{transform:scaleX(1)}
+.tools{display:flex;align-items:center;gap:8px}
+.ic{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;border:1px solid color-mix(in srgb,currentColor 25%,transparent);transition:background .3s,transform .3s var(--ease)}
+.ic:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+.ic svg{width:19px;height:19px}
+.lang{width:auto;padding:0 14px;border-radius:999px;font-weight:600;font-size:.85rem;font-family:var(--fl)}
+.cartbtn{position:relative}
+.cartbtn b{position:absolute;top:-4px;inset-inline-end:-4px;min-width:20px;height:20px;border-radius:10px;background:var(--gold);color:var(--navy-dd);font-size:.72rem;display:grid;place-items:center;font-family:var(--fl);padding:0 5px;transform:scale(0);transition:transform .4s var(--ease)}
+.cartbtn b.on{transform:scale(1)}
+.cartbtn.bump{animation:bump .5s var(--ease)}
+@keyframes bump{40%{transform:scale(1.18)}}
+.menu-btn{display:none}
+@media (max-width:980px){nav.main{display:none}.menu-btn{display:grid}}
+.mnav{position:fixed;inset:0;z-index:95;background:var(--navy-dd);color:#F7F1E6;display:flex;flex-direction:column;justify-content:center;padding:0 9vw;gap:8px;clip-path:circle(0 at 90% 40px);transition:clip-path .8s var(--ease2)}
+html[dir="rtl"] .mnav{clip-path:circle(0 at 10% 40px)}
+.mnav.on{clip-path:circle(150% at 50% 40px)!important}
+.mnav a{font-size:2rem;font-weight:600;padding:6px 0;border-bottom:1px solid rgba(247,241,230,.12)}
+.mnav .x{position:absolute;top:18px;inset-inline-end:5vw;color:#F7F1E6}
+
+/* ---------- HERO ---------- */
+.hero{height:100svh;min-height:620px;position:relative;color:#F7F1E6;overflow:hidden;background:#2a2418}
+.hero video,.hero .poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.06);animation:heroZoom 9s 2.4s var(--ease) forwards}
+@keyframes heroZoom{to{transform:scale(1)}}
+.hero::after{content:"";position:absolute;inset:0;background:
+  linear-gradient(180deg,rgba(10,13,48,.55) 0%,rgba(10,13,48,.05) 28%,rgba(10,13,48,0) 45%,rgba(10,13,48,.78) 82%,rgba(10,13,48,.92) 100%)}
+.hero .in{position:absolute;z-index:2;inset-inline:0;bottom:clamp(34px,6vh,70px)}
+.hero h1{font-size:clamp(2.5rem,6.4vw,5.8rem);max-width:15ch;font-weight:600}
+html[lang="ar"] .hero h1{line-height:1.3}
+.hero h1 em{color:var(--gold)}
+.hero h1 .ln{display:block;overflow:hidden}
+.hero h1 .ln span{display:inline-block;transform:translateY(105%);transition:transform 1.2s var(--ease)}
+.ready .hero h1 .ln span{transform:none}
+.ready .hero h1 .ln:nth-child(2) span{transition-delay:.12s}
+.hero .row{display:flex;justify-content:space-between;align-items:end;gap:30px;flex-wrap:wrap;margin-top:22px}
+.hero p{max-width:46ch;color:rgba(247,241,230,.86);font-size:1.08rem}
+.hero .ctas{display:flex;gap:12px;flex-wrap:wrap}
+.hero .steps{display:flex;gap:0;margin-top:30px;border-top:1px solid rgba(247,241,230,.22);padding-top:18px;flex-wrap:wrap}
+.hero .steps span{display:flex;align-items:center;gap:10px;font-weight:500;padding-inline-end:28px;font-size:.98rem;color:rgba(247,241,230,.9)}
+.hero .steps span i{font-style:normal;font-family:var(--fl);font-size:.75rem;color:var(--gold);border:1px solid rgba(233,174,43,.5);border-radius:999px;padding:1px 8px}
+@media (max-width:700px){.hero::after{background:linear-gradient(180deg,rgba(10,13,48,.6) 0%,rgba(10,13,48,.1) 22%,rgba(10,13,48,.55) 48%,rgba(10,13,48,.94) 78%)}.hero .steps{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:4px 14px;margin-top:20px;padding-top:14px;padding-inline-start:70px}.hero .steps span{padding:0;font-size:.85rem;gap:6px}.hero .steps span i{display:none}.hero p{font-size:1rem}.hero .ctas .btn{height:48px;padding:0 20px}}
+.hero .fade{opacity:0;transform:translateY(14px);transition:opacity 1s .35s var(--ease),transform 1s .35s var(--ease)}
+.ready @media (max-width:700px){.hero::after{background:linear-gradient(180deg,rgba(10,13,48,.6) 0%,rgba(10,13,48,.1) 22%,rgba(10,13,48,.55) 48%,rgba(10,13,48,.94) 78%)}.hero .steps{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:4px 14px;margin-top:20px;padding-top:14px;padding-inline-start:70px}.hero .steps span{padding:0;font-size:.85rem;gap:6px}.hero .steps span i{display:none}.hero p{font-size:1rem}.hero .ctas .btn{height:48px;padding:0 20px}}
+.hero .fade{opacity:1;transform:none}
+
+/* ---------- MARQUEE ---------- */
+.ticker{background:var(--navy);color:#F7F1E6;overflow:hidden;padding:16px 0;border-block:1px solid rgba(233,174,43,.3)}
+[data-theme="night"] .ticker{background:#070920}
+.ticker .tr{display:flex;gap:46px;width:max-content;animation:tick 38s linear infinite}
+html[dir="rtl"] .ticker .tr{animation-direction:reverse}
+.ticker span{display:flex;align-items:center;gap:46px;font-weight:500;font-size:1.05rem;white-space:nowrap}
+.ticker span::after{content:"";width:22px;height:10px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 20'%3E%3Cpath d='M2 16C14 2 30 2 42 8' fill='none' stroke='%23E9AE2B' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat}
+@keyframes tick{to{transform:translateX(-50%)}}
+
+/* ---------- BEFORE / AFTER ---------- */
+.ba-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr);gap:clamp(28px,4vw,64px);align-items:center}
+.ba-copy .lead{margin:18px 0 26px}
+.ba-copy ul{list-style:none;display:grid;gap:12px;margin-bottom:28px}
+.ba-copy li{display:flex;gap:12px;align-items:flex-start;color:var(--fg2)}
+.ba-copy li b{color:var(--fg);font-weight:600}
+.ba-copy li::before{content:"";flex:none;width:9px;height:9px;margin-top:10px;border-radius:50%;background:var(--gold)}
+.ba-mode{display:inline-flex;background:var(--bg2);border-radius:999px;padding:5px;gap:4px;border:1px solid var(--line)}
+.ba-mode button{padding:9px 18px;border-radius:999px;font-weight:600;font-size:.9rem;color:var(--fg2);transition:background .35s,color .35s}
+.ba-mode button.on{background:var(--navy);color:#F7F1E6}
+[data-theme="night"] .ba-mode button.on{background:var(--gold);color:var(--navy-dd)}
+.ba{position:relative;aspect-ratio:4/3;border-radius:var(--r);overflow:hidden;user-select:none;touch-action:pan-y;cursor:ew-resize;box-shadow:0 40px 80px -40px rgba(10,13,48,.5);--p:58%}
+.ba img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.ba .after{clip-path:inset(0 calc(100% - var(--p)) 0 0)}
+.ba .after img{transition:opacity .9s var(--ease)}
+.ba .after .night{opacity:0}
+.ba.isnight .after .night{opacity:1}
+.ba .handle{position:absolute;top:0;bottom:0;left:var(--p);width:0;z-index:3}
+.ba .handle::before{content:"";position:absolute;top:0;bottom:0;left:-1px;width:2px;background:linear-gradient(var(--gold),rgba(233,174,43,.3))}
+.ba .knob{position:absolute;top:50%;left:0;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;background:var(--gold);color:var(--navy-dd);display:grid;place-items:center;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:transform .3s var(--ease)}
+.ba:active .knob{transform:translate(-50%,-50%) scale(.92)}
+.ba .knob svg{width:26px;height:26px}
+.ba .tassel{position:absolute;top:calc(50% + 26px);left:0;transform:translateX(-50%);width:14px;height:64px;pointer-events:none}
+.ba .lbl{position:absolute;top:16px;z-index:2;padding:6px 14px;border-radius:999px;background:rgba(10,13,48,.55);color:#F7F1E6;font-size:.82rem;font-weight:600;backdrop-filter:blur(6px)}
+.ba .lbl.b{right:16px}.ba .lbl.a{left:16px;background:var(--gold);color:var(--navy-dd)}
+.ba .hint{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:2;font-size:.82rem;color:#fff;background:rgba(0,0,0,.35);padding:5px 14px;border-radius:999px;backdrop-filter:blur(6px);transition:opacity .5s}
+.ba.touched .hint{opacity:0}
+@media (max-width:900px){.ba-grid{grid-template-columns:1fr}}
+
+/* ---------- STORE ---------- */
+.store{background:var(--bg2)}
+.cats{display:flex;gap:10px;flex-wrap:wrap}
+.cats button{display:flex;align-items:center;gap:10px;padding:8px 18px 8px 8px;border-radius:999px;border:1px solid var(--line);font-weight:600;transition:all .35s var(--ease);background:var(--card)}
+html[dir="rtl"] .cats button{padding:8px 8px 8px 18px}
+.cats button img{width:38px;height:38px;border-radius:50%;object-fit:cover}
+.cats button small{font-family:var(--fl);font-weight:500;color:var(--fg2);font-size:.78rem}
+.cats button.on{background:var(--navy);color:#F7F1E6;border-color:var(--navy)}
+.cats button.on small{color:var(--gold-l)}
+[data-theme="night"] .cats button.on{background:var(--gold);color:var(--navy-dd);border-color:var(--gold)}
+[data-theme="night"] .cats button.on small{color:var(--navy)}
+.cat-note{display:flex;align-items:center;gap:12px;margin:-6px 0 26px;color:var(--fg2);font-size:.95rem}
+.cat-note svg{width:20px;height:20px;color:var(--gold-d);flex:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,42vw),1fr));gap:clamp(16px,1.8vw,26px)}
+.card{background:var(--card);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;border:1px solid var(--line);transition:transform .6s var(--ease),box-shadow .6s var(--ease);animation:cardIn .8s var(--ease) both}
+.card:hover{transform:translateY(-6px);box-shadow:0 30px 60px -34px rgba(10,13,48,.45)}
+@keyframes cardIn{from{opacity:0;transform:translateY(24px)}}
+.card .ph{position:relative;aspect-ratio:4/5;overflow:hidden;cursor:pointer;background:var(--bg2)}
+.card.sq .ph{aspect-ratio:1}
+.card .ph img{width:100%;height:100%;object-fit:cover;transition:transform 1.4s var(--ease)}
+.card:hover .ph img{transform:scale(1.07)}
+.card .badge{position:absolute;top:12px;inset-inline-start:12px;background:var(--gold);color:var(--navy-dd);font-size:.75rem;font-weight:700;padding:4px 11px;border-radius:999px}
+.card .quick{position:absolute;inset-inline:12px;bottom:12px;height:46px;border-radius:999px;background:rgba(255,251,244,.94);color:var(--navy-dd);font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;transform:translateY(130%);transition:transform .6s var(--ease);backdrop-filter:blur(6px)}
+.card .quick svg{width:18px;height:18px}
+.card:hover .quick{transform:none}
+@media (hover:none){.card .quick{transform:none}}
+.card .meta{padding:16px 18px 18px;display:flex;flex-direction:column;gap:4px;flex:1}
+.card h3{font-size:1.08rem;font-weight:600;letter-spacing:0;line-height:1.45}
+.card p{font-size:.88rem;color:var(--fg2);line-height:1.6}
+.card .pr{display:flex;align-items:baseline;justify-content:space-between;margin-top:auto;padding-top:12px}
+.price{font-family:var(--fl);font-weight:700;font-size:1.12rem;color:var(--navy)}
+[data-theme="night"] .price{color:var(--gold)}
+.price small{font-weight:500;font-size:.78rem;color:var(--fg2);margin-inline-start:4px;font-family:var(--ff)}
+.card .add{width:42px;height:42px;border-radius:50%;background:var(--navy);color:#F7F1E6;display:grid;place-items:center;transition:transform .35s var(--ease),background .3s}
+.card .add:hover{transform:rotate(90deg);background:var(--gold);color:var(--navy-dd)}
+.card .add svg{width:18px;height:18px}
+.store-foot{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:clamp(30px,3vw,44px)}
+.store-foot div{display:flex;gap:14px;align-items:center;padding:18px 20px;border-radius:var(--r);background:var(--card);border:1px solid var(--line)}
+.store-foot svg{width:28px;height:28px;color:var(--gold-d);flex:none}
+.store-foot b{display:block;font-weight:600}
+.store-foot span{font-size:.88rem;color:var(--fg2)}
+@media (max-width:600px){.card .meta{padding:12px 12px 14px}.card h3{font-size:.95rem}.card p{display:none}.price{font-size:.98rem}.price small{display:block;margin:0}.card .add{width:36px;height:36px}.card .quick{display:none}.cats button{font-size:.9rem}}
+@media (max-width:820px){.store-foot{grid-template-columns:1fr}}
+
+/* ---------- PRODUCT MODAL ---------- */
+.ov{position:fixed;inset:0;z-index:150;background:rgba(10,13,48,.55);backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .5s var(--ease)}
+.ov.on{opacity:1;pointer-events:auto}
+.pm{position:fixed;z-index:160;left:50%;top:50%;width:min(1000px,94vw);max-height:92svh;overflow:auto;background:var(--card);border-radius:24px;display:grid;grid-template-columns:1.05fr 1fr;transform:translate(-50%,-46%) scale(.97);opacity:0;pointer-events:none;transition:transform .6s var(--ease),opacity .5s var(--ease);box-shadow:0 50px 120px -30px rgba(0,0,0,.5)}
+.pm.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%)}
+.pm .pimg{position:relative;min-height:420px;background:var(--bg2);overflow:hidden}
+.pm .pimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:var(--zx,50%) var(--zy,50%);transition:transform .5s var(--ease)}
+.pm .pimg:hover img{transform:scale(1.8)}
+.pm .pimg .zoomhint{position:absolute;bottom:14px;inset-inline-start:14px;font-size:.78rem;background:rgba(0,0,0,.4);color:#fff;padding:4px 12px;border-radius:999px}
+.pm .pbody{padding:clamp(22px,3vw,40px);display:flex;flex-direction:column;gap:16px}
+.pm .x{position:absolute;top:14px;inset-inline-end:14px;z-index:3;background:var(--card);border-color:var(--line)}
+.pm h3{font-size:clamp(1.5rem,2.4vw,2rem);line-height:1.3}
+.pm .desc{color:var(--fg2)}
+.pm .specs{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:.88rem}
+.pm .specs div{background:var(--bg2);border-radius:12px;padding:9px 12px}
+.pm .specs small{display:block;color:var(--fg2);font-size:.75rem}
+.opt-l{font-weight:600;font-size:.92rem;margin-bottom:8px;display:flex;justify-content:space-between}
+.opt-l span{color:var(--fg2);font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{padding:8px 14px;border-radius:12px;border:1px solid var(--line);font-size:.9rem;font-family:var(--fl);font-weight:500;transition:all .3s}
+.chips button.on{border-color:var(--navy);background:var(--navy);color:#F7F1E6}
+[data-theme="night"] .chips button.on{background:var(--gold);border-color:var(--gold);color:var(--navy-dd)}
+.qty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;height:48px}
+.qty button{width:44px;height:100%;display:grid;place-items:center;font-size:1.2rem}
+.qty input{width:64px;text-align:center;border:0;background:none;font-family:var(--fl);font-weight:700;font-size:1rem;-moz-appearance:textfield}
+.qty input::-webkit-inner-spin-button{display:none}
+.metre{display:grid;gap:10px}
+.metre input[type=range]{width:100%;accent-color:var(--gold-d)}
+.metre .mv{display:flex;justify-content:space-between;font-family:var(--fl);font-size:.9rem;color:var(--fg2)}
+.metre .mv b{color:var(--fg);font-size:1.15rem}
+.pm .tot{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-top:14px;border-top:1px solid var(--line);margin-top:auto;flex-wrap:wrap}
+.pm .tot .price{font-size:1.5rem}
+@media (max-width:820px){.pm{grid-template-columns:1fr;top:auto;bottom:0;left:0;transform:translateY(100%);width:100%;border-radius:24px 24px 0 0;max-height:94svh}.pm.on{transform:none}.pm .pimg{min-height:0;aspect-ratio:4/3}}
+
+/* ---------- CART ---------- */
+.cart{position:fixed;top:0;bottom:0;inset-inline-end:0;z-index:170;width:min(460px,100vw);background:var(--card);display:flex;flex-direction:column;transform:translateX(105%);transition:transform .7s var(--ease);box-shadow:-30px 0 80px -30px rgba(0,0,0,.4)}
+html[dir="rtl"] .cart{transform:translateX(-105%)}
+.cart.on{transform:none!important}
+.cart .ch{display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--line)}
+.cart .ch h3{font-size:1.3rem}
+.cart .cb{flex:1;overflow:auto;padding:10px 24px}
+.ci{display:grid;grid-template-columns:76px 1fr auto;gap:14px;padding:16px 0;border-bottom:1px solid var(--line);align-items:center;animation:cardIn .5s var(--ease)}
+.ci img{width:76px;height:90px;object-fit:cover;border-radius:12px}
+.ci b{font-weight:600;display:block;line-height:1.4}
+.ci small{color:var(--fg2);font-size:.82rem;display:block}
+.ci .q{display:inline-flex;align-items:center;gap:4px;margin-top:6px;border:1px solid var(--line);border-radius:999px}
+.ci .q button{width:30px;height:30px}
+.ci .q span{font-family:var(--fl);font-weight:600;min-width:34px;text-align:center;font-size:.9rem}
+.ci .rm{color:var(--fg2);font-size:.8rem;text-decoration:underline;margin-top:6px}
+.ci .price{font-size:1rem;text-align:end}
+.empty{text-align:center;padding:60px 10px;color:var(--fg2)}
+.empty svg{width:64px;height:64px;margin:0 auto 14px;color:var(--gold-d)}
+.cart .cf{padding:18px 24px 24px;border-top:1px solid var(--line);display:grid;gap:10px;background:var(--bg)}
+.cart .row{display:flex;justify-content:space-between;color:var(--fg2);font-size:.95rem}
+.cart .row.t{color:var(--fg);font-weight:700;font-size:1.15rem}
+.cart .row.t .price{font-size:1.25rem}
+.cart .btn{justify-content:center;width:100%}
+.ship{display:grid;gap:8px}
+.ship label{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font-size:.92rem;transition:border-color .3s,background .3s}
+.ship label:has(input:checked){border-color:var(--gold-d);background:color-mix(in srgb,var(--gold) 10%,transparent)}
+.ship input{accent-color:var(--gold-d)}
+.ship label span{margin-inline-start:auto;font-family:var(--fl);font-weight:600;font-size:.85rem}
+.co{display:grid;gap:12px}
+.co .f{display:grid;gap:6px}
+.co label{font-size:.85rem;font-weight:600}
+.fi{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;outline:none;transition:border-color .3s,box-shadow .3s;width:100%}
+textarea.fi{height:auto;padding:12px 14px;resize:vertical;min-height:70px}
+.fi:focus{border-color:var(--gold-d);box-shadow:0 0 0 4px color-mix(in srgb,var(--gold) 20%,transparent)}
+.pay{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pay label{border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center;font-size:.82rem;font-weight:600;cursor:pointer;transition:all .3s}
+.pay input{display:none}
+.pay label:has(input:checked){border-color:var(--navy);background:var(--navy);color:#F7F1E6}
+[data-theme="night"] .pay label:has(input:checked){background:var(--gold);border-color:var(--gold);color:var(--navy-dd)}
+.pay-info{font-size:.85rem;color:var(--fg2);background:var(--bg2);border-radius:12px;padding:10px 14px}
+.done{text-align:center;padding:40px 10px}
+.done .ok{width:84px;height:84px;border-radius:50%;background:var(--gold);color:var(--navy-dd);display:grid;place-items:center;margin:0 auto 18px;animation:pop .7s var(--ease)}
+.done .ok svg{width:40px;height:40px}
+.done h3{font-size:1.5rem;margin-bottom:8px}
+.done p{color:var(--fg2)}
+.done .on-no{font-family:var(--fl);font-weight:700;font-size:1.2rem;color:var(--navy);margin:14px 0;display:block}
+[data-theme="night"] .done .on-no{color:var(--gold)}
+@keyframes pop{0%{transform:scale(0)}70%{transform:scale(1.12)}}
+.toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,140%);z-index:180;background:var(--navy-dd);color:#F7F1E6;padding:12px 18px 12px 12px;border-radius:999px;display:flex;align-items:center;gap:12px;box-shadow:0 20px 50px -20px rgba(0,0,0,.6);transition:transform .6s var(--ease);font-weight:500}
+html[dir="rtl"] .toast{padding:12px 12px 12px 18px}
+.toast img{width:38px;height:38px;border-radius:50%;object-fit:cover}
+.toast.on{transform:translate(-50%,0)}
+.toast button{color:var(--gold);font-weight:700;margin-inline-start:6px}
+
+/* ---------- CRAFT (expanding panels) ---------- */
+.craft-row{display:flex;gap:12px;height:clamp(420px,56vh,560px)}
+.cp{position:relative;flex:1;border-radius:var(--r);overflow:hidden;cursor:pointer;transition:flex 1s var(--ease);color:#F7F1E6;min-width:0}
+.cp.on{flex:3.2}
+.cp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 1.4s var(--ease),filter 1s}
+.cp:not(.on) img{filter:saturate(.7) brightness(.8)}
+.cp.on img{transform:scale(1.03)}
+.cp::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(10,13,48,.86))}
+.cp .t{position:absolute;z-index:2;inset-inline:22px;bottom:22px}
+.cp .n{font-family:var(--fl);font-weight:700;font-size:.85rem;color:var(--gold);display:block;margin-bottom:6px}
+.cp h3{font-size:clamp(1.2rem,1.8vw,1.6rem)}.cp:not(.on) h3{font-size:1.02rem;line-height:1.35}
+.cp p{max-width:44ch;color:rgba(247,241,230,.82);font-size:.95rem;max-height:0;opacity:0;overflow:hidden;transition:max-height .9s var(--ease),opacity .6s .2s,margin .6s}
+.cp.on p{max-height:140px;opacity:1;margin-top:8px}
+@media (max-width:820px){.craft-row{flex-direction:column;height:auto}.cp{height:110px;flex:none!important;transition:height .9s var(--ease)}.cp.on{height:380px}.cp h3{white-space:normal}}
+
+/* ---------- SPACES ---------- */
+.spaces{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(16px,2vw,26px)}
+.sp{position:relative;border-radius:var(--r);overflow:hidden;color:#F7F1E6}
+.sp img{width:100%;height:100%;object-fit:cover;transition:transform 1.6s var(--ease)}
+.sp:hover img{transform:scale(1.05)}
+.sp::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 50%,rgba(10,13,48,.8))}
+.sp .t{position:absolute;inset-inline:24px;bottom:22px;z-index:2}
+.sp .t small{color:var(--gold);font-weight:600}
+.sp .t h3{font-size:clamp(1.3rem,2vw,1.8rem)}
+.sp.big{grid-row:span 2;aspect-ratio:4/5}
+.sp.side{aspect-ratio:auto}
+.spaces .quote{border-radius:var(--r);background:var(--navy);color:#F7F1E6;padding:clamp(24px,3vw,40px);display:flex;flex-direction:column;justify-content:space-between;gap:20px}
+[data-theme="night"] .spaces .quote{background:var(--card)}
+.spaces .quote p{font-size:clamp(1.15rem,1.6vw,1.45rem);line-height:1.6;font-weight:500}
+.spaces .quote svg{width:70px;height:30px}
+@media (max-width:820px){.spaces{grid-template-columns:1fr}.sp.big{aspect-ratio:4/5}}
+
+/* ---------- SHOWROOM ---------- */
+.show{position:relative;border-radius:28px;overflow:hidden;min-height:560px;display:grid;align-items:end;color:#F7F1E6}
+.show>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.show::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,13,48,.15),rgba(10,13,48,.75))}
+html[dir="rtl"] .show::after{background:linear-gradient(270deg,rgba(10,13,48,.15),rgba(10,13,48,.75))}
+.show .panel{position:relative;z-index:2;margin:clamp(16px,3vw,36px);margin-inline-start:auto;width:min(520px,100%);background:rgba(11,14,44,.72);backdrop-filter:blur(18px) saturate(1.3);border:1px solid rgba(233,174,43,.28);border-radius:22px;padding:clamp(22px,3vw,36px);display:grid;gap:16px}
+.open-pill{display:inline-flex;align-items:center;gap:8px;background:rgba(80,200,120,.16);color:#9BE3B2;border-radius:999px;padding:5px 13px;font-size:.85rem;font-weight:600;width:max-content}
+.open-pill i{width:8px;height:8px;border-radius:50%;background:#5BD68A;box-shadow:0 0 0 0 rgba(91,214,138,.6);animation:ping 2s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 10px rgba(91,214,138,0)}}
+.show h2{font-size:clamp(1.7rem,3vw,2.6rem)}
+.show .info{display:grid;gap:10px}
+.show .info div{display:flex;gap:12px;align-items:flex-start;color:rgba(247,241,230,.88)}
+.show .info svg{width:20px;height:20px;color:var(--gold);flex:none;margin-top:4px}
+.book{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.book .fi{background:rgba(255,255,255,.08);border-color:rgba(247,241,230,.2);color:#F7F1E6}
+.book .fi::placeholder{color:rgba(247,241,230,.55)}
+.book .fi option{color:#141833}
+.book .full{grid-column:1/-1}
+.book .btn{justify-content:center}
+@media (max-width:600px){.book{grid-template-columns:1fr}}
+
+/* ---------- FOOTER ---------- */
+footer{background:var(--navy-dd);color:#F7F1E6;position:relative;overflow:hidden;margin-top:clamp(56px,6vw,84px)}
+footer .waves{position:absolute;inset-inline-end:-120px;top:-40px;width:620px;opacity:.16;pointer-events:none}
+footer .ft{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.2fr;gap:40px;padding:clamp(56px,6vw,84px) 0 40px;position:relative}
+footer .flogo{width:200px;aspect-ratio:2340/1260;position:relative;--logo-ink:#F7F1E6;margin-bottom:18px}
+footer .flogo svg{position:absolute;inset:0;width:100%;height:100%}
+footer p{color:rgba(247,241,230,.7);max-width:36ch}
+footer .ft>div{min-width:0}
+footer h4{font-size:.95rem;color:var(--gold);margin-bottom:16px;font-weight:600}
+footer ul{list-style:none;display:grid;gap:10px}
+footer ul a{color:rgba(247,241,230,.8);transition:color .3s}
+footer ul a:hover{color:var(--gold)}
+footer .soc{display:flex;gap:10px;margin-top:20px}
+footer .soc a{width:42px;height:42px;border-radius:50%;border:1px solid rgba(247,241,230,.25);display:grid;place-items:center;transition:background .3s,color .3s}
+footer .soc a:hover{background:var(--gold);color:var(--navy-dd);border-color:var(--gold)}
+footer .soc svg{width:18px;height:18px}
+footer .news{display:flex;gap:8px;margin-top:6px}
+footer .news input{flex:1;min-width:0;height:48px;border-radius:999px;border:1px solid rgba(247,241,230,.22);background:rgba(255,255,255,.06);padding:0 18px;color:#F7F1E6;outline:none}
+footer .news button{height:48px;padding:0 20px;border-radius:999px;background:var(--gold);color:var(--navy-dd);font-weight:700}
+footer .big{font-size:clamp(3rem,13vw,12rem);font-weight:700;letter-spacing:-.04em;line-height:.9;color:transparent;-webkit-text-stroke:1px rgba(233,174,43,.35);font-family:var(--fl);text-align:center;padding:10px 0 0;user-select:none;white-space:nowrap}
+footer .fb{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:22px 0 28px;border-top:1px solid rgba(247,241,230,.12);font-size:.85rem;color:rgba(247,241,230,.6)}
+footer .fb a{color:var(--gold)}
+@media (max-width:900px){footer .ft{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){footer .ft{grid-template-columns:1fr}footer .fb{padding-bottom:96px}}
+.wa-float{position:fixed;bottom:22px;inset-inline-start:22px;z-index:80;width:58px;height:58px;border-radius:50%;background:#25D366;color:#fff;display:grid;place-items:center;box-shadow:0 14px 30px -10px rgba(37,211,102,.7);transition:transform .4s var(--ease)}
+.wa-float:hover{transform:scale(1.08)}
+.wa-float svg{width:28px;height:28px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="lg-gold" viewBox="0 0 2340 1260"><g transform="translate(0.000000,1260.000000) scale(0.100000,-0.100000)"><path d="M16892 12160 c-51 -4 -104 -11 -118 -14 -14 -4 -126 -13 -247 -21 -431 -29 -970 -116 -1227 -200 -41 -13 -118 -34 -170 -45 -156 -34 -337 -88 -434 -129 -50 -22 -127 -47 -171 -56 -112 -25 -201 -58 -339 -127 -66 -33 -158 -70 -205 -82 -128 -35 -258 -92 -716 -316 -88 -43 -200 -97 -250 -120 -80 -37 -345 -189 -481 -276 -28 -17 -80 -47 -115 -64 -35 -18 -102 -57 -149 -87 -146 -94 -252 -160 -335 -210 -43 -26 -111 -74 -150 -106 -74 -63 -127 -99 -241 -165 -39 -23 -95 -61 -124 -84 -29 -24 -90 -70 -135 -103 -46 -33 -125 -94 -177 -135 -51 -42 -131 -105 -178 -140 -47 -35 -121 -100 -165 -145 -44 -45 -116 -108 -160 -140 -44 -32 -135 -110 -201 -174 -130 -124 -221 -206 -321 -290 -35 -28 -81 -76 -103 -106 -22 -29 -77 -85 -122 -124 -145 -122 -282 -263 -369 -378 -46 -61 -145 -180 -219 -265 -158 -178 -170 -194 -170 -227 0 -72 121 -1 450 264 30 24 90 66 133 92 42 26 131 84 196 128 65 44 161 106 212 139 52 32 137 85 189 118 111 71 245 145 350 194 123 57 270 134 355 185 44 27 108 60 142 74 34 14 104 47 155 75 52 27 128 61 171 75 43 14 126 47 185 74 59 26 139 59 177 71 95 31 288 103 355 133 30 13 80 30 110 37 30 7 120 35 200 61 80 27 199 59 265 73 66 13 167 34 225 46 58 11 152 32 210 46 107 26 393 79 620 115 365 57 1251 77 1555 34 55 -8 169 -19 254 -25 84 -5 188 -19 230 -29 42 -11 150 -33 241 -51 234 -44 374 -76 535 -120 77 -22 169 -46 205 -55 36 -9 99 -32 141 -50 42 -18 109 -43 150 -55 41 -12 108 -36 149 -54 41 -18 111 -47 155 -64 141 -56 717 -350 949 -486 331 -194 350 -200 456 -150 30 14 98 43 149 65 94 39 337 171 398 216 92 67 33 172 -175 309 -50 32 -135 92 -189 132 -54 40 -151 99 -216 132 -64 33 -149 80 -188 105 -38 25 -100 60 -137 79 -37 19 -116 61 -177 95 -60 33 -138 70 -175 82 -36 12 -103 41 -150 64 -104 52 -265 121 -305 131 -17 4 -70 25 -120 46 -93 40 -262 92 -420 128 -49 12 -166 43 -260 70 -220 64 -734 150 -897 150 -20 0 -70 7 -110 16 -227 48 -1234 5 -1643 -71 -71 -13 -182 -31 -245 -39 -63 -9 -180 -32 -260 -51 -80 -19 -155 -35 -168 -35 -13 0 -58 -12 -100 -26 -130 -44 -582 -154 -635 -154 -85 0 339 211 533 265 47 13 141 44 210 70 69 26 154 55 190 66 36 11 115 35 175 54 61 18 126 37 145 40 19 4 130 29 245 55 209 49 335 72 450 85 33 4 98 15 145 25 305 66 1145 104 1475 66 66 -8 208 -24 315 -35 436 -48 661 -88 870 -156 58 -19 172 -51 254 -70 82 -20 170 -47 196 -60 26 -13 90 -38 141 -56 52 -17 105 -37 119 -44 14 -7 60 -22 104 -34 43 -12 108 -39 145 -61 36 -22 84 -46 106 -53 56 -20 294 -140 358 -181 30 -19 82 -46 116 -60 35 -14 90 -43 124 -64 34 -21 92 -53 130 -70 37 -17 94 -52 127 -77 33 -26 110 -73 171 -105 61 -32 134 -76 162 -97 29 -22 125 -88 215 -147 111 -73 196 -139 265 -205 56 -53 127 -111 157 -128 72 -41 272 -219 322 -286 21 -28 43 -54 49 -58 20 -12 191 -173 243 -228 28 -30 105 -107 171 -172 93 -90 130 -134 160 -190 35 -64 180 -234 257 -301 37 -33 107 -24 176 22 33 22 85 49 115 59 70 24 91 36 148 81 28 22 72 44 108 54 174 49 166 153 -25 341 -40 39 -84 92 -100 119 -15 27 -64 87 -108 135 -45 47 -108 117 -141 156 -83 96 -249 260 -386 381 -233 208 -267 237 -404 352 -208 175 -370 301 -468 362 -132 83 -264 170 -347 228 -148 105 -277 185 -375 234 -55 28 -134 72 -175 98 -94 59 -406 220 -483 248 -31 12 -85 36 -119 53 -74 38 -340 133 -461 165 -48 13 -104 32 -125 43 -58 29 -124 49 -253 77 -65 13 -161 38 -212 53 -107 33 -209 53 -386 76 -69 9 -205 29 -304 45 -403 67 -955 63 -1567 -11 -91 -11 -210 -24 -265 -29 -55 -5 -156 -22 -225 -39 -69 -16 -206 -46 -305 -66 -246 -49 -681 -176 -1115 -324 -80 -27 -210 -72 -290 -99 -171 -58 -404 -155 -620 -256 -85 -41 -171 -79 -190 -86 -19 -7 -192 -91 -385 -187 -326 -163 -435 -206 -435 -176 0 37 89 123 170 163 24 13 78 46 120 75 41 29 154 100 250 157 96 58 215 130 263 161 49 31 105 61 125 68 65 20 415 191 474 231 68 46 217 112 311 139 38 11 95 33 128 49 33 17 101 39 152 49 50 10 119 31 152 45 33 15 100 38 150 52 49 14 126 38 170 55 165 60 490 152 570 160 44 4 139 23 210 42 178 48 287 67 444 77 73 5 168 16 210 25 262 52 1130 76 1491 40 80 -8 250 -21 378 -29 220 -14 239 -17 340 -50 188 -62 444 -129 748 -196 51 -11 134 -35 185 -53 52 -19 123 -39 159 -46 35 -7 89 -25 120 -40 30 -16 105 -47 165 -71 244 -96 367 -148 479 -207 49 -25 132 -61 184 -79 57 -20 136 -59 196 -97 56 -35 141 -85 190 -111 49 -26 119 -69 155 -95 36 -27 111 -76 166 -109 233 -139 292 -177 331 -212 22 -20 62 -49 90 -65 114 -64 216 -139 316 -234 59 -55 134 -115 165 -133 32 -18 96 -69 143 -114 47 -45 112 -98 145 -119 33 -21 94 -70 135 -111 126 -123 222 -137 337 -47 55 44 213 124 322 164 150 55 177 105 110 200 -44 61 -325 338 -436 429 -202 165 -230 188 -273 214 -25 16 -67 50 -95 76 -71 67 -146 124 -228 172 -39 23 -118 77 -176 122 -58 44 -147 103 -197 130 -99 55 -195 110 -392 225 -631 367 -1790 795 -2347 867 -66 8 -145 22 -175 29 -91 23 -237 44 -390 55 -80 6 -194 18 -255 26 -128 18 -859 28 -1013 14z M20812 5330 c-17 -11 -65 -51 -106 -90 -41 -39 -104 -92 -140 -118 -35 -26 -111 -83 -168 -127 -57 -45 -176 -129 -265 -188 -89 -59 -215 -146 -280 -193 -64 -47 -140 -97 -168 -111 -27 -14 -82 -47 -120 -73 -39 -26 -104 -65 -145 -85 -41 -21 -113 -63 -160 -94 -151 -101 -659 -365 -880 -456 -36 -15 -96 -43 -134 -62 -252 -127 -892 -337 -1334 -439 -57 -13 -107 -26 -112 -29 -47 -29 -751 -147 -980 -165 -80 -6 -188 -15 -240 -20 -52 -5 -158 -15 -235 -22 -386 -36 -1020 -14 -1535 52 -80 10 -172 21 -205 25 -80 9 -265 41 -400 70 -60 13 -159 34 -220 45 -289 56 -614 145 -757 206 -42 18 -123 47 -180 64 -147 45 -308 117 -748 332 -275 134 -514 260 -702 369 -101 59 -165 44 -393 -96 -33 -20 -133 -73 -223 -118 -296 -148 -297 -172 -10 -362 90 -60 188 -127 218 -150 30 -23 114 -73 185 -110 72 -37 155 -85 185 -105 30 -20 75 -47 100 -60 25 -13 59 -33 75 -46 43 -32 307 -153 650 -297 33 -14 112 -44 175 -67 63 -23 158 -60 210 -82 52 -21 164 -56 250 -78 85 -21 186 -50 223 -65 74 -27 201 -56 462 -105 94 -17 208 -40 255 -50 89 -20 402 -55 805 -90 258 -22 668 -26 940 -10 77 5 221 13 320 19 283 17 360 26 800 97 168 27 457 86 510 104 17 6 73 15 126 20 77 7 110 16 171 45 92 44 173 53 173 20 0 -27 -64 -61 -155 -81 -45 -10 -103 -32 -144 -55 -133 -76 -352 -159 -526 -200 -47 -11 -143 -38 -215 -61 -151 -47 -421 -107 -845 -187 -173 -32 -218 -38 -550 -72 -338 -35 -1188 -34 -1371 1 -30 6 -135 17 -234 25 -98 9 -215 24 -260 34 -44 10 -100 22 -125 26 -70 11 -342 72 -374 84 -15 6 -105 24 -200 41 -111 19 -204 41 -266 64 -52 19 -133 46 -180 59 -47 14 -132 43 -190 65 -58 22 -159 60 -226 85 -66 24 -132 52 -145 60 -13 9 -64 31 -114 51 -131 50 -278 116 -386 173 -224 118 -400 214 -484 263 -49 29 -124 72 -165 96 -41 24 -135 83 -209 131 -74 48 -172 111 -218 140 -45 29 -125 85 -175 126 -51 40 -115 88 -142 107 -279 190 -1003 857 -1197 1101 -28 35 -74 89 -103 119 -29 30 -71 78 -94 106 -71 87 -124 98 -227 46 -27 -14 -102 -44 -165 -67 -336 -124 -408 -172 -375 -253 27 -63 241 -322 389 -468 33 -33 90 -94 125 -135 196 -227 573 -597 681 -668 19 -13 62 -51 95 -85 87 -88 211 -191 280 -232 33 -20 87 -62 120 -94 61 -59 144 -122 248 -188 32 -20 80 -56 107 -78 27 -23 75 -56 108 -74 33 -17 88 -56 123 -86 78 -67 226 -157 419 -257 80 -41 183 -95 230 -121 86 -48 302 -146 321 -146 6 0 43 -15 82 -34 121 -57 413 -175 500 -202 196 -61 246 -74 316 -84 41 -6 102 -22 135 -36 68 -29 107 -40 286 -79 69 -15 157 -36 195 -46 112 -30 293 -60 381 -64 46 -2 97 -11 120 -20 146 -63 1590 -68 1894 -6 52 10 167 29 255 41 213 29 385 63 760 150 705 163 948 243 1730 568 94 38 224 96 290 127 66 31 147 68 181 80 34 13 106 46 160 74 170 87 294 120 243 65 -38 -42 -127 -106 -229 -168 -52 -32 -120 -77 -150 -101 -65 -50 -530 -289 -740 -380 -80 -35 -221 -96 -315 -137 -93 -41 -201 -85 -240 -98 -38 -12 -119 -42 -180 -65 -60 -24 -175 -62 -255 -85 -80 -23 -192 -55 -250 -72 -58 -16 -145 -43 -195 -58 -49 -16 -124 -36 -165 -44 -41 -8 -170 -35 -286 -60 -602 -128 -856 -163 -1272 -176 -706 -22 -1139 -1 -1602 79 -91 16 -208 34 -260 40 -52 7 -151 25 -220 41 -69 16 -163 34 -210 40 -47 6 -119 22 -160 35 -41 13 -120 36 -175 50 -209 54 -671 205 -780 255 -44 20 -125 52 -180 70 -55 18 -138 52 -185 75 -47 24 -128 60 -180 80 -52 20 -142 61 -200 92 -58 31 -170 91 -250 133 -80 42 -175 96 -211 121 -37 24 -104 64 -150 89 -228 123 -873 583 -1064 758 -55 51 -163 146 -240 212 -77 66 -180 156 -230 201 -172 154 -220 155 -463 7 -47 -29 -145 -82 -216 -118 -184 -92 -194 -123 -83 -263 115 -144 486 -504 592 -574 39 -25 104 -78 145 -117 41 -39 109 -93 150 -120 41 -27 93 -65 115 -86 66 -61 186 -145 260 -183 39 -19 81 -47 95 -62 37 -41 135 -108 225 -155 44 -23 94 -52 110 -65 17 -12 80 -48 140 -79 61 -31 161 -85 224 -121 63 -35 149 -76 191 -90 42 -14 112 -48 156 -76 43 -27 104 -56 134 -65 99 -26 124 -36 188 -75 35 -21 78 -41 95 -45 18 -3 80 -26 138 -50 59 -24 147 -52 195 -63 102 -23 182 -49 240 -79 22 -11 91 -32 152 -46 62 -14 147 -41 190 -60 87 -39 174 -59 345 -81 69 -8 155 -27 205 -44 63 -22 143 -37 292 -56 113 -14 239 -32 280 -39 50 -9 125 -12 227 -8 134 4 163 2 242 -18 175 -43 1205 -30 1496 20 61 10 171 23 245 29 188 16 319 38 433 72 62 19 157 37 265 50 92 10 205 30 252 43 191 55 267 75 305 81 22 3 87 19 145 34 58 16 144 37 191 49 48 11 140 41 205 67 64 25 159 55 210 66 116 25 210 57 294 99 36 18 104 43 152 56 48 13 109 34 135 47 27 14 73 32 103 42 30 10 87 34 125 53 39 19 97 45 130 57 33 13 121 52 195 87 74 35 188 88 252 117 92 42 133 67 190 118 90 80 141 111 215 130 75 19 103 34 191 100 40 30 104 67 142 82 39 16 86 43 105 60 20 17 68 48 108 67 50 26 94 59 143 109 74 75 124 108 329 216 117 61 250 155 310 219 17 17 80 65 141 105 68 45 140 104 190 155 53 55 103 95 152 122 47 26 86 57 110 87 20 25 59 66 86 91 28 25 93 86 145 136 53 50 137 126 186 169 101 88 539 518 715 701 63 66 128 131 143 145 84 73 209 213 232 260 15 29 51 78 81 109 29 30 75 89 102 130 27 41 74 100 104 130 100 100 135 212 50 160z"/></g></symbol><symbol id="lg-navy" viewBox="0 0 2340 1260"><g transform="translate(0.000000,1260.000000) scale(0.100000,-0.100000)"><path d="M10160 11374 c-646 -59 -1273 -426 -1828 -1069 -48 -55 -108 -124 -134 -153 -54 -61 -322 -405 -392 -505 -80 -114 -104 -114 -232 4 -336 308 -497 383 -819 383 -905 0 -1245 -1266 -661 -2463 77 -159 74 -170 -147 -426 -961 -1116 -2350 -1683 -3397 -1388 -431 121 -604 220 -860 490 -227 240 -380 500 -416 711 -9 47 -26 111 -39 143 -63 148 -59 279 20 775 40 243 284 687 510 923 232 243 591 478 877 574 389 131 562 163 771 142 73 -8 198 -19 279 -24 158 -11 152 -9 398 -113 188 -80 198 -88 458 -333 67 -63 147 -167 210 -275 163 -277 134 -795 -60 -1075 -197 -285 -426 -445 -784 -551 -278 -81 -819 1 -976 149 -268 254 -274 452 -17 592 120 66 143 132 75 211 -193 226 -651 85 -752 -231 -92 -288 42 -632 322 -827 360 -252 550 -303 1089 -296 250 3 250 3 375 46 69 24 154 49 190 58 87 20 274 128 555 321 232 159 505 541 596 833 37 118 56 597 29 733 -24 122 -205 457 -320 589 -136 157 -263 254 -413 312 -47 19 -112 49 -144 68 -86 51 -184 88 -291 109 -52 11 -120 26 -151 34 -317 81 -1053 21 -1376 -112 -60 -25 -177 -69 -259 -99 -84 -30 -174 -70 -210 -93 -33 -22 -134 -78 -223 -124 -90 -46 -186 -104 -215 -128 -29 -25 -80 -64 -113 -88 -89 -65 -406 -391 -493 -506 -42 -55 -98 -129 -124 -164 -137 -182 -313 -642 -347 -907 -21 -160 -25 -443 -8 -545 9 -52 21 -141 27 -198 17 -154 41 -232 115 -376 38 -71 94 -181 125 -242 139 -272 476 -589 800 -753 32 -16 86 -48 120 -69 68 -44 147 -72 355 -126 77 -20 172 -45 210 -55 412 -110 1258 -62 1635 92 47 19 132 50 190 68 95 31 509 231 580 280 14 10 70 42 125 72 147 81 478 321 665 483 58 50 130 109 160 132 83 61 372 353 415 420 49 75 64 91 158 174 101 90 121 92 233 15 135 -91 267 -143 390 -153 128 -10 175 22 249 170 87 173 68 232 -85 252 -115 16 -278 84 -335 141 -57 57 -39 133 66 277 17 23 59 86 94 139 35 54 123 178 196 275 74 98 169 231 212 296 107 161 156 181 205 86 106 -211 76 -858 -58 -1244 -132 -381 -128 -371 -263 -610 -139 -245 -188 -334 -252 -455 -69 -130 -200 -360 -318 -560 -146 -245 -132 -270 148 -270 340 0 368 19 535 365 82 171 160 312 220 400 15 22 43 72 62 110 71 146 241 460 282 524 24 36 51 82 61 101 10 19 36 62 60 95 71 102 153 240 210 355 30 61 83 151 117 201 35 49 79 118 99 153 20 35 47 78 61 97 27 37 153 249 186 314 21 42 110 183 254 400 47 72 111 177 143 235 32 58 89 148 126 200 37 52 105 158 151 235 160 265 196 320 270 420 41 55 111 155 156 222 45 67 101 146 126 176 24 30 87 124 140 208 52 85 118 183 146 219 28 36 78 103 112 150 33 47 78 105 99 128 21 24 50 65 65 90 29 50 114 158 202 257 120 134 124 248 11 306 -99 50 -427 89 -609 73z m-95 -408 c74 -31 67 -87 -23 -188 -32 -34 -78 -88 -102 -118 -24 -30 -70 -84 -101 -120 -30 -36 -104 -130 -164 -210 -60 -80 -129 -172 -155 -205 -95 -121 -391 -551 -686 -995 -296 -448 -365 -556 -557 -876 -187 -312 -199 -301 -216 196 -8 224 -11 252 -35 330 -84 270 -50 399 165 625 31 33 92 112 134 175 110 163 219 310 301 404 39 44 96 115 128 156 101 131 524 550 618 612 177 117 215 138 279 152 35 8 120 28 189 45 143 34 177 37 225 17z m-3216 -1476 c148 -19 310 -141 440 -333 75 -110 66 -129 -349 -687 -63 -86 -157 -218 -209 -294 -181 -265 -196 -264 -306 18 -81 208 -103 350 -107 711 -4 326 137 552 363 585 78 11 77 11 168 0z M19500 7523 c-70 -35 -363 -347 -584 -620 -582 -724 -889 -1019 -1223 -1179 -436 -207 -540 -56 -239 349 29 39 66 95 81 122 81 145 213 346 346 525 317 430 307 646 -26 575 -112 -24 -129 -21 -251 41 -386 195 -1072 -111 -1574 -702 -36 -42 -93 -109 -126 -148 -34 -40 -97 -117 -140 -171 -338 -433 -874 -795 -954 -645 -33 62 31 205 176 397 184 242 448 663 500 798 31 81 28 275 -6 335 -95 169 -460 210 -811 90 -140 -49 -150 -49 -241 -6 -246 115 -453 68 -553 -125 -27 -52 -80 -143 -118 -204 -39 -60 -96 -150 -127 -200 -32 -49 -100 -160 -152 -245 -239 -392 -284 -453 -428 -578 -269 -233 -650 -338 -650 -179 0 25 94 218 126 260 11 13 53 69 96 123 42 55 99 126 128 159 28 33 74 105 101 160 28 55 64 127 82 160 18 33 40 82 50 107 10 26 47 93 83 150 189 304 139 485 -116 418 -104 -27 -141 -25 -261 15 -361 122 -884 -43 -1269 -400 -41 -39 -102 -91 -135 -117 -74 -57 -189 -175 -243 -248 -22 -30 -66 -85 -98 -122 -33 -36 -125 -142 -205 -235 -404 -463 -859 -718 -859 -480 0 66 142 336 270 512 32 44 74 110 94 145 21 36 66 106 101 155 35 50 79 124 96 165 17 41 44 98 59 125 72 128 64 378 -12 452 -118 114 -534 126 -794 22 -95 -37 -114 -36 -197 6 -248 124 -460 58 -585 -182 -29 -56 -79 -142 -110 -190 -32 -48 -90 -142 -128 -208 -39 -66 -124 -210 -189 -320 -65 -110 -130 -218 -145 -240 -25 -37 -309 -487 -387 -614 -57 -94 -36 -152 75 -204 227 -106 477 34 623 349 20 45 73 133 117 195 44 63 114 182 156 266 42 84 107 194 145 245 37 51 100 139 139 195 328 464 971 659 755 229 -63 -126 -196 -349 -253 -426 -74 -98 -282 -431 -325 -517 -309 -629 312 -825 1048 -331 149 99 169 97 258 -33 65 -94 139 -169 198 -199 176 -88 578 -31 741 105 99 83 149 78 269 -23 108 -91 127 -97 331 -97 194 0 225 7 397 85 162 75 181 75 267 0 70 -62 113 -74 231 -67 222 13 339 91 432 287 58 121 132 249 248 426 51 77 103 161 115 185 106 212 298 474 413 564 42 33 114 90 159 126 217 174 363 218 437 134 69 -79 57 -127 -87 -339 -225 -331 -518 -839 -567 -981 -155 -446 391 -591 930 -248 339 216 368 217 445 9 53 -141 160 -191 405 -190 214 0 235 5 475 104 205 84 206 84 274 20 215 -203 581 -177 999 71 426 253 412 250 442 82 52 -300 391 -394 800 -220 114 48 202 122 327 277 164 203 206 462 191 1165 -5 196 -2 277 10 375 45 350 30 424 -73 373z m-2160 -488 c278 -266 -620 -1365 -1115 -1365 -88 0 -146 98 -125 210 51 268 137 417 365 634 75 70 163 164 196 207 64 84 130 140 219 184 30 15 87 50 128 77 141 97 266 116 332 53z m-4924 -44 c110 -50 110 -211 2 -396 -326 -554 -787 -979 -1065 -980 -163 0 -192 73 -137 342 21 107 48 161 138 278 42 55 103 136 136 179 134 177 473 475 639 561 72 37 222 45 287 16z m6632 -494 c115 -92 129 -512 25 -721 -88 -176 -330 -295 -411 -201 -45 53 -24 91 119 210 157 132 183 239 82 343 -111 116 -111 127 -8 267 89 119 139 146 193 102z"/></g></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-cart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14l-1.3 10.2a2 2 0 0 1-2 1.8H8.3a2 2 0 0 1-2-1.8L5 7Z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 8h16M4 16h16"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></symbol>
+<symbol id="i-truck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 6h12v10H2zM14 9h4l4 4v3h-8z"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></symbol>
+<symbol id="i-ruler" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 16 16 3l5 5L8 21z"/><path d="M7 12l2 2M10 9l2 2M13 6l2 2"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></symbol>
+<symbol id="i-wa" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.2Z"/></symbol>
+<symbol id="i-ig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></symbol>
+<symbol id="i-swoosh" viewBox="0 0 70 30" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 24C22 4 48 2 67 12"/><path d="M14 27C30 13 50 12 64 18"/></symbol>
+</svg>
+
+<div id="intro" aria-hidden="true">
+  <div class="pan l"></div><div class="pan r"></div><div class="rod"></div>
+  <div class="mark">
+    <svg class="g" viewBox="0 0 2340 1260"><use href="#lg-gold" fill="#E9AE2B"/></svg>
+    <svg class="n" viewBox="0 0 2340 1260"><use href="#lg-navy" fill="#1D2470"/></svg>
+  </div>
+  <div class="tag" data-i="introTag">ستائر وديكور داخلي · مدينتي</div>
+</div>
+
+<header class="top" id="top">
+  <div class="wrap bar">
+    <a href="#" class="logo" aria-label="Ananas"><svg viewBox="0 0 2340 1260"><use href="#lg-gold" fill="#E9AE2B"/><use href="#lg-navy" fill="var(--logo-ink)"/></svg></a>
+    <nav class="main">
+      <a href="#store" data-i="navStore">المتجر</a>
+      <a href="#before" data-i="navBefore">قبل وبعد</a>
+      <a href="#craft" data-i="navCraft">خدماتنا</a>
+      <a href="#spaces" data-i="navSpaces">أعمالنا</a>
+      <a href="#showroom" data-i="navShow">المعرض</a>
+    </nav>
+    <div class="tools">
+      <button class="ic lang" id="langBtn">EN</button>
+      <button class="ic" id="themeBtn" aria-label="Theme"><svg><use href="#i-moon"/></svg></button>
+      <button class="ic cartbtn" id="cartBtn" aria-label="Cart"><svg><use href="#i-cart"/></svg><b id="cartCount">0</b></button>
+      <button class="ic menu-btn" id="menuBtn" aria-label="Menu"><svg><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="mnav" id="mnav">
+  <button class="ic x" id="menuX"><svg><use href="#i-x"/></svg></button>
+  <a href="#store" data-i="navStore">المتجر</a><a href="#before" data-i="navBefore">قبل وبعد</a><a href="#craft" data-i="navCraft">خدماتنا</a><a href="#spaces" data-i="navSpaces">أعمالنا</a><a href="#showroom" data-i="navShow">المعرض</a>
+</div>
+
+<main>
+<section class="hero" id="home">
+  <img class="poster" src="assets/hero.jpg" alt="">
+  <video id="heroVid" muted playsinline loop preload="auto" poster="assets/hero.jpg"><source src="assets/hero.mp4" type="video/mp4"></video>
+  <div class="in wrap">
+    <span class="kicker fade" style="color:var(--gold)"><svg><use href="#i-swoosh"/></svg><span data-i="heroKick">أناناس للستائر والديكور</span></span>
+    <h1><span class="ln"><span data-i="heroH1a">ستائرُ تُكمِل</span></span><span class="ln"><span data-i="heroH1b"><em>تفاصيل</em> بيتك</span></span></h1>
+    <div class="row">
+      <p class="fade" data-i="heroP">نختار معك القماش، ونأخذ المقاسات في بيتك، ثم نفصّل الستارة ونركّبها. وإن كنت تعرف ما تريد، فاطلب الستائر الجاهزة والأقمشة بالمتر من متجرنا الإلكتروني.</p>
+      <div class="ctas fade">
+        <a href="#store" class="btn btn-gold"><span data-i="ctaShop">تسوّق الآن</span><svg class="flip"><use href="#i-arrow"/></svg></a>
+        <a href="#showroom" class="btn btn-ghost" data-i="ctaBook">احجز معاينة مجانية</a>
+      </div>
+    </div>
+    <div class="steps fade">
+      <span><i>01</i><b data-i="s1">معاينة</b></span><span><i>02</i><b data-i="s2">تفصيل</b></span><span><i>03</i><b data-i="s3">تنفيذ</b></span><span><i>04</i><b data-i="s4">تركيب</b></span>
+    </div>
+  </div>
+</section>
+
+<div class="ticker"><div class="tr" id="ticker"></div></div>
+
+<section class="sec" id="before">
+  <div class="wrap ba-grid">
+    <div class="ba-copy reveal">
+      <span class="kicker"><svg><use href="#i-swoosh"/></svg><span data-i="baKick">اسحب الستارة</span></span>
+      <h2 data-i="baH">نافذةٌ واحدة، <em>وغرفةٌ أخرى</em></h2>
+      <p class="lead" data-i="baP">اسحب المقبض الذهبي على الصورة لترى كيف تتحوّل الغرفة نفسها حين تكتسي نافذتها: طبقة شيفون تُليّن الضوء، وقطيفة كحلية تمنح العمق والخصوصية.</p>
+      <ul>
+        <li><span data-i="baL1"><b>نهارًا:</b> الشيفون العاجي يمرّر الضوء ويحجب الرؤية من الخارج.</span></li>
+        <li><span data-i="baL2"><b>ليلًا:</b> القطيفة المبطّنة تُعتم الغرفة وتعزلها عن الحرارة.</span></li>
+        <li><span data-i="baL3"><b>مجرى سقف نحاسي:</b> تركيبٌ خفي يجعل النافذة تبدو أطول.</span></li>
+      </ul>
+      <div class="ba-mode" id="baMode"><button class="on" data-m="day" data-i="baDay">نهار</button><button data-m="night" data-i="baNight">ليل</button></div>
+    </div>
+    <div class="ba reveal" id="ba">
+      <img src="assets/win-bare.jpg" alt="" class="before" loading="lazy">
+      <div class="after" style="position:absolute;inset:0"><img src="assets/win-day.jpg" alt="" loading="lazy"><img class="night" src="assets/win-night.jpg" alt="" loading="lazy"></div>
+      <span class="lbl b" data-i="baBefore">قبل</span><span class="lbl a" data-i="baAfter">بعد أناناس</span>
+      <div class="handle"><div class="knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></div>
+        <svg class="tassel" viewBox="0 0 14 64"><path d="M7 0v26" stroke="#E9AE2B" stroke-width="2"/><path d="M3 26h8l2 36H1z" fill="#E9AE2B"/><path d="M4 32v28M7 32v30M10 32v28" stroke="#C48E17" stroke-width=".8"/></svg></div>
+      <span class="hint" data-i="baHint">↔ اسحب</span>
+    </div>
+  </div>
+</section>
+
+<section class="sec store" id="store">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="reveal">
+        <span class="kicker"><svg><use href="#i-swoosh"/></svg><span data-i="stKick">المتجر الإلكتروني</span></span>
+        <h2 data-i="stH">اطلب من البيت، <em>ويصلك إلى الباب</em></h2>
+      </div>
+      <div class="cats reveal" id="cats"></div>
+    </div>
+    <div class="cat-note" id="catNote"></div>
+    <div class="grid" id="grid"></div>
+    <div class="store-foot reveal">
+      <div><svg><use href="#i-truck"/></svg><div><b data-i="sf1">توصيل داخل مدينتي مجانًا</b><span data-i="sf1s">وإلى القاهرة والجيزة خلال 48 ساعة</span></div></div>
+      <div><svg><use href="#i-ruler"/></svg><div><b data-i="sf2">قصّ القماش على مقاسك</b><span data-i="sf2s">بالمتر ونصف المتر، بعرض 280 سم</span></div></div>
+      <div><svg><use href="#i-shield"/></svg><div><b data-i="sf3">الدفع عند الاستلام</b><span data-i="sf3s">أو إنستاباي وفودافون كاش</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="craft">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="reveal">
+        <span class="kicker"><svg><use href="#i-swoosh"/></svg><span data-i="crKick">من القياس إلى التركيب</span></span>
+        <h2 data-i="crH">أربع خطوات، <em>ونتولّاها كلَّها</em></h2>
+      </div>
+      <p class="lead reveal" data-i="crP">نتابع ستارتك من أول زيارة حتى آخر مسمار، فلا تحتاج إلى التنسيق بين بائع وخيّاط وفنّي تركيب.</p>
+    </div>
+    <div class="craft-row reveal" id="craftRow">
+      <div class="cp on"><img src="assets/st-measure.jpg" alt="" loading="lazy"><div class="t"><span class="n">01</span><h3 data-i="c1h">معاينة وقياس في بيتك</h3><p data-i="c1p">يزورك فنّي أناناس بعيّنات الأقمشة، ويقيس كل نافذة بدقة، ويقترح نوع المجرى والقماش المناسب لكل غرفة.</p></div></div>
+      <div class="cp"><img src="assets/st-sew.jpg" alt="" loading="lazy"><div class="t"><span class="n">02</span><h3 data-i="c2h">تفصيل في ورشتنا</h3><p data-i="c2p">تُقَصّ الأقمشة وتُخاط في ورشتنا على مقاسات نافذتك، مع البطانة والثنيات التي اخترتها.</p></div></div>
+      <div class="cp"><img src="assets/st-pleat.jpg" alt="" loading="lazy"><div class="t"><span class="n">03</span><h3 data-i="c3h">تنفيذ التفاصيل يدويًا</h3><p data-i="c3p">توزيع الثنيات وطول الستارة والتشطيب هي ما يصنع الفرق؛ لذلك نراجع كل قطعة قبل خروجها من الورشة.</p></div></div>
+      <div class="cp"><img src="assets/st-install.jpg" alt="" loading="lazy"><div class="t"><span class="n">04</span><h3 data-i="c4h">تركيب نظيف ومضبوط</h3><p data-i="c4p">نركّب المجاري والستائر ونضبط انسدالها، ونترك المكان نظيفًا كما وجدناه. التجديد كله خلال ثلاثة أيام.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="spaces" style="padding-top:0">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="reveal">
+        <span class="kicker"><svg><use href="#i-swoosh"/></svg><span data-i="spKick">مساحات ألبسناها</span></span>
+        <h2 data-i="spH">لكل غرفة <em>ستارتها</em></h2>
+      </div>
+      <a href="https://www.instagram.com/ananas_tex/" target="_blank" rel="noopener" class="btn btn-line reveal"><svg><use href="#i-ig"/></svg><span data-i="spIg">المزيد على إنستجرام</span></a>
+    </div>
+    <div class="spaces">
+      <div class="sp big reveal"><img src="assets/room-villa.jpg" alt="" loading="lazy"><div class="t"><small data-i="sp1s">صالونات وفلل</small><h3 data-i="sp1h">جاكار ذهبي بكرانيش مزدوجة</h3></div></div>
+      <div class="sp side reveal"><img src="assets/room-bed.jpg" alt="" loading="lazy" style="aspect-ratio:16/11"><div class="t"><small data-i="sp2s">غرف النوم</small><h3 data-i="sp2h">كتان رملي فوق شيفون ناعم</h3></div></div>
+      <div class="quote reveal"><svg style="color:var(--gold)"><use href="#i-swoosh"/></svg><p data-i="spQ">الستارة الجميلة تُعرف من أول نظرة؛ أما التفاصيل الصغيرة فهي التي تصنع الفرق في النهاية.</p><a href="#showroom" class="btn btn-gold" style="width:max-content" data-i="spCta">زُر المعرض</a></div>
+    </div>
+  </div>
+</section>
+
+<section id="showroom">
+  <div class="wrap">
+    <div class="show reveal">
+      <img src="assets/showroom.jpg" alt="" loading="lazy">
+      <div class="panel">
+        <span class="open-pill"><i></i><span data-i="shOpen">المعرض مفتوح يوميًا</span></span>
+        <h2 data-i="shH">زورونا في مدينتي</h2>
+        <div class="info">
+          <div><svg><use href="#i-pin"/></svg><span data-i="shAddr">مدينتي، كرافت زون، بلوك 10، القاهرة الجديدة</span></div>
+          <div><svg><use href="#i-clock"/></svg><span data-i="shHours">يوميًا من 11 صباحًا حتى 10 مساءً</span></div>
+          <div><svg><use href="#i-phone"/></svg><a href="tel:+201203101104" dir="ltr">01203101104</a></div>
+        </div>
+        <form class="book" id="bookForm">
+          <input class="fi" name="n" required dir="auto" data-ph="phName" placeholder="الاسم">
+          <input class="fi" name="p" required type="tel" dir="ltr" data-ph="phPhone" placeholder="رقم الهاتف" pattern="[0-9+ ]{8,}">
+          <select class="fi" name="t"><option data-i="bk1">معاينة في البيت</option><option data-i="bk2">زيارة المعرض</option></select>
+          <input class="fi" name="d" type="date" dir="ltr">
+          <button class="btn btn-gold full" type="submit"><svg><use href="#i-wa"/></svg><span data-i="bkBtn">احجز عبر واتساب</span></button>
+        </form>
+        <a href="https://maps.app.goo.gl/uFt8m6g4NmmtJsMg8" target="_blank" rel="noopener" style="color:var(--gold);font-weight:600" data-i="shMap">افتح الموقع على الخريطة ←</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <svg class="waves" viewBox="0 0 2340 1260"><use href="#lg-gold" fill="#E9AE2B"/></svg>
+  <div class="wrap ft">
+    <div>
+      <div class="flogo"><svg viewBox="0 0 2340 1260"><use href="#lg-gold" fill="#E9AE2B"/><use href="#lg-navy" fill="var(--logo-ink)"/></svg></div>
+      <p data-i="ftAbout">أناناس للستائر والديكور الداخلي في مدينتي. معاينة، تفصيل، تنفيذ، تركيب، ومتجر إلكتروني للستائر الجاهزة والأقمشة والإكسسوارات.</p>
+      <div class="soc">
+        <a href="https://www.instagram.com/ananas_tex/" target="_blank" rel="noopener" aria-label="Instagram"><svg><use href="#i-ig"/></svg></a>
+        <a href="https://wa.me/201203101104" target="_blank" rel="noopener" aria-label="WhatsApp"><svg><use href="#i-wa"/></svg></a>
+        <a href="tel:+201203101104" aria-label="Phone"><svg><use href="#i-phone"/></svg></a>
+      </div>
+    </div>
+    <div><h4 data-i="ftShop">المتجر</h4><ul>
+      <li><a href="#store" data-cat="ready" data-i="cat_ready">ستائر جاهزة</a></li>
+      <li><a href="#store" data-cat="fabric" data-i="cat_fabric">أقمشة بالمتر</a></li>
+      <li><a href="#store" data-cat="acc" data-i="cat_acc">إكسسوارات الستائر</a></li>
+      <li><a href="#" class="opencart" data-i="ftCart">سلة المشتريات</a></li></ul></div>
+    <div><h4 data-i="ftServ">خدماتنا</h4><ul>
+      <li><a href="#craft" data-i="s1">معاينة</a></li><li><a href="#craft" data-i="s2">تفصيل</a></li><li><a href="#craft" data-i="s3">تنفيذ</a></li><li><a href="#craft" data-i="s4">تركيب</a></li></ul></div>
+    <div><h4 data-i="ftNews">عروض أناناس أولًا بأول</h4>
+      <p style="margin-bottom:12px" data-i="ftNewsP">اترك رقمك ليصلك جديد الأقمشة والعروض الموسمية على واتساب.</p>
+      <form class="news" id="newsForm"><input type="tel" dir="ltr" required data-ph="phPhone" placeholder="رقم الهاتف"><button data-i="ftJoin">اشترك</button></form>
+      <ul style="margin-top:18px"><li><a href="https://maps.app.goo.gl/uFt8m6g4NmmtJsMg8" target="_blank" rel="noopener" data-i="shAddr">مدينتي، كرافت زون، بلوك 10، القاهرة الجديدة</a></li></ul>
+    </div>
+  </div>
+  <div class="wrap"><div class="big">Ananas</div></div>
+  <div class="wrap fb"><span>© <span id="yr"></span> <span data-i="ftRights">أناناس للستائر والديكور. جميع الحقوق محفوظة.</span></span><span><span data-i="ftBy">تصميم وتطوير</span> <a href="https://theplanetco.com" target="_blank" rel="noopener">Planet Creative Marketing</a></span></div>
+</footer>
+
+<a class="wa-float" href="https://wa.me/201203101104" target="_blank" rel="noopener" aria-label="WhatsApp"><svg><use href="#i-wa"/></svg></a>
+
+<div class="ov" id="ov"></div>
+<div class="pm" id="pm" role="dialog" aria-modal="true"></div>
+<aside class="cart" id="cart" aria-label="Cart">
+  <div class="ch"><h3 data-i="cartH">سلة المشتريات</h3><button class="ic" id="cartX"><svg><use href="#i-x"/></svg></button></div>
+  <div class="cb" id="cartBody"></div>
+  <div class="cf" id="cartFoot"></div>
+</aside>
+<div class="toast" id="toast"><img alt=""><span id="toastT"></span><button id="toastB" data-i="toastView">عرض السلة</button></div>
+
+<script>
+(()=>{
+const WA='201203101104';
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const T={
+ar:{introTag:'ستائر وديكور داخلي · مدينتي',navStore:'المتجر',navBefore:'قبل وبعد',navCraft:'خدماتنا',navSpaces:'أعمالنا',navShow:'المعرض',
+heroKick:'أناناس للستائر والديكور',heroH1a:'ستائرُ تُكمِل',heroH1b:'<em>تفاصيل</em> بيتك',heroP:'نختار معك القماش، ونأخذ المقاسات في بيتك، ثم نفصّل الستارة ونركّبها. وإن كنت تعرف ما تريد، فاطلب الستائر الجاهزة والأقمشة بالمتر من متجرنا الإلكتروني.',ctaShop:'تسوّق الآن',ctaBook:'احجز معاينة مجانية',
+s1:'معاينة',s2:'تفصيل',s3:'تنفيذ',s4:'تركيب',
+ticker:['ستائر تُفصَّل على المقاس','أقمشة بالمتر','مجاري سقف وموتورات','قطيفة · كتان · شيفون · جاكار','تجديد ستائر البيت في 3 أيام','معرضنا في مدينتي'],
+baKick:'اسحب الستارة',baH:'نافذةٌ واحدة، <em>وغرفةٌ أخرى</em>',baP:'اسحب المقبض الذهبي على الصورة لترى كيف تتحوّل الغرفة نفسها حين تكتسي نافذتها: طبقة شيفون تُليّن الضوء، وقطيفة كحلية تمنح العمق والخصوصية.',
+baL1:'<b>نهارًا:</b> الشيفون العاجي يمرّر الضوء ويحجب الرؤية من الخارج.',baL2:'<b>ليلًا:</b> القطيفة المبطّنة تُعتم الغرفة وتعزلها عن الحرارة.',baL3:'<b>مجرى سقف نحاسي:</b> تركيبٌ خفي يجعل النافذة تبدو أطول.',baDay:'نهار',baNight:'ليل',baBefore:'قبل',baAfter:'بعد أناناس',baHint:'↔ اسحب',
+stKick:'المتجر الإلكتروني',stH:'اطلب من البيت، <em>ويصلك إلى الباب</em>',
+cat_ready:'ستائر جاهزة',cat_fabric:'أقمشة بالمتر',cat_acc:'إكسسوارات الستائر',
+note_ready:'ستائر جاهزة بمقاسات قياسية، مخيطة ومشطّبة وجاهزة للتعليق. تحتاج مقاسًا خاصًا؟ اطلب معاينة مجانية.',note_fabric:'نقصّ القماش على الطول الذي تختاره، بعرض قياسي 280 سم يكفي لمعظم النوافذ بلا وصلات.',note_acc:'كل ما تحتاجه لتعليق ستارتك وتنسيقها، من المجاري والمواسير إلى الشرّابات والحلقات.',
+pcs:'قطع',
+sf1:'توصيل داخل مدينتي مجانًا',sf1s:'وإلى القاهرة والجيزة خلال 48 ساعة',sf2:'قصّ القماش على مقاسك',sf2s:'بالمتر ونصف المتر، بعرض 280 سم',sf3:'الدفع عند الاستلام',sf3s:'أو إنستاباي وفودافون كاش',
+crKick:'من القياس إلى التركيب',crH:'أربع خطوات، <em>ونتولّاها كلَّها</em>',crP:'نتابع ستارتك من أول زيارة حتى آخر مسمار، فلا تحتاج إلى التنسيق بين بائع وخيّاط وفنّي تركيب.',
+c1h:'معاينة وقياس في بيتك',c1p:'يزورك فنّي أناناس بعيّنات الأقمشة، ويقيس كل نافذة بدقة، ويقترح نوع المجرى والقماش المناسب لكل غرفة.',c2h:'تفصيل في ورشتنا',c2p:'تُقَصّ الأقمشة وتُخاط في ورشتنا على مقاسات نافذتك، مع البطانة والثنيات التي اخترتها.',c3h:'تنفيذ التفاصيل يدويًا',c3p:'توزيع الثنيات وطول الستارة والتشطيب هي ما يصنع الفرق؛ لذلك نراجع كل قطعة قبل خروجها من الورشة.',c4h:'تركيب نظيف ومضبوط',c4p:'نركّب المجاري والستائر ونضبط انسدالها، ونترك المكان نظيفًا كما وجدناه. التجديد كله خلال ثلاثة أيام.',
+spKick:'مساحات ألبسناها',spH:'لكل غرفة <em>ستارتها</em>',spIg:'المزيد على إنستجرام',sp1s:'صالونات وفلل',sp1h:'جاكار ذهبي بكرانيش مزدوجة',sp2s:'غرف النوم',sp2h:'كتان رملي فوق شيفون ناعم',spQ:'الستارة الجميلة تُعرف من أول نظرة؛ أما التفاصيل الصغيرة فهي التي تصنع الفرق في النهاية.',spCta:'زُر المعرض',
+shOpen:'المعرض مفتوح يوميًا',shH:'زورونا في مدينتي',shAddr:'مدينتي، كرافت زون، بلوك 10، القاهرة الجديدة',shHours:'يوميًا من 11 صباحًا حتى 10 مساءً',shMap:'افتح الموقع على الخريطة ←',
+phName:'الاسم',phPhone:'رقم الهاتف',phArea:'المنطقة / الحي',phAddr:'العنوان بالتفصيل',phNotes:'ملاحظات (اختياري)',bk1:'معاينة في البيت',bk2:'زيارة المعرض',bkBtn:'احجز عبر واتساب',
+ftAbout:'أناناس للستائر والديكور الداخلي في مدينتي. معاينة، تفصيل، تنفيذ، تركيب، ومتجر إلكتروني للستائر الجاهزة والأقمشة والإكسسوارات.',ftShop:'المتجر',ftCart:'سلة المشتريات',ftServ:'خدماتنا',ftNews:'عروض أناناس أولًا بأول',ftNewsP:'اترك رقمك ليصلك جديد الأقمشة والعروض الموسمية على واتساب.',ftJoin:'اشترك',ftRights:'أناناس للستائر والديكور. جميع الحقوق محفوظة.',ftBy:'تصميم وتطوير',
+cartH:'سلة المشتريات',toastView:'عرض السلة',added:'أُضيف إلى السلة',
+egp:'ج.م',perM:'/ متر',perPanel:'/ قطعة',perSet:'/ طقم',quick:'عرض سريع',addCart:'أضف إلى السلة',size:'المقاس',length:'الطول',qty:'الكمية',metres:'عدد الأمتار',total:'الإجمالي',zoom:'مرّر للتكبير',
+empty:'سلتك فارغة حتى الآن',emptyBtn:'تصفّح المتجر',subtotal:'المجموع',delivery:'التوصيل',grand:'الإجمالي',checkout:'إتمام الطلب',back:'رجوع إلى السلة',
+shipM:'توصيل داخل مدينتي',shipC:'توصيل القاهرة والجيزة',shipP:'استلام من المعرض',free:'مجانًا',
+payH:'طريقة الدفع',payCod:'عند الاستلام',payInsta:'إنستاباي',payVf:'فودافون كاش',
+payInfoCod:'تدفع نقدًا أو بالبطاقة عند استلام طلبك.',payInfoInsta:'حوّل المبلغ إلى إنستاباي على الرقم 01203101104 وأرسل صورة الإيصال على واتساب.',payInfoVf:'حوّل المبلغ إلى فودافون كاش على الرقم 01203101104 وأرسل صورة الإيصال على واتساب.',
+place:'تأكيد الطلب وإرساله',doneH:'تم استلام طلبك',doneP:'أرسلنا تفاصيل الطلب إلى أناناس على واتساب، وسنتواصل معك لتأكيد موعد التوصيل.',orderNo:'رقم الطلب',doneBtn:'متابعة التسوّق',remove:'حذف',
+fabricW:'العرض 280 سم',m:'م',spec:'المواصفات',
+waOrder:'طلب جديد من متجر أناناس',waBook:'طلب حجز من موقع أناناس',joined:'تم الاشتراك، شكرًا لك'},
+en:{introTag:'Curtains & interior décor · Madinaty',navStore:'Shop',navBefore:'Before & after',navCraft:'Services',navSpaces:'Our work',navShow:'Showroom',
+heroKick:'Ananas Curtains & Décor',heroH1a:'Curtains that finish',heroH1b:'<em>every detail</em> of home',heroP:'We help you choose the fabric, measure in your home, then tailor and install your curtains. Already know what you want? Order ready curtains and fabric by the metre from our online store.',ctaShop:'Shop now',ctaBook:'Book a free visit',
+s1:'Measure',s2:'Tailor',s3:'Finish',s4:'Install',
+ticker:['Made-to-measure curtains','Fabric by the metre','Ceiling tracks & motors','Velvet · Linen · Voile · Jacquard','New curtains in 3 days','Showroom in Madinaty'],
+baKick:'Drag the curtain',baH:'One window, <em>a different room</em>',baP:'Drag the gold handle across the photo to see the same room once its window is dressed: a voile layer softens the light, and navy velvet adds depth and privacy.',
+baL1:'<b>By day:</b> ivory voile lets light in and keeps the view out.',baL2:'<b>By night:</b> lined velvet darkens the room and keeps the heat out.',baL3:'<b>Brass ceiling track:</b> a hidden fitting that makes the window look taller.',baDay:'Day',baNight:'Night',baBefore:'Before',baAfter:'After Ananas',baHint:'↔ Drag',
+stKick:'Online store',stH:'Order from home, <em>delivered to your door</em>',
+cat_ready:'Ready curtains',cat_fabric:'Fabric by the metre',cat_acc:'Curtain accessories',
+note_ready:'Ready-made curtains in standard sizes, sewn, finished and ready to hang. Need a custom size? Book a free visit.',note_fabric:'We cut fabric to the length you choose, in a standard 280 cm width that covers most windows without seams.',note_acc:'Everything you need to hang and style your curtains, from tracks and rods to tassels and rings.',
+pcs:'items',
+sf1:'Free delivery in Madinaty',sf1s:'Cairo & Giza within 48 hours',sf2:'Fabric cut to your length',sf2s:'By the metre and half metre, 280 cm wide',sf3:'Cash on delivery',sf3s:'or InstaPay and Vodafone Cash',
+crKick:'From measuring to installing',crH:'Four steps, <em>all handled by us</em>',crP:'We follow your curtains from the first visit to the last screw, so you never have to coordinate a seller, a tailor and a fitter.',
+c1h:'Home visit & measuring',c1p:'An Ananas technician visits with fabric samples, measures every window precisely and suggests the right track and fabric for each room.',c2h:'Tailored in our workshop',c2p:'Fabrics are cut and sewn in our workshop to your window sizes, with the lining and pleats you chose.',c3h:'Finished by hand',c3p:'Pleat spacing, drop length and finishing make the difference, so every piece is checked before it leaves the workshop.',c4h:'Clean, precise installation',c4p:'We fit the tracks and curtains, adjust the drape and leave your home as clean as we found it. The whole refresh takes three days.',
+spKick:'Spaces we dressed',spH:'Every room, <em>its own curtain</em>',spIg:'More on Instagram',sp1s:'Salons & villas',sp1h:'Gold jacquard with double swag pelmets',sp2s:'Bedrooms',sp2h:'Sand linen over soft voile',spQ:'A beautiful curtain is noticed at first glance; the small details are what make the difference in the end.',spCta:'Visit the showroom',
+shOpen:'Showroom open daily',shH:'Visit us in Madinaty',shAddr:'Madinaty, Craft Zone, Block 10, New Cairo',shHours:'Daily, 11 am to 10 pm',shMap:'Open in Google Maps →',
+phName:'Name',phPhone:'Phone number',phArea:'Area / district',phAddr:'Full address',phNotes:'Notes (optional)',bk1:'Home measuring visit',bk2:'Showroom visit',bkBtn:'Book on WhatsApp',
+ftAbout:'Ananas Curtains & Interior Décor in Madinaty. Measuring, tailoring, finishing and installing, plus an online store for ready curtains, fabrics and accessories.',ftShop:'Shop',ftCart:'Shopping bag',ftServ:'Services',ftNews:'Ananas offers first',ftNewsP:'Leave your number to get new fabrics and seasonal offers on WhatsApp.',ftJoin:'Join',ftRights:'Ananas Curtains & Décor. All rights reserved.',ftBy:'Designed & built by',
+cartH:'Shopping bag',toastView:'View bag',added:'Added to bag',
+egp:'EGP',perM:'/ metre',perPanel:'/ panel',perSet:'/ set',quick:'Quick view',addCart:'Add to bag',size:'Size',length:'Length',qty:'Quantity',metres:'Metres',total:'Total',zoom:'Hover to zoom',
+empty:'Your bag is empty',emptyBtn:'Browse the store',subtotal:'Subtotal',delivery:'Delivery',grand:'Total',checkout:'Checkout',back:'Back to bag',
+shipM:'Delivery in Madinaty',shipC:'Delivery to Cairo & Giza',shipP:'Pick up at showroom',free:'Free',
+payH:'Payment',payCod:'On delivery',payInsta:'InstaPay',payVf:'Vodafone Cash',
+payInfoCod:'Pay in cash or by card when your order arrives.',payInfoInsta:'Transfer the amount by InstaPay to 01203101104 and send the receipt on WhatsApp.',payInfoVf:'Transfer the amount by Vodafone Cash to 01203101104 and send the receipt on WhatsApp.',
+place:'Place order',doneH:'Order received',doneP:'Your order details were sent to Ananas on WhatsApp. We will contact you to confirm the delivery time.',orderNo:'Order number',doneBtn:'Continue shopping',remove:'Remove',
+fabricW:'Width 280 cm',m:'m',spec:'Details',
+waOrder:'New order from the Ananas store',waBook:'Booking request from the Ananas website',joined:'Subscribed, thank you'}
+};
+const P=[
+{id:'r1',c:'ready',img:'rc-sheer',p:1450,u:'perPanel',badge:{ar:'الأكثر طلبًا',en:'Best seller'},n:{ar:'ستارة شيفون عاجي',en:'Ivory voile curtain'},d:{ar:'شيفون ناعم شفاف يمرّر الضوء ويحجب الرؤية، بثنيات منتظمة وحاشية مثقلة.',en:'Soft sheer voile that lets light in and keeps privacy, with even pleats and a weighted hem.'},sz:['140 × 260','200 × 280','280 × 290'],k:[0,350,780],sp:{ar:['بوليستر فاخر','حلقات معدنية مخفية'],en:['Premium polyester','Hidden metal rings']}},
+{id:'r2',c:'ready',img:'rc-velvet',p:3200,u:'perPanel',n:{ar:'ستارة قطيفة كحلي',en:'Navy velvet curtain'},d:{ar:'قطيفة كثيفة ببطانة معتمة، لمعة ناعمة وانسدال ثقيل يملأ النافذة فخامة.',en:'Dense velvet with blackout lining, soft sheen and a heavy, luxurious drape.'},sz:['140 × 260','200 × 280','280 × 290'],k:[0,650,1400],sp:{ar:['بطانة معتمة','حلقات نحاسية'],en:['Blackout lining','Brass rings']}},
+{id:'r3',c:'ready',img:'rc-linen',p:2650,u:'perPanel',badge:{ar:'جديد',en:'New'},n:{ar:'ستارة كتان رملي بثنيات موجية',en:'Sand linen wave curtain'},d:{ar:'كتان طبيعي بملمس واضح وثنيات موجية متساوية، مثالي للمجاري السقفية.',en:'Natural slub linen with even wave pleats, made for ceiling tracks.'},sz:['140 × 260','200 × 280','280 × 290'],k:[0,520,1150],sp:{ar:['كتان مخلوط','ثنية موجية'],en:['Linen blend','Wave heading']}},
+{id:'r4',c:'ready',img:'rc-blackout',p:1950,u:'perPanel',n:{ar:'ستارة بلاك آوت رمادي فحمي',en:'Charcoal blackout curtain'},d:{ar:'تحجب الضوء بالكامل وتعزل الحرارة، بفتحات معدنية سوداء سهلة التعليق.',en:'Blocks light completely and insulates, with easy black metal eyelets.'},sz:['140 × 260','200 × 280'],k:[0,420],sp:{ar:['حجب كامل للضوء','عزل حراري'],en:['Full blackout','Thermal insulation']}},
+{id:'r5',c:'ready',img:'rc-jacquard',p:3600,u:'perPanel',n:{ar:'ستارة جاكار كريمي ذهبي',en:'Cream & gold jacquard curtain'},d:{ar:'جاكار منسوج بزخرفة نباتية هادئة وثنيات قرصية، تأتي مع رباط شرّابة ذهبي.',en:'Woven jacquard with a quiet floral motif and pinch pleats, with a gold tassel tieback.'},sz:['140 × 280','200 × 290'],k:[0,780],sp:{ar:['ثنية قرصية','شرّابة مرفقة'],en:['Pinch pleat','Tieback included']}},
+{id:'r6',c:'ready',img:'rc-roman',p:2250,u:'perPanel',n:{ar:'ستارة رومانية كتان',en:'Linen Roman blind'},d:{ar:'ستارة رومانية بطيّات أفقية أنيقة، مثالية للمطابخ والنوافذ الصغيرة.',en:'A Roman blind with neat horizontal folds, ideal for kitchens and small windows.'},sz:['80 × 140','100 × 160','120 × 180'],k:[0,300,650],sp:{ar:['آلية سلسلة','تركيب داخل الإطار'],en:['Chain mechanism','Inside-frame fit']}},
+{id:'f1',c:'fabric',img:'fb-velvet',p:620,u:'perM',sq:1,n:{ar:'قطيفة قطنية كحلي',en:'Navy cotton velvet'},d:{ar:'قطيفة قطنية كثيفة للستائر والتنجيد، لمعة غنية ولون ثابت.',en:'Dense cotton velvet for curtains and upholstery, rich sheen and colourfast.'},sp:{ar:['العرض 280 سم','420 غرام/م²'],en:['Width 280 cm','420 g/m²']}},
+{id:'f2',c:'fabric',img:'fb-linen',p:480,u:'perM',sq:1,badge:{ar:'جديد',en:'New'},n:{ar:'كتان طبيعي شوفاني',en:'Natural oatmeal linen'},d:{ar:'كتان بملمس حيّ وألياف ظاهرة، يمنح الغرفة دفئًا هادئًا.',en:'Linen with a lively slub texture that brings quiet warmth to a room.'},sp:{ar:['العرض 280 سم','كتان وبوليستر'],en:['Width 280 cm','Linen & polyester']}},
+{id:'f3',c:'fabric',img:'fb-voile',p:260,u:'perM',sq:1,n:{ar:'شيفون أبيض',en:'White sheer voile'},d:{ar:'شيفون خفيف شفاف للطبقة الأمامية، يمرّر الضوء ويحفظ الخصوصية.',en:'Light, sheer voile for the front layer, letting light in while keeping privacy.'},sp:{ar:['العرض 280 سم','حاشية مثقلة'],en:['Width 280 cm','Weighted hem']}},
+{id:'f4',c:'fabric',img:'fb-jacquard',p:750,u:'perM',sq:1,n:{ar:'جاكار شمبانيا هندسي',en:'Champagne geometric jacquard'},d:{ar:'جاكار منسوج بنقشة هندسية تلتقط الضوء، للصالونات وغرف الاستقبال.',en:'Woven geometric jacquard that catches the light, for salons and reception rooms.'},sp:{ar:['العرض 280 سم','نسيج مزدوج'],en:['Width 280 cm','Double weave']}},
+{id:'a1',c:'acc',img:'ac-rod',p:1350,u:'perSet',sq:1,n:{ar:'ماسورة نحاسية بأطراف كروية',en:'Brass rod with ball finials'},d:{ar:'ماسورة نحاس مصقول مع حوامل جدارية وأطراف كروية.',en:'Brushed brass rod with wall brackets and ball finials.'},sz:['150 سم|150 cm','200 سم|200 cm','300 سم|300 cm'],k:[0,300,700],sp:{ar:['قطر 25 مم','حوامل مرفقة'],en:['25 mm diameter','Brackets included']}},
+{id:'a2',c:'acc',img:'ac-track',p:6900,u:'perSet',sq:1,badge:{ar:'ذكي',en:'Smart'},n:{ar:'مجرى سقف بموتور وريموت',en:'Motorised ceiling track'},d:{ar:'مجرى ألومنيوم صامت بموتور وريموت، يُفتح ويُغلق بلمسة.',en:'Silent aluminium track with motor and remote, opens and closes at a touch.'},sz:['200 سم|200 cm','300 سم|300 cm','400 سم|400 cm'],k:[0,900,1800],sp:{ar:['موتور صامت','ريموت مرفق'],en:['Silent motor','Remote included']}},
+{id:'a3',c:'acc',img:'ac-tassel',p:340,u:'perPanel',sq:1,n:{ar:'رباط شرّابة ذهبي',en:'Gold tassel tieback'},d:{ar:'حبل حريري مجدول بشرّابة كبيرة، يضمّ الستارة بأناقة.',en:'Twisted silky rope with a generous tassel to gather curtains elegantly.'},sp:{ar:['طول 70 سم','خيوط حريرية'],en:['70 cm long','Silky threads']}},
+{id:'a4',c:'acc',img:'ac-holdback',p:420,u:'perSet',sq:1,n:{ar:'مَسكة مغناطيسية نحاسية (زوج)',en:'Brass magnetic holdbacks (pair)'},d:{ar:'قرصان نحاسيان بمغناطيس قوي لجمع الستارة بلا حبال.',en:'Two brass discs with strong magnets to hold curtains without cords.'},sp:{ar:['قطر 6 سم','تثبيت سهل'],en:['6 cm diameter','Easy fitting']}},
+{id:'a5',c:'acc',img:'ac-rings',p:190,u:'perSet',sq:1,n:{ar:'طقم حلقات وخطافات (20 قطعة)',en:'Rings & hooks set (20 pcs)'},d:{ar:'حلقات سوداء مطفية مع خطافات وماسكات، لتعليق أي ستارة.',en:'Matte black rings with hooks and clips to hang any curtain.'},sp:{ar:['20 قطعة','معدن مطلي'],en:['20 pieces','Coated metal']}}
+];
+const CATS=[{k:'ready',img:'rc-velvet'},{k:'fabric',img:'fb-linen'},{k:'acc',img:'ac-tassel'}];
+let L=localStorage.getItem('an_lang')||'ar',cat='ready',cart=JSON.parse(localStorage.getItem('an_cart')||'[]');
+const t=k=>T[L][k]??k, fmt=n=>n.toLocaleString('en-US'), nm=o=>o[L], img=n=>'assets/'+n+'.jpg';
+const sizeLabel=(s)=>s.includes('|')?s.split('|')[L==='ar'?0:1]:s+(L==='ar'?' سم':' cm');
+
+function applyLang(){
+  const h=document.documentElement;h.lang=L;h.dir=L==='ar'?'rtl':'ltr';
+  $$('[data-i]').forEach(e=>{const v=T[L][e.dataset.i];if(typeof v==='string')e.innerHTML=v});
+  $$('[data-ph]').forEach(e=>e.placeholder=t(e.dataset.ph));
+  $('#langBtn').textContent=L==='ar'?'EN':'ع';
+  document.title=L==='ar'?'أناناس للستائر والديكور | Ananas Curtains & Décor':'Ananas Curtains & Décor | أناناس للستائر والديكور';
+  const tk=T[L].ticker;$('#ticker').innerHTML=[...tk,...tk].map(x=>'<span>'+x+'</span>').join('');
+  renderCats();renderGrid();renderCart();
+}
+$('#langBtn').onclick=()=>{L=L==='ar'?'en':'ar';localStorage.setItem('an_lang',L);applyLang()};
+// theme
+const setTheme=m=>{document.documentElement.dataset.theme=m;$('#themeBtn use').setAttribute('href',m==='night'?'#i-sun':'#i-moon');localStorage.setItem('an_theme',m);
+  ba.classList.toggle('isnight',m==='night');$$('#baMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));};
+const ba=$('#ba');
+$('#themeBtn').onclick=()=>setTheme(document.documentElement.dataset.theme==='night'?'day':'night');
+
+// intro
+const intro=$('#intro');
+function finishIntro(){intro.classList.add('open');document.body.classList.add('ready');const v=$('#heroVid');v.play().catch(()=>{});setTimeout(()=>intro.classList.add('gone'),1600)}
+if(sessionStorage.getItem('an_intro')){intro.classList.add('gone');document.body.classList.add('ready');$('#heroVid').play().catch(()=>{})}
+else{sessionStorage.setItem('an_intro',1);setTimeout(finishIntro,2600);intro.addEventListener('click',finishIntro,{once:true})}
+const vid=$('#heroVid');vid.addEventListener('playing',()=>{$('.hero .poster').style.opacity=0});$('.hero .poster').style.transition='opacity 1s';
+
+// header
+const hd=$('#top');const onS=()=>hd.classList.toggle('solid',scrollY>innerHeight*.7);addEventListener('scroll',onS,{passive:true});onS();
+$('#menuBtn').onclick=()=>$('#mnav').classList.add('on');$('#menuX').onclick=()=>$('#mnav').classList.remove('on');
+$$('#mnav a').forEach(a=>a.onclick=()=>$('#mnav').classList.remove('on'));
+
+// reveal
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12,rootMargin:'0px 0px -40px 0px'});
+$$('.reveal').forEach(e=>io.observe(e));
+
+// before/after
+let dragging=false;
+const setP=x=>{const r=ba.getBoundingClientRect();let p=(x-r.left)/r.width*100;p=Math.max(2,Math.min(98,p));ba.style.setProperty('--p',p+'%');ba.classList.add('touched')};
+ba.addEventListener('pointerdown',e=>{dragging=true;ba.setPointerCapture(e.pointerId);setP(e.clientX)});
+ba.addEventListener('pointermove',e=>{if(dragging)setP(e.clientX)});
+ba.addEventListener('pointerup',()=>dragging=false);ba.addEventListener('pointercancel',()=>dragging=false);
+// gentle auto-sweep once visible
+new IntersectionObserver((es,o)=>{if(es[0].isIntersecting){o.disconnect();let s=performance.now();const f=n=>{if(ba.classList.contains('touched'))return;const k=Math.min(1,(n-s)/2200);const p=58+Math.sin(k*Math.PI*2)*26*(1-k*.4);ba.style.setProperty('--p',p+'%');if(k<1)requestAnimationFrame(f)};setTimeout(()=>requestAnimationFrame(f),500)}},{threshold:.5}).observe(ba);
+$$('#baMode button').forEach(b=>b.onclick=()=>{ba.classList.toggle('isnight',b.dataset.m==='night');$$('#baMode button').forEach(x=>x.classList.toggle('on',x===b))});
+
+// store
+function renderCats(){
+  $('#cats').innerHTML=CATS.map(c=>`<button class="${c.k===cat?'on':''}" data-c="${c.k}"><img src="${img(c.img)}" alt=""><span>${t('cat_'+c.k)} <small>${P.filter(p=>p.c===c.k).length}</small></span></button>`).join('');
+  $$('#cats button').forEach(b=>b.onclick=()=>{cat=b.dataset.c;renderCats();renderGrid()});
+  $('#catNote').innerHTML='<svg><use href="#i-ruler"/></svg><span>'+t('note_'+cat)+'</span>';
+}
+function renderGrid(){
+  $('#grid').innerHTML=P.filter(p=>p.c===cat).map((p,i)=>`<article class="card ${p.sq?'sq':''}" style="animation-delay:${i*70}ms">
+    <div class="ph" data-open="${p.id}"><img src="${img(p.img)}" alt="${nm(p.n)}" loading="lazy">${p.badge?`<span class="badge">${nm(p.badge)}</span>`:''}<span class="quick"><svg><use href="#i-plus"/></svg>${t('quick')}</span></div>
+    <div class="meta"><h3>${nm(p.n)}</h3><p>${nm(p.d)}</p>
+    <div class="pr"><span class="price">${fmt(p.p)} ${t('egp')}<small>${t(p.u)}</small></span><button class="add" data-add="${p.id}" aria-label="${t('addCart')}"><svg><use href="#i-plus"/></svg></button></div></div></article>`).join('');
+  $$('[data-open]').forEach(e=>e.onclick=()=>openP(e.dataset.open));
+  $$('[data-add]').forEach(e=>e.onclick=()=>{const p=P.find(x=>x.id===e.dataset.add);addItem(p,0,p.c==='fabric'?3:1)});
+}
+$$('footer [data-cat]').forEach(a=>a.addEventListener('click',()=>{cat=a.dataset.cat;renderCats();renderGrid()}));
+
+const pm=$('#pm'),ov=$('#ov');
+function openP(id){
+  const p=P.find(x=>x.id===id);let si=0,q=p.c==='fabric'?3:1;
+  const price=()=>(p.p+(p.k?p.k[si]:0));
+  const draw=()=>{
+    pm.innerHTML=`<button class="ic x" id="pmX"><svg><use href="#i-x"/></svg></button>
+    <div class="pimg" id="pimg"><img src="${img(p.img)}" alt="${nm(p.n)}"><span class="zoomhint">${t('zoom')}</span></div>
+    <div class="pbody"><span class="kicker"><svg><use href="#i-swoosh"/></svg><span>${t('cat_'+p.c)}</span></span>
+      <h3>${nm(p.n)}</h3><p class="desc">${nm(p.d)}</p>
+      <div class="specs">${nm(p.sp).map(s=>`<div><small>${t('spec')}</small>${s}</div>`).join('')}</div>
+      ${p.sz?`<div><div class="opt-l">${p.c==='acc'?t('length'):t('size')} <span>${p.c==='ready'?(L==='ar'?'العرض × الطول':'width × drop'):''}</span></div><div class="chips">${p.sz.map((s,i)=>`<button data-si="${i}" class="${i===si?'on':''}">${sizeLabel(s)}</button>`).join('')}</div></div>`:''}
+      ${p.c==='fabric'?`<div class="metre"><div class="opt-l">${t('metres')} <span>${t('fabricW')}</span></div><input type="range" min="0.5" max="30" step="0.5" value="${q}" id="mr"><div class="mv"><span>0.5 ${t('m')}</span><b id="mvv">${q} ${t('m')}</b><span>30 ${t('m')}</span></div></div>`
+      :`<div><div class="opt-l">${t('qty')}</div><div class="qty"><button id="qm">−</button><input id="qv" type="number" min="1" value="${q}"><button id="qp">+</button></div></div>`}
+      <div class="tot"><span class="price" id="ptot">${fmt(price()*q)} ${t('egp')}</span><button class="btn btn-navy" id="pAdd"><svg><use href="#i-cart"/></svg>${t('addCart')}</button></div>
+    </div>`;
+    const upd=()=>$('#ptot').textContent=fmt(Math.round(price()*q))+' '+t('egp');
+    $$('[data-si]',pm).forEach(b=>b.onclick=()=>{si=+b.dataset.si;$$('[data-si]',pm).forEach(x=>x.classList.toggle('on',x===b));upd()});
+    if($('#mr'))$('#mr').oninput=e=>{q=+e.target.value;$('#mvv').textContent=q+' '+t('m');upd()};
+    if($('#qv')){$('#qm').onclick=()=>{q=Math.max(1,q-1);$('#qv').value=q;upd()};$('#qp').onclick=()=>{q++;$('#qv').value=q;upd()};$('#qv').oninput=e=>{q=Math.max(1,parseInt(e.target.value)||1);upd()}}
+    $('#pmX').onclick=closeP;
+    $('#pAdd').onclick=()=>{addItem(p,si,q);closeP()};
+    const pi=$('#pimg');pi.onmousemove=e=>{const r=pi.getBoundingClientRect();pi.style.setProperty('--zx',((e.clientX-r.left)/r.width*100)+'%');pi.style.setProperty('--zy',((e.clientY-r.top)/r.height*100)+'%')};
+  };
+  draw();pm.classList.add('on');ov.classList.add('on');
+}
+function closeP(){pm.classList.remove('on');if(!$('#cart').classList.contains('on'))ov.classList.remove('on')}
+ov.onclick=()=>{closeP();closeCart()};
+addEventListener('keydown',e=>{if(e.key==='Escape'){closeP();closeCart()}});
+
+// cart
+const save=()=>localStorage.setItem('an_cart',JSON.stringify(cart));
+function addItem(p,si,q){
+  const key=p.id+'-'+si;const ex=cart.find(c=>c.key===key);
+  if(ex)ex.q=+(ex.q+q).toFixed(1);else cart.push({key,id:p.id,si,q});
+  save();renderCart();
+  const cb=$('#cartBtn');cb.classList.remove('bump');void cb.offsetWidth;cb.classList.add('bump');
+  const to=$('#toast');to.querySelector('img').src=img(p.img);$('#toastT').textContent=t('added');to.classList.add('on');clearTimeout(to._t);to._t=setTimeout(()=>to.classList.remove('on'),2600);
+}
+$('#toastB').onclick=()=>{$('#toast').classList.remove('on');openCart()};
+const itemPrice=c=>{const p=P.find(x=>x.id===c.id);return p.p+(p.k?p.k[c.si]:0)};
+const SHIP={m:0,c:75,p:0};let ship='m',pay='cod',stage='cart';
+function totals(){const sub=cart.reduce((s,c)=>s+itemPrice(c)*c.q,0);const d=cart.length?SHIP[ship]:0;return{sub:Math.round(sub),d,all:Math.round(sub+d)}}
+function renderCart(){
+  const n=cart.length;const cc=$('#cartCount');cc.textContent=n;cc.classList.toggle('on',n>0);
+  const body=$('#cartBody'),foot=$('#cartFoot');
+  if(stage==='done')return;
+  if(!n){stage='cart';body.innerHTML=`<div class="empty"><svg><use href="#i-cart"/></svg><p>${t('empty')}</p><a href="#store" class="btn btn-navy" style="margin-top:18px" id="emptyGo">${t('emptyBtn')}</a></div>`;foot.innerHTML='';$('#emptyGo').onclick=closeCart;return}
+  const tt=totals();
+  if(stage==='cart'){
+    body.innerHTML=cart.map((c,i)=>{const p=P.find(x=>x.id===c.id);return `<div class="ci"><img src="${img(p.img)}" alt=""><div><b>${nm(p.n)}</b><small>${p.sz?sizeLabel(p.sz[c.si]):''}${p.c==='fabric'?t('fabricW'):''}</small>
+      <div class="q"><button data-dq="${i}" data-v="-1">−</button><span>${c.q}${p.c==='fabric'?' '+t('m'):''}</span><button data-dq="${i}" data-v="1">+</button></div> <button class="rm" data-rm="${i}">${t('remove')}</button></div>
+      <span class="price">${fmt(Math.round(itemPrice(c)*c.q))}</span></div>`}).join('');
+    foot.innerHTML=`<div class="ship">${['m','c','p'].map(k=>`<label><input type="radio" name="ship" value="${k}" ${k===ship?'checked':''}>${t('ship'+k.toUpperCase())}<span>${SHIP[k]?fmt(SHIP[k])+' '+t('egp'):t('free')}</span></label>`).join('')}</div>
+      <div class="row"><span>${t('subtotal')}</span><span>${fmt(tt.sub)} ${t('egp')}</span></div>
+      <div class="row t"><span>${t('grand')}</span><span class="price">${fmt(tt.all)} ${t('egp')}</span></div>
+      <button class="btn btn-gold" id="goCo">${t('checkout')}<svg class="flip"><use href="#i-arrow"/></svg></button>`;
+    $$('[data-dq]').forEach(b=>b.onclick=()=>{const c=cart[b.dataset.dq];const p=P.find(x=>x.id===c.id);const st=p.c==='fabric'?.5:1;c.q=+(c.q+st*b.dataset.v).toFixed(1);if(c.q<=0)cart.splice(b.dataset.dq,1);save();renderCart()});
+    $$('[data-rm]').forEach(b=>b.onclick=()=>{cart.splice(b.dataset.rm,1);save();renderCart()});
+    $$('input[name=ship]').forEach(r=>r.onchange=()=>{ship=r.value;renderCart()});
+    $('#goCo').onclick=()=>{stage='co';renderCart()};
+  } else if(stage==='co'){
+    body.innerHTML=`<form class="co" id="coForm">
+      <div class="f"><label>${t('phName')}</label><input class="fi" name="n" required dir="auto"></div>
+      <div class="f"><label>${t('phPhone')}</label><input class="fi" name="p" required type="tel" dir="ltr" pattern="[0-9+ ]{8,}"></div>
+      ${ship!=='p'?`<div class="f"><label>${t('phArea')}</label><input class="fi" name="a" required dir="auto"></div><div class="f"><label>${t('phAddr')}</label><textarea class="fi" name="ad" required dir="auto"></textarea></div>`:''}
+      <div class="f"><label>${t('payH')}</label><div class="pay">${['cod','insta','vf'].map(k=>`<label><input type="radio" name="pay" value="${k}" ${k===pay?'checked':''}>${t('pay'+k[0].toUpperCase()+k.slice(1))}</label>`).join('')}</div><div class="pay-info" id="payInfo">${t('payInfo'+pay[0].toUpperCase()+pay.slice(1))}</div></div>
+      <div class="f"><label>${t('phNotes')}</label><textarea class="fi" name="no" dir="auto"></textarea></div>
+      <button type="button" class="rm" id="coBack" style="justify-self:start">${t('back')}</button></form>`;
+    foot.innerHTML=`<div class="row"><span>${t('subtotal')}</span><span>${fmt(tt.sub)} ${t('egp')}</span></div><div class="row"><span>${t('delivery')}</span><span>${tt.d?fmt(tt.d)+' '+t('egp'):t('free')}</span></div>
+      <div class="row t"><span>${t('grand')}</span><span class="price">${fmt(tt.all)} ${t('egp')}</span></div><button class="btn btn-gold" id="place"><svg><use href="#i-wa"/></svg>${t('place')}</button>`;
+    $$('input[name=pay]').forEach(r=>r.onchange=()=>{pay=r.value;$('#payInfo').textContent=t('payInfo'+pay[0].toUpperCase()+pay.slice(1))});
+    $('#coBack').onclick=()=>{stage='cart';renderCart()};
+    $('#place').onclick=()=>{const f=$('#coForm');if(!f.reportValidity())return;const d=Object.fromEntries(new FormData(f));
+      const no='AN-'+Date.now().toString().slice(-6);
+      const lines=cart.map(c=>{const p=P.find(x=>x.id===c.id);return '• '+nm(p.n)+(p.sz?' ('+sizeLabel(p.sz[c.si])+')':'')+' × '+c.q+(p.c==='fabric'?' '+t('m'):'')+' = '+fmt(Math.round(itemPrice(c)*c.q))+' '+t('egp')});
+      const msg=[t('waOrder'),t('orderNo')+': '+no,'',...lines,'',t('subtotal')+': '+fmt(tt.sub)+' '+t('egp'),t('delivery')+': '+t('ship'+ship.toUpperCase())+(tt.d?' ('+tt.d+')':''),t('grand')+': '+fmt(tt.all)+' '+t('egp'),t('payH')+': '+t('pay'+pay[0].toUpperCase()+pay.slice(1)),'',t('phName')+': '+d.n,t('phPhone')+': '+d.p,d.a?t('phArea')+': '+d.a:'',d.ad?t('phAddr')+': '+d.ad:'',d.no?t('phNotes')+': '+d.no:''].filter(x=>x!=='').join('\n');
+      const orders=JSON.parse(localStorage.getItem('an_orders')||'[]');orders.push({no,at:new Date().toISOString(),cart,d,ship,pay,total:tt.all});localStorage.setItem('an_orders',JSON.stringify(orders));
+      window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(msg),'_blank');
+      cart=[];save();stage='done';$('#cartCount').classList.remove('on');
+      $('#cartBody').innerHTML=`<div class="done"><div class="ok"><svg><use href="#i-check"/></svg></div><h3>${t('doneH')}</h3><p>${t('doneP')}</p><span class="on-no">${t('orderNo')}: ${no}</span><button class="btn btn-navy" id="doneB">${t('doneBtn')}</button></div>`;$('#cartFoot').innerHTML='';
+      $('#doneB').onclick=()=>{stage='cart';closeCart();renderCart()};
+    };
+  }
+}
+function openCart(){if(stage==='done')stage='cart';renderCart();$('#cart').classList.add('on');ov.classList.add('on')}
+function closeCart(){$('#cart').classList.remove('on');if(!pm.classList.contains('on'))ov.classList.remove('on');if(stage==='done'){stage='cart';renderCart()}}
+$('#cartBtn').onclick=openCart;$('#cartX').onclick=closeCart;$$('.opencart').forEach(a=>a.onclick=e=>{e.preventDefault();openCart()});
+
+// craft panels
+$$('#craftRow .cp').forEach(c=>{const act=()=>{$$('#craftRow .cp').forEach(x=>x.classList.toggle('on',x===c))};c.addEventListener('mouseenter',()=>{if(matchMedia('(hover:hover)').matches)act()});c.addEventListener('click',act)});
+
+// forms
+$('#bookForm').onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+  window.open('https://wa.me/'+WA+'?text='+encodeURIComponent([t('waBook'),t('phName')+': '+d.n,t('phPhone')+': '+d.p,d.t,d.d||''].join('\n')),'_blank')};
+$('#newsForm').onsubmit=e=>{e.preventDefault();const b=e.target.querySelector('button');b.textContent='✓';e.target.querySelector('input').value='';e.target.querySelector('input').placeholder=t('joined')};
+$('#yr').textContent=new Date().getFullYear();
+
+setTheme(localStorage.getItem('an_theme')||'day');
+applyLang();
+})();
+</script>
+</body>
+</html>
