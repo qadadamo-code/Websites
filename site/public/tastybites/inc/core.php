@@ -72,6 +72,7 @@ function zz_boot(): void {
     zz_v3_migrate();
     tb_img_migrate();
     tb_menu_migrate();
+    tb_menu_img_migrate();
 }
 /* Tasty Bites: fill item photos added after launch (only empty images, never overwrites admin uploads) */
 function tb_img_migrate(): void {
@@ -569,4 +570,16 @@ function tb_menu_migrate(): void {
     zz_save('categories', $m['categories']);
     zz_save('items', $m['items']);
     $meta = zz_load('meta'); $meta['tbmenu'] = 3; $meta['tbimg'] = max(2, (int)($meta['tbimg'] ?? 0)); zz_save('meta', $meta);
+}
+/** Fill photos for menu items that had none (new photos ship in data/menu-v3.json). Bump TB_MENU_IMG when adding more. */
+
+function tb_menu_img_migrate(): void {
+    $meta = zz_load('meta');
+    if ((int)($meta['tbmenuimg'] ?? 0) >= 5) return;
+    $m = json_decode((string)@file_get_contents(ZZ_ROOT . '/data/menu-v3.json'), true);
+    $map = []; foreach (($m['items'] ?? []) as $x) if (!empty($x['image'])) $map[$x['id']] = $x['image'];
+    $items = zz_load('items');
+    foreach ($items as &$it) if (empty($it['image']) && isset($map[$it['id']])) $it['image'] = $map[$it['id']];
+    unset($it); zz_save('items', $items);
+    $meta = zz_load('meta'); $meta['tbmenuimg'] = 5; zz_save('meta', $meta);
 }
