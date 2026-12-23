@@ -514,3 +514,8 @@ body.nav-open .hdr{transform:none}
   .hdr .burger i{inset-inline:10px}
   .hdr .burger i:first-child{top:calc(50% - 4px)}.hdr .burger i:last-child{top:calc(50% + 3px)}
 }
+
+/* v45 healthy sub-groups */
+.tm-grp{margin:18px 2px 10px;font-size:15px;font-weight:700;color:var(--flame,#D93830);display:flex;align-items:center;gap:10px}
+.tm-grp::after{content:"";flex:1;height:1px;background:currentColor;opacity:.25}
+.tm-grp:first-of-type{margin-top:8px}
