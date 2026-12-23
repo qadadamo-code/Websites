@@ -147,7 +147,7 @@
         <div class="zd-media">${it.image ? `<img src="${esc(big(it.image))}" alt="${esc(N(it, 'name'))}" decoding="async">` : `<svg viewBox="0 0 24 24">${ICONS.plate}</svg>`}
           <div class="zd-tags">${(it.tags || []).filter(x => TAGS[x]).map(x => `<span class="tg tg-${x}">${t(...TAGS[x])}</span>`).join('')}</div></div>
         <div class="zd-body">
-          <div class="zd-head"><h3>${esc(N(it, 'name'))}</h3><div class="zd-alt">${esc(lang() === 'ar' ? it.nameEn : it.nameAr)}</div>
+          <div class="zd-head"><h3>${esc(N(it, 'name'))}</h3>
             ${it.rating ? `<div class="zd-rate">${stars(it.rating)} <b>${it.rating}</b> <small>(${it.ratingN})</small></div>` : ''}</div>
           ${N(it, 'desc') ? `<p class="zd-desc">${esc(N(it, 'desc'))}</p>` : ''}
           ${it.price2 ? `<div class="zd-sec"><h4>${t('الحجم', 'Size')}</h4><div class="zd-seg">${[1, 2].map(v => `<button type="button" data-v="${v}" class="${st.v === v ? 'on' : ''}"><b>${esc(v === 1 ? (N(it, 'l1') || t('عادي', 'Regular')) : N(it, 'l2'))}</b><small>${fmt(basePrice(it, v))} ${CUR()}</small></button>`).join('')}</div></div>` : ''}

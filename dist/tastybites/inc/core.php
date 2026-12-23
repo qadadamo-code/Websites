@@ -71,6 +71,7 @@ function zz_boot(): void {
     }
     zz_v3_migrate();
     tb_img_migrate();
+    tb_menu_migrate();
 }
 /* Tasty Bites: fill item photos added after launch (only empty images, never overwrites admin uploads) */
 function tb_img_migrate(): void {
@@ -194,6 +195,7 @@ function public_menu(string $branch = ''): array {
             if (!empty($it['tags'])) $row['tags'] = array_values((array)$it['tags']);
             if (!empty($it['addons'])) $row['addons'] = array_values(array_map(fn($a) => ['id' => $a['id'], 'nameAr' => $a['nameAr'], 'nameEn' => $a['nameEn'], 'price' => (float)$a['price']], (array)$it['addons']));
             if (!empty($it['choice']['opts'])) $row['choice'] = $it['choice'];
+            if (!empty($it['grpAr'])) { $row['grpAr'] = $it['grpAr']; $row['grpEn'] = $it['grpEn'] ?? ''; }
             if (isset($rates[$it['id']])) { $row['rating'] = $rates[$it['id']][0]; $row['ratingN'] = $rates[$it['id']][1]; }
             $list[] = $row;
         }
@@ -556,4 +558,15 @@ function reminders_tick(): void {
 }
 function log_event(string $who, string $what): void {
     zz_tx('log', function (&$d) use ($who, $what) { array_unshift($d, ['at' => now_iso(), 'who' => $who, 'what' => $what]); if (count($d) > 2000) $d = array_slice($d, 0, 2000); });
+}
+
+/** 2026-12-23: replace the whole menu with the restaurant's new Excel (data/menu-v3.json), once. */
+function tb_menu_migrate(): void {
+    $meta = zz_load('meta');
+    if ((int)($meta['tbmenu'] ?? 0) >= 3) return;
+    $m = json_decode((string)@file_get_contents(ZZ_ROOT . '/data/menu-v3.json'), true);
+    if (empty($m['items']) || empty($m['categories'])) return;
+    zz_save('categories', $m['categories']);
+    zz_save('items', $m['items']);
+    $meta = zz_load('meta'); $meta['tbmenu'] = 3; $meta['tbimg'] = max(2, (int)($meta['tbimg'] ?? 0)); zz_save('meta', $meta);
 }

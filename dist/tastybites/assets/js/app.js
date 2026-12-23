@@ -22,9 +22,9 @@
     'pa-alfredo':'alfredo', 'pa-bolognese':'bolognese', 'pa-cajun':'cajun', 'pa-shrimp':'shrimp' };
   window.TB.CUT = CUT;
   const cutSrc = (id, big) => CUT[id] ? `assets/img/cut/${CUT[id]}${big ? '' : '-s'}.webp` : '';
-  const HERO = ['ft-banana', 'pa-alfredo', 'bombs', 'sal-fiesta', 'ft-leche', 'pa-cajun', 'loaded-fries', 'omelet-sausage', 'sal-crispy', 'pa-shrimp'];
-  const SIGS = ['ft-banana', 'pa-alfredo', 'mac-balls', 'sal-crispy', 'loaded-fries', 'ft-cheesecake', 'pa-cajun', 'fingers', 'omelet-spinach', 'pa-bolognese', 'bombs', 'granola'];
-  const FALLBACK = { 'ft-banana':['فرنش توست بالموز المكرمل','Caramelized Banana French Toast',180], 'pa-alfredo':['ألفريدو كريمي متوسطي','Mediterranean Creamy Alfredo',260], 'bombs':['بافلو تشيكن بومبز','Buffalo Chicken Bombs',160], 'sal-fiesta':['سلطة فييستا باللحم','Beef Arabic Fiesta Salad',260], 'ft-leche':['فرنش توست دي ليتشي','French Toast de Leche',230], 'pa-cajun':['كريسبي كاجن تشيكن','Crispy Cajun Chicken',320], 'loaded-fries':['لوديد فرايز','Loaded Fries',80], 'omelet-sausage':['أومليت سجق أرمني','Armenian Sausage Omelet',230], 'sal-crispy':['سلطة كريسبي تشيكن','Crispy Chicken Salad',240], 'pa-shrimp':['جمبري بيستو باللوز','Shrimp Pesto Almond',390] };
+  const HERO = ['ft-banana', 'pa-alfredo', 'mac-balls', 'sal-fiesta', 'ft-leche', 'pa-cajun', 'fingers', 'omelet-sausage', 'sal-crispy', 'pa-bolognese'];
+  const SIGS = ['ft-banana', 'pa-alfredo', 'mac-balls', 'sal-crispy', 'sw-burger', 'ft-cheesecake', 'pa-cajun', 'fingers', 'omelet-spinach', 'pa-bolognese', 'wings', 'granola'];
+  const FALLBACK = { 'ft-banana':['فرنش توست بالموز المكرمل','Caramelized Banana French Toast',180], 'pa-alfredo':['كريمي ألفريدو باستا','Creamy Alfredo Pasta',260], 'mac-balls':['كرات ماك أند تشيز','Mac & Cheese Balls',180], 'sal-fiesta':['سلطة لحم بقري','Beef Salad',260], 'ft-leche':['فرنش توست ديليتشي','French Toast de Leche',230], 'pa-cajun':['كريسبي كيجون باستا','Crispy Cajun Pasta',320], 'fingers':['تشكن تندر ستريبس','Chicken Tender Strips',180], 'omelet-sausage':['أومليت سجق أرمني','Armenian Sausage Omelet',230], 'sal-crispy':['سلطة كريسبي','Crispy Salad',240], 'pa-bolognese':['بولونيز باستا','Bolognese Pasta',190] };
   const itm = id => (Z && Z.data && Z.item(id)) || (FALLBACK[id] ? { id, nameAr: FALLBACK[id][0], nameEn: FALLBACK[id][1], price: FALLBACK[id][2] } : null);
 
   let BR = (D.branches || []).map(b => ({ id: b.id, cityAr: b.city.ar, cityEn: b.city.en, nameAr: b.name.ar, nameEn: b.name.en, addrAr: b.addr.ar, addrEn: b.addr.en, phone: b.phone, map: b.map, img: b.img, tagAr: b.tag.ar, tagEn: b.tag.en, open: '11:00', close: '01:00', reservations: true, online: true }));
@@ -134,6 +134,11 @@
       <div class="tc-f"><b class="tc-p">${price} <small>${CUR()}</small></b>${tags(it)}${it.off ? `<em class="tg tg-off">${L('خلص النهارده', 'Sold out')}</em>` : ''}</div></div>
       <div class="tc-im">${img}<span class="tc-q" data-q="${escH(it.id)}">${it.off ? '' : qtyHTML(it)}</span></div></article>`;
   };
+  const grouped = list => {
+    if (!list.some(it => it.grpAr)) return `<div class="tm-grid">${list.map(card).join('')}</div>`;
+    const gs = []; list.forEach(it => { const k = it.grpAr || ''; let g = gs.find(x => x.k === k); if (!g) gs.push(g = { k, it, list: [] }); g.list.push(it); });
+    return gs.map(g => `${g.k ? `<h4 class="tm-grp">${escH(L(g.it.grpAr, g.it.grpEn || g.it.grpAr))}</h4>` : ''}<div class="tm-grid">${g.list.map(card).join('')}</div>`).join('');
+  };
   function buildTM(){
     if (!Z || !Z.data) return;
     const cats = Z.data.menu, body = $('#tmBody');
@@ -142,7 +147,7 @@
     const pop = Z.items().filter(it => !it.off && ((it.tags || []).includes('pop') || it.sig) && it.image).slice(0, 8);
     body.innerHTML = (tmQ ? '' : `<section class="tm-s tm-pop" data-c="_pop"><h3>${L('الأكثر طلبًا', 'Most ordered')} <small>🔥</small></h3><div class="tm-row">${pop.map(it => `<article class="tp" data-dish="${it.id}"><div class="tp-im"><img src="${escH(it.image)}" alt="" loading="lazy"><span class="tc-q" data-q="${it.id}">${qtyHTML(it)}</span></div><b>${escH(IN(it, 'name'))}</b><span>${fmt(it.price)} ${CUR()}</span></article>`).join('')}</div></section>`)
       + cats.map(c => { const list = c.items.filter(filt); if (!list.length) return '';
-        return `<section class="tm-s" id="tm-${c.id}" data-c="${c.id}"><h3>${escH(IN(c, 'name'))} <small>${list.length}</small></h3>${IN(c, 'note') ? `<p class="tm-note">${escH(IN(c, 'note'))}</p>` : ''}<div class="tm-grid">${list.map(card).join('')}</div></section>`; }).join('')
+        return `<section class="tm-s" id="tm-${c.id}" data-c="${c.id}"><h3>${escH(IN(c, 'name'))} <small>${list.length}</small></h3>${IN(c, 'note') ? `<p class="tm-note">${escH(IN(c, 'note'))}</p>` : ''}${grouped(list)}</section>`; }).join('')
       || `<p class="zacc-empty">${L('مفيش أطباق بالبحث ده… جرّب كلمة تانية', 'No dishes found, try another word')}</p>`;
     spy(); offers(); paintStore();
   }

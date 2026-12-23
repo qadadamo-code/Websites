@@ -14,7 +14,7 @@ window.TB = {
   ],
   soon: [],
   marquee: {
-    ar: ['فرنش توست بالموز المكرمل','ألفريدو كريمي','كرات الماك آند تشيز','أصابع الدجاج المقلية','سلطة اللحم فييستا','ساندويتش دجاج بالبيستو','كرات دجاج بافلو','دجاج كاجون مقرمش'],
-    en: ['Banana caramel french toast','Alfredo pasta','Mac & cheese balls','Chicken fingers','Fiesta salad','Pesto chicken sandwich','Tasty bombs','Crispy cajun']
+    ar: ['فرنش توست بالموز المكرمل','كريمي ألفريدو باستا','كرات ماك أند تشيز','تشكن تندر ستريبس','سلطة لحم بقري','أميركان برجر','بافلو وينجز','كريسبي كيجون باستا'],
+    en: ['Caramelized banana french toast','Creamy Alfredo pasta','Mac & cheese balls','Chicken tender strips','Beef salad','American burger','Buffalo wings','Crispy Cajun pasta']
   }
 };
