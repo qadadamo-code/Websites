@@ -200,7 +200,7 @@
     var feat = PRODS.filter(function (p) { return p.featured || p.badge; }); if (feat.length < 4) feat = feat.concat(PRODS.filter(function (p) { return feat.indexOf(p) < 0; })).slice(0, 8);
     var last = lastCart();
     var h = '<div class="hero"><img class="ph" src="../assets/order/hero.webp" alt="" fetchpriority="high"><img class="wordmark" src="../assets/brand/logo-light.svg" alt="' + esc(lang === 'en' ? S.name_en : S.name) + '"></div>' +
-      '<div class="store"><div class="badge-logo"><img src="../assets/brand/logo-light.svg" alt=""></div><div class="store-txt"><h1>' + esc(S.name_en) + ' - ' + esc(S.name) + '</h1><p>' + (lang === 'en' ? 'Coffee • Cashews • Nuts • Raw honey • Gifts' : 'بن محمص • كاچو • مكسرات • عسل خام • هدايا') + '</p></div>' +
+      '<div class="store"><div class="badge-logo"><img src="../assets/brand/logo-light.svg" alt=""></div><div class="store-txt"><h1>' + esc(lang === 'en' ? S.name_en : S.name) + ' <small>' + esc(lang === 'en' ? S.name : S.name_en) + '</small></h1><p>' + (lang === 'en' ? 'Coffee • Cashews • Nuts • Raw honey • Gifts' : 'بن محمص • كاچو • مكسرات • عسل خام • هدايا') + '</p></div>' +
       '<span class="open-pill' + (S.open ? '' : ' closed') + '">' + u(S.open ? 'open' : 'closed') + '</span></div>' +
       '<div class="facts"><span class="fact">' + ico(fulfil === 'delivery' ? 'i-scooter' : 'i-store') + (fulfil === 'delivery' ? u('eta_d', { n: '<b>' + (S.eta || 60) + '</b>' }) : u('eta_p', { n: '<b>' + (S.eta_pickup || 20) + '</b>' })) + '</span>' +
       (fulfil === 'delivery' && S.fee ? '<span class="fact">' + ico('i-receipt') + u('fee') + ' <b>' + money(S.fee) + '</b></span>' : '') +
