@@ -16,7 +16,7 @@ $S = [
     'map' => (string)setting('map_url', ''),
 ];
 $m = member();
-$v = KJ_VERSION . '-o1';
+$v = KJ_VERSION . '-o2';
 ?><!doctype html>
 <html lang="ar" dir="rtl" data-theme="light">
 <head>
