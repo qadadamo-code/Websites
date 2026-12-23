@@ -47,7 +47,22 @@ export default function AdminBench() {
         setBusy(`${b.id} · ${variant}`);
         const r = await fetch('/api/bench', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ batch, brief: b.id, variant, model }) }).catch(() => null);
         if (r && r.status === 402) { setNote(t('وصلت التجربة إلى حد الصرف المسموح، فتوقفت. النتائج المحفوظة في الجدول.', 'The spending limit was reached, so the benchmark stopped. Saved results are in the table.')); setBusy(''); await load(); return; }
-        if (!r || !r.ok) setNote(t(`تعذر تشغيل ${b.id} (${variant}). أكمل بالباقي.`, `Could not run ${b.id} (${variant}). Continuing.`));
+        if (!r || !r.ok) {
+          // say exactly why, and stop: a silent failure repeated sixteen times teaches nothing
+          const j = r ? await r.json().catch(() => ({})) : {};
+          const why: Record<string, [string, string]> = {
+            AUTH: ['انتهت جلستك. سجّل الدخول من جديد ثم أعد المحاولة.', 'Your session ended. Sign in again and retry.'],
+            ADMIN_ONLY: ['هذا الحساب ليس مديراً، أو يلزمه التحقق بخطوتين قبل أعمال الإدارة.', 'This account is not an admin, or it needs two-step verification for admin work.'],
+            RATE: ['محاولات كثيرة خلال ساعة. انتظر ساعة ثم أكمل.', 'Too many runs in one hour. Wait an hour and continue.'],
+            NOT_READY: ['جدول النتائج غير جاهز في قاعدة البيانات.', 'The results table is not ready in the database.'],
+            SAVE: ['اكتمل البناء لكن تعذر حفظ النتيجة.', 'The build finished but the result could not be saved.'],
+            BAD_INPUT: ['طلب غير صالح.', 'Invalid request.'],
+          };
+          const w = why[String(j.error || '')];
+          const tail = ` [${b.id} · ${variant} · ${r ? 'HTTP ' + r.status : 'network'}${j.error ? ' · ' + j.error : ''}${j.message ? ' · ' + String(j.message).slice(0, 120) : ''}]`;
+          setNote((w ? t(w[0], w[1]) : !r ? t('انقطع الاتصال قبل وصول الرد. أبقِ الصفحة مفتوحة وأعد المحاولة.', 'The connection dropped before a reply. Keep the page open and retry.') : r.status === 504 || r.status === 408 ? t('انتهى وقت الخادم قبل اكتمال البناء.', 'The server timed out before the build finished.') : t('تعذر التشغيل.', 'The run failed.')) + tail);
+          setBusy(''); await load(); return;
+        }
         await load();
       }
     }

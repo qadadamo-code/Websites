@@ -1,5 +1,5 @@
 'use client';
-import { branchRows, branchTitle, MAX_CHATS } from '@/lib/chatBranch';
+import { branchRows, branchTitle, MAX_CHATS, likePattern, otherChatHits } from '@/lib/chatBranch';
 import { INTENTS, INTENT_LABEL, REBUILD_RE, localIntent, type Intent } from '@/lib/intent';
 import { withSafeHead, PREVIEW_NAV, PREVIEW_NEEDS, needsOf } from '@/lib/safeRuntime';
 import { rewriteImages } from '@/lib/images';
@@ -679,6 +679,18 @@ export default function Builder() {
   const chatName = priv ? t('محادثة خاصة', 'Private chat') : chatId ? (chats?.find((c) => c.id === chatId)?.title || t('محادثة', 'Chat')) : t('المحادثة الرئيسية', 'Main chat');
   const [chatQ, setChatQ] = useState(''); const [chatSearch, setChatSearch] = useState(false);
   const shown = useMemo(() => { const q = chatQ.trim().toLowerCase(); return q ? msgs.filter((m) => m.content.toLowerCase().includes(q)) : msgs; }, [msgs, chatQ]);
+  // the same search in the project's other chats, so a request made elsewhere is found from here
+  const [chatElse, setChatElse] = useState<{ id: string; title: string; n: number }[]>([]);
+  useEffect(() => {
+    const pat = likePattern(chatQ);
+    if (!pat || priv || !chats?.length) { setChatElse([]); return; }
+    let live = true;
+    const tm = setTimeout(async () => {
+      const { data } = await sb().from('najm_messages').select('chat_id').eq('project_id', id).ilike('content', pat).limit(200);
+      if (live) setChatElse(otherChatHits((data || []) as { chat_id: string | null }[], chatId, chats));
+    }, 400);
+    return () => { live = false; clearTimeout(tm); };
+  }, [chatQ, chatId, chats, priv, id]);
   const chatBar = project?.html ? (
     <div className={'chs' + (priv ? ' priv' : '')}>
       <button type="button" className="chs-btn" onClick={() => { setChatMenu((x) => !x); setDelAsk(false); }} disabled={busy || talking} aria-haspopup="menu" aria-expanded={chatMenu}>
@@ -1163,7 +1175,7 @@ export default function Builder() {
             {!priv && !chatId && project?.prompt && msgs.length === 0 && !busy && (
               <div className="msg assistant">{t('اضغط «ابنِ» ليبدأ نجم بناء مشروعك حسب وصفك.', 'Ready. Press “Build” to start from your description.')}</div>
             )}
-            {chatQ.trim() && <div className="msg-q-n muted">{t(`${shown.length} رسالة تطابق البحث`, `${shown.length} message(s) match`)}</div>}
+            {chatQ.trim() && <div className="msg-q-n muted">{t(`${shown.length} رسالة تطابق البحث`, `${shown.length} message(s) match`)}{chatElse.length > 0 && <span className="msg-q-else">{t('وفي محادثات أخرى:', 'Also in other chats:')}{chatElse.map((c) => <button key={c.id || 'main'} type="button" className="chip" dir="auto" onClick={() => openChat(c.id)}>{(c.id ? c.title : t('المحادثة الرئيسية', 'Main chat')) + ' (' + c.n + ')'}</button>)}</span>}</div>}
             {shown.map((m, i) => {
               const p = parseMsg(m.content); const last = !chatQ.trim() && i === msgs.length - 1 && m.role === 'assistant' && !busy;
               return (

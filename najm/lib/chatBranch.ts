@@ -21,3 +21,19 @@ export function branchTitle(text: string, ar: boolean): string {
   const head = (ar ? 'فرع: ' : 'Branch: ');
   return (head + (t.length > 40 ? t.slice(0, 40).trimEnd() + '…' : t || (ar ? 'محادثة' : 'chat'))).slice(0, 80);
 }
+
+/** The search text as a safe `ilike` pattern (%, _ and \ are taken literally), or '' when it is too short to search. */
+export function likePattern(q: string): string {
+  const s = String(q || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  return s.length < 2 ? '' : '%' + s.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
+}
+
+/** Where else the search matched: the project's other chats with their number of matching messages, most first.
+ *  `current` is the open chat ('' = the main chat, whose messages have no chat id). */
+export function otherChatHits(rows: { chat_id: string | null }[], current: string, chats: { id: string; title: string }[]): { id: string; title: string; n: number }[] {
+  const n = new Map<string, number>();
+  for (const r of rows) { const k = r.chat_id || ''; if (k !== current) n.set(k, (n.get(k) || 0) + 1); }
+  const out: { id: string; title: string; n: number }[] = [];
+  for (const [id, c] of n) { const title = id ? chats.find((x) => x.id === id)?.title : ''; if (title !== undefined) out.push({ id, title, n: c }); }
+  return out.sort((a, b) => b.n - a.n);
+}
