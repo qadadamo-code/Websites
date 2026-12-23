@@ -14,8 +14,8 @@
 
 | الحالة | العدد | في تقرير الأساس صباح 20 ديسمبر |
 |---|---|---|
-| مبني | 120 | 110 |
-| جزئي | 116 | 116 |
+| مبني | 123 | 110 |
+| جزئي | 113 | 116 |
 | مفقود | 7 | 16 |
 | ينتظر المالك | 7 | 7 |
 | قرار | 21 | 22 |
@@ -50,7 +50,7 @@
 | مرفقات متعددة وتسجيل صوتي إلى متطلبات | مبني | lib/attach.ts، app/api/transcribe |
 | تحديد عنصر أو ملف داخل الطلب | مبني | app/api/visual، lib/visualEdit.ts |
 | تعديل رسالة سابقة وتفريع المحادثة | مبني | app/build/[id]/page.tsx («عدّل وأعد الإرسال» و«فرّع من هنا»)، lib/chatBranch.ts، tests/chat-branch.test.ts، supabase/schema_v24_chats.sql (التفريع للمحادثة فقط، والموقع صفحة واحدة نسخها في الأرشيف؛ لم يجرب بحساب مالك حقيقي) |
-| بحث في المحادثات واقتراح الخطوة التالية | جزئي | app/build/[id]/page.tsx (اقتراح الخطوة؛ البحث محدود) |
+| بحث في المحادثات واقتراح الخطوة التالية | مبني | app/build/[id]/page.tsx (بحث في المحادثة المفتوحة، ويعرض عدد المطابقات في محادثات المشروع الأخرى مع زر للانتقال إليها)، lib/chatBranch.ts (likePattern، otherChatHits)، tests/chat-branch.test.ts |
 | الملفات المتغيرة ومقارنة قبل وبعد | مبني | app/api/check/diff، app/api/versions |
 | موافقة على التعديلات الحساسة | مبني | lib/projectGate.ts، supabase/schema_v54_charges_roles_approvals.sql |
 | وثيقة متطلبات قابلة للتعديل والإصدارات | مبني | app/api/reqs، components/hub/ReqsBox.tsx |
@@ -121,7 +121,7 @@
 | تحكم Grid و Flexbox والمسافات | مبني | components/Studio.tsx |
 | خطوط وألوان وتدرجات وحدود وظلال | مبني | components/Studio.tsx، lib/palette.ts |
 | حركات وحالات Hover و Active و Focus | مبني | components/Studio.tsx |
-| معاينات الأجهزة ونقاط توقف مخصصة | جزئي | app/build/[id]/page.tsx (ثلاثة مقاسات؛ لا نقاط مخصصة) |
+| معاينات الأجهزة ونقاط توقف مخصصة | مبني | app/build/[id]/page.tsx (ثلاثة مقاسات وعرض مخصص بالبكسل؛ كان مبنياً والجرد لم يذكره) |
 | مكونات قابلة لإعادة الاستخدام ومتغيراتها | مبني | components/Studio.tsx (حفظ القسم كمكوّن جديد أو كشكل آخر من مكوّن محفوظ، واختيار الشكل عند الإضافة)، lib/blockVariants.ts، tests/block-variants.test.ts، lib/library.ts، app/library. الحد: لا تحديث مرتبط، فتعديل المكوّن المحفوظ لا يغيّر النسخ المدرجة سابقاً. لم يُجرَّب بجلسة مالك حقيقية. |
 | أنماط عامة و Design Tokens | جزئي | lib/palette.ts، lib/directions.ts |
 | نسخ الخصائص وتراجع وإعادة | مبني | components/Studio.tsx |
@@ -365,7 +365,7 @@
 | حماية الحقن و XSS و CSRF و SSRF والرفع | مبني | lib/safeFetch.ts، lib/svgSafe.ts، lib/untrusted.ts، lib/invoice.ts |
 | حدود المعدل ومكافحة الإساءة | مبني | lib/rateLimit.ts، tests/rate-limit.test.ts |
 | تشفير وإدارة أسرار وتدويرها | جزئي | lib/secrets.ts، supabase/schema_v50_vault_notify.sql (لا تدوير آلي) |
-| فحص التبعيات ورؤوس الأمان والكوكيز | جزئي | next.config.mjs (رؤوس الأمان)، supabase/schema_v30_security.sql، فحص الحزم في ../.github/workflows/najm-ci.yml (باقٍ ثغرة postcss مع Next 15) |
+| فحص التبعيات ورؤوس الأمان والكوكيز | مبني | next.config.mjs (رؤوس الأمان)، supabase/schema_v30_security.sql، فحص الحزم في ../.github/workflows/najm-ci.yml، package.json (overrides: postcss 8.5.35، وnpm audit نظيف منذ 23 ديسمبر) |
 | عزل تنفيذ الأكواد | قرار | lib/safeRuntime.ts (الصفحات على نطاق مواقع منفصل؛ تنفيذ خادم ينتظر المحرك) |
 | فحص أمان المشاريع الناتجة | مبني | lib/scan.ts، lib/sitecheck.ts |
 | منع النشر عند خطر حرج | مبني | supabase/schema_v31_quality.sql، supabase/schema_v84_require_system_pin_for_publication.sql |
