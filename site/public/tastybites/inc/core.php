@@ -575,11 +575,11 @@ function tb_menu_migrate(): void {
 
 function tb_menu_img_migrate(): void {
     $meta = zz_load('meta');
-    if ((int)($meta['tbmenuimg'] ?? 0) >= 5) return;
+    if ((int)($meta['tbmenuimg'] ?? 0) >= 6) return;
     $m = json_decode((string)@file_get_contents(ZZ_ROOT . '/data/menu-v3.json'), true);
     $map = []; foreach (($m['items'] ?? []) as $x) if (!empty($x['image'])) $map[$x['id']] = $x['image'];
     $items = zz_load('items');
     foreach ($items as &$it) if (empty($it['image']) && isset($map[$it['id']])) $it['image'] = $map[$it['id']];
     unset($it); zz_save('items', $items);
-    $meta = zz_load('meta'); $meta['tbmenuimg'] = 5; zz_save('meta', $meta);
+    $meta = zz_load('meta'); $meta['tbmenuimg'] = 6; zz_save('meta', $meta);
 }
