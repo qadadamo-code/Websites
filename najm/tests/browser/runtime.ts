@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-type Req = { url(): string; postData(): string | null };
-type Route = { request(): Req; fulfill(o: { status: number; contentType?: string; body: string }): Promise<void> };
+type Req = { url(): string; postData(): string | null; method(): string };
+type Route = { request(): Req; fulfill(o: { status: number; contentType?: string; body: string; headers?: Record<string, string> }): Promise<void> };
 type Page = {
   route(glob: string, h: (r: Route) => unknown): Promise<void>; goto(u: string): Promise<unknown>;
   evaluate<T>(fn: () => T): Promise<T>; waitForSelector(s: string): Promise<unknown>; waitForTimeout(ms: number): Promise<void>;
@@ -91,6 +91,43 @@ const FORM = (extra = '') => `<form id="f" onsubmit="event.preventDefault();${ex
     assert.equal(t.events().length, 0, 'the review form is not copied as a contact message');
     assert.match(await t.page.evaluate(() => document.querySelector('#box [role=status]')!.textContent || ''), /بعد مراجعة المتجر/);
     await t.page.close();
-    console.log('Runtime browser cases passed (catalogue, form fallback, reviews)');
+
+    // 6. site chat: the visitor's key travels with each message, the team's answer arrives without a reload, and the conversation returns after one
+    const chat = await browser.newPage(); const posts: Record<string, unknown>[] = []; const gets: string[] = [];
+    const chatHtml = `<!doctype html><html lang="ar" dir="rtl"><body><script data-slug="demo" data-kind="website" data-cod="0" data-pay="0" data-chat="1" data-name="متجر">${rt}</script></body></html>`;
+    await chat.route('**/*', (r) => {
+      const u = r.request().url();
+      if (u === 'http://x.test/') return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: chatHtml });
+      if (u.includes('/api/agent/demo') && r.request().method() === 'POST') {
+        posts.push(JSON.parse(r.request().postData() || '{}'));
+        return posts.length === 1 ? r.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', body: 'التوصيل 50' })
+          : r.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', body: '', headers: { 'x-najm-mode': 'human' } });
+      }
+      if (u.includes('/api/agent/demo?')) {
+        gets.push(u.split('?')[1]);
+        if (u.includes('after=-1')) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mode: 'human', msgs: [{ id: 5, body: 'السعر؟', by: 'customer' }, { id: 6, body: 'التوصيل 50', by: 'ai' }, { id: 9, body: '<i>معك أحمد</i>', by: 'agent' }] }) });
+        return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mode: 'human', msgs: posts.length >= 2 ? [{ id: 9, body: '<i>معك أحمد</i>', by: 'agent' }] : [] }) });
+      }
+      return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    });
+    await chat.goto('http://x.test/');
+    await chat.click('.nj-fab'); await chat.fill('.nj-in input', 'السعر؟'); await chat.click('.nj-in button[type=submit], .nj-in button:last-of-type'); await chat.waitForTimeout(600);
+    assert.match(String(posts[0].vid), /^[A-Za-z0-9_-]{24}$/, 'a new visitor gets a random key');
+    assert.equal(gets.length, 0, 'a new visitor has nothing to restore');
+    await chat.fill('.nj-in input', 'أريد موظفاً'); await chat.click('.nj-in button[type=submit], .nj-in button:last-of-type'); await chat.waitForTimeout(600);
+    assert.equal(posts[1].vid, posts[0].vid, 'the same key on every message');
+    let bubbles = await chat.evaluate(() => Array.from(document.querySelectorAll('.nj-m')).map((x) => x.textContent || ''));
+    assert.ok(bubbles.some((x) => /سيرد عليك أحد أفراد الفريق/.test(x)), 'the visitor is told a person will answer');
+    assert.ok(!bubbles.includes('…'), 'no empty automatic answer is left on screen');
+    await chat.waitForTimeout(6600);
+    bubbles = await chat.evaluate(() => Array.from(document.querySelectorAll('.nj-m')).map((x) => x.textContent || ''));
+    assert.ok(bubbles.includes('<i>معك أحمد</i>'), 'the team answer arrives as plain text');
+    assert.equal(await chat.evaluate(() => document.querySelectorAll('.nj-m i').length), 0, 'markup in an answer is never rendered');
+    await chat.goto('http://x.test/'); await chat.click('.nj-fab'); await chat.waitForTimeout(600);
+    bubbles = await chat.evaluate(() => Array.from(document.querySelectorAll('.nj-m')).map((x) => x.textContent || ''));
+    assert.deepEqual(bubbles, ['السعر؟', 'التوصيل 50', '<i>معك أحمد</i>'], 'the conversation returns after a reload');
+    assert.ok(gets.some((g) => g.includes('after=-1') && g.includes('vid=' + posts[0].vid)), 'restored with the same key');
+    await chat.close();
+    console.log('Runtime browser cases passed (catalogue, form fallback, reviews, site chat)');
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

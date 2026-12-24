@@ -178,7 +178,48 @@
     document.body.appendChild(fab); document.body.appendChild(p);
     var ms = p.querySelector('.nj-ms'), inp = p.querySelector('input');
     function add(role, text) { var d = document.createElement('div'); d.className = 'nj-m ' + (role === 'user' ? 'u' : 'a'); d.textContent = text; ms.appendChild(d); ms.scrollTop = ms.scrollHeight; return d; }
-    fab.onclick = function () { p.classList.toggle('on'); if (!hist.length && !ms.children.length) add('assistant', T('أهلاً! أنا سهيل، بقدر أساعدك بأي سؤال عن ' + bizName + '.', 'Hi! I am Suhail. Ask me anything about ' + bizName + '.')); inp.focus(); };
+    // The conversation is kept for the business's team: this visitor's own random key opens it again after a reload,
+    // and brings the team's answers when a person takes the conversation over from the assistant.
+    var vid = '', lastId = 0, seen = {}, restored = false, pollT = null, activeAt = 0, humanTold = false;
+    try {
+      var vk = 'nj_vid_' + slug; vid = localStorage.getItem(vk) || '';
+      if (!/^[A-Za-z0-9_-]{20,64}$/.test(vid)) {
+        vid = ''; var rb = new Uint8Array(24); (window.crypto || window.msCrypto).getRandomValues(rb);
+        for (var ri = 0; ri < rb.length; ri++) vid += 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.charAt(rb[ri] % 64);
+        localStorage.setItem(vk, vid); restored = true; // a new visitor has nothing to restore
+      }
+    } catch (er) { vid = ''; }
+    function feed(after, cb) {
+      if (!vid) return;
+      fetch('/api/agent/' + slug + '?vid=' + vid + '&after=' + after, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.msgs) cb(j); }).catch(function () {});
+    }
+    function take(j, all) {
+      for (var i = 0; i < j.msgs.length; i++) {
+        var m = j.msgs[i]; if (seen[m.id]) continue; seen[m.id] = 1; if (m.id > lastId) lastId = m.id;
+        if (!all && m.by !== 'agent' && m.by !== 'system') continue;
+        var role = m.by === 'customer' ? 'user' : 'assistant';
+        add(role, m.body); if (m.by !== 'system') hist.push({ role: role, content: m.body });
+      }
+    }
+    function poll() {
+      if (pollT || !vid) return;
+      pollT = setInterval(function () {
+        if (Date.now() - activeAt > 15 * 60000) { clearInterval(pollT); pollT = null; return; }
+        if (!p.classList.contains('on') || document.hidden) return;
+        feed(lastId, function (j) { take(j, false); });
+      }, 6000);
+    }
+    fab.onclick = function () {
+      p.classList.toggle('on');
+      if (!restored && vid) {
+        restored = true;
+        feed(-1, function (j) {
+          if (j.msgs.length && !hist.length) { ms.innerHTML = ''; take(j, true); activeAt = Date.now(); poll(); }
+        });
+      }
+      if (!hist.length && !ms.children.length) add('assistant', T('أهلاً! أنا سهيل، بقدر أساعدك بأي سؤال عن ' + bizName + '.', 'Hi! I am Suhail. Ask me anything about ' + bizName + '.'));
+      inp.focus();
+    };
     p.querySelector('.nj-x').onclick = function () { p.classList.remove('on'); };
     // voice: the visitor speaks the question and hears the answer (browsers with speech recognition only)
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = p.querySelector('.nj-mic'), spoke = false;
@@ -201,7 +242,15 @@
       var viaVoice = spoke; spoke = false;
       add('user', q); hist.push({ role: 'user', content: q });
       var d = add('assistant', '…');
-      fetch('/api/agent/' + slug, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: hist }) }).then(function (r) {
+      activeAt = Date.now(); restored = true;
+      fetch('/api/agent/' + slug, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(vid ? { messages: hist, vid: vid } : { messages: hist }) }).then(function (r) {
+        if (r.ok && r.headers.get('x-najm-mode') === 'human') {
+          // a person from the team is answering: no automatic reply, their answer arrives here
+          if (d.parentNode) d.parentNode.removeChild(d);
+          if (!humanTold) { humanTold = true; var hn = add('assistant', T('وصلت رسالتك، وسيرد عليك أحد أفراد الفريق هنا.', 'Your message arrived. A team member will answer you here.')); hn.style.opacity = '.75'; }
+          poll(); return;
+        }
+        poll();
         if (!r.ok || !r.body) throw 0; var rd = r.body.getReader(), dec = new TextDecoder(), acc = '';
         function pump() { return rd.read().then(function (x) { if (x.done) { hist.push({ role: 'assistant', content: acc }); if (viaVoice) say(acc); return; } acc += dec.decode(x.value, { stream: true }); d.textContent = acc; ms.scrollTop = ms.scrollHeight; return pump(); }); }
         return pump();

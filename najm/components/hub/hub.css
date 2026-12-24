@@ -289,3 +289,66 @@
 
 .db-log th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start;font-weight:700;white-space:nowrap}
 .bl-good{color:#15803d}.bl-mid{color:#b45309}.bl-bad{color:#b91c1c}
+
+/* customer conversations (inbox) */
+.ibx{display:grid;grid-template-columns:minmax(240px,320px) 1fr;gap:12px;min-height:560px}
+.ibx-list,.ibx-thread{background:var(--card);border:1px solid var(--line-2);border-radius:18px;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.ibx-filters{display:flex;gap:4px;padding:10px 10px 0;flex-wrap:wrap}
+.ibx-filters button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;padding:6px 10px;border-radius:10px;cursor:pointer}
+.ibx-filters button.on{background:var(--card-2);color:var(--text)}
+.ibx-q{margin:8px 10px;padding:9px 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--bg);color:var(--text);font:inherit;font-size:14px}
+.ibx-rows{overflow:auto;flex:1;max-height:620px}
+.ibx-row{display:flex;flex-direction:column;gap:3px;width:100%;text-align:start;padding:11px 14px;border:0;border-top:1px solid var(--line-2);background:transparent;color:var(--text);font:inherit;cursor:pointer}
+.ibx-row.on{background:var(--card-2)}
+.ibx-row-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ibx-row-top b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ibx-row-top time{font-size:12px;color:var(--muted);flex:none}
+.ibx-row-txt{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ibx-row-meta{display:flex;gap:6px;align-items:center;font-size:11.5px;color:var(--muted)}
+.ibx-row-meta i{font-style:normal;padding:2px 7px;border-radius:99px;border:1px solid var(--line-2)}
+.ibx-row-meta i.team{border-color:var(--mint);color:var(--text)}
+.ibx-row-meta em{font-style:normal;margin-inline-start:auto;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--mint);color:#1A0B3D;font-weight:700;display:grid;place-items:center}
+.ibx-empty{padding:28px 18px;text-align:center;line-height:1.8}
+.ibx-head{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line-2);flex-wrap:wrap}
+.ibx-back{display:none;border:0;background:transparent;color:var(--text);cursor:pointer;padding:4px}
+[dir=ltr] .ibx-back svg{transform:scaleX(-1)}
+.ibx-who{display:flex;flex-direction:column;min-width:0}.ibx-who small{color:var(--muted);font-size:12.5px}
+.ibx-acts{display:flex;gap:6px;margin-inline-start:auto;flex-wrap:wrap}
+.ibx-sum{margin:10px 14px 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--mint) 12%,var(--card));font-size:13.5px;line-height:1.7}
+.ibx-msgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:8px;min-height:260px;max-height:440px}
+.ibx-m{max-width:78%;padding:8px 12px;border-radius:14px;font-size:14.5px;line-height:1.7;display:flex;flex-direction:column;gap:2px}
+.ibx-m p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ibx-m small{font-size:11.5px;color:var(--muted);display:flex;gap:4px;align-items:center}
+.ibx-m time{font-size:11px;color:var(--muted);align-self:flex-end}
+.ibx-m.in{align-self:flex-start;background:var(--card-2)}
+.ibx-m.out{align-self:flex-end;background:color-mix(in srgb,var(--navy) 22%,var(--card));border:1px solid var(--line-2)}
+.ibx-m.note{align-self:flex-end;background:color-mix(in srgb,var(--mint) 16%,var(--card));border:1px dashed var(--line)}
+.ibx-m.sys{align-self:center;background:transparent;border:1px dashed var(--line-2);font-size:13px;color:var(--muted)}
+.ibx-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;padding:10px 14px;border-top:1px solid var(--line-2)}
+.ibx-side label,.ibx-set label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
+.ibx-side .wide{grid-column:1/-1}
+.ibx-side input,.ibx-side select,.ibx-set input:not([type=checkbox]),.ibx-set textarea,.ibx-compose textarea,.ibx-compose select,.ibx-cannew input{padding:8px 10px;border-radius:10px;border:1px solid var(--line-2);background:var(--bg);color:var(--text);font:inherit;font-size:14px;min-width:0}
+.ibx-compose{border-top:1px solid var(--line-2);padding:10px 14px 14px;display:flex;flex-direction:column;gap:8px}
+.ibx-compose.note{background:color-mix(in srgb,var(--mint) 8%,transparent)}
+.ibx-compose-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ibx-compose-top button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;padding:5px 10px;border-radius:9px;cursor:pointer}
+.ibx-compose-top button.on{background:var(--card-2);color:var(--text)}
+.ibx-compose-top select{margin-inline-start:auto;font-size:13px;padding:5px 8px}
+.ibx-compose-row{display:flex;gap:8px;align-items:flex-end}.ibx-compose-row textarea{flex:1;resize:vertical}
+.ibx-ok,.ibx-err,.ibx-wait{margin:0;padding:8px 12px;border-radius:12px;font-size:13.5px}
+.ibx-ok{background:color-mix(in srgb,#12B886 14%,var(--card))}.ibx-err{background:color-mix(in srgb,#E5484D 14%,var(--card))}
+.ibx-wait{background:color-mix(in srgb,var(--mint) 14%,var(--card))}
+.ibx-set{background:var(--card);border:1px solid var(--line-2);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.ibx-set h4{margin:8px 0 0;font-size:15px}
+.ibx-set .ibx-check{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--text)}
+.ibx-hours{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ibx-day{border:1px solid var(--line-2);background:transparent;color:var(--muted);font:inherit;font-size:12.5px;padding:6px 10px;border-radius:99px;cursor:pointer}
+.ibx-day.on{border-color:var(--mint);color:var(--text);background:color-mix(in srgb,var(--mint) 14%,var(--card))}
+.ibx-can{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:10px 12px;border:1px solid var(--line-2);border-radius:12px}
+.ibx-can p{margin:4px 0 0;font-size:13.5px;color:var(--muted);white-space:pre-wrap}
+.ibx-cannew{display:flex;flex-direction:column;gap:6px;align-items:flex-start}.ibx-cannew input,.ibx-cannew textarea{width:100%}
+@media(max-width:760px){
+  .ibx{grid-template-columns:1fr}
+  .ibx.has-sel .ibx-list{display:none}.ibx:not(.has-sel) .ibx-thread{display:none}
+  .ibx-back{display:block}.ibx-m{max-width:90%}
+}

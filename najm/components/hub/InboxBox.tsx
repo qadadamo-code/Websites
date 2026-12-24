@@ -1,0 +1,269 @@
+'use client';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Bot, Check, Lock, RotateCcw, Send, Settings2, StickyNote, Trash2, UserRound } from 'lucide-react';
+import { useUI } from '@/components/providers';
+import { sb } from '@/lib/supabase/client';
+import { CHANNEL_LABEL, ago, cleanHours, cleanTags, type ChannelKind, type Hours } from '@/lib/inbox';
+import './hub.css';
+
+// Customer conversations (schema v92): everything customers write on the project's channels in one place.
+// The assistant answers until a team member answers; from then on the conversation is the team's until it is given back.
+
+type Contact = { id: string; name: string; phone: string; email: string; notes: string; external_id: string };
+type Conv = { id: string; channel_id: string; status: 'open' | 'pending' | 'closed'; mode: 'ai' | 'human'; assignee: string; tags: string[]; unread: number; last_at: string; last_text: string; last_by: string; waiting_since: string | null; summary: string; contact: Contact | null };
+type Msg = { id: number; dir: 'in' | 'out' | 'note'; sender: 'customer' | 'ai' | 'agent' | 'system'; author: string; body: string; status: string; created_at: string };
+type Channel = { id: string; kind: ChannelKind; name: string; active: boolean };
+type Canned = { id: number; title: string; body: string };
+type Settings = { ai_on: boolean; tone: string; knowledge: string; away: string; hours: Hours };
+type Filter = 'open' | 'team' | 'mine' | 'closed';
+
+const CONV_COLS = 'id,channel_id,status,mode,assignee,tags,unread,last_at,last_text,last_by,waiting_since,summary,contact:najm_inbox_contacts(id,name,phone,email,notes,external_id)';
+const DAYS: [string, string][] = [['الأحد', 'Sun'], ['الاثنين', 'Mon'], ['الثلاثاء', 'Tue'], ['الأربعاء', 'Wed'], ['الخميس', 'Thu'], ['الجمعة', 'Fri'], ['السبت', 'Sat']];
+
+export function InboxBox({ projectId, published }: { projectId: string; published: boolean }) {
+  const { t } = useUI();
+  const ar = t('ar', 'en') === 'ar';
+  const [convs, setConvs] = useState<Conv[] | null>(null);
+  const [off, setOff] = useState(false);
+  const [channels, setChannels] = useState<Channel[]>([]);
+  const [me, setMe] = useState('');
+  const [team, setTeam] = useState<string[]>([]);
+  const [filter, setFilter] = useState<Filter>('open');
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState<string | null>(null);
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [text, setText] = useState('');
+  const [note, setNote] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
+  const [canned, setCanned] = useState<Canned[]>([]);
+  const [panel, setPanel] = useState<'none' | 'settings'>('none');
+  const [st, setSt] = useState<Settings>({ ai_on: true, tone: '', knowledge: '', away: '', hours: cleanHours(null) });
+  const [newCan, setNewCan] = useState({ title: '', body: '' });
+  const [delCan, setDelCan] = useState<number | null>(null);
+  const end = useRef<HTMLDivElement | null>(null);
+  const selRef = useRef<string | null>(null); selRef.current = sel;
+
+  const say = useCallback((ok: boolean, tx: string) => { setFlash({ ok, text: tx }); window.setTimeout(() => setFlash(null), 4000); }, []);
+
+  const loadConvs = useCallback(async () => {
+    const { data, error } = await sb().from('najm_inbox_convs').select(CONV_COLS).eq('project_id', projectId).order('last_at', { ascending: false }).limit(200);
+    if (error) { setOff(true); setConvs([]); return; }
+    setConvs((data as unknown as Conv[]) || []);
+  }, [projectId]);
+  const loadMsgs = useCallback(async (id: string) => {
+    const { data } = await sb().from('najm_inbox_msgs').select('id,dir,sender,author,body,status,created_at').eq('conv_id', id).order('id', { ascending: false }).limit(200);
+    if (selRef.current === id) setMsgs(((data as Msg[]) || []).reverse());
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      const s = sb();
+      const { data: u } = await s.auth.getUser();
+      const mine = (u.user?.email || '').toLowerCase(); setMe(mine);
+      const [{ data: ch }, { data: mem }, { data: can }, { data: set }] = await Promise.all([
+        s.rpc('najm_inbox_channels_list', { p_project: projectId }),
+        s.from('najm_members').select('email,role').eq('project_id', projectId),
+        s.from('najm_inbox_canned').select('id,title,body').eq('project_id', projectId).order('id'),
+        s.from('najm_inbox_settings').select('ai_on,tone,knowledge,away,hours').eq('project_id', projectId).maybeSingle(),
+      ]);
+      setChannels((ch as Channel[]) || []);
+      setTeam([...new Set([mine, ...(((mem as { email: string; role: string }[]) || []).filter((m) => m.role === 'editor' || m.role === 'orders').map((m) => m.email))].filter(Boolean))]);
+      setCanned((can as Canned[]) || []);
+      if (set) setSt({ ai_on: set.ai_on !== false, tone: set.tone || '', knowledge: set.knowledge || '', away: set.away || '', hours: cleanHours(set.hours) });
+      loadConvs();
+    })();
+  }, [projectId, loadConvs]);
+
+  // fresh without a reload: the list every 6 seconds, the open conversation every 4, only while the tab is visible
+  useEffect(() => { const i = window.setInterval(() => { if (!document.hidden) loadConvs(); }, 6000); return () => window.clearInterval(i); }, [loadConvs]);
+  useEffect(() => {
+    if (!sel) { setMsgs([]); return; }
+    loadMsgs(sel);
+    const i = window.setInterval(() => { if (!document.hidden) loadMsgs(sel); }, 4000);
+    return () => window.clearInterval(i);
+  }, [sel, loadMsgs]);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs.length, sel]);
+
+  const cur = useMemo(() => convs?.find((c) => c.id === sel) || null, [convs, sel]);
+  const kindOf = useCallback((c: Conv) => channels.find((x) => x.id === c.channel_id)?.kind || 'site', [channels]);
+  const nameOf = useCallback((c: Conv) => c.contact?.name || (ar ? 'زائر ' : 'Visitor ') + (c.contact?.external_id || '').slice(-4), [ar]);
+  const shown = useMemo(() => (convs || []).filter((c) => {
+    if (filter === 'open' && c.status === 'closed') return false;
+    if (filter === 'closed' && c.status !== 'closed') return false;
+    if (filter === 'team' && (c.status === 'closed' || c.mode !== 'human')) return false;
+    if (filter === 'mine' && (c.status === 'closed' || c.assignee !== me)) return false;
+    const k = q.trim().toLowerCase();
+    return !k || nameOf(c).toLowerCase().includes(k) || c.last_text.toLowerCase().includes(k) || (c.contact?.phone || '').includes(k) || c.tags.some((x) => x.toLowerCase().includes(k));
+  }), [convs, filter, q, me, nameOf]);
+  const waiting = (convs || []).filter((c) => c.status !== 'closed' && c.mode === 'human' && c.waiting_since).length;
+
+  async function patch(id: string, p: Partial<Pick<Conv, 'status' | 'mode' | 'assignee' | 'tags' | 'unread'>> & { closed_at?: string | null; waiting_since?: null }) {
+    setConvs((list) => (list || []).map((c) => (c.id === id ? { ...c, ...p } : c)));
+    const { error } = await sb().from('najm_inbox_convs').update(p).eq('id', id).eq('project_id', projectId);
+    if (error) { say(false, t('لم يُحفظ التغيير.', 'The change was not saved.')); loadConvs(); }
+  }
+  function open(c: Conv) { setSel(c.id); setNote(false); setText(''); if (c.unread) patch(c.id, { unread: 0 }); }
+
+  async function send() {
+    if (!cur || !text.trim() || busy) return;
+    setBusy(true);
+    const body = text.trim();
+    const r = await fetch('/api/inbox', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ conv: cur.id, body, note }) }).then((x) => x.json()).catch(() => ({ error: 'NETWORK' }));
+    setBusy(false);
+    if (r.error && !r.msg) { say(false, r.error === 'FORBIDDEN' ? t('لا تملك صلاحية الرد في هذا المشروع.', 'You cannot reply in this project.') : r.error === 'RATE' ? t('رسائل كثيرة في دقيقة. انتظر قليلاً.', 'Too many messages in a minute. Wait a little.') : t('لم تُرسل الرسالة. حاول مرة أخرى.', 'The message was not sent. Try again.')); return; }
+    setText('');
+    if (r.ok === false) say(false, r.error === 'CHANNEL_OFF' ? t('حُفظت الرسالة لكنها لم تصل: القناة غير متصلة.', 'Saved but not delivered: the channel is disconnected.') : t('حُفظت الرسالة لكنها لم تصل إلى العميل.', 'Saved but not delivered to the customer.'));
+    await Promise.all([loadMsgs(cur.id), loadConvs()]);
+  }
+
+  async function saveContact(c: Contact, p: Partial<Contact>) {
+    const { error } = await sb().from('najm_inbox_contacts').update(p).eq('id', c.id).eq('project_id', projectId);
+    if (error) say(false, t('لم يُحفظ.', 'Not saved.')); else { say(true, t('حُفظ.', 'Saved.')); loadConvs(); }
+  }
+  async function saveSettings() {
+    const { error } = await sb().from('najm_inbox_settings').upsert({ project_id: projectId, ai_on: st.ai_on, tone: st.tone.slice(0, 300), knowledge: st.knowledge.slice(0, 12000), away: st.away.slice(0, 500), hours: cleanHours(st.hours), updated_at: new Date().toISOString() });
+    say(!error, error ? t('لم تُحفظ الإعدادات.', 'Settings were not saved.') : t('حُفظت الإعدادات.', 'Settings saved.'));
+  }
+  async function addCanned() {
+    const title = newCan.title.trim().slice(0, 60), body = newCan.body.trim().slice(0, 2000);
+    if (!title || !body) return;
+    const { data, error } = await sb().from('najm_inbox_canned').insert({ project_id: projectId, title, body }).select('id,title,body').single();
+    if (error || !data) { say(false, t('لم يُحفظ الرد.', 'The reply was not saved.')); return; }
+    setCanned((l) => [...l, data as Canned]); setNewCan({ title: '', body: '' });
+  }
+  async function removeCanned(id: number) {
+    if (delCan !== id) { setDelCan(id); return; }
+    setDelCan(null);
+    const { error } = await sb().from('najm_inbox_canned').delete().eq('id', id).eq('project_id', projectId);
+    if (!error) setCanned((l) => l.filter((x) => x.id !== id));
+  }
+
+  if (off) return <div className="db-main"><p className="muted">{t('المحادثات غير مفعّلة بعد على هذا الخادم.', 'Conversations are not switched on yet.')}</p></div>;
+  if (!convs) return <div className="db-main"><p className="muted">{t('جارٍ التحميل…', 'Loading…')}</p></div>;
+
+  const FILTERS: [Filter, string, string][] = [['open', 'المفتوحة', 'Open'], ['team', 'عند الفريق', 'With the team'], ['mine', 'لي', 'Mine'], ['closed', 'المغلقة', 'Closed']];
+  const who = (m: Msg) => m.sender === 'ai' ? t('المساعد', 'Assistant') : m.sender === 'agent' ? (m.author === me ? t('أنت', 'You') : m.author.split('@')[0]) : m.sender === 'system' ? t('تلقائي', 'Automatic') : '';
+
+  return (
+    <div className="db-main">
+      <div className="db-tools">
+        <span className="muted">{t('كل ما يكتبه عملاؤك في مكان واحد. المساعد يرد عنك، وحين ترد أنت تصبح المحادثة لك حتى تعيدها له.', 'Everything your customers write, in one place. The assistant answers for you; once you answer, the conversation is yours until you give it back.')}</span>
+        <button className="btn btn-ghost sm" style={{ marginInlineStart: 'auto' }} onClick={() => setPanel(panel === 'settings' ? 'none' : 'settings')}><Settings2 size={14} /> {t('إعدادات المساعد والردود', 'Assistant and replies')}</button>
+      </div>
+      {flash && <p className={flash.ok ? 'ibx-ok' : 'ibx-err'} role="status">{flash.text}</p>}
+      {waiting > 0 && <p className="ibx-wait">{t(`${waiting} محادثة تنتظر رد الفريق.`, `${waiting} conversation(s) waiting for the team.`)}</p>}
+
+      {panel === 'settings' && (
+        <div className="ibx-set">
+          <label className="ibx-check"><input type="checkbox" checked={st.ai_on} onChange={(e) => setSt({ ...st, ai_on: e.target.checked })} /> {t('المساعد يرد على العملاء تلقائياً', 'The assistant answers customers automatically')}</label>
+          <label>{t('أسلوب الرد (اختياري)', 'Tone (optional)')}<input dir="auto" value={st.tone} maxLength={300} onChange={(e) => setSt({ ...st, tone: e.target.value })} placeholder={t('مثال: ودود ومختصر، بلهجة مصرية', 'Example: friendly and short')} /></label>
+          <label>{t('ما يجب أن يعرفه المساعد: الأسعار، السياسات، إجابات الأسئلة المتكررة', 'What the assistant must know: prices, policies, answers to common questions')}<textarea dir="auto" rows={6} value={st.knowledge} maxLength={12000} onChange={(e) => setSt({ ...st, knowledge: e.target.value })} /></label>
+          <label className="ibx-check"><input type="checkbox" checked={!!st.hours.on} onChange={(e) => setSt({ ...st, hours: { ...st.hours, on: e.target.checked } })} /> {t('للفريق ساعات عمل محددة', 'The team has working hours')}</label>
+          {st.hours.on && (
+            <div className="ibx-hours">
+              <input type="time" value={st.hours.from} onChange={(e) => setSt({ ...st, hours: { ...st.hours, from: e.target.value } })} aria-label={t('من', 'From')} />
+              <input type="time" value={st.hours.to} onChange={(e) => setSt({ ...st, hours: { ...st.hours, to: e.target.value } })} aria-label={t('إلى', 'To')} />
+              {DAYS.map(([a, e], i) => { const on = (st.hours.days || []).includes(i); return <button key={i} type="button" className={'ibx-day' + (on ? ' on' : '')} aria-pressed={on} onClick={() => setSt({ ...st, hours: { ...st.hours, days: on ? (st.hours.days || []).filter((d) => d !== i) : [...(st.hours.days || []), i] } })}>{t(a, e)}</button>; })}
+            </div>
+          )}
+          {st.hours.on && <label>{t('رسالة خارج ساعات العمل، تصل العميل مرة واحدة حين تكون المحادثة عند الفريق', 'Message outside working hours, sent once when the conversation is with the team')}<input dir="auto" value={st.away} maxLength={500} onChange={(e) => setSt({ ...st, away: e.target.value })} placeholder={t('مثال: وصلتنا رسالتك، وسنرد عليك صباحاً.', 'Example: we got your message and will answer in the morning.')} /></label>}
+          <div><button className="btn btn-primary sm" onClick={saveSettings}><Check size={14} /> {t('احفظ الإعدادات', 'Save settings')}</button></div>
+          <h4>{t('الردود الجاهزة', 'Saved replies')}</h4>
+          {canned.map((c) => (
+            <div key={c.id} className="ibx-can"><div><b dir="auto">{c.title}</b><p dir="auto">{c.body}</p></div><button className="btn btn-ghost sm" onClick={() => removeCanned(c.id)}><Trash2 size={13} /> {delCan === c.id ? t('تأكيد الحذف', 'Confirm delete') : t('حذف', 'Delete')}</button></div>
+          ))}
+          <div className="ibx-cannew">
+            <input dir="auto" value={newCan.title} maxLength={60} onChange={(e) => setNewCan({ ...newCan, title: e.target.value })} placeholder={t('اسم قصير للرد', 'Short name')} />
+            <textarea dir="auto" rows={2} value={newCan.body} maxLength={2000} onChange={(e) => setNewCan({ ...newCan, body: e.target.value })} placeholder={t('نص الرد', 'Reply text')} />
+            <button className="btn btn-ghost sm" disabled={!newCan.title.trim() || !newCan.body.trim()} onClick={addCanned}>{t('أضف الرد', 'Add reply')}</button>
+          </div>
+        </div>
+      )}
+
+      <div className={'ibx' + (sel ? ' has-sel' : '')}>
+        <aside className="ibx-list" aria-label={t('المحادثات', 'Conversations')}>
+          <div className="ibx-filters">{FILTERS.map(([k, a, e]) => <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{t(a, e)}</button>)}</div>
+          <input className="ibx-q" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ابحث بالاسم أو النص أو الوسم', 'Search by name, text or tag')} />
+          <div className="ibx-rows">
+            {shown.length === 0 && <p className="muted ibx-empty">{convs.length === 0 ? (published ? t('لا محادثات بعد. أول رسالة يكتبها زائر في دردشة موقعك تظهر هنا.', 'No conversations yet. The first message a visitor writes in your site chat appears here.') : t('لا محادثات بعد. انشر موقعك لتبدأ دردشة الموقع، أو اربط قناة.', 'No conversations yet. Publish your site to start the site chat, or connect a channel.')) : t('لا شيء في هذا القسم.', 'Nothing here.')}</p>}
+            {shown.map((c) => (
+              <button key={c.id} className={'ibx-row' + (c.id === sel ? ' on' : '')} onClick={() => open(c)}>
+                <span className="ibx-row-top"><b dir="auto">{nameOf(c)}</b><time>{ago(c.last_at, Date.now(), ar)}</time></span>
+                <span className="ibx-row-txt" dir="auto">{c.last_by !== 'customer' ? '↩ ' : ''}{c.last_text}</span>
+                <span className="ibx-row-meta">
+                  <i>{t(...CHANNEL_LABEL[kindOf(c)])}</i>
+                  <i className={c.mode === 'human' ? 'team' : ''}>{c.status === 'closed' ? t('مغلقة', 'Closed') : c.mode === 'human' ? t('الفريق', 'Team') : t('المساعد', 'Assistant')}</i>
+                  {c.unread > 0 && <em>{c.unread}</em>}
+                </span>
+              </button>
+            ))}
+          </div>
+        </aside>
+
+        <section className="ibx-thread">
+          {!cur && <p className="muted ibx-empty">{t('اختر محادثة لتقرأها وترد.', 'Pick a conversation to read and answer.')}</p>}
+          {cur && (
+            <>
+              <header className="ibx-head">
+                <button className="ibx-back" onClick={() => setSel(null)} aria-label={t('رجوع إلى القائمة', 'Back to the list')}><ArrowRight size={18} /></button>
+                <div className="ibx-who"><b dir="auto">{nameOf(cur)}</b><small>{t(...CHANNEL_LABEL[kindOf(cur)])} · {cur.status === 'closed' ? t('مغلقة', 'Closed') : cur.mode === 'human' ? t('يرد الفريق', 'The team answers') : t('يرد المساعد', 'The assistant answers')}</small></div>
+                <div className="ibx-acts">
+                  {cur.status !== 'closed' && (cur.mode === 'ai'
+                    ? <button className="btn btn-ghost sm" onClick={() => patch(cur.id, { mode: 'human', assignee: cur.assignee || me })}><UserRound size={14} /> {t('أرد أنا', 'I will answer')}</button>
+                    : <button className="btn btn-ghost sm" onClick={() => patch(cur.id, { mode: 'ai', status: 'open', waiting_since: null })}><Bot size={14} /> {t('أعدها للمساعد', 'Back to the assistant')}</button>)}
+                  {cur.status !== 'closed'
+                    ? <button className="btn btn-ghost sm" onClick={() => patch(cur.id, { status: 'closed', closed_at: new Date().toISOString(), waiting_since: null, unread: 0 })}><Lock size={14} /> {t('أغلق', 'Close')}</button>
+                    : <button className="btn btn-ghost sm" onClick={() => patch(cur.id, { status: 'open', closed_at: null })}><RotateCcw size={14} /> {t('أعد الفتح', 'Reopen')}</button>}
+                </div>
+              </header>
+              {cur.summary && cur.mode === 'human' && <p className="ibx-sum" dir="auto"><b>{t('ملخص المساعد: ', 'Assistant summary: ')}</b>{cur.summary}</p>}
+              <div className="ibx-msgs">
+                {msgs.map((m) => (
+                  <div key={m.id} className={'ibx-m ' + (m.dir === 'note' ? 'note' : m.sender === 'customer' ? 'in' : m.sender === 'system' ? 'sys' : 'out')}>
+                    {m.dir === 'note' && <small><StickyNote size={11} /> {t('ملاحظة داخلية لا يراها العميل', 'Internal note, hidden from the customer')} · {m.author === me ? t('أنت', 'You') : m.author.split('@')[0]}</small>}
+                    {m.dir !== 'note' && m.sender !== 'customer' && <small>{who(m)}{m.status === 'failed' ? ' · ' + t('لم تصل', 'not delivered') : ''}</small>}
+                    <p dir="auto">{m.body}</p>
+                    <time>{new Date(m.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</time>
+                  </div>
+                ))}
+                <div ref={end} />
+              </div>
+              <div className="ibx-side">
+                <label>{t('المسؤول', 'Assignee')}
+                  <select value={cur.assignee} onChange={(e) => patch(cur.id, { assignee: e.target.value })}>
+                    <option value="">{t('بلا مسؤول', 'Nobody')}</option>
+                    {[...new Set([...team, cur.assignee].filter(Boolean))].map((m) => <option key={m} value={m}>{m === me ? t('أنا', 'Me') : m}</option>)}
+                  </select>
+                </label>
+                <label>{t('وسوم (افصل بفاصلة)', 'Tags (comma separated)')}<input dir="auto" key={cur.id + cur.tags.join()} defaultValue={cur.tags.join('، ')} onBlur={(e) => { const tags = cleanTags(e.target.value); if (tags.join() !== cur.tags.join()) patch(cur.id, { tags }); }} /></label>
+                {cur.contact && <>
+                  <label>{t('اسم العميل', 'Customer name')}<input dir="auto" key={'n' + cur.contact.id} defaultValue={cur.contact.name} maxLength={120} onBlur={(e) => { const v = e.target.value.trim(); if (cur.contact && v !== cur.contact.name) saveContact(cur.contact, { name: v }); }} /></label>
+                  <label>{t('الهاتف', 'Phone')}<input dir="ltr" key={'p' + cur.contact.id} defaultValue={cur.contact.phone} maxLength={30} onBlur={(e) => { const v = e.target.value.trim(); if (cur.contact && v !== cur.contact.phone) saveContact(cur.contact, { phone: v }); }} /></label>
+                  <label className="wide">{t('ملاحظات عن العميل', 'Notes about the customer')}<input dir="auto" key={'o' + cur.contact.id} defaultValue={cur.contact.notes} maxLength={2000} onBlur={(e) => { const v = e.target.value.trim(); if (cur.contact && v !== cur.contact.notes) saveContact(cur.contact, { notes: v }); }} /></label>
+                </>}
+              </div>
+              <form className={'ibx-compose' + (note ? ' note' : '')} onSubmit={(e) => { e.preventDefault(); send(); }}>
+                <div className="ibx-compose-top">
+                  <button type="button" className={!note ? 'on' : ''} onClick={() => setNote(false)}>{t('رد على العميل', 'Reply')}</button>
+                  <button type="button" className={note ? 'on' : ''} onClick={() => setNote(true)}>{t('ملاحظة داخلية', 'Internal note')}</button>
+                  {canned.length > 0 && !note && (
+                    <select value="" onChange={(e) => { const c = canned.find((x) => String(x.id) === e.target.value); if (c) setText((v) => (v ? v + '\n' : '') + c.body); }} aria-label={t('رد جاهز', 'Saved reply')}>
+                      <option value="">{t('رد جاهز…', 'Saved reply…')}</option>
+                      {canned.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+                    </select>
+                  )}
+                </div>
+                <div className="ibx-compose-row">
+                  <textarea dir="auto" rows={2} value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } }}
+                    placeholder={note ? t('ملاحظة يراها فريقك فقط', 'A note only your team sees') : cur.mode === 'ai' ? t('اكتب ردك. إرساله ينقل المحادثة من المساعد إليك.', 'Write your answer. Sending it moves the conversation from the assistant to you.') : t('اكتب ردك', 'Write your answer')} />
+                  <button className="btn btn-primary" disabled={busy || !text.trim()}><Send size={15} /> {busy ? t('يُرسل…', 'Sending…') : note ? t('احفظ', 'Save') : t('أرسل', 'Send')}</button>
+                </div>
+              </form>
+            </>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
