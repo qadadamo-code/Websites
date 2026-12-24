@@ -14,6 +14,7 @@ const KJ_APPROVAL_KINDS = [
     'nosale' => ['فتح الدرج بدون بيع', 'pos.nosale'],
     'cash_out' => ['سحب نقدية من الدرج', 'pos.drawer'],
     'expense' => ['مصروف من الدرج', 'pos.expense'],
+    'advance' => ['سلفة موظف من الدرج', 'hr.manage'],
     'reprint' => ['إعادة طباعة فاتورة', 'pos.reprint'],
     'shift_diff' => ['عجز أو زيادة في تقفيل الوردية', 'shifts.manage'],
 ];
@@ -28,6 +29,7 @@ const KJ_DEFAULT_REASONS = [
     'nosale' => ['فكة لعميل', 'تصحيح فلوس الدرج', 'تسليم مبلغ للمدير'],
     'cash_out' => ['توريد للخزنة', 'سحب للمالك', 'دفع لمورد'],
     'expense' => ['مشتريات صغيرة', 'مواصلات', 'صيانة'],
+    'advance' => ['سلفة على المرتب', 'ظرف طارئ'],
     'reprint' => ['العميل طلب نسخة', 'الطابعة ما طبعتش'],
     'shift_diff' => ['غلط في العد', 'فكة ناقصة', 'فاتورة اتسجلت غلط'],
 ];
@@ -67,15 +69,28 @@ function approval_needed(array $u, string $kind, int $amount = 0, float $pct = 0
 /** The manager who approves on the device: PIN alone, or username + password/PIN. */
 function approver_by_credentials(array $in): ?array
 {
-    if (!rate_limit('mgr:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 12, 300)) return null;
     $name = trim((string)($in['mgr_user'] ?? ''));
-    $pass = (string)($in['mgr_pass'] ?? ($in['pin'] ?? ''));
+    $pass = strtr((string)($in['mgr_pass'] ?? ($in['pin'] ?? '')), ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9']);
     if ($pass === '') return null;
+    // Rate limit only failed tries (per device IP), and say so clearly instead of «الرقم غلط»
+    if (!rate_check('mgrfail:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 12, 300)) throw new RuntimeException('محاولات غلط كتير على الجهاز ده. استنى 5 دقايق أو ابعت الطلب لموبايل المدير');
     if ($name !== '') {
         $m = q1('SELECT * FROM users WHERE username=? AND active=1', [$name]);
-        return $m && (password_verify($pass, $m['pass_hash']) || ($m['pin_hash'] && password_verify($pass, $m['pin_hash']))) ? $m : null;
+        $ok = $m && (password_verify($pass, $m['pass_hash']) || ($m['pin_hash'] && password_verify($pass, $m['pin_hash'])));
+        if (!$ok) rate_limit('mgrfail:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 12, 300);
+        return $ok ? $m : null;
     }
-    return user_by_pin($pass);
+    if (!qv("SELECT COUNT(*) FROM users WHERE active=1 AND pin_hash IS NOT NULL"))
+        throw new RuntimeException('مفيش مدير عامل رقم سري لسه. المدير يعمل رقمه السري من الإدارة ← حسابي (أو المستخدمين)، أو استخدم «اسم وكلمة سر»');
+    // Two people can share a PIN: prefer the one who may approve, not the first match (often the cashier)
+    $m = null;
+    if (preg_match('/^\d{4,6}$/', $pass)) foreach (qall('SELECT * FROM users WHERE active=1 AND pin_hash IS NOT NULL ORDER BY id') as $x) {
+        if (!password_verify($pass, $x['pin_hash'])) continue;
+        if ($x['role'] === 'owner' || can('pos.approve', $x)) { $m = $x; break; }
+        $m = $m ?? $x;
+    }
+    if (!$m) rate_limit('mgrfail:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 12, 300);
+    return $m;
 }
 function user_by_pin(string $pin): ?array
 {
@@ -131,6 +146,14 @@ function approval_use(?int $id, string $kind, string $ref = ''): ?array
 }
 
 /** Mark approvals an offline order carried as used (any kind). */
+/** A manager approval from the till that is still good for this move (approved, same kind, same cashier, not used, amount covered). */
+function approval_ok(?int $id, string $kind, int $userId, int $amount): bool
+{
+    if (!$id) return false;
+    $a = q1("SELECT * FROM approvals WHERE id=? AND kind=? AND requested_by=? AND status='approved' AND used_at IS NULL", [$id, $kind, $userId]);
+    return $a && (int)$a['amount'] >= $amount;
+}
+
 function approvals_mark_used(array $ids, string $ref): void
 {
     foreach (array_slice($ids, 0, 20) as $id) q("UPDATE approvals SET used_at=COALESCE(used_at,?), order_ref=CASE WHEN order_ref IS NULL OR order_ref='' THEN ? ELSE order_ref END WHERE id=? AND status='approved'", [now(), mb_substr($ref, 0, 40), (int)$id]);

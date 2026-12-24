@@ -72,6 +72,7 @@ try {
                     'pay_methods' => setting('pay_methods'), 'scale_prefixes' => setting('scale_prefixes', ['20', '21']), 'scale_mode' => setting('scale_mode', 'weight'),
                     'points_per_egp' => (float)setting('points_per_egp', 0.1),
                     'receipt_width' => (string)setting('receipt_width', '80'), 'receipt_qr' => (bool)setting('receipt_qr', true), 'denoms' => setting('denoms', [200, 100, 50, 20, 10, 5, 1]),
+                    'employees' => array_map(fn($e) => ['id' => (int)$e['id'], 'name' => $e['name']], qall('SELECT id, name FROM employees WHERE active=1 ORDER BY name')),
                     'label_mode' => (string)setting('scale_label_mode', 'serial'), 'logo_receipt' => (bool)setting('logo_receipt', true),
                     'expense_accounts' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name']], expense_accounts()),
                     'warehouses' => array_map(fn($w) => ['id' => (int)$w['id'], 'name' => $w['name']], warehouses()), 'wh_pos' => wh_for('pos'),
@@ -106,11 +107,21 @@ try {
             foreach (($in['cash'] ?? []) as $c) {
                 $uuid = (string)($c['uuid'] ?? '');
                 if ($uuid === '' || q1('SELECT id FROM cash_moves WHERE uuid=?', [$uuid])) { $res['cash'][] = $uuid; continue; }
-                if (!can('pos.drawer', $u)) { $res['errors'][] = 'مش عندك صلاحية حركة نقدية'; continue; }
                 $sid = (int)qv('SELECT id FROM shifts WHERE uuid=?', [$c['shift_uuid'] ?? '']);
                 if (!$sid) continue;
                 $type = in_array($c['type'] ?? '', ['in', 'out', 'nosale', 'expense', 'drop'], true) ? $c['type'] : 'in';
                 $amt = $type === 'nosale' ? 0 : abs((int)($c['amount'] ?? 0));
+                // A manager's approval (code on the till or from his phone) stands in for the cashier's own permission
+                $apOk = fn(string $k) => approval_ok((int)($c['approval_id'] ?? 0), $k, (int)$u['id'], $amt);
+                $isAdv = $type === 'out' && (int)($c['employee_id'] ?? 0) > 0;
+                $allowed = match (true) {
+                    $isAdv => can('hr.manage', $u) || $apOk('advance'),
+                    $type === 'out' => can('pos.drawer', $u) || $apOk('cash_out'),
+                    $type === 'expense' => can('pos.expense', $u) || $apOk('expense'),
+                    $type === 'nosale' => can('pos.drawer', $u) || can('pos.nosale', $u) || $apOk('nosale'),
+                    default => can('pos.drawer', $u),
+                };
+                if (!$allowed) { $res['errors'][] = 'حركة الدرج محتاجة صلاحية أو موافقة مدير'; $res['cash'][] = $uuid; continue; }
                 $reason = mb_substr((string)($c['reason'] ?? ''), 0, 120);
                 try {
                 db()->beginTransaction();
@@ -118,6 +129,12 @@ try {
                     'approval_id' => (int)($c['approval_id'] ?? 0) ?: null]);
                 if (!empty($c['approval_id'])) approvals_mark_used([(int)$c['approval_id']], 'cash#' . $id);
                 if ($type === 'expense') record_expense((int)($c['account_id'] ?? 0) ?: acc_id('6900'), $amt, acc_id('1100'), $reason . ' (من درج الكاشير)', null, $sid, $c['at'] ?? null);
+                elseif ($type === 'out' && ($eid = (int)($c['employee_id'] ?? 0))) { // employee advance paid from the drawer → HR advance, deducted from salary
+                    $emp = q1('SELECT * FROM employees WHERE id=? AND active=1', [$eid]);
+                    if (!$emp) throw new RuntimeException('الموظف مش موجود');
+                    $aid = insert('advances', ['employee_id' => $eid, 'amount' => $amt, 'at' => $c['at'] ?? now(), 'note' => 'من درج الكاشير: ' . $reason, 'paid_from' => acc_id('1100'), 'user_id' => $u['id']]);
+                    update('advances', $aid, ['journal_id' => post_journal('سلفة للموظف ' . $emp['name'] . ' (من الدرج)', [[acc_id('1300'), $amt, 0], [acc_id('1100'), 0, $amt]], 'advance', $aid)]);
+                }
                 else journal_cash_move($type, $amt, $reason, $id);
                 db()->commit();
                 } catch (Throwable $e) {
