@@ -25,15 +25,21 @@ export function later(fn: () => Promise<unknown>) {
 export function afterEvent(slug: string, type: string, data: Record<string, unknown>, total: number | null) {
   const secret = process.env.NAJM_CRON_SECRET;
   if (!secret) return;
-  const alert = !!LABEL[type] && waReady();
+  const bell = !!LABEL[type]; // the owner's bell inside Najm, whatever else is connected
+  const alert = bell && waReady();
   const hooks = HOOK_EVENTS.has(type);
   // workflows (Automation tab); the run key stops the same submission from running a flow twice within the hour
   const flows = type === 'order' || type === 'booking' || type === 'review' || type === 'contact';
-  if (!alert && !hooks && !flows) return;
+  if (!bell && !hooks && !flows) return;
   later(async () => {
     const { fireFlows } = await import('@/lib/flows');
     const key = createHash('sha256').update(`${slug}|${type}|${JSON.stringify(data)}|${total}|${new Date().toISOString().slice(0, 13)}`).digest('hex').slice(0, 40);
     await Promise.allSettled([
+      bell ? (async () => {
+        const { data: site } = await sbAnon().rpc('najm_site_brain', { p_slug: slug });
+        const row = (Array.isArray(site) ? site[0] : site) as { project_id?: string } | null;
+        if (row?.project_id) await sbAnon().rpc('najm_flow_notify', { p_secret: secret, p_project: row.project_id, p_title: LABEL[type], p_body: summary(data, total) });
+      })() : null,
       flows ? fireFlows({ slug }, type as 'order', data, { key, total }) : null,
       alert ? (async () => {
         const { data: rows } = await sbAnon().rpc('najm_wa_owner_for_slug', { p_secret: secret, p_slug: slug });

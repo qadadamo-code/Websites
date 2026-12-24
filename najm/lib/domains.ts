@@ -24,3 +24,18 @@ export function parseDomain(input: string): { name: string; tld: string | null }
   return { name, tld };
 }
 export const validDomain = (d: string) => { const m = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.([a-z]{2,10})$/.exec(d); return !!m && m[1].length >= 2 && TLDS.some((y) => y.tld === m[2]); };
+
+/** Each registry's own lookup address (IANA RDAP bootstrap, read 2026-12-24). Asking the registry directly avoids the
+ * shared redirect service, which refuses a burst of twelve questions from one server. */
+export const RDAP_BASE: Record<string, string> = {
+  com: 'https://rdap.verisign.com/com/v1/', net: 'https://rdap.verisign.com/net/v1/', org: 'https://rdap.publicinterestregistry.org/rdap/',
+  xyz: 'https://rdap.centralnic.com/xyz/', app: 'https://pubapi.registry.google/rdap/', dev: 'https://pubapi.registry.google/rdap/',
+  info: 'https://rdap.identitydigital.services/rdap/', online: 'https://rdap.radix.host/rdap/', site: 'https://rdap.radix.host/rdap/', store: 'https://rdap.radix.host/rdap/',
+};
+export type DomainState = 'free' | 'taken' | 'likely' | 'unknown';
+/** One answer from several sources, most trusted first: the registry, then the redirect service, then the name servers.
+ * A name with name servers is registered. A name the DNS does not know is only LIKELY free, and is shown as such. */
+export function domainState(registry: number | null, redirect: number | null, dns: 'has' | 'none' | null): DomainState {
+  for (const st of [registry, redirect]) { if (st === 404) return 'free'; if (st === 200) return 'taken'; }
+  return dns === 'has' ? 'taken' : dns === 'none' ? 'likely' : 'unknown';
+}

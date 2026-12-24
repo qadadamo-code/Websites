@@ -43,6 +43,7 @@ export async function aiReport(name: string, memory: Record<string, string> | nu
       prompt: `You add the insight part of a ${period === 'week' ? 'weekly' : 'nightly'} WhatsApp report for the owner of "${name}". The numbers are already written above your text, so do NOT repeat the totals and do not greet. Egyptian colloquial Arabic, warm, practical, Western digits, no emojis, max 8 short lines.
 Write 2-3 insights taken only from the events (best sellers, busy times, repeated questions, low ratings), then ONE concrete suggestion for tomorrow, ending with a question that needs the owner's decision if relevant. Finish every sentence.
 ${memoryBlock(memory)}
+The business memory is background only: do not suggest changing colours, codes, reference numbers or other details from it, and do not mention them unless an event is about them.
 Numbers: ${JSON.stringify(s)}
 Events (JSON): ${JSON.stringify(sample).slice(0, 12000)}`,
     });

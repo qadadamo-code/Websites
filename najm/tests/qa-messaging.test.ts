@@ -20,3 +20,10 @@ const rep = { days: 7, convs_new: 1, convs_active: 1, closed: 0, open_now: 1, wa
 assert.equal(autoReplies(rep), 2); const csv = reportCsv(rep);
 assert.ok(csv.includes('automatic out-of-hours answers,2')); assert.ok(csv.includes('team median reply (s),n/a')); assert.ok(csv.includes('assistant median reply (s),3'));
 console.log('inbox notes and report ok');
+import { domainState } from '../lib/domains';
+assert.equal(domainState(404, null, null), 'free'); assert.equal(domainState(200, null, null), 'taken'); assert.equal(domainState(429, 404, null), 'free');
+assert.equal(domainState(403, null, 'has'), 'taken'); assert.equal(domainState(null, 429, 'none'), 'likely'); assert.equal(domainState(null, null, null), 'unknown');
+import { readFileSync } from 'node:fs';
+const mig = readFileSync(new URL('../supabase/schema_v101_restore_ids.sql', import.meta.url), 'utf8');
+assert.ok(mig.includes("jsonb_build_object('id', id,") && mig.includes("insert into najm_records(id, project_id"));
+console.log('domain state and restore migration ok');

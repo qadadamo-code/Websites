@@ -151,7 +151,7 @@ function TaskCard({ tk, t, agent, busy, decide }: { tk: Task; t: (a: string, b: 
       {tk.kind === 'record' && <p className="muted">{t('الجدول', 'Table')}: {p.collection}</p>}
       <pre dir="auto">{tk.kind === 'record' ? Object.entries(p.data || {}).map(([k, v]) => `${k}: ${v}`).join('\n') : p.body}</pre>
       <div className="ag-tb">
-        <button className="btn btn-primary sm" disabled={busy} onClick={() => decide(tk, true)}><Check size={14} />{tk.kind === 'email' ? t('وافق وأرسل', 'Approve and send') : tk.kind === 'record' ? t('وافق وأضف', 'Approve and add') : t('تم', 'Done')}</button>
+        <button className="btn btn-primary sm" disabled={busy} onClick={() => decide(tk, true)}><Check size={14} />{tk.kind === 'email' ? t('وافق وأرسل', 'Approve and send') : tk.kind === 'record' ? t('وافق وأضف', 'Approve and add') : t('اطّلعت، أغلقه', 'Seen, close it')}</button>
         <button className="btn btn-ghost sm" disabled={busy} onClick={() => decide(tk, false)}><X size={14} />{t('ارفض', 'Reject')}</button>
       </div>
     </div>

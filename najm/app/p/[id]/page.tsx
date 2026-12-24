@@ -41,7 +41,7 @@ import { memberHome, memberAccess } from '@/lib/memberHome';
 
 type Ev = { id: number; type: string; data: Record<string, unknown>; total: number | null; status: string; created_at: string };
 type Proj = { id: string; name: string; slug: string | null; published: boolean; kind: string; memory: Record<string, unknown>; report_enabled: boolean; system_pin_hash?: string | null; domain?: string | null };
-type DRes = { domain: string; tld: string; price: number | null; state: 'free' | 'taken' | 'unknown' };
+type DRes = { domain: string; tld: string; price: number | null; state: 'free' | 'taken' | 'likely' | 'unknown' };
 type DOwn = { domain: string; status: string; expires_at: string | null };
 type Rep = { id: number; period: string; body: string; created_at: string };
 type Item = { title: string; caption: string; hashtags: string[]; image: string; format: string };
@@ -60,6 +60,8 @@ const MEM_FIELDS: [string, string, string, string][] = [
   ['extra', 'معلومات إضافية', 'Anything else', 'العروض، الأسئلة الشائعة، مواعيد الحجز...'],
 ];
 
+const FIELD_AR: Record<string, string> = { name: 'الاسم', phone: 'الجوال', mobile: 'الجوال', service: 'الخدمة', date: 'التاريخ', time: 'الوقت', notes: 'ملاحظات', source: 'المصدر', email: 'البريد', address: 'العنوان', items: 'الأصناف', details: 'التفاصيل', rating: 'التقييم', comment: 'التعليق', city: 'المدينة', payment: 'الدفع', coupon: 'الكوبون', shipping: 'الشحن' };
+const FIELD_ORDER = ['name', 'phone', 'mobile', 'service', 'items', 'date', 'time', 'address', 'city', 'notes', 'source'];
 function phoneOf(d: Record<string, unknown>) { const v = (d.phone || d.mobile || d.tel || '') as string; const m = String(v || d.message || '').match(/01[0-9]{9}/); return m ? '2' + m[0] : ''; }
 
 async function streamTo(url: string, body: unknown, onChunk: (s: string) => void) {
@@ -283,10 +285,10 @@ export default function BusinessHub() {
                 <tbody>{shown.map((e) => {
                   const d = e.data || {}; const ph = phoneOf(d);
                   return (<tr key={e.id}><td><span className={'badge' + (e.type === 'order' ? ' live' : '')}>{t(TYPE_AR[e.type] || e.type, e.type)}</span>{d.paid === true && <span className="badge live" style={{ marginInlineStart: 4 }}>{t('مدفوع', 'Paid')}</span>}{d.test === true && <span className="badge" style={{ marginInlineStart: 4 }}>{t('تجريبي', 'Test')}</span>}</td>
-                    <td style={{ maxWidth: 420, whiteSpace: 'pre-wrap', fontSize: 13 }}>{d.message ? String(d.message) : Object.entries(d).filter(([k]) => k !== 'auto').map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join('\n')}</td>
+                    <td style={{ maxWidth: 420, whiteSpace: 'pre-wrap', fontSize: 13 }}>{d.message ? String(d.message) : Object.entries(d).filter(([k]) => k !== 'auto' && k !== 'request').sort(([a], [b]) => (FIELD_ORDER.indexOf(a) + 99) % 99 - (FIELD_ORDER.indexOf(b) + 99) % 99).map(([k, v]) => `${t(FIELD_AR[k] || k, k)}: ${k === 'source' && v === 'assistant' ? t('مساعد الموقع', 'site assistant') : typeof v === 'object' ? JSON.stringify(v) : v}`).join('\n') + (e.type === 'booking' ? `\n${t('رقم الحجز', 'Booking no.')}: ${e.id}` : '') + (d.request === true ? `\n${t('طلب موعد ينتظر تأكيدك', 'A requested time waiting for your confirmation')}` : '')}</td>
                     <td>{e.total ? Number(e.total).toLocaleString('en-US') : '–'}</td><td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{day(e.created_at, true)}</td>
                     <td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      {e.status !== 'done' ? <button className="btn btn-ghost sm" onClick={() => setStatus(e, 'done')}>{t('تم', 'Done')}</button> : <span className="ok">{t('مكتمل', 'Done')}</span>}
+                      {e.status !== 'done' ? <button className="btn btn-ghost sm" onClick={() => setStatus(e, 'done')}>{t('ضع كمكتمل', 'Mark done')}</button> : <span className="ok">{t('مكتمل', 'Done')}</span>}
                       {e.type === 'order' && d.test !== true && (d.paid === true ? (d.verified !== true && <button className="btn btn-ghost sm" onClick={() => markPaid(e, false)}>{t('لم يُدفع', 'Unpaid')}</button>) : <button className="btn btn-ghost sm" onClick={() => markPaid(e, true)}>{t('دُفع', 'Paid')}</button>)}
                       {e.type === 'order' && <a className="btn btn-ghost sm" target="_blank" rel="noopener" href={`/p/${id}/invoice/${e.id}`}>{t('فاتورة', 'Invoice')}</a>}
                       {ph && <a className="btn btn-ghost sm" target="_blank" href={`https://wa.me/${ph}?text=${encodeURIComponent(e.type === 'booking' ? 'مرحباً، نؤكد حجزك لدينا. بانتظارك.' : 'مرحباً، استلمنا طلبك ونعمل على تجهيزه.')}`}>{t('رد', 'Reply')}</a>}
@@ -430,9 +432,9 @@ export default function BusinessHub() {
                 {dres.map((d) => (
                   <li key={d.domain} className={d.state}>
                     <b dir="ltr">{d.domain}</b>
-                    {d.state === 'free' ? <><span className="dm-price">{(d.price || 0).toLocaleString('en-US')} <small>{t('جنيه للسنة', 'EGP / year')}</small></span><a className="btn btn-dark sm" href={`/billing?mode=domain&domain=${encodeURIComponent(d.domain)}&project=${id}`}>{t('اطلب النطاق', 'Order')}</a></>
+                    {d.state === 'free' || d.state === 'likely' ? <>{d.state === 'likely' && <span className="dm-st">{t('غالباً متاح، ويُتأكد عند الطلب', 'Probably free, confirmed when ordered')}</span>}<span className="dm-price">{(d.price || 0).toLocaleString('en-US')} <small>{t('جنيه للسنة', 'EGP / year')}</small></span><a className="btn btn-dark sm" href={`/billing?mode=domain&domain=${encodeURIComponent(d.domain)}&project=${id}`}>{t('اطلب النطاق', 'Order')}</a></>
                       : d.state === 'taken' ? <span className="dm-st">{t('محجوز', 'Taken')}</span>
-                      : <span className="dm-st">{t('تعذّر التحقق الآن', 'Could not check now')}</span>}
+                      : <span className="dm-st">{t('لم يرد سجل هذا الامتداد الآن. أعد البحث بعد دقيقة.', 'This extension’s registry did not answer. Search again in a minute.')}</span>}
                   </li>))}
               </ul>
             )}
