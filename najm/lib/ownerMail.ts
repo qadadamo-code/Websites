@@ -49,3 +49,15 @@ export function expiryMail(plan: string, expiresAt: string, name?: string | null
     'إن كنت قد جدّدت بالفعل، تجاهل هذه الرسالة.', 'If you already renewed, please ignore this email.');
   return { subject: 'نجم: باقتك تنتهي خلال أيام', html, text: `${hi}\n${msg}\n${SITE}/billing` };
 }
+
+/** A customer has waited for the team longer than the owner allows (conversations service). */
+export function lateConvMail(project: string, projectId: string, contact: string, mins: number, last: string): Mail {
+  const who = contact || 'عميل';
+  const title = `محادثة تنتظر رداً: ${project}`;
+  const msg = `${who} ينتظر رد الفريق منذ ${mins} دقيقة.`;
+  const html = shell(title, `A conversation is waiting: ${project}`, para(msg) + (last ? `<div style="background:#F7F5FB;border-radius:14px;padding:12px 16px;margin-top:6px"><p style="margin:0;font-size:14.5px;line-height:1.9;color:#1A0B3D" dir="auto">${esc(last)}</p></div>` : ''),
+    { label: 'افتح المحادثات', labelEn: 'Open conversations', href: `${SITE}/p/${projectId}?tab=inbox` },
+    'يصلك هذا التنبيه لأن تنبيه التأخر مفعّل في إعدادات المحادثات لهذا المشروع. يصل مرة واحدة لكل انتظار.',
+    'You get this because the late-answer alert is on in this project’s conversation settings. It is sent once per wait.');
+  return { subject: `نجم: ${title}`, html, text: `${msg}\n\n${last}\n\n${SITE}/p/${projectId}?tab=inbox` };
+}

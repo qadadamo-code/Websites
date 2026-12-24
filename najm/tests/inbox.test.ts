@@ -86,3 +86,17 @@ assert.equal(metaSigOk(raw, null, 'a'.repeat(32)), false);
 assert.equal(metaSigOk(raw, sig, ''), false, 'no secret, no trust');
 assert.equal(appProof('tok', 'sec').length, 64);
 console.log('Inbox Meta cases passed');
+
+// Service report helpers
+import { fmtSecs, aiShare, peakHour, reportCsv, type InboxReport } from '../lib/inbox';
+assert.equal(fmtSecs(42, false), '42s'); assert.equal(fmtSecs(150, false), '3m'); assert.equal(fmtSecs(3600 + 1500, false), '1h 25m'); assert.equal(fmtSecs(-5, false), '0s');
+assert.equal(aiShare({ ai_only: 3, convs_active: 4 }), 75); assert.equal(aiShare({ ai_only: 0, convs_active: 0 }), 0);
+assert.equal(peakHour([0, 2, 9, 9]), 2); assert.equal(peakHour(new Array(24).fill(0)), -1);
+const rep: InboxReport = { days: 7, convs_new: 2, convs_active: 2, closed: 1, open_now: 1, waiting_now: 0, msgs_in: 5, msgs_ai: 3, msgs_team: 1, failed: 0, ai_only: 1, handoffs: 1,
+  reply_ai: { n: 3, avg: 2, median: 1 }, reply_team: { n: 1, avg: 90, median: 90 }, by_channel: [{ kind: 'telegram', name: '=cmd()', convs: 2 }], by_agent: [{ who: 'a@b.c', replies: 1, convs: 1, avg: 90 }],
+  by_hour: new Array(24).fill(0), by_day: [{ day: '2026-12-24', in: 5, out: 4 }] };
+const csv = reportCsv(rep);
+assert.ok(csv.startsWith('\uFEFFmetric,value'));
+assert.ok(csv.includes("telegram,'=cmd(),2"), 'formula cells are written as text');
+assert.ok(csv.includes('a@b.c,1,1,90') && csv.includes('2026-12-24,5,4'));
+console.log('Inbox report cases passed');

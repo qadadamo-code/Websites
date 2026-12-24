@@ -1,9 +1,9 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Bot, Check, Copy, Lock, Plug, RotateCcw, Send, Settings2, StickyNote, Trash2, UserRound } from 'lucide-react';
+import { ArrowRight, BarChart3, Bot, Check, Copy, Download, Lock, Plug, RotateCcw, Send, Settings2, StickyNote, Trash2, UserRound } from 'lucide-react';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
-import { CHANNEL_LABEL, ago, cleanHours, cleanTags, type ChannelKind, type Hours } from '@/lib/inbox';
+import { CHANNEL_LABEL, ago, aiShare, cleanHours, cleanTags, fmtSecs, peakHour, reportCsv, type ChannelKind, type Hours, type InboxReport } from '@/lib/inbox';
 import './hub.css';
 
 // Customer conversations (schema v92): everything customers write on the project's channels in one place.
@@ -14,7 +14,8 @@ type Conv = { id: string; channel_id: string; status: 'open' | 'pending' | 'clos
 type Msg = { id: number; dir: 'in' | 'out' | 'note'; sender: 'customer' | 'ai' | 'agent' | 'system'; author: string; body: string; status: string; created_at: string };
 type Channel = { id: string; kind: ChannelKind; name: string; active: boolean };
 type Canned = { id: number; title: string; body: string };
-type Settings = { ai_on: boolean; tone: string; knowledge: string; away: string; hours: Hours };
+type Settings = { ai_on: boolean; tone: string; knowledge: string; away: string; hours: Hours; route: 'none' | 'round_robin'; alert_mins: number };
+type Audit = { id: number; actor: string; action: 'mode' | 'assign' | 'status'; detail: string; created_at: string };
 type Filter = 'open' | 'team' | 'mine' | 'closed';
 
 const CONV_COLS = 'id,channel_id,status,mode,assignee,tags,unread,last_at,last_text,last_by,waiting_since,summary,contact:najm_inbox_contacts(id,name,phone,email,notes,external_id)';
@@ -37,13 +38,16 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
   const [canned, setCanned] = useState<Canned[]>([]);
-  const [panel, setPanel] = useState<'none' | 'settings' | 'channels'>('none');
+  const [panel, setPanel] = useState<'none' | 'settings' | 'channels' | 'report'>('none');
+  const [report, setReport] = useState<InboxReport | null>(null);
+  const [repDays, setRepDays] = useState(7);
+  const [audit, setAudit] = useState<Audit[]>([]);
   const [tgToken, setTgToken] = useState('');
   const [chBusy, setChBusy] = useState('');
   const [offAsk, setOffAsk] = useState('');
   const [meta, setMeta] = useState<{ kind: 'whatsapp' | 'messenger' | 'instagram'; token: string; secret: string; phone: string }>({ kind: 'whatsapp', token: '', secret: '', phone: '' });
   const [hook, setHook] = useState<{ id: string; url: string; verify: string } | null>(null);
-  const [st, setSt] = useState<Settings>({ ai_on: true, tone: '', knowledge: '', away: '', hours: cleanHours(null) });
+  const [st, setSt] = useState<Settings>({ ai_on: true, tone: '', knowledge: '', away: '', hours: cleanHours(null), route: 'none', alert_mins: 0 });
   const [newCan, setNewCan] = useState({ title: '', body: '' });
   const [delCan, setDelCan] = useState<number | null>(null);
   const end = useRef<HTMLDivElement | null>(null);
@@ -70,12 +74,12 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
         s.rpc('najm_inbox_channels_list', { p_project: projectId }),
         s.from('najm_members').select('email,role').eq('project_id', projectId),
         s.from('najm_inbox_canned').select('id,title,body').eq('project_id', projectId).order('id'),
-        s.from('najm_inbox_settings').select('ai_on,tone,knowledge,away,hours').eq('project_id', projectId).maybeSingle(),
+        s.from('najm_inbox_settings').select('ai_on,tone,knowledge,away,hours,route,alert_mins').eq('project_id', projectId).maybeSingle(),
       ]);
       setChannels((ch as Channel[]) || []);
       setTeam([...new Set([mine, ...(((mem as { email: string; role: string }[]) || []).filter((m) => m.role === 'editor' || m.role === 'orders').map((m) => m.email))].filter(Boolean))]);
       setCanned((can as Canned[]) || []);
-      if (set) setSt({ ai_on: set.ai_on !== false, tone: set.tone || '', knowledge: set.knowledge || '', away: set.away || '', hours: cleanHours(set.hours) });
+      if (set) setSt({ ai_on: set.ai_on !== false, tone: set.tone || '', knowledge: set.knowledge || '', away: set.away || '', hours: cleanHours(set.hours), route: set.route === 'round_robin' ? 'round_robin' : 'none', alert_mins: Math.min(1440, Math.max(0, Number(set.alert_mins) || 0)) });
       loadConvs();
     })();
   }, [projectId, loadConvs]);
@@ -127,7 +131,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
     if (error) say(false, t('لم يُحفظ.', 'Not saved.')); else { say(true, t('حُفظ.', 'Saved.')); loadConvs(); }
   }
   async function saveSettings() {
-    const { error } = await sb().from('najm_inbox_settings').upsert({ project_id: projectId, ai_on: st.ai_on, tone: st.tone.slice(0, 300), knowledge: st.knowledge.slice(0, 12000), away: st.away.slice(0, 500), hours: cleanHours(st.hours), updated_at: new Date().toISOString() });
+    const { error } = await sb().from('najm_inbox_settings').upsert({ project_id: projectId, ai_on: st.ai_on, tone: st.tone.slice(0, 300), knowledge: st.knowledge.slice(0, 12000), away: st.away.slice(0, 500), hours: cleanHours(st.hours), route: st.route, alert_mins: Math.min(1440, Math.max(0, Math.round(st.alert_mins) || 0)), updated_at: new Date().toISOString() });
     say(!error, error ? t('لم تُحفظ الإعدادات.', 'Settings were not saved.') : t('حُفظت الإعدادات.', 'Settings saved.'));
   }
   async function addCanned() {
@@ -144,6 +148,31 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
     if (!error) setCanned((l) => l.filter((x) => x.id !== id));
   }
 
+  const loadReport = useCallback(async (days: number) => {
+    setRepDays(days);
+    const { data, error } = await sb().rpc('najm_inbox_report', { p_project: projectId, p_days: days });
+    if (error || !data) { setReport(null); return; }
+    setReport(data as InboxReport);
+  }, [projectId]);
+  function downloadReport() {
+    if (!report) return;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([reportCsv(report)], { type: 'text/csv;charset=utf-8' }));
+    a.download = `conversations-${report.days}d.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  const curId = cur?.id || '';
+  useEffect(() => {
+    if (!curId) { setAudit([]); return; }
+    let live = true;
+    sb().from('najm_inbox_audit').select('id,actor,action,detail,created_at').eq('conv_id', curId).order('id', { ascending: false }).limit(8)
+      .then(({ data }) => { if (live) setAudit((data as Audit[]) || []); });
+    return () => { live = false; };
+  }, [curId, cur?.mode, cur?.assignee, cur?.status]);
+  const auditLine = (a: Audit) => {
+    const who = a.actor ? (a.actor === me ? t('أنت', 'You') : a.actor) : t('النظام', 'System');
+    if (a.action === 'mode') return who + ': ' + (a.detail === 'human' ? t('حُوّلت إلى الفريق', 'handed to the team') : t('أعيدت إلى المساعد', 'returned to the assistant'));
+    if (a.action === 'assign') return who + ': ' + (a.detail ? t('أُسندت إلى ', 'assigned to ') + (a.detail === me ? t('أنت', 'you') : a.detail) : t('أُزيل الإسناد', 'unassigned'));
+    return who + ': ' + (a.detail === 'closed' ? t('أُغلقت', 'closed') : t('فُتحت', 'opened'));
+  };
   const loadChannels = useCallback(async () => { const { data } = await sb().rpc('najm_inbox_channels_list', { p_project: projectId }); setChannels((data as Channel[]) || []); }, [projectId]);
   async function channelCall(action: string, extra: Record<string, unknown> = {}) {
     setChBusy(action);
@@ -200,11 +229,49 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
     <div className="db-main">
       <div className="db-tools">
         <span className="muted">{t('كل ما يكتبه عملاؤك في مكان واحد. المساعد يرد عنك، وحين ترد أنت تصبح المحادثة لك حتى تعيدها له.', 'Everything your customers write, in one place. The assistant answers for you; once you answer, the conversation is yours until you give it back.')}</span>
-        <button className="btn btn-ghost sm" style={{ marginInlineStart: 'auto' }} onClick={() => setPanel(panel === 'channels' ? 'none' : 'channels')}><Plug size={14} /> {t('القنوات', 'Channels')}</button>
+        <button className="btn btn-ghost sm" style={{ marginInlineStart: 'auto' }} onClick={() => { if (panel !== 'report') loadReport(repDays); setPanel(panel === 'report' ? 'none' : 'report'); }}><BarChart3 size={14} /> {t('التقرير', 'Report')}</button>
+        <button className="btn btn-ghost sm" onClick={() => setPanel(panel === 'channels' ? 'none' : 'channels')}><Plug size={14} /> {t('القنوات', 'Channels')}</button>
         <button className="btn btn-ghost sm" onClick={() => setPanel(panel === 'settings' ? 'none' : 'settings')}><Settings2 size={14} /> {t('إعدادات المساعد والردود', 'Assistant and replies')}</button>
       </div>
       {flash && <p className={flash.ok ? 'ibx-ok' : 'ibx-err'} role="status">{flash.text}</p>}
       {waiting > 0 && <p className="ibx-wait">{t(`${waiting} محادثة تنتظر رد الفريق.`, `${waiting} conversation(s) waiting for the team.`)}</p>}
+
+      {panel === 'report' && (
+        <div className="ibx-set">
+          <div className="ibx-rephead">
+            <h4 style={{ margin: 0 }}>{t('تقرير خدمة العملاء', 'Customer service report')}</h4>
+            <div className="ibx-filters" role="tablist" style={{ padding: 0 }}>
+              {[7, 30, 90].map((d) => <button key={d} role="tab" aria-selected={repDays === d} className={repDays === d ? 'on' : ''} onClick={() => loadReport(d)}>{t(`آخر ${d} يوماً`, `Last ${d} days`)}</button>)}
+            </div>
+            {report && <button className="btn btn-ghost sm" onClick={downloadReport}><Download size={13} /> {t('نزّل ملف CSV', 'Download CSV')}</button>}
+          </div>
+          {!report && <p className="muted" style={{ margin: 0 }}>{t('لا توجد بيانات لعرضها الآن.', 'Nothing to show right now.')}</p>}
+          {report && report.convs_active === 0 && <p className="muted" style={{ margin: 0 }}>{t('لم تصل محادثات في هذه المدة.', 'No conversations in this period.')}</p>}
+          {report && report.convs_active > 0 && <>
+            <div className="ibx-tiles">
+              <div><b>{report.convs_active}</b><span>{t('محادثات نشطة', 'Active conversations')}</span></div>
+              <div><b>{report.convs_new}</b><span>{t('عملاء جدد', 'New customers')}</span></div>
+              <div><b>{aiShare(report)}%</b><span>{t('أنهاها المساعد وحده', 'Finished by the assistant alone')}</span></div>
+              <div><b>{report.handoffs}</b><span>{t('حُوّلت إلى الفريق', 'Handed to the team')}</span></div>
+              <div><b>{report.reply_team.n ? fmtSecs(report.reply_team.median, ar) : '·'}</b><span>{t('وسيط زمن رد الفريق', 'Team median reply time')}</span></div>
+              <div><b>{report.reply_ai.n ? fmtSecs(report.reply_ai.median, ar) : '·'}</b><span>{t('وسيط زمن رد المساعد', 'Assistant median reply time')}</span></div>
+              <div><b>{report.closed}</b><span>{t('أُغلقت', 'Closed')}</span></div>
+              <div><b>{report.waiting_now}</b><span>{t('تنتظر الفريق الآن', 'Waiting for the team now')}</span></div>
+            </div>
+            <p className="muted" style={{ margin: 0 }}>{t(`رسائل العملاء ${report.msgs_in}، ردود المساعد ${report.msgs_ai}، ردود الفريق ${report.msgs_team}`, `Customer messages ${report.msgs_in}, assistant answers ${report.msgs_ai}, team answers ${report.msgs_team}`)}{report.failed ? t(`، لم تصل ${report.failed}`, `, not delivered ${report.failed}`) : ''}{peakHour(report.by_hour) >= 0 ? t(`. ساعة الذروة ${peakHour(report.by_hour)}:00 بتوقيت القاهرة.`, `. Peak hour ${peakHour(report.by_hour)}:00 Cairo time.`) : '.'}</p>
+            <h4>{t('رسائل العملاء حسب الساعة', 'Customer messages by hour')}</h4>
+            <div className="ibx-hoursbar" role="img" aria-label={t('توزيع رسائل العملاء على ساعات اليوم', 'Customer messages across the hours of the day')}>
+              {report.by_hour.map((c, h) => { const max = Math.max(1, ...report.by_hour); return <i key={h} title={`${h}:00 · ${c}`} style={{ height: Math.max(3, Math.round((c / max) * 56)) + 'px', opacity: c ? 1 : 0.25 }} />; })}
+            </div>
+            <div className="ibx-hourslbl" dir="ltr"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div>
+            {report.by_channel.length > 0 && <><h4>{t('حسب القناة', 'By channel')}</h4>
+              <table className="ibx-table"><tbody>{report.by_channel.map((c, i) => <tr key={i}><td>{t(...(CHANNEL_LABEL[c.kind as ChannelKind] || [c.kind, c.kind]))} <span dir="ltr" className="muted">{c.kind === 'widget' || c.kind === 'site' ? '' : c.name}</span></td><td>{c.convs} {t('محادثة', 'conversations')}</td></tr>)}</tbody></table></>}
+            {report.by_agent.length > 0 && <><h4>{t('حسب عضو الفريق', 'By team member')}</h4>
+              <table className="ibx-table"><thead><tr><th>{t('العضو', 'Member')}</th><th>{t('ردود', 'Answers')}</th><th>{t('محادثات', 'Conversations')}</th><th>{t('متوسط زمن الرد', 'Average reply time')}</th></tr></thead>
+                <tbody>{report.by_agent.map((a) => <tr key={a.who}><td dir="ltr">{a.who}</td><td>{a.replies}</td><td>{a.convs}</td><td>{fmtSecs(a.avg, ar)}</td></tr>)}</tbody></table></>}
+          </>}
+        </div>
+      )}
 
       {panel === 'channels' && (
         <div className="ibx-set">
@@ -267,6 +334,13 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
           <label className="ibx-check"><input type="checkbox" checked={st.ai_on} onChange={(e) => setSt({ ...st, ai_on: e.target.checked })} /> {t('المساعد يرد على العملاء تلقائياً', 'The assistant answers customers automatically')}</label>
           <label>{t('أسلوب الرد (اختياري)', 'Tone (optional)')}<input dir="auto" value={st.tone} maxLength={300} onChange={(e) => setSt({ ...st, tone: e.target.value })} placeholder={t('مثال: ودود ومختصر، بلهجة مصرية', 'Example: friendly and short')} /></label>
           <label>{t('ما يجب أن يعرفه المساعد: الأسعار، السياسات، إجابات الأسئلة المتكررة', 'What the assistant must know: prices, policies, answers to common questions')}<textarea dir="auto" rows={6} value={st.knowledge} maxLength={12000} onChange={(e) => setSt({ ...st, knowledge: e.target.value })} /></label>
+          <label>{t('حين يحوّل المساعد محادثة إلى الفريق', 'When the assistant hands a conversation to the team')}
+            <select value={st.route} onChange={(e) => setSt({ ...st, route: e.target.value === 'round_robin' ? 'round_robin' : 'none' })}>
+              <option value="none">{t('تبقى بلا إسناد حتى يأخذها أحد', 'It stays unassigned until someone takes it')}</option>
+              <option value="round_robin">{t('تُسند تلقائياً بالدور بين أعضاء الفريق', 'It is assigned in turn among the team members')}</option>
+            </select></label>
+          <label>{t('نبّهني بالبريد إذا انتظر عميل رد الفريق أكثر من (بالدقائق، 0 = بلا تنبيه)', 'Email me when a customer waits for the team longer than (minutes, 0 = no alert)')}
+            <input type="number" inputMode="numeric" min={0} max={1440} value={st.alert_mins} onChange={(e) => setSt({ ...st, alert_mins: Math.min(1440, Math.max(0, Number(e.target.value) || 0)) })} style={{ maxWidth: 140 }} /></label>
           <label className="ibx-check"><input type="checkbox" checked={!!st.hours.on} onChange={(e) => setSt({ ...st, hours: { ...st.hours, on: e.target.checked } })} /> {t('للفريق ساعات عمل محددة', 'The team has working hours')}</label>
           {st.hours.on && (
             <div className="ibx-hours">
@@ -350,6 +424,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
                   <label>{t('الهاتف', 'Phone')}<input dir="ltr" key={'p' + cur.contact.id} defaultValue={cur.contact.phone} maxLength={30} onBlur={(e) => { const v = e.target.value.trim(); if (cur.contact && v !== cur.contact.phone) saveContact(cur.contact, { phone: v }); }} /></label>
                   <label className="wide">{t('ملاحظات عن العميل', 'Notes about the customer')}<input dir="auto" key={'o' + cur.contact.id} defaultValue={cur.contact.notes} maxLength={2000} onBlur={(e) => { const v = e.target.value.trim(); if (cur.contact && v !== cur.contact.notes) saveContact(cur.contact, { notes: v }); }} /></label>
                 </>}
+                {audit.length > 0 && <div className="wide ibx-audit"><b>{t('سجل المحادثة', 'Conversation record')}</b>{audit.map((a) => <span key={a.id}>{auditLine(a)} <i>{ago(a.created_at, Date.now(), ar)}</i></span>)}</div>}
               </div>
               <form className={'ibx-compose' + (note ? ' note' : '')} onSubmit={(e) => { e.preventDefault(); send(); }}>
                 <div className="ibx-compose-top">
