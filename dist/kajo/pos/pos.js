@@ -1026,22 +1026,27 @@
     var title = { in: 'إيداع نقدية في الدرج', out: 'سحب نقدية من الدرج', expense: 'مصروف من الدرج', drop: 'توريد نقدية للخزنة' }[type];
     var accs = S.boot.settings.expense_accounts || [];
     var sh = modal('<h2>' + title + '</h2>' + (type === 'expense' ? '<p class="sub">بيتسجل في المصروفات والحسابات تلقائياً</p><label>نوع المصروف</label><select id="cacc">' + accs.map(function (a) { return '<option value="' + a.id + '">' + esc(a.name) + '</option>'; }).join('') + '</select>' : '') +
+      (type === 'out' && (S.boot.settings.employees || []).length ? '<label>سلفة لموظف؟</label><select id="cemp"><option value="">لا، سحب عادي</option>' + S.boot.settings.employees.map(function (e) { return '<option value="' + e.id + '">سلفة لـ ' + esc(e.name) + '</option>'; }).join('') + '</select>' : '') +
       '<label>المبلغ (ج.م)</label><input id="ca" inputmode="decimal" autofocus><label>' + (type === 'expense' ? 'التفاصيل' : 'السبب') + '</label><input id="cr" placeholder="' + (type === 'in' ? 'فكة من البنك' : (type === 'expense' ? 'أكياس، مواصلات، صيانة…' : (type === 'drop' ? 'اسم اللي استلم (اختياري)' : 'تحويل للخزنة / سحب مالك'))) + '">' +
       '<div class="actions"><button class="btn ghost" data-close>رجوع</button><button class="btn primary" id="cok2">تسجيل</button></div>');
     $('#cok2', sh).onclick = function () {
-      var a = Math.round((parseFloat($('#ca', sh).value) || 0) * 100), r = $('#cr', sh).value.trim();
+      var a = Math.round((parseFloat(String($('#ca', sh).value).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); })) || 0) * 100), r = $('#cr', sh).value.trim();
+      var emp = $('#cemp', sh) ? +$('#cemp', sh).value : 0, empName = emp ? ((S.boot.settings.employees || []).filter(function (e) { return e.id === emp; })[0] || {}).name : '';
+      if (emp && !r) r = 'سلفة ' + empName; else if (emp) r = 'سلفة ' + empName + ': ' + r;
       if (type === 'drop') r = r ? 'استلم: ' + r : 'توريد للخزنة';
       if (a <= 0 || !r) { toast('اكتب المبلغ والسبب', 'err'); return; }
       var acc = type === 'expense' ? +$('#cacc', sh).value : 0;
       var push = function (g) {
-        var why = g && g.reason ? g.reason + (r ? ' · ' + r : '') + (g.by ? ' (موافقة: ' + g.by + ')' : '') : r;
+        var why = g && g.reason && g.reason !== r ? g.reason + (r ? ' · ' + r : '') + (g.by ? ' (موافقة: ' + g.by + ')' : '') : r + (g && g.by ? ' (موافقة: ' + g.by + ')' : '');
         var rec = { uuid: uuid(), shift_uuid: S.shift.uuid, type: type, amount: a, reason: why, at: stamp(), approval_id: g && g.approval_id || null };
         if (type === 'expense') rec.account_id = acc;
+        if (emp) rec.employee_id = emp;
         S.queue.cash.push(rec);
         save(LS.queue, S.queue); renderQueue(); closeModal(); sync(); toast('اتسجلت الحركة', 'ok');
         printDrawerSlip(type, a, why);
       };
-      if (type === 'out' || type === 'expense') guard(type === 'out' ? 'cash_out' : 'expense', { amount: a, ask: false, title: title + ' ' + money(a) }, push); else push(null);
+      if (emp) guard('advance', { amount: a, ask: false, title: 'سلفة لـ ' + empName + ' ' + money(a), reason: r }, push);
+      else if (type === 'out' || type === 'expense') guard(type === 'out' ? 'cash_out' : 'expense', { amount: a, ask: false, title: title + ' ' + money(a), reason: r }, push); else push(null);
     };
   }
   /** Open the cash drawer without a sale: logged with a reason; the slip print kicks the drawer (printer driver setting). */
@@ -1364,9 +1369,20 @@
         $('#gok', sh).textContent = mode === 'remote' ? 'ابعت الطلب للمدير' : 'تأكيد بموافقة المدير';
         return;
       }
-      if (b.dataset.pk != null) { var k = b.dataset.pk; if (k === 'C') pin = ''; else if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 6) pin += k; paintPin(); if (pin.length >= 4 && pin.length === 6) go(); return; }
+      if (b.dataset.pk != null) { var k = b.dataset.pk; if (k === 'C') pin = ''; else if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 6) pin += k; paintPin(); if (pin.length === 6) go(); return; }
       if (b.id === 'gok') go();
     });
+    // Manager PIN from the PC keyboard too (Latin or Arabic digits), Backspace and Enter — the pad alone didn't take typed digits.
+    if (need) {
+      sh.tabIndex = -1; setTimeout(function () { if (mode === 'pin' && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) sh.focus(); }, 30);
+      sh.addEventListener('keydown', function (e) {
+        if (mode !== 'pin' || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
+        var d = '0123456789'.indexOf(e.key) >= 0 ? e.key : ('٠١٢٣٤٥٦٧٨٩'.indexOf(e.key) >= 0 ? String('٠١٢٣٤٥٦٧٨٩'.indexOf(e.key)) : null);
+        if (d !== null) { e.preventDefault(); if (pin.length < 6) { pin += d; paintPin(); if (pin.length === 6) go(); } }
+        else if (e.key === 'Backspace') { e.preventDefault(); pin = pin.slice(0, -1); paintPin(); }
+        else if (e.key === 'Enter') { e.preventDefault(); go(); }
+      });
+    }
     function go() {
       if (!why()) { toast('اختار السبب', 'err'); return; }
       if (!need) { done({}); return; }
@@ -1571,7 +1587,7 @@
   /* ---------------- menu ---------------- */
   function menuModal() {
     var sh = modal('<h2>القائمة</h2><div class="menu-list">' +
-      (can('pos.drawer') && S.shift ? '<button data-m="nosale">فتح الدرج <kbd>F8</kbd></button><button data-m="in">إيداع نقدية في الدرج</button><button data-m="out">سحب نقدية من الدرج</button><button data-m="drop">توريد للخزنة</button><button data-m="expense">مصروف من الدرج</button>' : '') +
+      (S.shift ? (can('pos.drawer') ? '<button data-m="nosale">فتح الدرج <kbd>F8</kbd></button><button data-m="in">إيداع نقدية في الدرج</button>' : '') + '<button data-m="out">سحب نقدية أو سلفة موظف</button>' + (can('pos.drawer') ? '<button data-m="drop">توريد للخزنة</button>' : '') + '<button data-m="expense">مصروف من الدرج</button>' : '') +
       (S.shift ? '<button data-m="ret">مرتجع (فاتورة أو بدون فاتورة)</button><button data-m="x">تقرير X (الوردية مستمرة)</button>' : '') +
       '<button data-m="switch">تبديل المستخدم</button><button data-m="lock">قفل الشاشة <kbd>F10</kbd></button>' +
       (S.shift ? '<button data-m="handover">تسليم العهدة لكاشير تاني</button><button data-m="close">تقفيل الوردية</button>' : '<button data-m="open">فتح وردية</button>') +

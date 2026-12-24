@@ -2,7 +2,7 @@
 // Kajo & Bon «كاچو و بن» — core bootstrap: DB (SQLite via PDO), sessions, auth, permissions, audit, helpers.
 declare(strict_types=1);
 
-const KJ_VERSION = '3.5.1';
+const KJ_VERSION = '3.5.2';
 define('KJ_ROOT', dirname(__DIR__));
 define('KJ_STORAGE', KJ_ROOT . '/storage');
 
@@ -288,6 +288,14 @@ function rate_limit(string $key, int $max, int $seconds): bool
     $hits[] = $now;
     q('INSERT INTO kv(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', [$k, json_encode($hits)]);
     return true;
+}
+
+/** Read-only check of a rate_limit() bucket: true while fewer than $max hits in the window (records nothing). */
+function rate_check(string $key, int $max, int $seconds): bool
+{
+    $row = q1('SELECT value FROM kv WHERE key=?', ['rl:' . $key]);
+    $now = time();
+    return count(array_filter($row ? (json_decode($row['value'], true) ?: []) : [], fn($t) => $t > $now - $seconds)) < $max;
 }
 
 function uuid4(): string
