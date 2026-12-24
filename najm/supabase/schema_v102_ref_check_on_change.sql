@@ -1,4 +1,6 @@
 -- v102 (NOT applied: replaces an existing trigger function, waits for the owner's approval).
+-- Also: a number field may carry "min" and "max"; a value outside them is refused (NAJM_INVALID:<field>:min|max).
+-- Fields without min/max behave exactly as before.
 -- A link to another table is checked when the record is added or when THAT link changes. Before this, a link that had
 -- lost its target (for example after an old restore) blocked every edit of the record, even of unrelated fields.
 create or replace function public.najm_records_validate() returns trigger language plpgsql security definer set search_path = public as $$
@@ -16,6 +18,8 @@ begin
       continue;
     end if;
     if typ = 'number' and v !~ '^-?[0-9]+(\.[0-9]+)?$' then raise exception 'NAJM_INVALID:%:number', k; end if;
+    if typ = 'number' and jsonb_typeof(f->'min') = 'number' and v::numeric < (f->>'min')::numeric then raise exception 'NAJM_INVALID:%:min', k; end if;
+    if typ = 'number' and jsonb_typeof(f->'max') = 'number' and v::numeric > (f->>'max')::numeric then raise exception 'NAJM_INVALID:%:max', k; end if;
     if typ = 'date' and v !~ '^\d{4}-\d{2}-\d{2}' then raise exception 'NAJM_INVALID:%:date', k; end if;
     if typ = 'bool' and lower(v) not in ('true', 'false', '1', '0', 'yes', 'no', 'نعم', 'لا') then raise exception 'NAJM_INVALID:%:bool', k; end if;
     if typ = 'email' and v !~* '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'NAJM_INVALID:%:email', k; end if;

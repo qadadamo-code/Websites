@@ -26,6 +26,7 @@ import { keepHistory } from '@/lib/brain';
 import { isResume, makeCut, resumeBlock } from '@/lib/resume';
 import { flagOn, pausedResponse } from '@/lib/flags';
 import { hidePrivatePhone } from '@/lib/privatePhone';
+import { readSchema, schemaToSeed } from '@/lib/systemSchema';
 import { cleanBrain, understand, ledgerBlock, lessonsBlock, pickModel, canUseModel, reviewerFor, mentionsLogo, quickPlan, titleName, autoNamed, tradeLessons, tradeBlock, type Lesson } from '@/lib/brain';
 
 export const maxDuration = 800;
@@ -550,6 +551,25 @@ export async function POST(req: Request) {
       }
       const { data: savedPage, error: saveErr } = moved ? { data: null, error: null }
         : await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id).select('html').maybeSingle();
+      // A system's declared data rules become the server rules of its tables that have neither rules nor records yet.
+      if (isSystem && !guest && !moved && !saveErr && savedPage?.html === html) {
+        try {
+          const declared = readSchema(html);
+          if (declared.length) {
+            const names = declared.map((d) => d.name);
+            const [{ data: have }, { data: rows }] = await Promise.all([
+              s.from('najm_collections').select('name,fields').eq('project_id', project.id).in('name', names),
+              s.from('najm_records').select('collection').eq('project_id', project.id).in('collection', names).limit(1000),
+            ]);
+            const ruled = (have || []).filter((c) => Array.isArray(c.fields) && c.fields.length).map((c) => String(c.name));
+            const seed = schemaToSeed(declared, ruled, [...new Set((rows || []).map((r) => String(r.collection)))]);
+            if (seed.length) {
+              const { error: se } = await s.from('najm_collections').upsert(seed.map((d) => ({ project_id: project.id, name: d.name, fields: d.fields, updated_at: new Date().toISOString() })), { onConflict: 'project_id,name' });
+              console.log('najm schema rules', project.id, se ? 'failed ' + se.message.slice(0, 120) : seed.map((d) => d.name).join(','));
+            }
+          }
+        } catch (e) { console.error('najm schema rules crashed', String((e as Error)?.message || e).slice(0, 160)); }
+      }
       if (moved || saveErr || savedPage?.html !== html) {
         // the result could not be saved: nothing is charged and the site stays as it was
         console.error('najm save failed', project.id, (saveErr?.message || 'Saved content could not be verified').slice(0, 200));

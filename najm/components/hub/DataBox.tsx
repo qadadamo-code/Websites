@@ -16,13 +16,14 @@ import { sampleRows, isSample } from '@/lib/sampleRows';
 // The map shows every table and the links between them; a field change is checked against the existing rows before
 // it is saved; several rows can be changed at once.
 
-type Field = { key: string; label?: string; type: 'text' | 'number' | 'date' | 'bool' | 'email' | 'phone' | 'url' | 'select' | 'ref'; required?: boolean; unique?: boolean; options?: string[]; ref?: string };
+type Field = { key: string; label?: string; type: 'text' | 'number' | 'date' | 'bool' | 'email' | 'phone' | 'url' | 'select' | 'ref'; required?: boolean; unique?: boolean; options?: string[]; ref?: string; min?: number | null; max?: number | null };
 type Coll = { name: string; count: number; updated?: string };
 type Row = { id: number; data: Record<string, unknown>; created_at: string; scope: string | null };
 type Log = { id: number; actor: string; op: string; collection: string; record_id: number | null; summary: string | null; at: string };
 type Backup = { id: number; kind: string; rows: number; bytes: number; created_at: string };
 const TYPES: [Field['type'], string, string][] = [['text', 'نص', 'Text'], ['number', 'رقم', 'Number'], ['date', 'تاريخ', 'Date'], ['bool', 'نعم/لا', 'Yes/No'], ['email', 'بريد', 'Email'], ['phone', 'هاتف', 'Phone'], ['url', 'رابط', 'Link'], ['select', 'اختيار من قائمة', 'Choice'], ['ref', 'ربط بجدول آخر', 'Link to table']];
 const REASONS: Record<string, [string, string]> = {
+  min: ['أقل من الحد الأدنى المسموح', 'is below the allowed minimum'], max: ['أكبر من الحد الأقصى المسموح', 'is above the allowed maximum'],
   required: ['حقل مطلوب ولم يُملأ', 'is required'], number: ['يجب أن يكون رقماً', 'must be a number'], date: ['يجب أن يكون تاريخاً مثل 2026-12-31', 'must be a date like 2026-12-31'],
   bool: ['يجب أن يكون نعم أو لا', 'must be yes or no'], email: ['بريد غير صحيح', 'is not a valid email'], phone: ['رقم هاتف غير صحيح', 'is not a valid phone'], url: ['يجب أن يبدأ بـ https://', 'must start with https://'],
   option: ['قيمة ليست من الخيارات المسموحة', 'is not one of the allowed choices'], ref: ['يشير إلى سجل غير موجود', 'points to a missing record'], unique: ['القيمة مكرّرة، وهذا الحقل لا يقبل التكرار', 'is a duplicate and must be unique'],
@@ -55,6 +56,8 @@ function jsonRows(text: string): string[][] {
 }
 const cell = (v: unknown) => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 const csvEsc = (s: string) => csvCell(s);
+// Minimum and maximum of a number field are enforced by the database from migration v102 on; the inputs show once it is applied.
+const LIMITS_ON = process.env.NEXT_PUBLIC_NAJM_LIMITS === '1';
 
 export function invalidText(msg: string, t: (a: string, b: string) => string) {
   const m = /NAJM_INVALID:([^:]+):(\w+)/.exec(msg || '');
@@ -207,7 +210,7 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
     setMk({ ok: t(`أُنشئ الجدول ${name}. أضف حقوله الآن.`, `Table ${name} created. Add its fields now.`) });
     await loadColls(); setCur(name); setView('schema');
   }
-  const cleanFields = () => fields.map((f) => ({ ...f, key: f.key.trim().slice(0, 40), options: f.type === 'select' ? (f.options || []).map((o) => o.trim()).filter(Boolean).slice(0, 40) : undefined, ref: f.type === 'ref' ? f.ref : undefined })).filter((f) => f.key);
+  const cleanFields = () => fields.map((f) => ({ ...f, key: f.key.trim().slice(0, 40), options: f.type === 'select' ? (f.options || []).map((o) => o.trim()).filter(Boolean).slice(0, 40) : undefined, ref: f.type === 'ref' ? f.ref : undefined, min: f.type === 'number' && f.min != null && Number.isFinite(Number(f.min)) ? Number(f.min) : undefined, max: f.type === 'number' && f.max != null && Number.isFinite(Number(f.max)) ? Number(f.max) : undefined })).filter((f) => f.key);
   async function saveSchema(force = false) {
     const clean = cleanFields();
     if (!force) {
@@ -490,6 +493,10 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
                   <input className="input" dir="ltr" value={f.key} onChange={(e) => setFields((x) => x.map((y, j) => (j === i ? { ...y, key: e.target.value.replace(/\s+/g, '_') } : y)))} placeholder="price" aria-label={t('اسم الحقل', 'Field key')} />
                   <input className="input" dir="auto" value={f.label || ''} onChange={(e) => setFields((x) => x.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))} placeholder={t('الاسم الظاهر', 'Label')} />
                   <select value={f.type} onChange={(e) => setFields((x) => x.map((y, j) => (j === i ? { ...y, type: e.target.value as Field['type'] } : y)))}>{TYPES.map(([k, ar, en]) => <option key={k} value={k}>{t(ar, en)}</option>)}</select>
+                  {LIMITS_ON && f.type === 'number' && <>
+                    <input className="input st-qty" type="number" dir="ltr" value={f.min ?? ''} onChange={(e) => setFields((x) => x.map((y, j) => (j === i ? { ...y, min: e.target.value === '' ? null : Number(e.target.value) } : y)))} placeholder={t('أدنى', 'Min')} aria-label={t('الحد الأدنى', 'Minimum')} />
+                    <input className="input st-qty" type="number" dir="ltr" value={f.max ?? ''} onChange={(e) => setFields((x) => x.map((y, j) => (j === i ? { ...y, max: e.target.value === '' ? null : Number(e.target.value) } : y)))} placeholder={t('أقصى', 'Max')} aria-label={t('الحد الأقصى', 'Maximum')} />
+                  </>}
                   {f.type === 'select' && <input className="input" dir="auto" value={(f.options || []).join('، ')} onChange={(e) => setFields((x) => x.map((y, j) => (j === i ? { ...y, options: e.target.value.split(/[,،]/) } : y)))} placeholder={t('الخيارات مفصولة بفاصلة', 'Choices, comma separated')} />}
                   {f.type === 'ref' && <select value={f.ref || ''} onChange={(e) => setFields((x) => x.map((y, j) => (j === i ? { ...y, ref: e.target.value } : y)))}><option value="">{t('اختر الجدول', 'Pick table')}</option>{(colls || []).filter((c) => c.name !== cur).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</select>}
                   <label className="db-ck"><input type="checkbox" checked={!!f.required} onChange={(e) => setFields((x) => x.map((y, j) => (j === i ? { ...y, required: e.target.checked } : y)))} />{t('مطلوب', 'Required')}</label>

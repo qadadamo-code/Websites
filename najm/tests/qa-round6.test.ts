@@ -69,3 +69,21 @@ assert.ok(!briefMessage('x', 'system', '01012345678').includes('01012345678'));
 assert.deepEqual(localRecords(`<script>localStorage.setItem('atlas_orders',x);localStorage.setItem("atlas_cart",y);localStorage.setItem('lang','ar')</script>`), ['atlas_orders']);
 assert.ok(serverChecks('<html><body>' + 'x'.repeat(300) + `<script>localStorage.setItem('stock_v1','{}')</script></body></html>`).some((i) => i.id === 'localstore' && i.level === 'warn'));
 console.log('qa-round6 ok');
+
+// round 7: a system's declared rules
+import { readSchema, schemaToSeed } from '@/lib/systemSchema';
+import fs from 'node:fs';
+const sch = readSchema(`<script type="application/json" id="najm-schema">{"invoices":[{"key":"qty","type":"number","required":true,"min":1},{"key":"discount","type":"number","min":0,"max":100},{"key":"status","type":"select","options":["paid","unpaid","paid"]},{"key":"bad key!","type":"text"},{"key":"x","type":"weird"},{"key":"qty","type":"text"}],"Bad Name":[{"key":"a"}],"empty":[]}</script>`);
+assert.equal(sch.length, 1);
+assert.deepEqual(sch[0].fields.map((f) => f.key), ['qty', 'discount', 'status', 'x']);
+assert.deepEqual(sch[0].fields[0], { key: 'qty', type: 'number', required: true, min: 1 });
+assert.deepEqual(sch[0].fields[2].options, ['paid', 'unpaid']);
+assert.equal(sch[0].fields[3].type, 'text');
+assert.deepEqual(readSchema('<script id="najm-schema">{broken</script>'), []);
+assert.deepEqual(readSchema('<p>none</p>'), []);
+const two = [{ name: 'a', fields: sch[0].fields }, { name: 'b', fields: sch[0].fields }, { name: 'c', fields: sch[0].fields }];
+assert.deepEqual(schemaToSeed(two, ['a'], ['b']).map((d) => d.name), ['c'], 'never over the owner rules, never over existing records');
+assert.ok(/id="najm-schema"/.test(SYSTEM_DB_DOC));
+const v102 = fs.readFileSync('supabase/schema_v102_ref_check_on_change.sql', 'utf8');
+assert.ok(/NAJM_INVALID:%:min/.test(v102) && /NAJM_INVALID:%:max/.test(v102) && !/\bdrop\b|\bdelete\b|\bupdate\s+public/i.test(v102));
+console.log('qa-round7 ok');
