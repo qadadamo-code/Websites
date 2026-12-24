@@ -253,6 +253,7 @@ details.bc summary small{color:var(--mute);font-weight:400}
 .sum .meta{margin-top:12px;font-size:.88rem;color:var(--ink2);display:flex;flex-direction:column;gap:4px}
 .empty{color:var(--mute);font-size:.9rem}
 .done{text-align:center;padding:20px 0}
+.remember{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}.remember .chk{margin:0;border:0;padding:8px 0;font-size:.9rem;color:var(--ink2)}.lnk{background:none;border:0;color:var(--mute);font:inherit;font-size:.85rem;text-decoration:underline;cursor:pointer;padding:4px 0}
 .done .ok{width:84px;height:84px;border-radius:50%;margin:0 auto 18px;display:grid;place-items:center;background:var(--lilac2);font-size:2rem}
 .done p{color:var(--ink2);max-width:44ch;margin:8px auto 20px}
 .done .row2{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
@@ -436,18 +437,19 @@ html[dir=rtl] .cartpill{padding:10px 20px 10px 10px}
 </div></section>
 
 <section class="sec book" id="book"><div class="wrap">
-  <div class="head reveal"><div class="eyebrow tr" data-en="Online booking">الحجز أونلاين</div><h2><span class="ar-only">احجزي <em>موعدك</em></span><span class="en-only">Book your <em>visit</em></span></h2><p class="lead" data-en="Four easy steps. Your request reaches our team on WhatsApp and we confirm your time right away.">4 خطوات سهلة. طلبك بيوصل لفريقنا على واتساب ونأكدلك الميعاد على طول.</p></div>
+  <div class="head reveal"><div class="eyebrow tr" data-en="Online booking">الحجز أونلاين</div><h2><span class="ar-only">احجزي <em>موعدك</em></span><span class="en-only">Book your <em>visit</em></span></h2><p class="lead" data-en="Four easy steps. Your request reaches our team on WhatsApp, and your time is booked once we reply to confirm it.">4 خطوات سهلة. طلبك بيوصل لفريقنا على واتساب، والميعاد بيتأكد لما نرد عليكي.</p></div>
   <div class="bk">
     <div class="panel reveal">
       <div class="steps" id="steps"></div>
       <div class="pane on" data-p="0"><h3 data-en="What would you like?">حابة تعملي إيه؟</h3><p data-en="Choose one or more services.">اختاري خدمة أو أكتر.</p><div class="cats" id="bkCats"></div></div>
-      <div class="pane" data-p="1"><h3 data-en="Pick a day and time">اختاري اليوم والوقت</h3><p data-en="We are open every day. Times shown are the start of your visit.">مفتوحين كل يوم. الوقت هو بداية زيارتك.</p><div class="days" id="days"></div><div class="slots" id="slots"></div></div>
+      <div class="pane" data-p="1"><h3 data-en="Pick a day and time">اختاري اليوم والوقت</h3><p data-en="Times are your preferred start time, in Cairo time. They are not live availability: the GLO team confirms the final time on WhatsApp.">الأوقات دي ميعاد البداية اللي تفضليه، بتوقيت القاهرة. مش حجز فوري: فريق جلو بيأكدلك الميعاد النهائي على واتساب.</p><div class="days" id="days"></div><div class="slots" id="slots"></div></div>
       <div class="pane" data-p="2"><h3 data-en="Who would you like?">تحبي مين يخدمك؟</h3><p data-en="Choose a specialist or let us match you with the best available.">اختاري خبيرة، أو سيبيلنا نختارلك الأنسب المتاحة.</p><div class="pros" id="pros"></div>
         <span class="lbl" data-en="Your details">بياناتك</span>
         <div class="f2"><div class="f"><label data-en="Full name">الاسم</label><input class="fi" id="fName" dir="auto" autocomplete="name"></div><div class="f"><label data-en="Mobile (WhatsApp)">الموبايل (واتساب)</label><input class="fi" id="fPhone" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx"></div></div>
         <div class="f"><label data-en="Notes (hair length, inspiration, occasion…)">ملاحظات (طول الشعر، صورة اللوك، المناسبة…)</label><textarea class="fi" id="fNote" rows="3" dir="auto"></textarea></div>
+        <div class="remember"><label class="chk"><input type="checkbox" id="fRem"><span data-en="Remember my name and number on this device">احفظي اسمي ورقمي على الجهاز ده</span></label><button type="button" class="lnk" id="fClr" data-en="Clear my saved details">امسحي بياناتي المحفوظة</button></div>
       </div>
-      <div class="pane" data-p="3"><div class="done"><div class="ok">✓</div><h3 data-en="Your request is ready">طلبك جاهز</h3><p data-en="We opened WhatsApp with your booking details. Send the message and our team will confirm your appointment.">فتحنالك واتساب ببيانات الحجز. ابعتي الرسالة وفريقنا هيأكدلك الميعاد.</p><div class="row2"><button class="btn btn-p" id="reWa" data-en="Open WhatsApp again">افتحي واتساب تاني</button><button class="btn btn-g" id="ics" data-en="Add to calendar">أضيفي للتقويم</button><button class="btn btn-g" id="newB" data-en="New booking">حجز جديد</button></div></div></div>
+      <div class="pane" data-p="3"><div class="done"><div class="ok">✉</div><h3 data-en="Your request is ready to send">طلبك جاهز للإرسال</h3><p data-en="We opened WhatsApp with your request. Your appointment is not booked yet: send the message, and it is confirmed only when the GLO team replies.">فتحنالك واتساب برسالة طلبك. الميعاد لسه مش متأكد: ابعتي الرسالة، والحجز بيتأكد بس لما فريق جلو يرد عليكي.</p><div class="row2"><button class="btn btn-p" id="reWa" data-en="Open WhatsApp again">افتحي واتساب تاني</button><button class="btn btn-g" id="ics" data-en="Add tentative to calendar">أضيفي موعد مبدئي للتقويم</button><button class="btn btn-g" id="newB" data-en="New booking">حجز جديد</button></div></div></div>
       <div class="navb" id="navb"><button class="btn btn-g" id="bPrev" data-en="Back">رجوع</button><button class="btn btn-p" id="bNext" data-en="Continue">التالي</button></div>
     </div>
     <aside class="panel sum reveal" id="sum"></aside>
@@ -613,21 +615,29 @@ function renderPk(){$('#pk').innerHTML=PK.map((p,i)=>{const full=p.it.reduce((s,
 /* booking */
 const bk={step:0,day:null,time:null,pro:'any',pkg:null};
 const PROS=[['any','أي خبيرة متاحة','Any available specialist','الأنسب لخدماتك','Best match for you'],['hair','خبيرة شعر وألوان','Hair & colour specialist','قص، صبغة، عناية','Cut, colour, care'],['nails','خبيرة أظافر','Nail specialist','مانيكير، جل، نيل آرت','Mani, gel, nail art'],['lash','خبيرة رموش','Lash specialist','كلاسيك، فوليوم، ليفت','Classic, volume, lift']];
-const STEPS=[['الخدمات','Services'],['الموعد','Time'],['البيانات','Details'],['التأكيد','Confirm']];
-function days(){const out=[],d=new Date();d.setHours(0,0,0,0);for(let i=0;i<14;i++){const x=new Date(d);x.setDate(d.getDate()+i);out.push(x)}return out}
-function fmtDay(d,long){const loc=L==='ar'?'ar-EG-u-nu-latn':'en-GB';return d.toLocaleDateString(loc,long?{weekday:'long',day:'numeric',month:'long'}:{weekday:'short'})}
+const STEPS=[['الخدمات','Services'],['الموعد','Time'],['البيانات','Details'],['الإرسال','Send']];
+/* all booking dates/times are salon-local (Africa/Cairo), stored as 'YYYY-MM-DD' + 'HH:mm' */
+const TZ='Africa/Cairo',OPEN=11*60,CLOSE=23*60,LAST=21*60;
+function tzParts(ms){const o={};new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(new Date(ms)).forEach(p=>{if(p.type!=='literal')o[p.type]=+p.value});return o}
+function cairoNow(){const o=tzParts(Date.now());return {ds:`${o.year}-${String(o.month).padStart(2,'0')}-${String(o.day).padStart(2,'0')}`,min:o.hour*60+o.minute}}
+function dsDate(ds){const [y,m,d]=ds.split('-').map(Number);return new Date(Date.UTC(y,m-1,d,12))}
+function dsAdd(ds,n){const d=dsDate(ds);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+/* wall-clock time in Cairo -> UTC epoch ms (DST-safe, no fixed offset) */
+function cairoToUtc(ds,t){const [y,m,d]=ds.split('-').map(Number),[h,mi]=t.split(':').map(Number);const want=Date.UTC(y,m-1,d,h,mi);let g=want;for(let i=0;i<3;i++){const o=tzParts(g);const got=Date.UTC(o.year,o.month-1,o.day,o.hour,o.minute);if(got===want)break;g+=want-got}return g}
+function days(){const t=cairoNow().ds,out=[];for(let i=0;i<14;i++)out.push(dsAdd(t,i));return out}
+function fmtDay(ds,long){const loc=L==='ar'?'ar-EG-u-nu-latn':'en-GB';return dsDate(ds).toLocaleDateString(loc,long?{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}:{weekday:'short',timeZone:'UTC'})}
+const TZL=()=>T('بتوقيت القاهرة','Cairo time');
 function fmtTime(t){const [h,m]=t.split(':').map(Number);const h12=((h+11)%12)+1;return `${h12}:${String(m).padStart(2,'0')} ${h<12?T('ص','AM'):T('م','PM')}`}
 function renderBook(){
   $('#steps').innerHTML=STEPS.map((s,i)=>`<div class="st ${i===bk.step?'on':''} ${i<bk.step?'ok':''}"><i>${i<bk.step?'✓':i+1}</i>${T(s[0],s[1])}</div>`).join('');
   $$('.pane').forEach(p=>p.classList.toggle('on',+p.dataset.p===bk.step));
   $('#bkCats').innerHTML=CATS.map((c,ci)=>{const n=c.items.filter(i=>cart.includes(i[0])).length;return `<details class="bc" ${ci===0||n?'open':''}><summary>${T(c.ar,c.en)} <small>${n?n+' ✓':''}</small></summary>${c.items.map(i=>{const it=ITEM[i[0]];return `<label class="chk"><input type="checkbox" data-k="${it.id}" ${cart.includes(it.id)?'checked':''}><span>${T(it.ar,it.en)} <small style="color:var(--mute)">· ${DUR(it.dur)}</small></span><em>${CUR(it.price)}</em></label>`}).join('')}</details>`}).join('');
   $$('#bkCats input').forEach(x=>x.onchange=()=>{toggle(x.dataset.k)});
-  const ds=days();if(!bk.day)bk.day=ds[0].toISOString();
-  $('#days').innerHTML=ds.map((d,i)=>`<button class="day ${bk.day===d.toISOString()?'on':''}" data-d="${d.toISOString()}"><small>${i===0?T('النهارده','Today'):i===1?T('بكرة','Tomorrow'):fmtDay(d)}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString(L==='ar'?'ar-EG-u-nu-latn':'en-GB',{month:'short'})}</small></button>`).join('');
+  const ds=days();if(!bk.day||!ds.includes(bk.day)){bk.day=ds[0];bk.time=null}
+  $('#days').innerHTML=ds.map((d,i)=>`<button class="day ${bk.day===d?'on':''}" data-d="${d}"><small>${i===0?T('النهارده','Today'):i===1?T('بكرة','Tomorrow'):fmtDay(d)}</small><b>${+d.slice(8)}</b><small>${dsDate(d).toLocaleDateString(L==='ar'?'ar-EG-u-nu-latn':'en-GB',{month:'short',timeZone:'UTC'})}</small></button>`).join('');
   $$('#days .day').forEach(b=>b.onclick=()=>{bk.day=b.dataset.d;bk.time=null;renderBook()});
-  const now=new Date(),sel=new Date(bk.day),isToday=sel.toDateString()===now.toDateString();let sl=[];
-  for(let h=11;h<=21;h++)for(const m of [0,30]){if(h===21&&m===30)continue;if(isToday&&(h*60+m)<=now.getHours()*60+now.getMinutes()+60)continue;sl.push(`${String(h).padStart(2,'0')}:${m?'30':'00'}`)}
-  $('#slots').innerHTML=sl.length?sl.map(t=>`<button class="slot ${bk.time===t?'on':''}" data-t="${t}">${fmtTime(t)}</button>`).join(''):`<p class="empty">${T('مفيش مواعيد متاحة النهارده، اختاري يوم تاني.','No more times today, please choose another day.')}</p>`;
+  const sl=slotsFor(bk.day);if(bk.time&&!sl.includes(bk.time))bk.time=null;
+  $('#slots').innerHTML=sl.length?sl.map(t=>`<button class="slot ${bk.time===t?'on':''}" data-t="${t}">${fmtTime(t)}</button>`).join(''):`<p class="empty">${T('مفيش أوقات مناسبة في اليوم ده لمدة خدماتك، اختاري يوم تاني.','No times left on this day for your services, please choose another day.')}</p>`;
   $$('#slots .slot').forEach(b=>b.onclick=()=>{bk.time=b.dataset.t;renderBook();renderSum()});
   $('#pros').innerHTML=PROS.map(p=>`<button class="pro ${bk.pro===p[0]?'on':''}" data-p="${p[0]}"><b>${T(p[1],p[2])}</b><small>${T(p[3],p[4])}</small></button>`).join('');
   $$('#pros .pro').forEach(b=>b.onclick=()=>{bk.pro=b.dataset.p;renderBook()});
@@ -635,34 +645,40 @@ function renderBook(){
   $('#bPrev').style.visibility=bk.step===0?'hidden':'visible';
   $('#bNext').textContent=bk.step===2?T('أرسلي الحجز على واتساب','Send booking on WhatsApp'):T('التالي','Continue');
 }
+/* preferred start times: every 30 min, not in the past (Cairo clock, 60 min notice), and the visit must end by closing */
+function slotsFor(ds){const now=cairoNow(),dur=Math.max(totals().d,30),out=[];if(ds<now.ds)return out;
+  for(let t=OPEN;t<=LAST;t+=30){if(ds===now.ds&&t<=now.min+60)continue;if(t+dur>CLOSE)continue;out.push(`${String(t/60|0).padStart(2,'0')}:${t%60?'30':'00'}`)}return out}
 function totals(){return cart.reduce((a,k)=>({p:a.p+ITEM[k].price,d:a.d+ITEM[k].dur}),{p:0,d:0})}
 function renderSum(){
   const t=totals();let price=t.p;if(bk.pkg!==null&&PK[bk.pkg].it.every(k=>cart.includes(k))){const p=PK[bk.pkg];price=t.p-p.it.reduce((s,k)=>s+ITEM[k].price,0)+p.price}else bk.pkg=null;
   $('#sum').innerHTML=`<h4>${T('حجزك','Your booking')}<small style="color:var(--mute);font-weight:400">${cart.length} ${T('خدمة','services')}</small></h4>${cart.length?`<ul>${cart.map(k=>`<li><span>${T(ITEM[k].ar,ITEM[k].en)}<button data-k="${k}" aria-label="remove">✕</button></span><span style="font-family:var(--fl)">${CUR(ITEM[k].price)}</span></li>`).join('')}</ul>`:`<p class="empty">${T('لسه ما اخترتيش خدمات. اختاري من القائمة أو من «اكتشفي لوكك».','No services yet. Pick from the menu or try “Find your look”.')}</p>`}
   ${bk.pkg!==null?`<div class="meta">✦ ${T('سعر باقة','Package price:')} ${T(PK[bk.pkg].ar,PK[bk.pkg].en)}</div>`:''}
   <div class="tot"><span>${T('الإجمالي التقريبي','Estimated total')}</span><b>${CUR(price)}</b></div>
-  <div class="meta"><span>⏱ ${T('مدة تقريبية','Approx. duration')}: ${DUR(t.d)||'-'}</span>${bk.time?`<span>📅 ${fmtDay(new Date(bk.day),1)} · ${fmtTime(bk.time)}</span>`:''}</div>`;
+  <div class="meta"><span>⏱ ${T('مدة تقريبية','Approx. duration')}: ${DUR(t.d)||'-'}</span>${bk.time?`<span>📅 ${fmtDay(bk.day,1)} · ${fmtTime(bk.time)} (${TZL()})</span>`:''}</div>`;
   $$('#sum li button').forEach(b=>b.onclick=()=>toggle(b.dataset.k));
   $('#cartpill').classList.toggle('on',cart.length>0&&!inBook);$('#cpN').textContent=cart.length;$('#cpT').textContent=CUR(price);
   return price;
 }
 function waMsg(){const t=totals(),price=renderSum();const pro=PROS.find(p=>p[0]===bk.pro);
-  const lines=L==='ar'?[`مرحبًا جلو، حابة أحجز موعد:`,'',...cart.map(k=>`• ${ITEM[k].ar}`),'',`اليوم: ${fmtDay(new Date(bk.day),1)}`,`الوقت: ${fmtTime(bk.time)}`,`الخبيرة: ${pro[1]}`,`الإجمالي التقريبي: ${CUR(price)}`,'',`الاسم: ${$('#fName').value.trim()}`,`الموبايل: ${$('#fPhone').value.trim()}`,$('#fNote').value.trim()?`ملاحظات: ${$('#fNote').value.trim()}`:'']
-  :[`Hello GLO, I'd like to book:`,'',...cart.map(k=>`• ${ITEM[k].en}`),'',`Day: ${fmtDay(new Date(bk.day),1)}`,`Time: ${fmtTime(bk.time)}`,`Specialist: ${pro[2]}`,`Estimated total: ${CUR(price)}`,'',`Name: ${$('#fName').value.trim()}`,`Mobile: ${$('#fPhone').value.trim()}`,$('#fNote').value.trim()?`Notes: ${$('#fNote').value.trim()}`:''];
+  const lines=L==='ar'?[`مرحبًا جلو، ده طلب حجز (محتاج تأكيد منكم):`,'',...cart.map(k=>`• ${ITEM[k].ar}`),'',`اليوم: ${fmtDay(bk.day,1)}`,`الوقت المفضل: ${fmtTime(bk.time)} (بتوقيت القاهرة)`,`المدة التقريبية: ${DUR(t.d)}`,`الخبيرة: ${pro[1]}`,`الإجمالي التقريبي: ${CUR(price)}`,'',`الاسم: ${$('#fName').value.trim()}`,`الموبايل: ${$('#fPhone').value.trim()}`,$('#fNote').value.trim()?`ملاحظات: ${$('#fNote').value.trim()}`:'']
+  :[`Hello GLO, this is a booking request (please confirm):`,'',...cart.map(k=>`• ${ITEM[k].en}`),'',`Day: ${fmtDay(bk.day,1)}`,`Preferred time: ${fmtTime(bk.time)} (Cairo time)`,`Approx. duration: ${DUR(t.d)}`,`Specialist: ${pro[2]}`,`Estimated total: ${CUR(price)}`,'',`Name: ${$('#fName').value.trim()}`,`Mobile: ${$('#fPhone').value.trim()}`,$('#fNote').value.trim()?`Notes: ${$('#fNote').value.trim()}`:''];
   return `https://wa.me/${WA}?text=${encodeURIComponent(lines.filter((x,i,a)=>x!==''||a[i-1]!=='').join('\n'))}`}
 $('#bNext').onclick=()=>{
   if(bk.step===0&&!cart.length)return toast(T('اختاري خدمة واحدة على الأقل','Choose at least one service'));
   if(bk.step===1&&!bk.time)return toast(T('اختاري الوقت المناسب','Please choose a time'));
   if(bk.step===2){const n=$('#fName').value.trim(),p=$('#fPhone').value.replace(/\D/g,'');if(n.length<2)return toast(T('اكتبي اسمك','Please enter your name'));if(p.length<10)return toast(T('اكتبي رقم موبايل صحيح','Please enter a valid mobile'));
-    localStorage.setItem('glo-me',JSON.stringify({n,p:$('#fPhone').value.trim()}));window.open(waMsg(),'_blank')}
+    if($('#fRem').checked)localStorage.setItem('glo-me',JSON.stringify({n,p:$('#fPhone').value.trim()}));else localStorage.removeItem('glo-me');syncMe();window.open(waMsg(),'_blank')}
   bk.step++;renderBook();$('#book').scrollIntoView({behavior:'smooth'})};
 $('#bPrev').onclick=()=>{bk.step=Math.max(0,bk.step-1);renderBook()};
 $('#reWa').onclick=()=>window.open(waMsg(),'_blank');
 $('#newB').onclick=()=>{cart=[];bk.step=0;bk.time=null;bk.pkg=null;save()};
-$('#ics').onclick=()=>{const d=new Date(bk.day);const [h,m]=bk.time.split(':');d.setHours(+h,+m);const e=new Date(d.getTime()+Math.max(totals().d,30)*6e4);const f=x=>x.toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
-  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//GLO//Booking//EN','BEGIN:VEVENT',`UID:${Date.now()}@glo`,`DTSTAMP:${f(new Date())}`,`DTSTART:${f(d)}`,`DTEND:${f(e)}`,`SUMMARY:GLO Beauty Lounge`,`DESCRIPTION:${cart.map(k=>ITEM[k].en).join(', ')}`,'LOCATION:East Hub Mall\\, Gate 8\\, 2nd floor\\, Madinaty','END:VEVENT','END:VCALENDAR'].join('\r\n');
+function buildIcs(){const s=cairoToUtc(bk.day,bk.time),e=s+Math.max(totals().d,30)*6e4;const f=x=>new Date(x).toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';const esc=x=>x.replace(/[\\;,]/g,m=>'\\'+m);
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//GLO//Booking//EN','METHOD:PUBLISH','BEGIN:VEVENT',`UID:${Date.now()}-${Math.random().toString(36).slice(2)}@glo`,`DTSTAMP:${f(Date.now())}`,`DTSTART:${f(s)}`,`DTEND:${f(e)}`,'STATUS:TENTATIVE','TRANSP:TRANSPARENT',`SUMMARY:${esc(T('طلب حجز جلو (بانتظار تأكيد الصالون)','GLO booking request (awaiting salon confirmation)'))}`,`DESCRIPTION:${esc(T('موعد مبدئي، مش متأكد غير لما فريق جلو يرد على واتساب. ','Tentative: not confirmed until the GLO team replies on WhatsApp. ')+cart.map(k=>T(ITEM[k].ar,ITEM[k].en)).join(', '))}`,'LOCATION:East Hub Mall\\, Gate 8\\, 2nd floor\\, Madinaty','END:VEVENT','END:VCALENDAR'].join('\r\n')}
+$('#ics').onclick=()=>{const ics=buildIcs();
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='glo-appointment.ics';a.click()};
-const me=JSON.parse(localStorage.getItem('glo-me')||'null');if(me){$('#fName').value=me.n;$('#fPhone').value=me.p}
+function syncMe(){$('#fClr').style.display=localStorage.getItem('glo-me')?'':'none'}
+const me=JSON.parse(localStorage.getItem('glo-me')||'null');if(me){$('#fName').value=me.n;$('#fPhone').value=me.p;$('#fRem').checked=true}syncMe();
+$('#fClr').onclick=()=>{localStorage.removeItem('glo-me');$('#fName').value='';$('#fPhone').value='';$('#fRem').checked=false;syncMe();toast(T('اتمسحت بياناتك من الجهاز ده','Your details were cleared from this device'))};
 
 /* gift */
 const GA=[500,1000,1500,2500,5000];let g={a:1000,d:'d1'};
