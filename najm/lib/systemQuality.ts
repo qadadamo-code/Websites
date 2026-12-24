@@ -13,7 +13,9 @@ export function inspectSystemQuality(html: string): SystemQuality {
   const nav = /<(?:nav|aside)\b|\brole\s*=\s*['"](?:navigation|tablist)['"]/i.test(source);
   const actionable = /<(?:button|a)\b|\brole\s*=\s*['"]tab['"]/i.test(source);
   const db = /\bnajm\s*\.\s*db\s*(?:\?\.|\.)\s*(?:list|add|update|remove|members)\b/i.test(source)
-    || /\b(?:const|let)\s+db\s*=\s*(?:window\s*\.\s*)?najm\s*\.\s*db\b[\s\S]*?\bdb\s*\.\s*(?:list|add|update|remove|members)\b/i.test(source);
+    || /\b(?:const|let)\s+db\s*=\s*(?:window\s*\.\s*)?najm\s*\.\s*db\b[\s\S]*?\bdb\s*\.\s*(?:list|add|update|remove|members)\b/i.test(source)
+    // reached through a helper or another name (getDb().list, const api = najm && najm.db; api.add(...))
+    || (/\bnajm\s*(?:\?\.|\.)\s*db\b/.test(source) && /[\w$)\]]\s*(?:\?\.|\.)\s*(?:list|add|update|remove)\s*\(\s*['"`][a-z0-9_]+['"`]/i.test(source));
   const unlock = /['"]najm-ready['"]/i.test(source) && /\bnajmReady\b/i.test(source);
   const mobile = /<meta\b[^>]*\bname\s*=\s*['"]viewport['"]/i.test(source);
   const adapts = /@media\b|\b(?:minmax|clamp)\s*\(|\bflex-wrap\s*:\s*wrap\b|\boverflow-x\s*:\s*auto\b/i.test(source);

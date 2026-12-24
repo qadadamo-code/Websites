@@ -6,6 +6,7 @@ import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { parseCsv, parseXlsxBook, inferType, toValue, type ColType, type Sheet } from '@/lib/sheet';
 import { toXlsx, downloadBlob, type Cell } from '@/lib/xlsx';
+import { csvCell } from '@/lib/csv';
 import './hub.css';
 import { sampleRows, isSample } from '@/lib/sampleRows';
 
@@ -53,7 +54,7 @@ function jsonRows(text: string): string[][] {
   return [keys, ...list.map((o) => keys.map((k) => cell(o[k])))];
 }
 const cell = (v: unknown) => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
-const csvEsc = (s: string) => (/[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s);
+const csvEsc = (s: string) => csvCell(s);
 
 export function invalidText(msg: string, t: (a: string, b: string) => string) {
   const m = /NAJM_INVALID:([^:]+):(\w+)/.exec(msg || '');

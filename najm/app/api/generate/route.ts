@@ -25,6 +25,7 @@ import { directionById } from '@/lib/directions';
 import { keepHistory } from '@/lib/brain';
 import { isResume, makeCut, resumeBlock } from '@/lib/resume';
 import { flagOn, pausedResponse } from '@/lib/flags';
+import { hidePrivatePhone } from '@/lib/privatePhone';
 import { cleanBrain, understand, ledgerBlock, lessonsBlock, pickModel, canUseModel, reviewerFor, mentionsLogo, quickPlan, titleName, autoNamed, tradeLessons, tradeBlock, type Lesson } from '@/lib/brain';
 
 export const maxDuration = 800;
@@ -490,10 +491,15 @@ export async function POST(req: Request) {
       // Outside addresses the page did not use before and the owner never named (a sign of instructions hidden in a file,
       // a site or a profile Najm read): the owner is told, and a published site's edit waits as a draft.
       let secLine = '';
+      // The number the owner signs in with is private: unless they wrote it in their own words, it is not printed on the page.
+      if (!isSystem && profile.phone) {
+        const hp = hidePrivatePhone(html, profile.phone, { ownerText: [userText, String(project.prompt || ''), ...(und.reqs || []), ...Object.values((project.memory || {}) as Record<string, unknown>).map((v) => String(v ?? ''))].join('\n'), baseHtml });
+        if (hp.removed) { html = hp.html; secLine = '\n\nلم أُظهر رقم حسابك في نجم على الموقع لأنك لم تكتبه في طلبك. اكتب لي الرقم الذي تريد أن يراه عملاؤك فأضعه في مكانه.'; console.log('najm private phone hidden', project.id, hp.removed); }
+      }
       const strange = strangeHosts(html, baseHtml, ownerWords(userText));
       if (strange.length) {
         console.log('najm strange hosts', project.id, strange.join(','));
-        secLine = `\n\nتنبيه أمان: صار الموقع يحمّل شيفرة من عنوان خارجي لم تذكره في طلبك، أو يرسل إليه بيانات: ${strange.join('، ')}. إن لم تطلب ذلك فاكتب «احذف ${strange[0]} من الموقع» أو استرجع النسخة السابقة.`;
+        secLine += `\n\nتنبيه أمان: صار الموقع يحمّل شيفرة من عنوان خارجي لم تذكره في طلبك، أو يرسل إليه بيانات: ${strange.join('، ')}. إن لم تطلب ذلك فاكتب «احذف ${strange[0]} من الموقع» أو استرجع النسخة السابقة.`;
         if (isEdit && project.published && !toDraft && draftsReady && !issueId) toDraft = true; // the draft line below tells the owner
       }
       // Quality gate for a live site: an edit with a critical problem (a script that cannot run, a cut page,

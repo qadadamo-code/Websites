@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   const { data, error } = await sbAnon().rpc('najm_reviews_public', { p_slug: slug });
   if (error) return Response.json({ reviews: [], summary: {} }, { headers: { 'cache-control': 'no-store' } });
   const reviews = readReviews(data);
-  return Response.json({ reviews, summary: reviewSummary(reviews) }, { headers: { 'cache-control': 'public, max-age=60' } });
+  return Response.json({ reviews, summary: reviewSummary(reviews) }, { headers: { 'cache-control': 'public, max-age=0, s-maxage=15' } });
 }
 
 /** POST {slug, product, name, rating, body, ref?}: a visitor's review. It is saved as waiting; the owner approves it. */

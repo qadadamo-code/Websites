@@ -30,6 +30,14 @@ export function stubAlerts(html: string): string[] {
   return [...new Set(out)];
 }
 
+/** Business records kept in the visitor's own browser (orders, stock, coupon uses): they never reach the owner
+ *  and every visitor has a different copy, so a store built this way only looks like it works. */
+export function localRecords(html: string): string[] {
+  const out: string[] = [];
+  for (const m of html.matchAll(/\blocalStorage\s*\.\s*setItem\s*\(\s*(["'`])([^"'`\n]{1,80})\1/g)) if (/order|stock|inventor|coupon|sales|invoice|طلب|مخزون/i.test(m[2]) && !/cart|basket|wish|سلة/i.test(m[2])) out.push(m[2]);
+  return [...new Set(out)];
+}
+
 export function serverChecks(html: string): CheckItem[] {
   const items: CheckItem[] = [];
   if (!html || html.length < 200 || !/<body[\s>]/i.test(html)) {
@@ -44,6 +52,8 @@ export function serverChecks(html: string): CheckItem[] {
   if (bad) items.push({ id: 'syntax', level: 'critical', count: bad, sample, ar: 'سكربت في الصفحة فيه خطأ برمجي يمنع تشغيله', en: 'A script on the page has a syntax error and cannot run' });
   const stubs = stubAlerts(html);
   if (stubs.length) items.push({ id: 'stub', level: 'warn', count: stubs.length, sample: stubs.slice(0, 2).join(' | '), ar: 'زر أو قائمة تعرض رسالة «ستتوفر لاحقاً» بدل أن تعمل', en: 'A button or menu shows a "coming later" message instead of working' });
+  const local = localRecords(html);
+  if (local.length) items.push({ id: 'localstore', level: 'warn', count: local.length, sample: local.slice(0, 3).join(' | '), ar: 'الطلبات أو المخزون أو الكوبونات محفوظة في متصفح الزائر فقط، فلا تصل إلى لوحتك', en: 'Orders, stock or coupons are kept only in the visitor\'s browser and never reach your panel' });
   for (const f of scanHtml(html)) {
     if (f.level === 'high') items.push({ id: 'safety-' + f.id, level: 'critical', count: f.count, sample: f.sample, ar: f.ar, en: f.en });
   }
@@ -104,6 +114,7 @@ export function visitorProblems(html: string): Problem[] {
     else if (c.id === 'cut' || c.id === 'empty') out.push({ id: c.id, ar: c.ar, en: c.en });
   }
   if (stubAlerts(html).length) out.push({ id: 'stub', ar: 'زر أو قائمة تعرض رسالة «ستتوفر لاحقاً» بدل أن تعمل', en: 'A button or menu shows a "coming later" message instead of working' });
+  if (localRecords(html).length) out.push({ id: 'localstore', ar: 'الطلبات أو المخزون أو الكوبونات محفوظة في متصفح الزائر فقط، فلا تصل إلى لوحتك', en: 'Orders, stock or coupons are kept only in the visitor\'s browser and never reach your panel' });
   const ids = new Set([...html.matchAll(/\sid=["']([^"']+)["']/g)].map((m) => m[1]));
   const dead = [...new Set([...html.matchAll(/<a\b[^>]*\shref=["']#([^"']+)["']/gi)].map((m) => m[1]))].filter((x) => !ids.has(x));
   if (dead.length) out.push({ id: 'anchors', ar: `${dead.length} رابط داخلي لا يوصل إلى أي قسم`, en: `${dead.length} in-page link(s) lead nowhere` });

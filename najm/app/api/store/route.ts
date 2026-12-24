@@ -1,6 +1,6 @@
 import { sbServer } from '@/lib/supabase/server';
 import { normName, pagePrices } from '@/lib/paymob';
-import { cleanProduct, parseProductsCsv, seedFromPage } from '@/lib/catalog';
+import { cleanProduct, parseProductsCsv, seedFromPage, dropTranslations, pageLang } from '@/lib/catalog';
 import { allowStrict } from '@/lib/rateLimit';
 import { profitOf, type ProfitOrder } from '@/lib/profit';
 
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     const m = text.match(new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
     names.set(key, { name: m ? m[0] : key, price: Math.min(...Array.from(prices)) / 100 });
   }
-  return Response.json({ products: Array.from(names, ([key, v]) => ({ key: normName(key), ...v })).slice(0, 300) }, { headers: { 'cache-control': 'no-store' } });
+  return Response.json({ products: dropTranslations(Array.from(names, ([key, v]) => ({ key: normName(key), ...v })), pageLang(text)).slice(0, 300) }, { headers: { 'cache-control': 'no-store' } });
 }
 
 /** POST {project, action: 'import'} fills the catalogue from the products the page declares (existing ones are kept).
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
   if (!p) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
   if (p.owner !== auth.user.id && (await s.rpc('najm_member_edits', { p_project: p.id })).data !== true) return Response.json({ error: 'EDITORS_ONLY' }, { status: 403 });
   if (body?.action === 'import') {
-    const seed = seedFromPage(String(p.html || ''));
+    const seed = dropTranslations(seedFromPage(String(p.html || '')), pageLang(String(p.html || '')));
     const { data: have, error: he } = await s.from('najm_products').select('key').eq('project_id', p.id);
     if (he) return Response.json({ error: 'NOT_READY' }, { status: 503 });
     const known = new Set((have || []).map((r) => r.key));

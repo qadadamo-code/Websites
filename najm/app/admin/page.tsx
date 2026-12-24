@@ -1,4 +1,5 @@
 'use client';
+import { csvCell } from '@/lib/csv';
 import { AdminLessons } from '@/components/AdminLessons';
 import { AdminSurvey } from '@/components/AdminSurvey';
 import { AdminSupportAccess } from '@/components/AdminSupportAccess';
@@ -335,7 +336,7 @@ export default function Admin() {
   const copy = (x: string) => { navigator.clipboard?.writeText(x).then(() => flash(t('نُسخ', 'Copied'))).catch(() => {}); };
   function exportCsv() {
     const rows = [['name', 'email', 'phone', 'plan', 'credits', 'projects', 'joined'], ...filtered.map((u) => [u.full_name || '', emails[u.id] || '', u.phone || '', eff(u), String(u.credits), String(projs.filter((p) => p.owner === u.id).length), u.created_at.slice(0, 10)])];
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + rows.map((r) => r.map((x) => `"${x.replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv' })); a.download = 'najm-users.csv'; a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\n')], { type: 'text/csv' })); a.download = 'najm-users.csv'; a.click();
   }
 
   if (ok === false) return (<><Header minimal /><main className="wrap"><div className="card empty" style={{ marginTop: 40 }}><h3>{t('هذه الصفحة مخصّصة لإدارة نجم', 'Admins only')}</h3></div></main></>);

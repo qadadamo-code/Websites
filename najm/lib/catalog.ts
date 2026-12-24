@@ -175,3 +175,16 @@ export function parseProductsCsv(text: string): { products: { key: string; produ
   return { products: Array.from(out.values()), bad };
 }
 const toNum = (v: unknown) => Number(String(v ?? '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[^0-9.]/g, ''));
+
+/** A two-language page often lists every product twice, once per language, at the same price. Those are one
+ *  product, not two. When the names split into an Arabic half and a non-Arabic half of equal size whose prices
+ *  match one for one, only the half in the page's own language is kept; in every other case the list is untouched. */
+export function dropTranslations<T extends { name: string; price: number }>(list: T[], pageLang = 'ar'): T[] {
+  const isAr = (s: string) => /[\u0600-\u06FF]/.test(s);
+  const ar = list.filter((p) => isAr(p.name)), other = list.filter((p) => !isAr(p.name));
+  if (!ar.length || ar.length !== other.length) return list;
+  const prices = (a: T[]) => a.map((p) => Number(p.price)).sort((x, y) => x - y).join(',');
+  if (prices(ar) !== prices(other)) return list;
+  return /^ar/i.test(pageLang) ? ar : other;
+}
+export function pageLang(html: string): string { return (String(html || '').match(/<html\b[^>]*\blang\s*=\s*["']?([a-zA-Z-]{2,8})/i)?.[1] || 'ar').toLowerCase(); }

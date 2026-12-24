@@ -58,3 +58,14 @@ export function quote(items: { price: number; qty: number }[], store: StoreCfg, 
   const total = r2(after + shipping + (included ? 0 : tax));
   return { subtotal, discount, shipping, tax, total, coupon: code, couponError, zone, error, minOrder, zones };
 }
+
+/** What a return is worth by default: the returned lines at the price the customer really paid for them, so an
+ *  order discount is shared out over its lines in proportion (a 120 notebook bought with 20% off returns 96).
+ *  Delivery is not part of it. Without the order, or without a discount, it is the plain line total. */
+export function returnOwed(items: { price: number; qty: number }[], order?: { items: { price: number; qty: number }[]; discount?: number | null } | null): number {
+  const sum = (a: { price: number; qty: number }[]) => a.reduce((x, i) => x + Number(i.price || 0) * Number(i.qty || 0), 0);
+  const gross = sum(items || []);
+  const sub = order ? sum(order.items || []) : 0, disc = Number(order?.discount || 0);
+  if (!(sub > 0) || !(disc > 0) || disc >= sub) return Math.round(gross * 100) / 100;
+  return Math.round(gross * (1 - disc / sub) * 100) / 100;
+}

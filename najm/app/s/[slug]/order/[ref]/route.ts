@@ -37,6 +37,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const ok = o.status === 'paid' || o.status === 'cod';
   const STEPS: [string, string][] = [['new', 'استلمنا الطلب'], ['preparing', 'قيد التجهيز'], ['shipped', 'خرج للتوصيل'], ['delivered', 'تم التسليم']];
   const at = STEPS.findIndex((x) => x[0] === o.fulfillment);
+  // the headline follows the order as it moves, so a delivered order no longer reads as just received
+  const FH: Record<string, [string, string]> = {
+    preparing: ['طلبك قيد التجهيز', `يجهّز ${esc(o.site)} طلبك الآن.`],
+    shipped: ['طلبك في الطريق إليك', `خرج طلبك من ${esc(o.site)} للتوصيل.`],
+    delivered: ['تم تسليم طلبك', `شكراً ${esc(o.name || '')}، نتمنى أن يعجبك ما طلبته من ${esc(o.site)}.`],
+    cancelled: ['أُلغي هذا الطلب', 'للاستفسار تواصل مع المتجر.'],
+  };
+  const fh = ok ? FH[String(o.fulfillment || '')] : undefined;
   const track = !ok ? '' : o.fulfillment === 'cancelled' ? '<p class="sub" style="color:#E5484D">أُلغي هذا الطلب. للاستفسار تواصل مع المتجر.</p>'
     : `<div class="steps">${STEPS.map((x, i) => `<div class="st${i <= at ? ' on' : ''}"><i></i><span>${x[1]}</span></div>`).join('')}</div>${o.tracking ? `<p class="sub">رقم الشحنة${o.carrier ? ' (' + esc(o.carrier) + ')' : ''}: <b dir="ltr">${esc(o.tracking)}</b>${/^https:\/\//.test(o.tracking_url || '') ? ` · <a href="${esc(o.tracking_url)}" target="_blank" rel="noopener noreferrer">تتبّع الشحنة</a>` : ''}</p>` : ''}`;
   const dls = (o.downloads || []) as { name: string; url: string; note?: string | null }[];
@@ -50,7 +58,7 @@ ${items.map((i) => `<label class="ri"><input type="number" min="0" max="${i.qty}
 <input name="phone" type="tel" dir="ltr" placeholder="رقم الهاتف المسجّل في الطلب (ينتهي بـ ${esc(o.phone_tail || '')})" required>
 <textarea name="reason" rows="2" placeholder="سبب الإرجاع" required></textarea><p class="re" id="re"></p><button class="btn gh">أرسل الطلب</button></form></details>` : '';
   const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>${esc(o.site)} · ${o.status === 'paid' ? 'تم الدفع' : o.status === 'cod' ? 'تم استلام طلبك' : 'حالة الطلب'}</title>
+<title>${esc(o.site)} · ${fh ? fh[0] : o.status === 'paid' ? 'تم الدفع' : o.status === 'cod' ? 'تم استلام طلبك' : 'حالة الطلب'}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(1200px 600px at 50% -10%,#3A0F8C 0,#1A0B3D 45%,#0E0526 100%);font-family:"IBM Plex Sans Arabic","Inter Tight",system-ui,sans-serif;color:#1A0B3D}
 .card{position:relative;width:min(440px,100%);background:#fff;border-radius:28px;padding:30px 26px 22px;box-shadow:0 40px 100px rgba(0,0,0,.45);overflow:hidden;animation:up .6s cubic-bezier(.2,.8,.2,1)}
@@ -77,8 +85,8 @@ h1{margin:0;text-align:center;font-size:24px}.sub{text-align:center;color:#6B628
 </style></head><body>
 <div class="card ${ok ? 'paid' : o.status === 'failed' ? 'fail' : 'pend'}" id="c">
 <div class="ic">${ok ? '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : o.status === 'failed' ? '<svg viewBox="0 0 24 24" fill="none" stroke="#E5484D" stroke-width="3" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="#C99500" stroke-width="2.5" stroke-linecap="round"><path d="M12 7v5l3 2"/></svg>'}</div>
-<h1>${o.status === 'paid' ? 'تم الدفع بنجاح' : o.status === 'cod' ? 'تم استلام طلبك' : o.status === 'failed' ? 'لم تكتمل عملية الدفع' : 'نتحقق من الدفع…'}</h1>
-<p class="sub">${o.status === 'cod' ? `شكراً ${esc(o.name || '')}، وصل طلبك إلى ${esc(o.site)}. تدفع عند الاستلام.` : o.status === 'paid' ? `شكراً ${esc(o.name || '')}، وصل طلبك إلى ${esc(o.site)} وسيتواصلون معك قريباً.` : o.status === 'failed' ? 'لم يُخصم أي مبلغ. يمكنك المحاولة مرة أخرى من المتجر.' : 'تبقى هذه الصفحة مفتوحة وتتحدّث وحدها خلال ثوانٍ.'}</p>
+<h1>${fh ? fh[0] : o.status === 'paid' ? 'تم الدفع بنجاح' : o.status === 'cod' ? 'تم استلام طلبك' : o.status === 'failed' ? 'لم تكتمل عملية الدفع' : 'نتحقق من الدفع…'}</h1>
+<p class="sub">${fh ? fh[1] : o.status === 'cod' ? `شكراً ${esc(o.name || '')}، وصل طلبك إلى ${esc(o.site)}. تدفع عند الاستلام.` : o.status === 'paid' ? `شكراً ${esc(o.name || '')}، وصل طلبك إلى ${esc(o.site)} وسيتواصلون معك قريباً.` : o.status === 'failed' ? 'لم يُخصم أي مبلغ. يمكنك المحاولة مرة أخرى من المتجر.' : 'تبقى هذه الصفحة مفتوحة وتتحدّث وحدها خلال ثوانٍ.'}</p>
 <div class="sum">${rows}<div class="tot"><span>الإجمالي</span><b dir="ltr">${fmt(o.total)} <small style="font-size:14px">${cur}</small></b></div></div>
 ${track}${downloads}${ok ? returns : ''}<div class="meta"><span>#${esc(ref.slice(2, 10).toUpperCase())}</span><span>${new Date(o.paid_at || o.created_at).toLocaleString('en-GB', { timeZone: 'Africa/Cairo' })}</span></div>
 <div class="act">${ok ? `<a class="btn gh" href="/s/${esc(o.slug)}/order/${esc(ref)}/invoice" target="_blank">الفاتورة</a>` : ''}<a class="btn pri" href="/s/${esc(o.slug)}">${o.status === 'failed' ? 'حاول مرة أخرى' : 'العودة إلى المتجر'}</a></div>

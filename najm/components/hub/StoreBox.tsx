@@ -8,6 +8,8 @@ import { ProductsBox } from './ProductsBox';
 import { ReviewsBox } from './ReviewsBox';
 import type { Profit } from '@/lib/profit';
 import { invoiceHtml } from '@/lib/invoice';
+import { csvCell } from '@/lib/csv';
+import { returnOwed } from '@/lib/store';
 import './hub.css';
 
 // The store behind a site's checkout: orders with their delivery status and tracking number, coupons,
@@ -155,7 +157,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
   function exportOrders(kind: 'csv' | 'xlsx' = 'csv') {
     const head = ['ref', 'date', 'status', 'fulfillment', 'name', 'phone', 'address', 'zone', 'coupon', 'discount', 'shipping', 'total', 'items', 'tracking'];
     if (kind === 'xlsx') return downloadBlob(toXlsx([head, ...orders.map((o) => [o.ref, o.created_at, o.status, o.fulfillment, o.customer?.name, o.customer?.phone, o.customer?.address, o.zone, o.coupon, o.discount, o.shipping, o.total, o.items.map((i) => `${i.qty}x ${i.name}${i.variant ? ' (' + i.variant + ')' : ''}`).join('; '), o.tracking])], { sheet: 'orders', rtl: lang === 'ar' }), 'orders.xlsx');
-    const esc = (v: unknown) => { const x = String(v ?? ''); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+    const esc = csvCell;
     const lines = orders.map((o) => [o.ref, o.created_at, o.status, o.fulfillment, o.customer?.name, o.customer?.phone, o.customer?.address, o.zone, o.coupon, o.discount, o.shipping, o.total, o.items.map((i) => `${i.qty}x ${i.name}${i.variant ? ' (' + i.variant + ')' : ''}`).join('; '), o.tracking].map(esc).join(','));
     const blob = new Blob(['﻿' + [head.join(','), ...lines].join('\n')], { type: 'text/csv' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'orders.csv'; a.click();
@@ -195,7 +197,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
       {view === 'returns' && (
         <div className="db-main">
           <p className="muted sm">{t('يطلب العميل الإرجاع من صفحة طلبه بعد التسليم، خلال المدة التي تحددها في الإعدادات، وبرقم الهاتف المسجّل في الطلب. نفّذ الاسترداد من لوحة Paymob أو Stripe، ثم سجّله هنا ليراه العميل.', 'Customers ask from their order page after delivery, within the window you set, with the phone on the order. Make the refund in Paymob or Stripe, then record it here so the customer sees it.')}</p>
-          {!hasMore ? <p className="muted db-empty">{t('المرتجعات غير مفعّلة بعد على هذا الخادم.', 'Returns are not switched on yet.')}</p> : rets.length === 0 ? <p className="muted db-empty">{t('لا طلبات إرجاع.', 'No return requests.')}</p> : rets.map((r) => <ReturnRow key={r.id} r={r} t={t} onDecide={decideReturn} />)}
+          {!hasMore ? <p className="muted db-empty">{t('المرتجعات غير مفعّلة بعد على هذا الخادم.', 'Returns are not switched on yet.')}</p> : rets.length === 0 ? <p className="muted db-empty">{t('لا طلبات إرجاع.', 'No return requests.')}</p> : rets.map((r) => <ReturnRow key={r.id} r={r} order={orders.find((o) => o.ref === r.ref)} t={t} onDecide={decideReturn} />)}
         </div>
       )}
 
@@ -352,9 +354,9 @@ export function StoreBox({ projectId }: { projectId: string }) {
 }
 
 const RST: Record<string, [string, string]> = { requested: ['جديد', 'New'], approved: ['مقبول', 'Approved'], rejected: ['مرفوض', 'Rejected'], refunded: ['تم الاسترداد', 'Refunded'] };
-function ReturnRow({ r, t, onDecide }: { r: Ret; t: (a: string, b: string) => string; onDecide: (r: Ret, s: 'approved' | 'rejected' | 'refunded', amount: string, restock: boolean, note: string) => void }) {
+function ReturnRow({ r, order, t, onDecide }: { r: Ret; order?: Order; t: (a: string, b: string) => string; onDecide: (r: Ret, s: 'approved' | 'rejected' | 'refunded', amount: string, restock: boolean, note: string) => void }) {
   const { day } = useUI();
-  const owed = r.items.reduce((a, i) => a + Number(i.price || 0) * Number(i.qty || 0), 0);
+  const owed = returnOwed(r.items, order);
   const [amount, setAmount] = useState(String(r.amount ?? owed));
   const [restock, setRestock] = useState(!r.restocked);
   const [note, setNote] = useState(r.note || '');
