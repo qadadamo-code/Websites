@@ -7,7 +7,7 @@
  */
 declare(strict_types=1);
 
-const BC_VERSION = '3.4.2';
+const BC_VERSION = '3.4.3';
 define('BC_ROOT', dirname(__DIR__));
 define('BC_STORAGE', BC_ROOT . '/storage');
 define('BC_UPLOADS', BC_ROOT . '/uploads');
@@ -328,6 +328,17 @@ function charges(): array {
         'zones' => $zones,
         'freeOver' => max(0, (float)($c['freeOver'] ?? 0)),
         'minOrder' => max(0, (float)($c['minOrder'] ?? 0)),
+        'note' => service_note($c['note'] ?? null),
+    ];
+}
+/** The service-charge card shown at the very end of the menu (edited with the charges, same draft/publish flow). */
+function service_note($n): array {
+    $n = is_array($n) ? $n : [];
+    return [
+        'show' => array_key_exists('show', $n) ? !empty($n['show']) : true,
+        'title' => trim((string)($n['title'] ?? '')) ?: 'رسوم الخدمة',
+        'text' => trim((string)($n['text'] ?? '')) ?: 'تُضاف نسبة الخدمة على إجمالي الفاتورة، والأسعار المذكورة في المنيو لا تشملها.',
+        'scope' => array_key_exists('scope', $n) ? !empty($n['scope']) : true,
     ];
 }
 /** Totals after discount: service on the net, VAT on net + service, delivery added last (not taxed). */

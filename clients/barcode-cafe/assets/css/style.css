@@ -533,3 +533,20 @@ html[dir=rtl] .receipt{transform:translateX(-105%)}
 .sent[data-st=cancelled] .sent__status i{background:#b8432f;animation:none}
 @keyframes sentPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
 @keyframes sentPulse{70%{box-shadow:0 0 0 10px rgba(242,166,94,0)}100%{box-shadow:0 0 0 0 rgba(242,166,94,0)}}
+
+/* service-charge note at the very end of the menu */
+.svc-note{padding-top:clamp(36px,5vw,64px);padding-bottom:clamp(50px,7vw,90px)}
+.svc-note__card{position:relative;display:flex;align-items:center;gap:clamp(18px,3vw,40px);padding:clamp(22px,3vw,36px) clamp(22px,4vw,48px);border-radius:var(--r);border:1px dashed rgba(201,141,84,.55);background:radial-gradient(ellipse at 0% 50%,rgba(138,86,38,.28),transparent 60%),rgba(42,20,6,.55);overflow:hidden}
+.svc-note__cut{position:absolute;inset-block:0;inset-inline-start:clamp(118px,15vw,190px);width:0;border-inline-start:1px dashed rgba(201,141,84,.4)}
+.svc-note__cut::before,.svc-note__cut::after{content:"";position:absolute;width:26px;height:26px;border-radius:50%;background:var(--esp);inset-inline-start:-13px}
+.svc-note__cut::before{top:-13px}.svc-note__cut::after{bottom:-13px}
+.svc-note__pct{flex:none;width:clamp(84px,11vw,140px);display:flex;align-items:flex-start;justify-content:center;direction:ltr;color:var(--copper-l);line-height:.85}
+.svc-note__pct b{font-size:clamp(54px,7vw,92px);font-weight:700;letter-spacing:-.03em}
+.svc-note__pct i{font-style:normal;font-size:clamp(22px,2.6vw,34px);font-weight:700;margin-top:6px}
+.svc-note__body{flex:1;min-width:0}
+.svc-note__body .eyebrow{margin-bottom:6px}
+.svc-note__body h3{font-family:var(--f-display);font-size:clamp(24px,3vw,36px);font-weight:700;line-height:1.2}
+.svc-note__body p{color:rgba(245,236,210,.78);font-size:clamp(14px,1.4vw,17px);margin-top:6px;max-width:620px}
+.svc-note__body small{display:inline-block;margin-top:10px;font-size:12.5px;color:var(--copper-l);border:1px solid rgba(201,141,84,.35);border-radius:999px;padding:3px 12px}
+.svc-note__bars{position:absolute;inset-inline-end:clamp(18px,3vw,36px);top:18px;opacity:.55}
+@media (max-width:600px){.svc-note__card{flex-direction:column;align-items:flex-start;gap:10px}.svc-note__cut{display:none}.svc-note__pct{width:auto;justify-content:flex-start}}
