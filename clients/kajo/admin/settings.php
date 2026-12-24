@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/_init.php';
-require_perm('settings.manage');
+$u = require_perm('settings.manage');
 if (($_GET['backup'] ?? '') === '1') {
     $tmp = KJ_STORAGE . '/backup-' . date('Ymd-His') . '.sqlite';
     db()->exec('VACUUM INTO ' . db()->quote($tmp));
@@ -14,7 +14,7 @@ if (($_GET['backup'] ?? '') === '1') {
 }
 $fields = [
     'store_name_ar' => ['اسم المحل', 'text'], 'store_name_en' => ['الاسم بالإنجليزي', 'text'], 'tagline_ar' => ['الوصف المختصر', 'text'], 'tagline_en' => ['الوصف بالإنجليزي', 'text'],
-    'phone' => ['رقم التليفون', 'text'], 'whatsapp' => ['واتساب (بالكود الدولي، مثال 2010…)', 'text'], 'address_ar' => ['العنوان', 'text'], 'address_en' => ['العنوان بالإنجليزي', 'text'],
+    'phone' => ['رقم التليفون', 'text'], 'whatsapp' => ['واتساب (بالكود الدولي، مثال 2010…)', 'text'], 'address_ar' => ['عنوان الفرع (الاستلام من الفرع بيتقفل لحد ما يتكتب عنوان حقيقي)', 'text'], 'address_en' => ['العنوان بالإنجليزي', 'text'], 'map_url' => ['لينك اللوكيشن على جوجل ماب', 'text'],
     'hours_ar' => ['مواعيد العمل', 'text'], 'hours_en' => ['المواعيد بالإنجليزي', 'text'], 'receipt_footer' => ['آخر سطر في الإيصال', 'text'], 'tax_reg' => ['رقم التسجيل الضريبي', 'text'],
     'instapay_handle' => ['عنوان InstaPay', 'text'], 'vfcash_number' => ['رقم فودافون كاش', 'text'],
     'delivery_fee' => ['رسوم التوصيل (ج.م)', 'money'], 'online_min' => ['أقل طلب أونلاين (ج.م)', 'money'], 'online_open' => ['استقبال طلبات الموقع', 'bool'],
@@ -61,4 +61,8 @@ layout_head('الإعدادات', 'settings.php');
   <li><b>ميزان بيطبع باركود لوحده:</b> خليه يطبع بالصيغة 21 + كود PLU (5) + الوزن بالجرام (5)، أو 22 + PLU + السعر بالجنيه.</li>
   <li><b>أي طابعة:</b> الطباعة من المتصفح، فبتشتغل مع الحراري 58 و80 مم وطابعات A4 العادية. مقاس الإيصال من هنا، والكاشير يقدر يغيّره لجهازه من القائمة.</li>
 </ol></div>
+<?php if (($u['role'] ?? '') === 'owner'): $log = is_file(KJ_STORAGE . '/admin-errors.log') ? array_slice(file(KJ_STORAGE . '/admin-errors.log', FILE_IGNORE_NEW_LINES) ?: [], -30) : []; ?>
+<div class="card"><h3>سجل أخطاء لوحة الإدارة</h3><p class="help">لو صفحة ظهر فيها «حصلت مشكلة» برقم مرجع، تلاقي التفاصيل هنا (آخر 30). للمالك بس.</p>
+<?php if ($log): ?><pre dir="ltr" style="white-space:pre-wrap;font-size:12px;max-height:320px;overflow:auto;background:var(--soft);padding:10px;border-radius:8px"><?= e(implode("\n", array_reverse($log))) ?></pre><?php else: ?><p class="muted">مفيش أخطاء متسجلة.</p><?php endif; ?></div>
+<?php endif; ?>
 <?php layout_foot();

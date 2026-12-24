@@ -16,8 +16,8 @@
     n_menu: 'Menu', n_deals: 'Bundles', n_blend: 'Your blend', n_club: 'Kajo Club', n_visit: 'Visit', login: 'Account',
     open_now: 'Taking orders now', closed_now: 'Online orders are closed right now', h1a: 'Coffee roasted today.', h1b: 'Cashews and honey, your way.',
     lede: 'An Egyptian roastery that weighs and packs your order on the spot. Pick a weight, build your own blend and earn points on every order.',
-    cta_order: 'Order now', cta_blend: 'Build your blend', watch: 'See how we roast', today_batch: "Today's batch",
-    f_del: 'Delivery', free: 'Free', f_min: 'Min. order', f_pick: 'Store pickup', f_pick2: 'Ready in minutes', f_pts: 'Points on every order', f_pts2: 'Turn into discounts',
+    cta_order: 'Order now', cta_blend: 'Build your blend', watch: 'See how we roast', today_batch: "Today's batch", last_batch: 'Latest roast batch', small_batch: 'Roasted in small batches',
+    f_del: 'Delivery', free: 'Free', f_min: 'Min. order', f_pick: 'Store pickup', f_pick2: 'Ready in minutes', f_pick3: 'Once the branch address is announced', f_pts: 'Points on every order', f_pts2: 'Turn into discounts',
     tick: 'Coffee roasted daily · Cashews slow-roasted, no oil · Fresh nuts · Raw honey as it is · Your blend, your name · ',
     menu_h: 'Menu', menu_sub: 'Everything by the weight you like. Prices include everything, and availability is live from our stock.', search_ph: 'Search coffee, cashew, honey…',
     no_result: 'No results. Try another word.', deals_h: 'Bundles & deals', deals_sub: 'Discounts apply automatically in your cart. Add a bundle in one tap.',
@@ -32,9 +32,9 @@
     ar: { kg: 'كجم', g: 'جم', per_kg: 'للكيلو', each: 'للقطعة', add: 'أضف للسلة', update: 'حدّث السلة', weight: 'الوزن', note: 'ملاحظة', optional: 'اختياري', required: 'مطلوب',
       note_ph: 'مثلاً: طحن ناعم جداً، تغليف هدية…', cart: 'سلتك', empty: 'السلة فاضية. اختار من المنيو.', subtotal: 'المجموع', delivery: 'التوصيل', free: 'مجاني', total: 'الإجمالي',
       checkout: 'كمّل الطلب', clear: 'فضّي', tier: 'خصم %p% من %m', save: 'وفّرت', free_left: 'فاضل %a وياخد توصيل مجاني', free_ok: 'طلبك واخد توصيل مجاني',
-      coupon: 'كوبون خصم', apply: 'تطبيق', coupon_ok: 'اتطبق الكود', name: 'الاسم', phone: 'رقم الموبايل', how: 'الاستلام', pickup: 'من المحل', deliver: 'توصيل',
+      coupon: 'كوبون خصم', apply: 'تطبيق', coupon_ok: 'اتطبق الكود', name: 'الاسم', phone: 'رقم الموبايل', how: 'الاستلام', pickup: 'من المحل', pick_soon: 'الاستلام من المحل هيتفتح أول ما نعلن عنوان الفرع', deliver: 'توصيل',
       address: 'العنوان بالتفصيل', pay: 'الدفع', cash: 'كاش', vfcash: 'فودافون كاش', proof: 'صورة إيصال التحويل', order_note: 'ملاحظات على الطلب', place: 'أكد الطلب',
-      sending: 'بنبعت الطلب...', back: 'رجوع', min: 'أقل طلب أونلاين %a', closed: 'الطلب الأونلاين مقفول دلوقتي. كلمنا على واتساب.', e_contact: 'اكتب اسمك ورقم موبايل صحيح.',
+      sending: 'بنبعت الطلب...', back: 'رجوع', min: 'أقل طلب أونلاين %a', closed: 'الطلب الأونلاين مقفول دلوقتي. كلمنا على واتساب.', e_contact: 'اكتب اسمك ورقم موبايل صحيح.', e_phone: 'رقم الموبايل مش صحيح. اكتب رقم مصري 11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015.',
       e_address: 'اكتب العنوان أو حدد موقعك.', e_empty: 'السلة فاضية.', e_rate: 'طلبات كتير من نفس الجهاز. جرّب بعد شوية.', e_server: 'حصلت مشكلة. جرّب تاني أو كلمنا على واتساب.',
       e_stock: 'الكمية المتاحة مش كفاية:', have: 'متاح', pay_to: 'حوّل المبلغ على', then_upload: 'وارفع صورة الإيصال هنا أو ابعتها على واتساب.', done_h: 'طلبك وصل!',
       done_p: 'رقم طلبك', done_hint: 'هنأكد معاك على الموبايل، وتقدر تتابع الطلب من هنا.', st_pending: 'استلمنا الطلب', st_accepted: 'اتأكد وبيتجهز', st_ready: 'جاهز',
@@ -49,7 +49,7 @@
       club_earn: 'كل %a = نقطة', club_val: 'النقطة = %a', club_min: 'تقدر تستبدل من %n نقطة', club_cap: 'لحد %p% من الطلب', club_signup: 'هدية فتح الحساب', club_ref: 'لما صاحبك يطلب أول مرة',
       club_bd: 'هدية عيد ميلادك', pts: 'نقطة', from_spent: 'من %a مشتريات', x: '×%m', your_level: 'مستواك', club_mine: 'افتح حسابي',
       acct: 'حسابي', signin: 'دخول', register: 'حساب جديد', pin: 'الرقم السري (4 لـ 6 أرقام)', remember: 'افتكرني على الجهاز ده', birthday: 'تاريخ ميلادك', ref: 'كود دعوة',
-      claim: 'رقم فاتورة قديمة أو كود التفعيل من الكاشير', claim_why: 'الرقم ده متسجل عندنا من المحل. اكتب رقم أي فاتورة قديمة أو كود التفعيل من الكاشير.',
+      claim: 'كود التفعيل من الكاشير', claim_why: 'الرقم ده متسجل عندنا من المحل. اطلب كود التفعيل من الكاشير واكتبه هنا.',
       auth_h: 'اجمع نقاط على كل طلب', auth_p: 'احفظ عناوينك وخلطاتك واطلب تاني بضغطة.', bonus: 'هدية %n نقطة أول ما تفتح الحساب',
       hi: 'أهلاً %n', points: 'نقطة', worth: 'بقيمة %a', next_lvl: 'فاضل %a وتوصل %t', top_lvl: 'إنت في أعلى مستوى',
       t_orders: 'طلباتي', t_addr: 'عناويني', t_rec: 'خلطاتي', t_pts: 'النقاط', t_prof: 'بياناتي', no_orders: 'لسه مفيش طلبات.', no_addr: 'مفيش عناوين محفوظة.', no_rec: 'لسه معندكش خلطات. اعمل واحدة من قسم اعمل خلطتك.',
@@ -66,9 +66,9 @@
     en: { kg: 'kg', g: 'g', per_kg: 'per kg', each: 'each', add: 'Add to cart', update: 'Update cart', weight: 'Weight', note: 'Note', optional: 'optional', required: 'required',
       note_ph: 'e.g. extra fine grind, gift wrap…', cart: 'Your cart', empty: 'Your cart is empty. Pick from the menu.', subtotal: 'Subtotal', delivery: 'Delivery', free: 'Free', total: 'Total',
       checkout: 'Checkout', clear: 'Clear', tier: '%p% off from %m', save: 'You save', free_left: 'Add %a for free delivery', free_ok: 'Your order ships free',
-      coupon: 'Coupon', apply: 'Apply', coupon_ok: 'Code applied', name: 'Name', phone: 'Mobile number', how: 'Fulfilment', pickup: 'Pick up', deliver: 'Delivery',
+      coupon: 'Coupon', apply: 'Apply', coupon_ok: 'Code applied', name: 'Name', phone: 'Mobile number', how: 'Fulfilment', pickup: 'Pick up', pick_soon: 'Store pickup opens once the branch address is announced', deliver: 'Delivery',
       address: 'Full address', pay: 'Payment', cash: 'Cash', vfcash: 'Vodafone Cash', proof: 'Transfer receipt photo', order_note: 'Order notes', place: 'Place order',
-      sending: 'Sending...', back: 'Back', min: 'Minimum online order %a', closed: 'Online ordering is closed right now. Message us on WhatsApp.', e_contact: 'Enter your name and a valid mobile number.',
+      sending: 'Sending...', back: 'Back', min: 'Minimum online order %a', closed: 'Online ordering is closed right now. Message us on WhatsApp.', e_contact: 'Enter your name and a valid mobile number.', e_phone: 'Invalid mobile number. Enter an 11-digit Egyptian mobile starting with 010, 011, 012 or 015.',
       e_address: 'Enter your address or share your location.', e_empty: 'Your cart is empty.', e_rate: 'Too many orders from this device. Try again shortly.', e_server: 'Something went wrong. Try again or message us on WhatsApp.',
       e_stock: 'Not enough stock for:', have: 'available', pay_to: 'Transfer the amount to', then_upload: 'and upload the receipt here, or send it on WhatsApp.', done_h: 'Order received!',
       done_p: 'Your order number', done_hint: "We'll confirm by phone. Track your order here.", st_pending: 'Order received', st_accepted: 'Confirmed, being prepared', st_ready: 'Ready',
@@ -83,7 +83,7 @@
       club_earn: 'Every %a = 1 point', club_val: '1 point = %a', club_min: 'Redeem from %n points', club_cap: 'Up to %p% of an order', club_signup: 'Welcome gift', club_ref: 'When a friend orders first',
       club_bd: 'Birthday gift', pts: 'pts', from_spent: 'From %a spent', x: '×%m', your_level: 'Your level', club_mine: 'Open my account',
       acct: 'My account', signin: 'Sign in', register: 'New account', pin: 'PIN (4 to 6 digits)', remember: 'Remember me on this device', birthday: 'Birthday', ref: 'Invite code',
-      claim: 'An old receipt number or the activation code from the cashier', claim_why: 'This number is already registered in store. Enter any old receipt number or the activation code from the cashier.',
+      claim: 'Activation code from the cashier', claim_why: 'This number is already registered in store. Ask the cashier for an activation code and enter it here.',
       auth_h: 'Earn points on every order', auth_p: 'Save your addresses and blends, and reorder in one tap.', bonus: '%n points gift when you sign up',
       hi: 'Hi %n', points: 'points', worth: 'worth %a', next_lvl: '%a more to reach %t', top_lvl: 'You are at the top level',
       t_orders: 'Orders', t_addr: 'Addresses', t_rec: 'Blends', t_pts: 'Points', t_prof: 'Profile', no_orders: 'No orders yet.', no_addr: 'No saved addresses.', no_rec: 'No blends yet. Build one in the blend section.',
@@ -528,7 +528,7 @@
   var cart = (store('kjCart3') || []).filter(function (i) { return priceLine(i); });
   (store('kjCart2') || []).forEach(function (i) { if (byId(i.id)) cart.push({ t: 'p', id: i.id, g: i.g, n: i.n, opts: i.opts || [], o: i.o || '', note: i.note || '' }); });
   try { localStorage.removeItem('kjCart2'); } catch (e) { }
-  var coupon = store('kjCoupon') || '', quote = null, quoteKey = '', fulfil = store('kjFulfil') || 'pickup', usePts = 0;
+  var coupon = store('kjCoupon') || '', quote = null, quoteKey = '', fulfil = S.pickup === false ? 'delivery' : (store('kjFulfil') || 'pickup'), usePts = 0; // pickup closed until the branch address is set
   function sameLine(a, b) { return a.t === b.t && (a.t === 'p' ? a.id === b.id && a.g === b.g && (a.o || '') === (b.o || '') && (a.note || '') === (b.note || '') : a.t === 'r' ? a.r === b.r && a.g === b.g : JSON.stringify(a.blend) === JSON.stringify(b.blend) && a.g === b.g); }
   function addLine(l) { var s = cart.filter(function (x) { return sameLine(x, l); })[0]; if (s) s.n = Math.min(50, s.n + l.n); else cart.push(l); saveCart(); }
   function saveCart() { store('kjCart3', cart); renderBag(); renderMenu(); requote(); if (drawerView === cartView) cartView(); }
@@ -663,7 +663,7 @@
     }
     $('#drawer').innerHTML = '<div class="dh"><button class="backb" data-back>' + u('back') + '</button><h3>' + u('checkout') + '</h3><button class="xb" data-dclose aria-label="close"><svg><use href="#i-x"/></svg></button></div>' +
       '<form class="db" id="coForm" autocomplete="on" onsubmit="return false">' +
-      '<div class="f"><label>' + u('how') + '</label><div class="seg2"><button type="button" data-f="pickup" class="' + (fulfil === 'pickup' ? 'on' : '') + '">' + u('pickup') + '</button><button type="button" data-f="delivery" class="' + (fulfil === 'delivery' ? 'on' : '') + '">' + u('deliver') + '</button></div></div>' +
+      '<div class="f"><label>' + u('how') + '</label><div class="seg2"><button type="button" data-f="pickup" class="' + (fulfil === 'pickup' ? 'on' : '') + '"' + (S.pickup === false ? ' disabled style="opacity:.55" title="' + esc(u('pick_soon')) + '"' : '') + '>' + u('pickup') + '</button><button type="button" data-f="delivery" class="' + (fulfil === 'delivery' ? 'on' : '') + '">' + u('deliver') + '</button></div></div>' +
       who + addr +
       '<div class="f"><label>' + u('pay') + '</label><div class="seg2" style="--n:' + payBtns.length + '">' + payBtns.map(function (b) { return '<button type="button" data-p="' + b[0] + '" class="' + (pay === b[0] ? 'on' : '') + '">' + b[1] + '</button>'; }).join('') + '</div>' +
       (pay !== 'cash' ? '<div class="payinfo">' + u('pay_to') + ' <b dir="ltr">' + esc(pay === 'instapay' ? S.instapay : S.vf) + '</b> ' + u('then_upload') + '</div><div class="f" style="margin-top:10px"><label>' + u('proof') + '<small>' + u('optional') + '</small></label><input type="file" name="proof" accept="image/jpeg,image/png,image/webp"></div>' : '') + '</div>' +
@@ -677,7 +677,7 @@
     $('#drawer').onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return;
       if (b.hasAttribute('data-back')) { keepForm(); openDrawer(cartView); return; }
-      if (b.dataset.f) { keepForm(); fulfil = b.dataset.f; store('kjFulfil', fulfil); checkoutView(); requote(); }
+      if (b.dataset.f) { if (b.dataset.f === 'pickup' && S.pickup === false) return; keepForm(); fulfil = b.dataset.f; store('kjFulfil', fulfil); checkoutView(); requote(); }
       else if (b.dataset.as != null) { keepForm(); addrSel = +b.dataset.as; checkoutView(); }
       else if (b.hasAttribute('data-loc')) { keepForm(); locate(function (l) { newLoc = l; checkoutView(); }); }
       else if (b.dataset.p) { keepForm(); pay = b.dataset.p; checkoutView(); }
@@ -705,16 +705,22 @@
     $('#placeBtn').disabled = !!t.short.length;
     if (ME) paintRedeem();
   }
+  function normPhone(s) { var d = String(s || '').replace(/[٠-٩]/g, function (c) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(c); }).replace(/\D+/g, ''); if (/^0020\d{10}$/.test(d)) d = d.slice(4); if (/^20\d{10}$/.test(d)) d = '0' + d.slice(2); if (/^1\d{9}$/.test(d)) d = '0' + d; return d; }
+  // Same rule as the server (valid_mobile in inc/phase3.php): Egyptian mobile 010/011/012/015 + 8 digits, not all-same digits.
+  function validMobile(p) { var m = /^01[0125](\d{8})$/.exec(p || ''); return !!m && !/^(\d)\1{7}$/.test(m[1]); }
+  // One idempotency key per checkout: a double tap or a retry after a dropped connection returns the same order instead of a second one.
+  function orderIdem() { var k = store('kjIdem'); if (!k) { k = 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return (Math.random() * 16 | 0).toString(16); }); store('kjIdem', k); } return k; }
   function placeOrder() {
     var f = $('#coForm'), err = $('#coErr'), btn = $('#placeBtn');
     keepForm();
     function fail(msg) { err.textContent = msg; err.hidden = false; btn.disabled = false; btn.firstChild.textContent = u('place'); err.scrollIntoView({ block: 'nearest' }); }
-    var phone = ME ? ME.phone : (form.phone || '').replace(/\D+/g, '');
-    if (!ME && (!(form.name || '').trim() || !/^(01\d{9}|20\d{10}|\d{8,15})$/.test(phone))) return fail(u('e_contact'));
+    var phone = ME ? ME.phone : normPhone(form.phone);
+    if (!ME && !(form.name || '').trim()) return fail(u('e_contact'));
+    if (!ME && !validMobile(phone)) return fail(u('e_phone'));
     var useSaved = fulfil === 'delivery' && ME && ME.addresses.length && addrSel;
     if (fulfil === 'delivery' && !useSaved && (form.address || '').trim().length < 6 && !newLoc) return fail(u('e_address'));
     var fd = new FormData(f);
-    fd.set('name', ME ? ME.name : form.name); fd.set('phone', phone); fd.set('fulfil', fulfil); fd.set('pay', pay); fd.set('coupon', coupon); fd.set('items', JSON.stringify(cartItems()));
+    fd.set('name', ME ? ME.name : form.name); fd.set('phone', phone); fd.set('fulfil', fulfil); fd.set('pay', pay); fd.set('coupon', coupon); fd.set('items', JSON.stringify(cartItems())); fd.set('idem', orderIdem());
     if (useSaved) fd.set('address_id', addrSel); else if (fulfil === 'delivery' && newLoc) { fd.set('lat', newLoc.lat); fd.set('lng', newLoc.lng); if (!(form.address || '').trim()) fd.set('address', 'https://maps.google.com/?q=' + newLoc.lat + ',' + newLoc.lng); }
     if (ME && saveAddr && !useSaved) fd.set('save_address', '1'); else fd.delete('save_address');
     if (ME && usePts) fd.set('points', usePts);
@@ -722,8 +728,9 @@
     fetch('api/shop.php?a=order', { method: 'POST', credentials: 'same-origin', body: fd }).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'server' }; }); }).then(function (j) {
       if (!j.ok) {
         if (j.error === 'stock') { quote = null; requote(); return fail(u('e_stock') + ' ' + (j.short || []).map(function (s) { return (lang === 'en' && s.name_en ? s.name_en : s.name) + ' (' + u('have') + ' ' + qlabel(s.have, s.unit) + ')'; }).join('، ')); }
-        return fail(({ contact: u('e_contact'), address: u('e_address'), empty: u('e_empty'), rate: u('e_rate'), closed: u('closed'), min: u('min', { a: money(j.min || S.min || 0) }) })[j.error] || u('e_server'));
+        return fail(({ contact: u('e_contact'), phone: u('e_phone'), pickup_off: u('pick_soon'), address: u('e_address'), empty: u('e_empty'), rate: u('e_rate'), closed: u('closed'), min: u('min', { a: money(j.min || S.min || 0) }) })[j.error] || u('e_server'));
       }
+      store('kjIdem', '');
       store('kjLastOrder', { code: j.code, k: j.k, total: j.total, pay: pay, earn: j.earn || 0, at: Date.now() });
       cart = []; coupon = ''; usePts = 0; newLoc = null; addrSel = null; store('kjCoupon', ''); saveCart(); lastStatus = 'pending';
       if (ME) api('api/account.php?a=me').then(function (r) { if (r.ok && r.me) setMe(r.me); });

@@ -116,12 +116,16 @@ try {
         $ip = $_SERVER['REMOTE_ADDR'] ?? '';
         if (!rate_limit('shop:' . $ip, 8, 600)) json_out(['ok' => false, 'error' => 'rate'], 429);
         if (!empty($_POST['website'])) json_out(['ok' => true, 'code' => 'W0000', 'k' => '']); // honeypot
+        // Idempotency: the same checkout key (double tap / retry) returns the order already created, never a second one.
+        $idem = preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', (string)($_POST['idem'] ?? '')) ? (string)$_POST['idem'] : '';
+        if ($idem && ($dup = q1("SELECT code, track_key, total FROM orders WHERE uuid=? AND source='online'", [$idem]))) json_out(['ok' => true, 'code' => $dup['code'], 'k' => $dup['track_key'], 'total' => (int)$dup['total'], 'earn' => 0, 'dup' => true]);
         $m = member();
 
         $name = trim(mb_substr((string)($_POST['name'] ?? ''), 0, 60));
         $phone = norm_phone((string)($_POST['phone'] ?? ''));
         if ($m) { $phone = $m['phone']; $name = $name ?: (string)$m['name']; }
         $fulfil = ($_POST['fulfil'] ?? '') === 'delivery' ? 'delivery' : 'pickup';
+        if ($fulfil === 'pickup' && !kj_pickup_ready()) json_out(['ok' => false, 'error' => 'pickup_off'], 422);
         $address = trim(mb_substr((string)($_POST['address'] ?? ''), 0, 300));
         $addrId = null; $lat = null; $lng = null;
         if ($fulfil === 'delivery' && $m && (int)($_POST['address_id'] ?? 0)) {
@@ -131,7 +135,8 @@ try {
         if ($fulfil === 'delivery' && !$addrId && is_numeric($_POST['lat'] ?? null) && is_numeric($_POST['lng'] ?? null)) { $lat = (float)$_POST['lat']; $lng = (float)$_POST['lng']; }
         $method = (string)($_POST['pay'] ?? 'cash');
         if (!in_array($method, ['cash', 'instapay', 'vfcash'], true)) $method = 'cash';
-        if ($name === '' || !preg_match('/^(01\d{9}|\d{8,15})$/', $phone)) json_out(['ok' => false, 'error' => 'contact'], 422);
+        if ($name === '') json_out(['ok' => false, 'error' => 'contact'], 422);
+        if (!$m && !valid_mobile($phone)) json_out(['ok' => false, 'error' => 'phone'], 422);
         if ($fulfil === 'delivery' && mb_strlen($address) < 6 && $lat === null) json_out(['ok' => false, 'error' => 'address'], 422);
 
         $q = shop_quote(json_decode((string)($_POST['items'] ?? '[]'), true) ?: [], (string)($_POST['coupon'] ?? ''), $fulfil, $m ? (int)($_POST['points'] ?? 0) : 0);
@@ -154,16 +159,24 @@ try {
 
         $pdo = db();
         $pdo->beginTransaction();
-        $cid = $m ? (int)$m['id'] : upsert_customer($name, $phone, 'online');
-        if ($cid && $fulfil === 'delivery' && !$addrId && $address !== '') {
+        // Take SQLite's write lock first, then re-check stock inside the transaction: two orders racing for the last kilo
+        // are serialised, so the second one sees the first one's reservation and gets «stock» instead of overselling.
+        q("INSERT INTO kv(key,value) VALUES('lock:shop_order',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [now()]);
+        $q = shop_quote(json_decode((string)($_POST['items'] ?? '[]'), true) ?: [], (string)($_POST['coupon'] ?? ''), $fulfil, $m ? (int)($_POST['points'] ?? 0) : 0);
+        $lines = $q['lines'];
+        if ($q['short']) { $pdo->rollBack(); json_out(['ok' => false, 'error' => 'stock', 'short' => $q['short']], 409); }
+        // Guest: the order is linked to the customer with that number, but their saved profile/address is never changed
+        // (the address stays on the order only). Only a signed-in member can update their own profile.
+        $cid = $m ? (int)$m['id'] : upsert_customer($name, $phone, 'online', false);
+        if ($m && $fulfil === 'delivery' && !$addrId && $address !== '') {
             q('UPDATE customers SET address=? WHERE id=?', [$address, $cid]);
-            if ($m && !empty($_POST['save_address'])) $addrId = address_save($cid, ['label' => 'العنوان', 'street' => $address, 'lat' => $lat, 'lng' => $lng]);
+            if (!empty($_POST['save_address'])) $addrId = address_save($cid, ['label' => 'العنوان', 'street' => $address, 'lat' => $lat, 'lng' => $lng]);
         }
         $code = next_online_code();
         $key = bin2hex(random_bytes(8));
         $total = $q['total'];
         $oid = insert('orders', [
-            'uuid' => uuid4(), 'code' => $code, 'source' => 'online', 'status' => 'pending', 'customer_id' => $cid, 'customer_name' => $name, 'customer_phone' => $phone,
+            'uuid' => $idem ?: uuid4(), 'code' => $code, 'source' => 'online', 'status' => 'pending', 'customer_id' => $cid, 'customer_name' => $name, 'customer_phone' => $phone,
             'subtotal' => $q['sub'], 'discount' => $q['discount'], 'delivery_fee' => $q['fee'], 'total' => $total, 'offer_id' => $q['offer_id'], 'coupon' => $q['coupon'] ?: null,
             'fulfil' => $fulfil, 'channel' => 'site', 'dlv_status' => $fulfil === 'delivery' ? 'new' : null, 'address' => $fulfil === 'delivery' ? $address : null, 'address_id' => $addrId, 'lat' => $lat, 'lng' => $lng, 'wh_id' => wh_for('online'),
             'promos' => $q['promos'] ? json_encode($q['promos'], JSON_UNESCAPED_UNICODE) : null,

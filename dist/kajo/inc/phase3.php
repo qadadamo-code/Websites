@@ -295,10 +295,30 @@ const KJ_LOYALTY_TYPES = ['earn' => 'شراء', 'redeem' => 'استبدال', 'a
 
 function norm_phone(?string $p): string
 {
-    $p = preg_replace('/\D+/', '', (string)$p);
+    $p = strtr((string)$p, ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+        '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9']);
+    $p = preg_replace('/\D+/', '', $p);
     if (str_starts_with($p, '0020')) $p = substr($p, 4);
     if (str_starts_with($p, '20') && strlen($p) === 12) $p = '0' . substr($p, 2);
     return $p;
+}
+
+/**
+ * Egyptian mobile number check for the public website/order app (after norm_phone): 010/011/012/015 + 8 digits.
+ * Rejects obviously fake numbers (the 8 subscriber digits all the same, e.g. 01000000000 / 01111111111).
+ * Format only: it does not prove the visitor owns the number (accounts need the cashier's activation code).
+ */
+function valid_mobile(string $p): bool
+{
+    if (!preg_match('/^01[0125](\d{8})$/', $p, $m)) return false;
+    return !preg_match('/^(\d)\1{7}$/', $m[1]);
+}
+
+/** Store pickup is offered online only once a real branch address is saved in Settings (not empty, not the «يتحدد» placeholder). */
+function kj_pickup_ready(): bool
+{
+    $a = trim((string)setting('address_ar', ''));
+    return $a !== '' && !str_contains($a, 'يتحدد') && !str_contains(mb_strtolower((string)setting('address_en', '')), 'to be confirmed');
 }
 
 function customer_ref_code(int $cid): string

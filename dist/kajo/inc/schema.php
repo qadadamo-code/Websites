@@ -156,6 +156,12 @@ function kj_schema_steps(): array
         function (PDO $pdo) { require_once __DIR__ . '/posctl.php'; kj_posctl_schema($pdo); },
         // 11: receipt/payment vouchers, banks, party statements, journal editing
         function (PDO $pdo) { require_once __DIR__ . '/vouchers.php'; kj_vouchers_schema($pdo); },
+        // 12: QA fixes: unambiguous opening hours (old «12 م» read as noon while the English said midnight). Only replaces the untouched sample text.
+        function (PDO $pdo) {
+            $st = $pdo->prepare("UPDATE settings SET value=? WHERE key=? AND value=?");
+            $st->execute([json_encode('يوميًا من 10 صباحًا لـ 12 منتصف الليل', JSON_UNESCAPED_UNICODE), 'hours_ar', json_encode('يوميًا 10 ص – 12 م', JSON_UNESCAPED_UNICODE)]);
+            $st->execute([json_encode('Daily 10 AM – 12 midnight', JSON_UNESCAPED_UNICODE), 'hours_en', json_encode('Daily 10 AM – 12 AM', JSON_UNESCAPED_UNICODE)]);
+        },
     ];
 }
 
@@ -234,7 +240,7 @@ function kj_seed(PDO $pdo): void
         'store_name_ar' => 'كاچو و بن', 'store_name_en' => 'Kajo & Bon',
         'tagline_ar' => 'محمصة البن والمكسرات والعسل', 'tagline_en' => 'Coffee, nuts & honey roastery',
         'phone' => '01203101104', 'whatsapp' => '201203101104', 'address_ar' => 'العنوان يتحدد قبل الافتتاح', 'address_en' => 'Address to be confirmed',
-        'hours_ar' => 'يوميًا 10 ص – 12 م', 'hours_en' => 'Daily 10 AM – 12 AM',
+        'hours_ar' => 'يوميًا من 10 صباحًا لـ 12 منتصف الليل', 'hours_en' => 'Daily 10 AM – 12 midnight',
         'receipt_footer' => 'شكرًا. نستناك الدفعة الجاية.', 'tax_reg' => '', 'currency' => 'ج.م',
         'scale_prefixes' => ['20', '21'], 'scale_mode' => 'weight', // EAN-13: PP + PLU(5) + grams(5) + check
         'points_per_egp' => 0.1, 'point_value' => 10, // 1 point per 10 EGP; 1 point = 0.10 EGP

@@ -201,6 +201,7 @@ try {
                     if ($o['fulfil'] === 'delivery' && !in_array($o['dlv_status'], ['delivered', 'cancelled'], true)) { q("UPDATE orders SET dlv_status='delivered', delivered_at=? WHERE id=?", [now(), $id]); dlv_log($id, 'delivered', ['note' => 'من الكاشير']); }
                 } elseif (isset($flow[$act])) {
                     if ($o['status'] === 'paid') json_out(['ok' => false, 'error' => 'الطلب اتسلم خلاص'], 409);
+                    if (in_array($o['status'], ['cancelled', 'refunded'], true)) json_out(['ok' => false, 'error' => 'الطلب ده ملغي، مينفعش يرجع يتحضّر. اعمل طلب جديد'], 409);
                     q('UPDATE orders SET status=?, void_reason=?, updated_at=? WHERE id=?', [$flow[$act], $act === 'cancel' ? mb_substr((string)($in['reason'] ?? ''), 0, 200) : $o['void_reason'], now(), $id]);
                     if ($act === 'cancel' && (int)$o['points_used'] && $o['customer_id'] && $o['status'] !== 'cancelled') loyalty_add((int)$o['customer_id'], (int)$o['points_used'], 'refund', $id, 'رجوع نقاط طلب ملغي ' . $o['code']);
                     if ($o['fulfil'] === 'delivery' && in_array($act, ['out', 'cancel'], true) && !in_array($o['dlv_status'], ['delivered', 'cancelled'], true)) {

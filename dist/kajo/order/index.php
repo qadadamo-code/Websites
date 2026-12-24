@@ -13,7 +13,7 @@ $S = [
     'fee' => (int)setting('delivery_fee', 0), 'min' => (int)setting('online_min', 0), 'open' => (bool)setting('online_open', true),
     'instapay' => setting('instapay_handle'), 'vf' => setting('vfcash_number'),
     'eta' => (int)setting('order_eta_delivery', 60), 'eta_pickup' => (int)setting('order_eta_pickup', 20),
-    'map' => (string)setting('map_url', ''),
+    'map' => (string)setting('map_url', ''), 'pickup' => kj_pickup_ready(),
 ];
 $m = member();
 $v = KJ_VERSION . '-o2';

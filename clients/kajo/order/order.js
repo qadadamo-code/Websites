@@ -12,7 +12,7 @@
   /* ---------------- strings ---------------- */
   var U = {
     ar: {
-      delivery: 'توصيل', pickup: 'استلام من الفرع', how_title: 'حدد طريقة الطلب', open: 'مفتوح', closed: 'مقفول دلوقتي', cats: 'قائمة التصنيفات', menu_all: 'القائمة',
+      delivery: 'توصيل', pickup: 'استلام من الفرع', pick_soon: 'الاستلام من الفرع هيتفتح أول ما نعلن عنوان الفرع', how_title: 'حدد طريقة الطلب', open: 'مفتوح', closed: 'مقفول دلوقتي', cats: 'قائمة التصنيفات', menu_all: 'القائمة',
       deals: 'عروض النهارده', best: 'الأكثر طلباً', again: 'اطلب تاني', again_p: 'نفس طلبك اللي فات بضغطة', add_again: 'أضف للسلة',
       from: 'من', items_n: '%n عناصر', item1: 'عنصر واحد', checkout: 'إتمام الطلب', added: 'تم الإضافة للسلة بنجاح', updated: 'اتعدلت في السلة',
       size: 'الحجم', choose: 'اختار', required: 'مطلوب', optional: 'اختياري', note_item: 'ملاحظة على الصنف', note_ph: 'مثلاً: طحن متوسط، بدون ملح…', add_n: 'إضافة %n للسلة', save_n: 'حفظ التعديل',
@@ -25,7 +25,7 @@
       locate: 'حدد موقعي', located: 'تم تحديد موقعك', locating: 'بنحدد موقعك…', loc_err: 'معرفناش نحدد موقعك، اكتب العنوان', new_addr: 'عنوان جديد', save_addr: 'احفظ العنوان في حسابي',
       pick_from: 'هتستلم من', name: 'الاسم كاملاً', phone: 'رقم الموبايل', pay: 'طريقة الدفع', cash_d: 'كاش عند الاستلام', cash_p: 'كاش في الفرع', instapay: 'InstaPay', vfcash: 'فودافون كاش',
       pay_to: 'حوّل على', then_upload: 'وارفع صورة التحويل هنا أو ابعتها واتساب', proof: 'صورة إيصال التحويل', use_pts: 'استخدم نقاطك', pts_have: 'معاك %n نقطة', pts_use: '%n نقطة = خصم %a',
-      place: 'اكمال الطلب', sending: 'بنبعت طلبك…', e_contact: 'اكتب اسمك ورقم موبايل صحيح', e_addr: 'اكتب العنوان ورقم المبنى أو حدد موقعك', e_stock: 'الكمية مش متاحة:', have: 'المتاح',
+      place: 'اكمال الطلب', sending: 'بنبعت طلبك…', e_contact: 'اكتب اسمك ورقم موبايل صحيح', e_phone: 'رقم الموبايل مش صحيح. اكتب رقم مصري 11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015', e_addr: 'اكتب العنوان ورقم المبنى أو حدد موقعك', e_stock: 'الكمية مش متاحة:', have: 'المتاح',
       e_server: 'حصلت مشكلة، جرّب تاني', e_rate: 'طلبات كتير، استنى شوية', e_empty: 'السلة فاضية',
       done_h: 'طلبك وصلنا!', done_p: 'هنكلمك نأكد الطلب في أقرب وقت', order_no: 'رقم الطلب', earned: 'كسبت %n نقطة', track: 'تتبع الطلب', new_order: 'اطلب تاني', wa_send: 'ابعت إيصال الدفع واتساب',
       st_pending: 'استلمنا طلبك', st_accepted: 'اتأكد وبيتجهز', st_ready: 'جاهز', st_ready_p: 'جاهز للاستلام', st_out: 'خرج للتوصيل', st_paid: 'اتسلم', st_cancelled: 'اتلغى', st_void: 'اتلغى', st_refund: 'اترد',
@@ -34,13 +34,13 @@
       about_p: 'كاچو و بن محمصة مصرية بريميوم: بن بنحمصه كل يوم وعليه تاريخ التحميص والتعبئة، كاچو ومكسرات محمصة طازة، عسل خام، وعلب هدايا. بتطلب بالوزن اللي يناسبك، ونوصلك أو تستلم من الفرع.',
       rate_h: 'رأيك يهمنا', rate_ph: 'اكتب رأيك أو اقتراحك (اختياري)', rate_send: 'ابعت التقييم', thanks: 'شكراً على تقييمك',
       search_ph: 'دوّر على بن، كاچو، عسل…', no_res: 'مفيش نتايج لـ «%q»', popular: 'الأكثر بحثاً',
-      acc: 'حسابي', signin: 'دخول', register: 'حساب جديد', pin: 'الرقم السري (4-6 أرقام)', claim: 'رقم فاتورة قديمة أو كود التفعيل', go_in: 'دخول', create: 'افتح حسابي', bonus: 'وهدية %n نقطة أول ما تفتح حسابك',
+      acc: 'حسابي', signin: 'دخول', register: 'حساب جديد', pin: 'الرقم السري (4-6 أرقام)', claim: 'كود التفعيل من الكاشير', go_in: 'دخول', create: 'افتح حسابي', bonus: 'وهدية %n نقطة أول ما تفتح حسابك',
       points: 'نقطة', tier_next: 'فاضلك %a وتوصل لمستوى %t', orders: 'طلباتي', addresses: 'عناويني', logout: 'خروج', no_orders: 'لسه مفيش طلبات', reorder: 'اطلب تاني', default: 'الأساسي', del: 'حذف',
       powered: 'صُمّم وطُوّر بواسطة', shared: 'اتنسخ الرابط', g: 'جم', kg: 'كيلو', quarter: 'ربع كيلو', half: 'نص كيلو', pcs: 'قطعة', sale: 'عرض', new: 'جديد', featured: 'الأكثر طلباً',
       call_us: 'كلمنا', wa: 'واتساب', reorder_ok: 'ضفنا طلبك اللي فات للسلة', could: 'افتح حساب ومن طلبك الجاي تكسب نقاط زي الـ %n نقطة دي', unavailable: 'بعض الأصناف مش متاحة دلوقتي'
     },
     en: {
-      delivery: 'Delivery', pickup: 'Pickup', how_title: 'How would you like it?', open: 'Open', closed: 'Closed now', cats: 'Categories', menu_all: 'Menu',
+      delivery: 'Delivery', pickup: 'Pickup', pick_soon: 'Store pickup opens once the branch address is announced', how_title: 'How would you like it?', open: 'Open', closed: 'Closed now', cats: 'Categories', menu_all: 'Menu',
       deals: "Today's deals", best: 'Best sellers', again: 'Order again', again_p: 'Your last order in one tap', add_again: 'Add to cart',
       from: 'from', items_n: '%n items', item1: '1 item', checkout: 'Checkout', added: 'Added to cart', updated: 'Cart updated',
       size: 'Size', choose: 'Choose', required: 'Required', optional: 'Optional', note_item: 'Note for this item', note_ph: 'e.g. medium grind, no salt…', add_n: 'Add %n to cart', save_n: 'Save changes',
@@ -53,7 +53,7 @@
       locate: 'Use my location', located: 'Location set', locating: 'Locating…', loc_err: "Couldn't get your location, type the address", new_addr: 'New address', save_addr: 'Save address to my account',
       pick_from: 'Pick up from', name: 'Full name', phone: 'Mobile number', pay: 'Payment', cash_d: 'Cash on delivery', cash_p: 'Cash at the shop', instapay: 'InstaPay', vfcash: 'Vodafone Cash',
       pay_to: 'Send to', then_upload: 'and upload the receipt here or send it on WhatsApp', proof: 'Transfer receipt', use_pts: 'Use your points', pts_have: 'You have %n points', pts_use: '%n points = %a off',
-      place: 'Place order', sending: 'Sending…', e_contact: 'Enter your name and a valid mobile number', e_addr: 'Enter the address and building, or use your location', e_stock: 'Not enough stock:', have: 'available',
+      place: 'Place order', sending: 'Sending…', e_contact: 'Enter your name and a valid mobile number', e_phone: 'Invalid mobile number. Enter an 11-digit Egyptian mobile starting with 010, 011, 012 or 015', e_addr: 'Enter the address and building, or use your location', e_stock: 'Not enough stock:', have: 'available',
       e_server: 'Something went wrong, try again', e_rate: 'Too many requests, wait a bit', e_empty: 'Your cart is empty',
       done_h: 'Order received!', done_p: "We'll call you to confirm shortly", order_no: 'Order no.', earned: 'You earned %n points', track: 'Track order', new_order: 'Order again', wa_send: 'Send payment receipt on WhatsApp',
       st_pending: 'Order received', st_accepted: 'Confirmed & preparing', st_ready: 'Ready', st_ready_p: 'Ready for pickup', st_out: 'Out for delivery', st_paid: 'Delivered', st_cancelled: 'Cancelled', st_void: 'Cancelled', st_refund: 'Refunded',
@@ -62,7 +62,7 @@
       about_p: 'Kajo & Bon is a premium Egyptian roastery: coffee roasted daily with roast and pack dates on every bag, freshly roasted cashews and nuts, raw honey and gift boxes. Order by the weight you want, delivered or picked up.',
       rate_h: 'Your opinion matters', rate_ph: 'Write a comment (optional)', rate_send: 'Send rating', thanks: 'Thanks for your rating',
       search_ph: 'Search coffee, cashews, honey…', no_res: 'No results for “%q”', popular: 'Popular',
-      acc: 'My account', signin: 'Sign in', register: 'New account', pin: 'PIN (4-6 digits)', claim: 'Old receipt number or activation code', go_in: 'Sign in', create: 'Create account', bonus: 'and get %n bonus points',
+      acc: 'My account', signin: 'Sign in', register: 'New account', pin: 'PIN (4-6 digits)', claim: 'Activation code from the cashier', go_in: 'Sign in', create: 'Create account', bonus: 'and get %n bonus points',
       points: 'points', tier_next: '%a more to reach %t', orders: 'My orders', addresses: 'My addresses', logout: 'Sign out', no_orders: 'No orders yet', reorder: 'Reorder', default: 'Default', del: 'Delete',
       powered: 'Designed & built by', shared: 'Link copied', g: 'g', kg: 'kg', quarter: '250 g', half: '500 g', pcs: 'pc', sale: 'Sale', new: 'New', featured: 'Best seller',
       call_us: 'Call', wa: 'WhatsApp', reorder_ok: 'Your last order is in the cart', could: 'Create an account to earn points like these %n next time', unavailable: 'Some items are unavailable now'
@@ -121,7 +121,7 @@
 
   /* ---------------- state ---------------- */
   var cart = (store('kjoCart') || []).filter(function (i) { return byId(i.id); });
-  var fulfil = store('kjFulfil') === 'pickup' ? 'pickup' : 'delivery';
+  var fulfil = store('kjFulfil') === 'pickup' && S.pickup !== false ? 'pickup' : 'delivery'; // pickup closed until the branch address is set
   var coupon = store('kjCoupon') || '', note = '', usePts = 0, pay = 'cash';
   var form = store('kjoForm') || {}, loc = null, addrSel = null, addrOpen = false, saveAddr = true;
   var quote = null, quoteKey = '';
@@ -482,7 +482,7 @@
     var s = sumHTML(true);
     view.innerHTML = '<div class="page"><div class="backrow"><a class="ib back" href="#cart">' + ico('i-back') + '</a><div style="flex:1"><h1>' + u('info') + '</h1>' + (ME ? '' : '<p>' + u('info_p') + '</p>') + '</div>' + (ME ? '' : '<button class="gbtn" data-auth>' + ico('i-phone') + u('login') + '</button>') + '</div>' +
       '<form id="coForm" autocomplete="on" onsubmit="return false">' +
-      '<div class="seg"><button type="button" data-f="delivery" class="' + (fulfil === 'delivery' ? 'on' : '') + '">' + ico('i-scooter') + u('delivery') + '</button><button type="button" data-f="pickup" class="' + (fulfil === 'pickup' ? 'on' : '') + '">' + ico('i-store') + u('pickup') + '</button></div>' +
+      '<div class="seg"><button type="button" data-f="delivery" class="' + (fulfil === 'delivery' ? 'on' : '') + '">' + ico('i-scooter') + u('delivery') + '</button><button type="button" data-f="pickup" class="' + (fulfil === 'pickup' ? 'on' : '') + '"' + (S.pickup === false ? ' disabled title="' + esc(u('pick_soon')) + '"' : '') + '>' + ico('i-store') + u('pickup') + '</button></div>' + (S.pickup === false ? '<p class="note" style="margin:6px 0 0;font-size:.85em;color:var(--mute)">' + u('pick_soon') + '</p>' : '') +
       dest + who +
       '<span class="lbl">' + u('pay') + '</span><div class="pay">' + payBtns.map(function (b) { return '<button type="button" data-pay="' + b[0] + '" class="' + (pay === b[0] ? 'on' : '') + '"><i class="rd"></i><span>' + b[1] + '</span>' + (b[2] ? '<small dir="ltr">' + esc(b[2]) + '</small>' : '') + '</button>'; }).join('') + '</div>' +
       (pay !== 'cash' ? '<div class="payinfo">' + u('pay_to') + ' <b dir="ltr">' + esc(pay === 'instapay' ? S.instapay : S.vf) + '</b> ' + u('then_upload') + '</div><label class="lbl">' + u('proof') + ' <small>(' + u('optional') + ')</small></label><input class="inp" type="file" name="proof" accept="image/jpeg,image/png,image/webp">' : '') +
@@ -493,7 +493,7 @@
     paintRedeem();
     view.onclick = function (e) {
       var b = e.target.closest('button,[data-auth]'); if (!b) return;
-      if (b.dataset.f) { keepForm(); fulfil = b.dataset.f; store('kjFulfil', fulfil); applyChrome(); quote = null; showCheckout(); requote(updCo); }
+      if (b.dataset.f) { if (b.dataset.f === 'pickup' && S.pickup === false) return; keepForm(); fulfil = b.dataset.f; store('kjFulfil', fulfil); applyChrome(); quote = null; showCheckout(); requote(updCo); }
       else if (b.dataset.as != null) { keepForm(); addrSel = +b.dataset.as; showCheckout(); }
       else if (b.hasAttribute('data-loc')) { keepForm(); locate(); }
       else if (b.dataset.pay) { keepForm(); pay = b.dataset.pay; showCheckout(); }
@@ -519,18 +519,23 @@
     navigator.geolocation.getCurrentPosition(function (pos) { loc = { lat: +pos.coords.latitude.toFixed(6), lng: +pos.coords.longitude.toFixed(6) }; toast(u('located')); if (curView === 'checkout') showCheckout(); },
       function () { toast(u('loc_err'), 1); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
   }
-  function normPhone(s) { var d = String(s || '').replace(/[٠-٩]/g, function (c) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(c); }).replace(/\D+/g, ''); if (/^20\d{10}$/.test(d)) d = '0' + d.slice(2); if (/^1\d{9}$/.test(d)) d = '0' + d; return d; }
+  function normPhone(s) { var d = String(s || '').replace(/[٠-٩]/g, function (c) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(c); }).replace(/\D+/g, ''); if (/^0020\d{10}$/.test(d)) d = d.slice(4); if (/^20\d{10}$/.test(d)) d = '0' + d.slice(2); if (/^1\d{9}$/.test(d)) d = '0' + d; return d; }
+  // Same rule as the server (valid_mobile in inc/phase3.php): Egyptian mobile 010/011/012/015 + 8 digits, not all-same digits.
+  function validMobile(p) { var m = /^01[0125](\d{8})$/.exec(p || ''); return !!m && !/^(\d)\1{7}$/.test(m[1]); }
+  // One idempotency key per checkout: a double tap or a retry after a dropped connection returns the same order instead of a second one.
+  function orderIdem() { var k = store('kjIdem'); if (!k) { k = 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return (Math.random() * 16 | 0).toString(16); }); store('kjIdem', k); } return k; }
   function placeOrder() {
     var f = $('#coForm'), err = $('#coErr'), btn = $('#placeBtn');
     keepForm();
     function fail(msg) { err.textContent = msg; err.hidden = false; btn.disabled = false; btn.firstChild.textContent = u('place'); err.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     var phone = ME ? ME.phone : normPhone(form.phone);
-    if (!ME && (!(form.name || '').trim() || !/^(01\d{9}|\d{8,15})$/.test(phone))) return fail(u('e_contact'));
+    if (!ME && !(form.name || '').trim()) return fail(u('e_contact'));
+    if (!ME && !validMobile(phone)) return fail(u('e_phone'));
     var useSaved = fulfil === 'delivery' && ME && ME.addresses.length && addrSel;
     if (fulfil === 'delivery' && !useSaved && !(((form.full || '').trim().length >= 4 && (form.building || '').trim()) || loc)) return fail(u('e_addr'));
     var fd = new FormData(f);
     ['full', 'building', 'floor', 'apt', 'landmark'].forEach(function (k) { fd.delete(k); });
-    fd.set('name', ME ? ME.name : form.name.trim()); fd.set('phone', phone); fd.set('fulfil', fulfil); fd.set('pay', pay); fd.set('coupon', coupon); fd.set('items', JSON.stringify(cartItems())); fd.set('note', note.trim());
+    fd.set('name', ME ? ME.name : form.name.trim()); fd.set('phone', phone); fd.set('fulfil', fulfil); fd.set('pay', pay); fd.set('coupon', coupon); fd.set('items', JSON.stringify(cartItems())); fd.set('idem', orderIdem()); fd.set('note', note.trim());
     if (useSaved) fd.set('address_id', addrSel);
     else if (fulfil === 'delivery') { var t = addrText(); if (loc) { fd.set('lat', loc.lat); fd.set('lng', loc.lng); } fd.set('address', t || ('https://maps.google.com/?q=' + loc.lat + ',' + loc.lng)); }
     if (ME && saveAddr && !useSaved && fulfil === 'delivery') fd.set('save_address', '1'); else fd.delete('save_address');
@@ -539,8 +544,9 @@
     fetch('../api/shop.php?a=order', { method: 'POST', credentials: 'same-origin', body: fd }).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'server' }; }); }, function () { return { ok: false, error: 'server' }; }).then(function (j) {
       if (!j.ok) {
         if (j.error === 'stock') { quote = null; requote(updCo); return fail(u('e_stock') + ' ' + (j.short || []).map(function (s) { return (lang === 'en' && s.name_en ? s.name_en : s.name) + ' (' + u('have') + ' ' + qlabel(s.have, s.unit) + ')'; }).join('، ')); }
-        return fail(({ contact: u('e_contact'), address: u('e_addr'), empty: u('e_empty'), rate: u('e_rate'), closed: u('closed_msg'), min: u('min', { a: money(j.min || S.min || 0) }) })[j.error] || u('e_server'));
+        return fail(({ contact: u('e_contact'), phone: u('e_phone'), pickup_off: u('pick_soon'), address: u('e_addr'), empty: u('e_empty'), rate: u('e_rate'), closed: u('closed_msg'), min: u('min', { a: money(j.min || S.min || 0) }) })[j.error] || u('e_server'));
       }
+      store('kjIdem', '');
       store('kjLastOrder', { code: j.code, k: j.k, total: j.total, pay: pay, earn: ME ? j.earn || 0 : 0, could: ME ? 0 : j.earn || 0, at: Date.now(), fulfil: fulfil });
       store('kjoLastCart', cart);
       cart = []; coupon = ''; usePts = 0; note = ''; loc = null; addrSel = null; store('kjCoupon', ''); saveCart(); lastStatus = 'pending'; lastDriver = null;
@@ -603,8 +609,8 @@
   /* --- fulfil picker --- */
   function openFulfil() {
     var sh = openSheet('<div class="sh-h"><h3>' + u('how_title') + '</h3><button class="sx" data-close>' + ico('i-x') + '</button></div><div class="sb" style="padding:0 12px 16px">' +
-      ['delivery', 'pickup'].map(function (k) { return '<button class="opt' + (fulfil === k ? ' on' : '') + '" data-ff="' + k + '">' + ico(k === 'delivery' ? 'i-scooter' : 'i-store') + '<span><b>' + u(k) + '</b><br><small style="color:var(--mute)">' + (k === 'delivery' ? u('eta_d', { n: S.eta || 60 }) + (S.fee ? ' · ' + money(S.fee) : '') : esc(lang === 'en' ? S.addr_en || S.addr : S.addr)) + '</small></span><i class="rd"></i></button>'; }).join('') + '</div>');
-    sh.onclick = function (e) { var b = e.target.closest('[data-ff]'); if (!b) return; fulfil = b.dataset.ff; store('kjFulfil', fulfil); quote = null; applyChrome(); closeSheet(); route(); };
+      ['delivery', 'pickup'].map(function (k) { var off = k === 'pickup' && S.pickup === false; return '<button class="opt' + (fulfil === k ? ' on' : '') + '" data-ff="' + k + '"' + (off ? ' disabled style="opacity:.55"' : '') + '>' + ico(k === 'delivery' ? 'i-scooter' : 'i-store') + '<span><b>' + u(k) + '</b><br><small style="color:var(--mute)">' + (k === 'delivery' ? u('eta_d', { n: S.eta || 60 }) + (S.fee ? ' · ' + money(S.fee) : '') : (off ? u('pick_soon') : esc(lang === 'en' ? S.addr_en || S.addr : S.addr))) + '</small></span><i class="rd"></i></button>'; }).join('') + '</div>');
+    sh.onclick = function (e) { var b = e.target.closest('[data-ff]'); if (!b || b.disabled) return; fulfil = b.dataset.ff; store('kjFulfil', fulfil); quote = null; applyChrome(); closeSheet(); route(); };
   }
 
   /* --- side menu --- */
