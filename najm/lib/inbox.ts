@@ -109,3 +109,13 @@ export function reportCsv(r: InboxReport): string {
   ];
   return '\uFEFF' + rows.map((x) => x.map(cell).join(',')).join('\r\n');
 }
+
+/** A customer's whole message asking to stop receiving campaigns. Only an exact request counts, not a sentence that contains the word. */
+export function isOptOut(body: string): boolean {
+  const s = String(body || '').trim().toLowerCase().replace(/[.!؟?،,]+$/g, '').replace(/[أإآ]/g, 'ا').replace(/\s+/g, ' ');
+  return ['stop', 'unsubscribe', 'الغاء الاشتراك', 'الغاء', 'ايقاف', 'اوقف الرسائل', 'لا ترسلوا لي'].includes(s);
+}
+export type Campaign = { id: string; name: string; body: string; tag: string; status: 'scheduled' | 'sending' | 'done' | 'canceled'; scheduled_at: string; finished_at: string | null; created_at: string;
+  channel_id: string; kind: ChannelKind; channel: string; template: string | null; total: number; sent: number; failed: number; pending: number; replied: number };
+/** Channels a campaign can go out on: the ones that let a business write first to people who wrote to it. */
+export const CAMPAIGN_KINDS: readonly ChannelKind[] = ['telegram', 'whatsapp', 'messenger', 'instagram'];

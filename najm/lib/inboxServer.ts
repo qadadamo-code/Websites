@@ -5,7 +5,7 @@ import { sbAnon } from '@/lib/supabase/server';
 import { FAST_MODEL, ACTION_CREDITS } from '@/lib/models';
 import { FRANCO, memoryBlock } from '@/lib/prompt';
 import { cairoNow } from '@/lib/cairo';
-import { CHANNEL_LABEL, cleanText, teamOpen, toModel, type ChannelKind, type Turn } from '@/lib/inbox';
+import { CHANNEL_LABEL, cleanText, isOptOut, teamOpen, toModel, type ChannelKind, type Turn } from '@/lib/inbox';
 
 // Customer conversations, server side: every database call goes through a function that checks the server secret,
 // so nothing here works from a browser. Channel credentials are read only at the moment a message is sent.
@@ -126,6 +126,40 @@ export async function deliver(channel: ChannelSecret, ext: string, text: string)
   return { ok: false, error: 'NOT_SUPPORTED' };
 }
 
+/** A WhatsApp template the owner got approved in their Meta account, sent by name. Templates with variables are not supported. */
+export async function deliverTemplate(channel: ChannelSecret, ext: string, tpl: { name: string; lang: string }): Promise<{ ok: boolean; extId?: string; error?: string }> {
+  if (!channel.active || channel.kind !== 'whatsapp' || !channel.secret.token) return { ok: false, error: 'NOT_CONNECTED' };
+  try {
+    const r = await fetch(`${META_GRAPH}/${channel.external_id}/messages`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + channel.secret.token }, signal: AbortSignal.timeout(9000),
+      body: JSON.stringify({ messaging_product: 'whatsapp', to: ext, type: 'template', template: { name: tpl.name, language: { code: tpl.lang } } }) });
+    const j = (await r.json().catch(() => ({}))) as { messages?: { id?: string }[]; error?: { code?: number } };
+    const sent = j.messages?.[0]?.id;
+    if (r.ok && sent) return { ok: true, extId: String(sent).slice(0, 300) };
+    // 132001: no such template in that language, 132000: it needs variables, 190: token expired
+    return { ok: false, error: j.error?.code === 132001 ? 'NO_TEMPLATE' : j.error?.code === 132000 ? 'TEMPLATE_PARAMS' : j.error?.code === 190 ? 'TOKEN_EXPIRED' : 'SEND_FAILED' };
+  } catch { return { ok: false, error: 'UNREACHABLE' }; }
+}
+
+type Take = { send: number; campaign: string; channel: string; conv: string; ext: string; body: string; template: { name: string; lang: string } | null };
+/** Send what is due from campaigns, in small batches, until nothing is left or the time budget ends. */
+export async function runCampaigns(budgetMs = 200_000): Promise<{ sent: number; failed: number }> {
+  const end = Date.now() + budgetMs, chans = new Map<string, ChannelSecret | null>();
+  let sent = 0, failed = 0;
+  while (Date.now() < end) {
+    const rows = (await rpc<Take[]>('najm_inbox_campaign_take', { p_limit: 40 })) || [];
+    if (!rows.length) break;
+    for (const r of rows) {
+      if (!chans.has(r.channel)) chans.set(r.channel, await channelSecret(r.channel));
+      const ch = chans.get(r.channel);
+      const d = !ch ? { ok: false, error: 'CHANNEL_OFF' as string, extId: undefined } : ch.kind === 'whatsapp' ? (r.template ? await deliverTemplate(ch, r.ext, r.template) : { ok: false, error: 'NO_TEMPLATE' as string, extId: undefined }) : await deliver(ch, r.ext, r.body);
+      await rpc<boolean>('najm_inbox_campaign_mark', { p_send: r.send, p_ok: d.ok, p_error: d.error || '', p_ext_id: d.extId || null });
+      if (d.ok) sent++; else failed++;
+      await new Promise((res) => setTimeout(res, 45)); // stay well under the platforms' per-second limits
+    }
+  }
+  return { sent, failed };
+}
+
 export type Handled = { ok: boolean; mode: 'ai' | 'human'; reply?: string; limited?: boolean };
 
 /** A message from a customer on a connected channel: store it, and let the assistant answer unless the team took over. */
@@ -134,6 +168,7 @@ export async function handleInbound(channelId: string, ext: string, name: string
   if (!r || r.dup || !r.kind) return { ok: false, mode: 'ai', limited: !!r?.limited };
   const ch = await channelSecret(channelId);
   if (!ch) return { ok: false, mode: 'ai' };
+  if (isOptOut(body)) await rpc<boolean>('najm_inbox_optout', { p_conv: r.conv });
   if (r.mode === 'human' || !r.ai_on) {
     // the team answers; outside working hours the customer hears once that the message arrived
     const b = await inboxBrain(r.project);

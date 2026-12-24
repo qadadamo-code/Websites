@@ -100,3 +100,8 @@ assert.ok(csv.startsWith('\uFEFFmetric,value'));
 assert.ok(csv.includes("telegram,'=cmd(),2"), 'formula cells are written as text');
 assert.ok(csv.includes('a@b.c,1,1,90') && csv.includes('2026-12-24,5,4'));
 console.log('Inbox report cases passed');
+
+import { isOptOut } from '../lib/inbox';
+assert.equal(isOptOut(' STOP. '), true); assert.equal(isOptOut('إلغاء الاشتراك'), true); assert.equal(isOptOut('أوقف الرسائل'), true);
+assert.equal(isOptOut('please do not stop the offer'), false); assert.equal(isOptOut('أريد إلغاء الطلب'), false); assert.equal(isOptOut(''), false);
+console.log('Inbox campaign cases passed');

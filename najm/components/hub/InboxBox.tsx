@@ -1,15 +1,15 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, BarChart3, Bot, Check, Copy, Download, Lock, Plug, RotateCcw, Send, Settings2, StickyNote, Trash2, UserRound } from 'lucide-react';
+import { ArrowRight, BarChart3, Bot, Megaphone, Check, Copy, Download, Lock, Plug, RotateCcw, Send, Settings2, StickyNote, Trash2, UserRound } from 'lucide-react';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
-import { CHANNEL_LABEL, ago, aiShare, cleanHours, cleanTags, fmtSecs, peakHour, reportCsv, type ChannelKind, type Hours, type InboxReport } from '@/lib/inbox';
+import { CAMPAIGN_KINDS, CHANNEL_LABEL, type Campaign, ago, aiShare, cleanHours, cleanTags, fmtSecs, peakHour, reportCsv, type ChannelKind, type Hours, type InboxReport } from '@/lib/inbox';
 import './hub.css';
 
 // Customer conversations (schema v92): everything customers write on the project's channels in one place.
 // The assistant answers until a team member answers; from then on the conversation is the team's until it is given back.
 
-type Contact = { id: string; name: string; phone: string; email: string; notes: string; external_id: string };
+type Contact = { id: string; name: string; phone: string; email: string; notes: string; external_id: string; no_campaigns?: boolean };
 type Conv = { id: string; channel_id: string; status: 'open' | 'pending' | 'closed'; mode: 'ai' | 'human'; assignee: string; tags: string[]; unread: number; last_at: string; last_text: string; last_by: string; waiting_since: string | null; summary: string; contact: Contact | null };
 type Msg = { id: number; dir: 'in' | 'out' | 'note'; sender: 'customer' | 'ai' | 'agent' | 'system'; author: string; body: string; status: string; created_at: string };
 type Channel = { id: string; kind: ChannelKind; name: string; active: boolean };
@@ -18,7 +18,7 @@ type Settings = { ai_on: boolean; tone: string; knowledge: string; away: string;
 type Audit = { id: number; actor: string; action: 'mode' | 'assign' | 'status'; detail: string; created_at: string };
 type Filter = 'open' | 'team' | 'mine' | 'closed';
 
-const CONV_COLS = 'id,channel_id,status,mode,assignee,tags,unread,last_at,last_text,last_by,waiting_since,summary,contact:najm_inbox_contacts(id,name,phone,email,notes,external_id)';
+const CONV_COLS = 'id,channel_id,status,mode,assignee,tags,unread,last_at,last_text,last_by,waiting_since,summary,contact:najm_inbox_contacts(id,name,phone,email,notes,external_id,no_campaigns)';
 const DAYS: [string, string][] = [['الأحد', 'Sun'], ['الاثنين', 'Mon'], ['الثلاثاء', 'Tue'], ['الأربعاء', 'Wed'], ['الخميس', 'Thu'], ['الجمعة', 'Fri'], ['السبت', 'Sat']];
 
 export function InboxBox({ projectId, published }: { projectId: string; published: boolean }) {
@@ -38,7 +38,12 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
   const [canned, setCanned] = useState<Canned[]>([]);
-  const [panel, setPanel] = useState<'none' | 'settings' | 'channels' | 'report'>('none');
+  const [panel, setPanel] = useState<'none' | 'settings' | 'channels' | 'report' | 'campaigns'>('none');
+  const [camps, setCamps] = useState<Campaign[]>([]);
+  const [camp, setCamp] = useState({ channel: '', name: '', body: '', tpl: '', lang: 'ar', tag: '', at: '' });
+  const [reach, setReach] = useState<number | null>(null);
+  const [campBusy, setCampBusy] = useState(false);
+  const [cancelAsk, setCancelAsk] = useState('');
   const [report, setReport] = useState<InboxReport | null>(null);
   const [repDays, setRepDays] = useState(7);
   const [audit, setAudit] = useState<Audit[]>([]);
@@ -148,6 +153,48 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
     if (!error) setCanned((l) => l.filter((x) => x.id !== id));
   }
 
+  const loadCamps = useCallback(async () => { const { data } = await sb().rpc('najm_inbox_campaigns_list', { p_project: projectId }); setCamps((data as Campaign[]) || []); }, [projectId]);
+  const campChannels = channels.filter((c) => c.active && CAMPAIGN_KINDS.includes(c.kind));
+  const campCh = campChannels.find((c) => c.id === camp.channel) || campChannels[0];
+  const campChId = campCh?.id || '';
+  useEffect(() => {
+    if (panel !== 'campaigns' || !campChId) { setReach(null); return; }
+    let live = true;
+    const h = setTimeout(() => { sb().rpc('najm_inbox_campaign_count', { p_channel: campChId, p_tag: camp.tag.trim() }).then(({ data, error }) => { if (live) setReach(error ? null : Number(data) || 0); }); }, 350);
+    return () => { live = false; clearTimeout(h); };
+  }, [panel, campChId, camp.tag]);
+  useEffect(() => {
+    if (panel !== 'campaigns' || !camps.some((c) => c.status === 'sending' || (c.status === 'scheduled' && new Date(c.scheduled_at).getTime() <= Date.now()))) return;
+    const h = setInterval(loadCamps, 5000); return () => clearInterval(h);
+  }, [panel, camps, loadCamps]);
+  async function sendCampaign() {
+    if (!campCh || campBusy) return;
+    const when = camp.at ? new Date(camp.at) : null;
+    if (when && (isNaN(when.getTime()) || when.getTime() < Date.now() - 60000)) { say(false, t('اختر وقتاً في المستقبل، أو اتركه فارغاً للإرسال الآن.', 'Pick a time in the future, or leave it empty to send now.')); return; }
+    setCampBusy(true);
+    const { data, error } = await sb().rpc('najm_inbox_campaign_create', { p_channel: campCh.id, p_name: camp.name.trim(), p_body: camp.body.trim(), p_template: campCh.kind === 'whatsapp' ? { name: camp.tpl.trim(), lang: camp.lang.trim() } : null, p_tag: camp.tag.trim(), p_at: when ? when.toISOString() : null });
+    const r = (data || {}) as { id?: string; total?: number; error?: string };
+    const ERR: Record<string, [string, string]> = {
+      INPUT: ['اكتب اسماً للحملة ونص الرسالة (حتى 2000 حرف).', 'Give the campaign a name and a message (up to 2000 characters).'],
+      TEMPLATE: ['اكتب اسم القالب المعتمد كما هو في ميتا (حروف إنجليزية صغيرة وأرقام وشرطة سفلية) ورمز لغته مثل ar أو en_US.', 'Write the approved template name exactly as in Meta (lowercase letters, digits, underscore) and its language code, like ar or en_US.'],
+      DAILY_LIMIT: ['الحد خمس حملات في اليوم لكل مشروع.', 'The limit is five campaigns a day per project.'],
+      EMPTY: ['لا يوجد عملاء تصلهم هذه الحملة الآن.', 'No customers can receive this campaign right now.'],
+      CHANNEL: ['هذه القناة غير متصلة.', 'This channel is not connected.'],
+    };
+    if (error || r.error || !r.id) { setCampBusy(false); const e = ERR[r.error || '']; say(false, e ? t(e[0], e[1]) : error && /FORBIDDEN/.test(error.message) ? t('الحملات لصاحب المشروع والمحررين فقط.', 'Campaigns are for the owner and editors only.') : t('لم تُنشأ الحملة. حاول مرة أخرى.', 'The campaign was not created. Try again.')); return; }
+    if (!when) await fetch('/api/inbox/campaigns', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: projectId }) }).catch(() => null);
+    setCampBusy(false); setCamp({ ...camp, name: '', body: '', at: '' });
+    say(true, when ? t(`جُدولت الحملة لـ ${r.total} عميل.`, `Scheduled for ${r.total} customers.`) : t(`بدأ الإرسال إلى ${r.total} عميل.`, `Sending to ${r.total} customers started.`));
+    loadCamps();
+  }
+  async function cancelCampaign(c: Campaign) {
+    if (cancelAsk !== c.id) { setCancelAsk(c.id); return; }
+    setCancelAsk('');
+    const { data, error } = await sb().rpc('najm_inbox_campaign_cancel', { p_campaign: c.id });
+    say(!error && data === true, !error && data === true ? t('أُوقفت الحملة. ما أُرسل منها لا يُسترجع.', 'Campaign stopped. What was already sent cannot be recalled.') : t('لم تتوقف.', 'It was not stopped.'));
+    loadCamps();
+  }
+  const campStatus = (c: Campaign) => c.status === 'done' ? t('انتهت', 'Finished') : c.status === 'canceled' ? t('أُوقفت', 'Stopped') : c.status === 'sending' ? t('تُرسل الآن', 'Sending') : new Date(c.scheduled_at).getTime() > Date.now() ? t('مجدولة ', 'Scheduled ') + new Date(c.scheduled_at).toLocaleString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : t('تبدأ خلال دقائق', 'Starts within minutes');
   const loadReport = useCallback(async (days: number) => {
     setRepDays(days);
     const { data, error } = await sb().rpc('najm_inbox_report', { p_project: projectId, p_days: days });
@@ -230,6 +277,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
       <div className="db-tools">
         <span className="muted">{t('كل ما يكتبه عملاؤك في مكان واحد. المساعد يرد عنك، وحين ترد أنت تصبح المحادثة لك حتى تعيدها له.', 'Everything your customers write, in one place. The assistant answers for you; once you answer, the conversation is yours until you give it back.')}</span>
         <button className="btn btn-ghost sm" style={{ marginInlineStart: 'auto' }} onClick={() => { if (panel !== 'report') loadReport(repDays); setPanel(panel === 'report' ? 'none' : 'report'); }}><BarChart3 size={14} /> {t('التقرير', 'Report')}</button>
+        <button className="btn btn-ghost sm" onClick={() => { if (panel !== 'campaigns') loadCamps(); setPanel(panel === 'campaigns' ? 'none' : 'campaigns'); }}><Megaphone size={14} /> {t('الحملات', 'Campaigns')}</button>
         <button className="btn btn-ghost sm" onClick={() => setPanel(panel === 'channels' ? 'none' : 'channels')}><Plug size={14} /> {t('القنوات', 'Channels')}</button>
         <button className="btn btn-ghost sm" onClick={() => setPanel(panel === 'settings' ? 'none' : 'settings')}><Settings2 size={14} /> {t('إعدادات المساعد والردود', 'Assistant and replies')}</button>
       </div>
@@ -270,6 +318,40 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
               <table className="ibx-table"><thead><tr><th>{t('العضو', 'Member')}</th><th>{t('ردود', 'Answers')}</th><th>{t('محادثات', 'Conversations')}</th><th>{t('متوسط زمن الرد', 'Average reply time')}</th></tr></thead>
                 <tbody>{report.by_agent.map((a) => <tr key={a.who}><td dir="ltr">{a.who}</td><td>{a.replies}</td><td>{a.convs}</td><td>{fmtSecs(a.avg, ar)}</td></tr>)}</tbody></table></>}
           </>}
+        </div>
+      )}
+
+      {panel === 'campaigns' && (
+        <div className="ibx-set">
+          <h4 style={{ margin: 0 }}>{t('حملة جديدة', 'New campaign')}</h4>
+          <p className="muted" style={{ margin: 0 }}>{t('رسالة واحدة إلى العملاء الذين سبق أن راسلوك على قناة واحدة. من يطلب إيقاف الرسائل لا تصله.', 'One message to the customers who already wrote to you on one channel. Anyone who asks to stop is left out.')}</p>
+          {campChannels.length === 0 && <p className="muted" style={{ margin: 0 }}>{t('اربط أولاً تيليجرام أو واتساب أو ماسنجر أو إنستغرام من «القنوات».', 'First connect Telegram, WhatsApp, Messenger or Instagram from Channels.')}</p>}
+          {campCh && <>
+            <div className="ibx-meta">
+              <label>{t('القناة', 'Channel')}<select value={campCh.id} onChange={(e) => setCamp({ ...camp, channel: e.target.value })}>{campChannels.map((c) => <option key={c.id} value={c.id}>{t(...CHANNEL_LABEL[c.kind])} {c.name}</option>)}</select></label>
+              <label>{t('اسم الحملة (لك فقط)', 'Campaign name (only you see it)')}<input dir="auto" value={camp.name} maxLength={80} onChange={(e) => setCamp({ ...camp, name: e.target.value })} /></label>
+              <label>{t('لمن يحمل الوسم (اختياري)', 'Only customers with the tag (optional)')}<input dir="auto" value={camp.tag} maxLength={40} onChange={(e) => setCamp({ ...camp, tag: e.target.value })} /></label>
+              <label>{t('وقت الإرسال (فارغ = الآن)', 'Send time (empty = now)')}<input type="datetime-local" value={camp.at} onChange={(e) => setCamp({ ...camp, at: e.target.value })} /></label>
+            </div>
+            {campCh.kind === 'whatsapp' && <>
+              <p className="muted" style={{ margin: 0 }}>{t('واتساب لا يسمح بحملة إلا بقالب معتمد في حسابك على ميتا، وبلا متغيرات. اكتب اسمه ولغته، وضع نصه في الخانة لتراه في المحادثات.', 'WhatsApp allows a campaign only with a template approved in your Meta account, without variables. Write its name and language, and put its text below so you see it in conversations.')}</p>
+              <div className="ibx-meta">
+                <label>{t('اسم القالب', 'Template name')}<input dir="ltr" value={camp.tpl} maxLength={200} onChange={(e) => setCamp({ ...camp, tpl: e.target.value })} placeholder="offer_december" /></label>
+                <label>{t('رمز اللغة', 'Language code')}<input dir="ltr" value={camp.lang} maxLength={5} onChange={(e) => setCamp({ ...camp, lang: e.target.value })} placeholder="ar" /></label>
+              </div>
+            </>}
+            {(campCh.kind === 'messenger' || campCh.kind === 'instagram') && <p className="muted" style={{ margin: 0 }}>{t('ميتا تسمح هنا بمراسلة من كتب لك خلال آخر 24 ساعة فقط، فالحملة تصل لهؤلاء وحدهم.', 'Meta lets you message only people who wrote in the last 24 hours here, so the campaign reaches only them.')}</p>}
+            <label>{t('نص الرسالة', 'Message')}<textarea dir="auto" rows={4} maxLength={2000} value={camp.body} onChange={(e) => setCamp({ ...camp, body: e.target.value })} /></label>
+            <div className="ibx-rephead">
+              <span className="muted">{reach === null ? t('جارٍ حساب عدد المستلمين…', 'Counting recipients…') : t(`تصل الآن إلى ${reach} عميل`, `Reaches ${reach} customers now`)}</span>
+              <button className="btn btn-primary sm" disabled={campBusy || !reach || !camp.name.trim() || !camp.body.trim() || (campCh.kind === 'whatsapp' && !camp.tpl.trim())} onClick={sendCampaign}>{campBusy ? t('لحظة…', 'One moment…') : camp.at ? t('جدول الحملة', 'Schedule') : t('أرسل الآن', 'Send now')}</button>
+            </div>
+          </>}
+          {camps.length > 0 && <><h4>{t('الحملات السابقة', 'Earlier campaigns')}</h4>
+            <table className="ibx-table"><thead><tr><th>{t('الحملة', 'Campaign')}</th><th>{t('الحالة', 'Status')}</th><th>{t('وصلت', 'Sent')}</th><th>{t('لم تصل', 'Failed')}</th><th>{t('ردّوا', 'Replied')}</th><th /></tr></thead>
+              <tbody>{camps.map((c) => <tr key={c.id}><td><b dir="auto">{c.name}</b><br /><span className="muted">{t(...CHANNEL_LABEL[c.kind])}{c.tag ? ' · ' + c.tag : ''}</span></td><td>{campStatus(c)}</td><td>{c.sent} / {c.total}</td><td>{c.failed}</td><td>{c.replied}</td>
+                <td>{(c.status === 'scheduled' || c.status === 'sending') && <button className="btn btn-ghost sm" onClick={() => cancelCampaign(c)}>{cancelAsk === c.id ? t('تأكيد الإيقاف', 'Confirm') : t('أوقف', 'Stop')}</button>}</td></tr>)}</tbody></table>
+            <p className="muted" style={{ margin: 0 }}>{t('«ردّوا» = من كتب خلال ثلاثة أيام بعد استلام الرسالة. القنوات لا تخبرنا من قرأ، فلا نعرض رقماً للقراءة.', 'Replied = wrote within three days after receiving it. The channels do not tell us who read it, so no read number is shown.')}</p></>}
         </div>
       )}
 
@@ -424,6 +506,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
                   <label>{t('الهاتف', 'Phone')}<input dir="ltr" key={'p' + cur.contact.id} defaultValue={cur.contact.phone} maxLength={30} onBlur={(e) => { const v = e.target.value.trim(); if (cur.contact && v !== cur.contact.phone) saveContact(cur.contact, { phone: v }); }} /></label>
                   <label className="wide">{t('ملاحظات عن العميل', 'Notes about the customer')}<input dir="auto" key={'o' + cur.contact.id} defaultValue={cur.contact.notes} maxLength={2000} onBlur={(e) => { const v = e.target.value.trim(); if (cur.contact && v !== cur.contact.notes) saveContact(cur.contact, { notes: v }); }} /></label>
                 </>}
+                {cur.contact && <label className="wide ibx-check"><input type="checkbox" checked={!cur.contact.no_campaigns} onChange={(e) => saveContact(cur.contact!, { no_campaigns: !e.target.checked })} /> {t('تصله الحملات', 'Receives campaigns')}</label>}
                 {audit.length > 0 && <div className="wide ibx-audit"><b>{t('سجل المحادثة', 'Conversation record')}</b>{audit.map((a) => <span key={a.id}>{auditLine(a)} <i>{ago(a.created_at, Date.now(), ar)}</i></span>)}</div>}
               </div>
               <form className={'ibx-compose' + (note ? ' note' : '')} onSubmit={(e) => { e.preventDefault(); send(); }}>
