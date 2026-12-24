@@ -8,13 +8,14 @@ import { META_GRAPH, META_KINDS, type MetaKind } from '@/lib/inboxChannels';
 import { appProof } from '@/lib/metaSig';
 import { youtubeReady } from '@/lib/inboxYoutube';
 import { tiktokReady } from '@/lib/inboxTiktok';
+import { xReady } from '@/lib/inboxX';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
 /** GET: which sign-in channels this Najm installation can offer (they need Najm's own app on that service). No secrets. */
 export async function GET() {
-  return Response.json({ youtube: youtubeReady(), tiktok: tiktokReady() }, { headers: { 'cache-control': 'private, max-age=60' } });
+  return Response.json({ youtube: youtubeReady(), tiktok: tiktokReady(), x: xReady() }, { headers: { 'cache-control': 'private, max-age=60' } });
 }
 
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://najm.theplanetco.com').replace(/\/+$/, '');

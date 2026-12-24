@@ -102,7 +102,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
 
   const cur = useMemo(() => convs?.find((c) => c.id === sel) || null, [convs, sel]);
   const kindOf = useCallback((c: Conv) => channels.find((x) => x.id === c.channel_id)?.kind || 'site', [channels]);
-  const [offer, setOffer] = useState<{ youtube?: boolean; tiktok?: boolean }>({});
+  const [offer, setOffer] = useState<{ youtube?: boolean; tiktok?: boolean; x?: boolean }>({});
   useEffect(() => {
     fetch('/api/inbox/channels').then((r) => r.json()).then((j) => setOffer(j || {})).catch(() => {});
     // back from signing in with an outside service: say what happened, once
@@ -112,10 +112,11 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
       NOT_CONFIGURED: ['هذا الربط غير مفعّل في نجم بعد.', 'This connection is not enabled in Najm yet.'], EDITORS_ONLY: ['ربط القنوات لصاحب المشروع والمحررين فقط.', 'Only the owner and editors can connect channels.'],
       EXPIRED: ['انتهت مهلة الربط. ابدأ من جديد.', 'The connection timed out. Start again.'], DENIED: ['لم تكتمل الموافقة. لم يُربط شيء.', 'Approval was not completed. Nothing was connected.'],
       YT_DENIED: ['لم تمنح جوجل صلاحية التعليقات. أعد الربط ووافق على الصلاحية المطلوبة.', 'Google did not grant the comments permission. Connect again and allow it.'], YT_NO_CHANNEL: ['هذا الحساب ليس له قناة يوتيوب.', 'This account has no YouTube channel.'],
+      X_DENIED: ['لم يكتمل الربط مع إكس. أعد المحاولة ووافق على كل الصلاحيات.', 'X did not complete the connection. Try again and allow every permission.'],
       TT_DENIED: ['لم يكتمل الربط مع تيك توك. تأكد أن الحساب حساب أعمال ووافق على كل الصلاحيات.', 'TikTok did not complete the connection. Make sure it is a Business account and allow every permission.'], TT_HOOK: ['حُفظ الحساب لكن تيك توك لم يقبل عنوان الاستقبال. أعد الربط بعد دقيقة.', 'Saved, but TikTok did not accept the receiving address. Connect again in a minute.'],
       TAKEN: ['هذه القناة مربوطة بمشروع آخر. افصلها هناك أولاً.', 'This channel is connected to another project. Disconnect it there first.'], NOT_READY: ['لم يُحفظ الربط. حاول مرة أخرى.', 'The connection was not saved. Try again.'],
     };
-    if (okCh) say(true, okCh === 'tiktok' ? t('تم ربط حساب تيك توك. الرسائل الجديدة تصل هنا.', 'TikTok account connected. New messages arrive here.') : t('تم ربط القناة. التعليقات الجديدة تصل هنا خلال دقائق.', 'Channel connected. New comments arrive here within minutes.'));
+    if (okCh) say(true, okCh === 'tiktok' ? t('تم ربط حساب تيك توك. الرسائل الجديدة تصل هنا.', 'TikTok account connected. New messages arrive here.') : okCh === 'x' ? t('تم ربط حساب إكس. الجديد يصل هنا خلال دقائق.', 'X account connected. New items arrive here within minutes.') : t('تم ربط القناة. التعليقات الجديدة تصل هنا خلال دقائق.', 'Channel connected. New comments arrive here within minutes.'));
     else { const e = BAD[bad || '']; say(false, e ? t(e[0], e[1]) : t('لم يتم الربط.', 'Not connected.')); }
     setPanel('channels');
     q.delete('channel_ok'); q.delete('channel_error');
@@ -415,6 +416,11 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
             <h4>{t('تيك توك', 'TikTok')}</h4>
             <p className="muted" style={{ margin: 0 }}>{t('لحسابات الأعمال على تيك توك (خارج أوروبا وبريطانيا). بعد الربط تصل الرسائل الخاصة إلى هذا الصندوق. تيك توك يسمح بالرد خلال 48 ساعة من آخر رسالة للعميل، ولا يسمح ببدء محادثة.', 'For TikTok Business accounts (outside Europe and the UK). After connecting, private messages land here. TikTok allows answers within 48 hours of the customer’s last message and does not allow starting a conversation.')}</p>
             <div><a className="btn btn-primary sm" href={`/api/inbox/oauth/tiktok?project=${projectId}`}>{t('اربط حساب تيك توك', 'Connect a TikTok account')}</a></div>
+          </>}
+          {offer.x && <>
+            <h4>{t('إكس (تويتر)', 'X (Twitter)')}</h4>
+            <p className="muted" style={{ margin: 0 }}>{t('بعد الربط تصل هنا خلال دقائق المنشورات التي تذكر حسابك ورسائله الخاصة، وتردّ من هنا. الرد على منشور يظهر علناً تحته وحدّه 280 حرفاً. المحادثات التي نقلها إكس إلى المحادثة المشفّرة لا تظهر لأي تطبيق خارجي، فتبقى داخل إكس.', 'After connecting, posts that mention your account and its private messages land here within minutes, and you answer from here. A reply to a post is public and limited to 280 characters. Conversations X moved to its encrypted chat are not visible to any outside app, so they stay inside X.')}</p>
+            <div><a className="btn btn-primary sm" href={`/api/inbox/oauth/x?project=${projectId}`}>{t('اربط حساب إكس', 'Connect an X account')}</a></div>
           </>}
           {offer.youtube && <>
             <h4>{t('يوتيوب', 'YouTube')}</h4>

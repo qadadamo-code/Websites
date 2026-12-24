@@ -191,3 +191,16 @@ assert.equal(tiktokSigOk(ttBody, ttSig(1798000000, ttBody, 'other'), 'appsecret'
 assert.equal(tiktokSigOk(ttBody, null, 'appsecret'), false);
 assert.equal(tiktokSigOk(ttBody, ttSig(1798000000, ttBody, ''), '', 1798000100), false, 'no secret, no trust');
 console.log('Inbox TikTok cases passed');
+
+// X: mentions and one-to-one private messages
+import { xCursorNow, xDmList, xMentionList } from '../lib/inboxX';
+const xm = xMentionList('100', { data: [{ id: '19000905', author_id: '7', text: '@shop متى التوصيل؟' }, { id: '19000903', author_id: '100', text: 'own post' }, { id: '19000901', author_id: '8', text: 'old' }, { id: '19000904', author_id: '8', text: 'ثاني' }], includes: { users: [{ id: '7', name: 'سارة' }, { id: '8', username: 'ali' }] } }, '19000902');
+assert.deepEqual(xm.items.map(i => [i.ext, i.name, i.extId]), [['c:x19000904', 'ali', 'xp19000904'], ['c:x19000905', 'سارة', 'xp19000905']]);
+assert.equal(xm.cursor, '19000905');
+assert.equal(isComment(xm.items[0].ext), true, 'a mention is answered in public, never by a campaign');
+const xd = xDmList('100', { data: [{ id: '50', sender_id: '7', dm_conversation_id: '7-100', text: 'مرحبا' }, { id: '51', sender_id: '100', dm_conversation_id: '7-100', text: 'ours' }, { id: '52', sender_id: '9', dm_conversation_id: 'group123', text: 'group' }, { id: '40', sender_id: '7', dm_conversation_id: '7-100', text: 'seen' }, { id: '53', sender_id: '9', dm_conversation_id: '9-555', text: 'not ours' }] }, '45');
+assert.deepEqual(xd.items.map(i => [i.ext, i.body, i.extId]), [['7', 'مرحبا', 'xd50']]);
+assert.equal(xd.cursor, '53', 'the mark passes skipped items so they are not read again');
+assert.deepEqual(xDmList('100', null, '45'), { items: [], cursor: '45' });
+assert.equal(xCursorNow(1288834974657 + 1000), String(1000n << 22n));
+console.log('Inbox X cases passed');

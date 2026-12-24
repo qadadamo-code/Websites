@@ -1,6 +1,7 @@
 import { META_GRAPH, isComment, mediaRefOk, ytComments, type Media } from '@/lib/inboxChannels';
 import { googleAccess, ytReply, ytThreads, youtubeReady } from '@/lib/inboxYoutube';
 import { tiktokRefresh, tiktokSend } from '@/lib/inboxTiktok';
+import { xDmList, xDms, xMentionList, xMentions, xReady, xRefresh, xReply, xSendDm, xUserId } from '@/lib/inboxX';
 import { generateText, tool, stepCountIs } from 'ai';
 import { z } from 'zod';
 import { sbAnon } from '@/lib/supabase/server';
@@ -119,6 +120,12 @@ export async function deliver(channel: ChannelSecret, ext: string, text: string)
       await rpc<boolean>('najm_inbox_channel_patch', { p_channel: channel.id, p_value: { access: t.access, refresh: t.refresh, exp: String(t.exp) } });
     }
     return tiktokSend(access, channel.external_id, ext, text);
+  }
+  if (channel.kind === 'x') {
+    const access = await xToken(channel.id, channel.secret);
+    if (!access) return { ok: false, error: 'TOKEN_EXPIRED' };
+    if (isComment(ext)) return ext.startsWith('c:x') ? xReply(access, ext.slice(3), text) : { ok: false, error: 'NOT_SUPPORTED' };
+    return xUserId(ext) ? xSendDm(access, ext, text) : { ok: false, error: 'NOT_SUPPORTED' };
   }
   if (channel.kind === 'youtube') {
     if (!isComment(ext)) return { ok: false, error: 'NOT_SUPPORTED' };
@@ -266,12 +273,37 @@ export async function fetchMedia(channel: ChannelSecret, media: Media): Promise<
 type PollRow = { id: string; project: string; kind: ChannelKind; external_id: string; secret: Record<string, string> };
 /** Reads the new comments of every connected YouTube channel and passes each through the same path as any message.
  * Where reading stopped is kept beside the channel, so a comment is taken once and old comments are never imported. */
+/** X's access token lives two hours. Renewing replaces the renewal token as well, so the new pair is saved at once. */
+async function xToken(channelId: string, secret: Record<string, string>): Promise<string> {
+  if (secret.access && Number(secret.exp || 0) > Date.now() / 1000 + 300) return secret.access;
+  const t = await xRefresh(secret.refresh || '');
+  if (!t) return '';
+  await rpc<boolean>('najm_inbox_channel_patch', { p_channel: channelId, p_value: { access: t.access, refresh: t.refresh, exp: String(t.exp) } });
+  return t.access;
+}
+
 export async function pollChannels(budgetMs = 120_000): Promise<{ channels: number; comments: number }> {
-  if (!youtubeReady()) return { channels: 0, comments: 0 };
+  if (!youtubeReady() && !xReady()) return { channels: 0, comments: 0 };
   const end = Date.now() + budgetMs, rows = (await rpc<PollRow[]>('najm_inbox_poll_list', {})) || [];
   let comments = 0, channels = 0;
   for (const c of rows) {
     if (Date.now() > end) break;
+    if (c.kind === 'x') {
+      if (!xReady() || !c.secret.mcur || !c.secret.dcur) continue;
+      const access = await xToken(c.id, c.secret);
+      if (!access) { console.error('inbox x: could not renew access for channel', c.id); continue; }
+      channels++;
+      const found = [xMentionList(c.external_id, await xMentions(access, c.external_id, c.secret.mcur), c.secret.mcur), xDmList(c.external_id, await xDms(access), c.secret.dcur)];
+      for (const m of [...found[0].items, ...found[1].items].slice(0, 25)) {
+        if (Date.now() > end) break;
+        await handleInbound(c.id, m.ext, m.name, m.body, m.extId);
+        comments++;
+      }
+      // a message taken twice is refused by its id, so moving both marks forward together is safe
+      if (found[0].cursor !== c.secret.mcur || found[1].cursor !== c.secret.dcur) await rpc<boolean>('najm_inbox_channel_patch', { p_channel: c.id, p_value: { mcur: found[0].cursor, dcur: found[1].cursor } });
+      continue;
+    }
+    if (c.kind !== 'youtube' || !youtubeReady()) continue;
     const g = await googleAccess(c.secret.refresh || '');
     if (!g.access) { if (g.gone) console.error('inbox youtube: access was removed for channel', c.id); continue; }
     const since = c.secret.cursor || new Date().toISOString();
