@@ -41,6 +41,8 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
   const [tgToken, setTgToken] = useState('');
   const [chBusy, setChBusy] = useState('');
   const [offAsk, setOffAsk] = useState('');
+  const [meta, setMeta] = useState<{ kind: 'whatsapp' | 'messenger' | 'instagram'; token: string; secret: string; phone: string }>({ kind: 'whatsapp', token: '', secret: '', phone: '' });
+  const [hook, setHook] = useState<{ id: string; url: string; verify: string } | null>(null);
   const [st, setSt] = useState<Settings>({ ai_on: true, tone: '', knowledge: '', away: '', hours: cleanHours(null) });
   const [newCan, setNewCan] = useState({ title: '', body: '' });
   const [delCan, setDelCan] = useState<number | null>(null);
@@ -116,7 +118,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
     setBusy(false);
     if (r.error && !r.msg) { say(false, r.error === 'FORBIDDEN' ? t('لا تملك صلاحية الرد في هذا المشروع.', 'You cannot reply in this project.') : r.error === 'RATE' ? t('رسائل كثيرة في دقيقة. انتظر قليلاً.', 'Too many messages in a minute. Wait a little.') : t('لم تُرسل الرسالة. حاول مرة أخرى.', 'The message was not sent. Try again.')); return; }
     setText('');
-    if (r.ok === false) say(false, r.error === 'CHANNEL_OFF' ? t('حُفظت الرسالة لكنها لم تصل: القناة غير متصلة.', 'Saved but not delivered: the channel is disconnected.') : t('حُفظت الرسالة لكنها لم تصل إلى العميل.', 'Saved but not delivered to the customer.'));
+    if (r.ok === false) say(false, r.error === 'CHANNEL_OFF' ? t('حُفظت الرسالة لكنها لم تصل: القناة غير متصلة.', 'Saved but not delivered: the channel is disconnected.') : r.error === 'WINDOW_CLOSED' ? t('لم تصل: مرّ أكثر من 24 ساعة على آخر رسالة من العميل، وهذه القناة لا تسمح بالرد بعدها إلا بقالب معتمد.', 'Not delivered: more than 24 hours since the customer last wrote, and this channel then allows only an approved template.') : r.error === 'TOKEN_EXPIRED' ? t('لم تصل: انتهت صلاحية رمز القناة. أعد ربطها من «القنوات».', 'Not delivered: the channel token expired. Reconnect it from Channels.') : t('حُفظت الرسالة لكنها لم تصل إلى العميل.', 'Saved but not delivered to the customer.'));
     await Promise.all([loadMsgs(cur.id), loadConvs()]);
   }
 
@@ -153,6 +155,11 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
       TG_HOOK: ['تحقق تيليجرام من الرمز لكنه لم يقبل الربط. حاول بعد دقيقة.', 'Telegram accepted the token but refused the link. Try again in a minute.'],
       EDITORS_ONLY: ['ربط القنوات لصاحب المشروع والمحررين فقط.', 'Only the owner and editors can connect channels.'],
       RATE: ['محاولات كثيرة. انتظر قليلاً.', 'Too many attempts. Wait a little.'],
+      META_INPUT: ['البيانات ناقصة أو بصيغة غير صحيحة. راجع الحقول.', 'Some fields are missing or malformed.'],
+      META_TOKEN: ['رفضت ميتا الرمز أو المعرّف. تأكد أنه رمز دائم بصلاحيات المراسلة.', 'Meta refused the token or the id. Make sure it is a permanent token with messaging permissions.'],
+      META_SECRET: ['سر التطبيق لا يخص التطبيق الذي أصدر الرمز.', 'The app secret does not belong to the app that issued the token.'],
+      META_NO_IG: ['هذه الصفحة غير مربوطة بحساب إنستغرام احترافي.', 'This Page is not linked to a professional Instagram account.'],
+      META_UNREACHABLE: ['تعذر الوصول إلى ميتا الآن. حاول بعد دقيقة.', 'Meta could not be reached. Try again in a minute.'],
     };
     if (r.error || r.ok === false) { const e = ERR[r.error as string]; say(false, e ? t(e[0], e[1]) : t('لم يتم. حاول مرة أخرى.', 'It did not work. Try again.')); return null; }
     await loadChannels();
@@ -162,6 +169,19 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
     const r = await channelCall('telegram', { token: tgToken.trim() });
     if (r) { setTgToken(''); say(true, t(`تم ربط البوت ${r.name || ''}. كل رسالة تصله تظهر هنا.`, `Bot ${r.name || ''} connected. Every message it gets appears here.`)); }
   }
+  async function connectMeta() {
+    const r = await channelCall('meta', { kind: meta.kind, token: meta.token.trim(), app_secret: meta.secret.trim(), phone_id: meta.phone.trim() }) as { id?: string; hook?: string; verify?: string; subscribed?: boolean } | null;
+    if (!r?.id) return;
+    setMeta({ ...meta, token: '', secret: '', phone: '' });
+    setHook({ id: r.id, url: r.hook || '', verify: r.verify || '' });
+    say(true, r.subscribed === false ? t('حُفظت القناة، لكن الصفحة لم تشترك في التطبيق. أضف صلاحية pages_manage_metadata ثم أعد الربط.', 'Saved, but the Page did not subscribe to the app. Add pages_manage_metadata and connect again.') : t('حُفظت القناة. بقيت خطوة واحدة: الصق العنوان ورمز التحقق في تطبيقك على ميتا.', 'Saved. One step left: paste the address and verify token into your Meta app.'));
+  }
+  async function showHook(c: Channel) {
+    if (hook?.id === c.id) { setHook(null); return; }
+    const r = await channelCall('hook', { channel: c.id }) as { hook?: string; verify?: string } | null;
+    if (r?.hook) setHook({ id: c.id, url: r.hook, verify: r.verify || '' });
+  }
+  const copy = (v: string) => navigator.clipboard?.writeText(v).then(() => say(true, t('نُسخ.', 'Copied.')), () => say(false, t('لم يُنسخ. انسخه يدوياً.', 'Not copied. Copy it by hand.')));
   async function disconnect(c: Channel) {
     if (offAsk !== c.id) { setOffAsk(c.id); return; }
     setOffAsk('');
@@ -193,9 +213,17 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
           {channels.filter((c) => c.kind !== 'site' && c.kind !== 'widget').map((c) => (
             <div key={c.id} className="ibx-can">
               <div><b>{t(...CHANNEL_LABEL[c.kind])} <span dir="ltr">{c.name}</span></b><p>{c.active ? t('متصلة', 'Connected') : t('مفصولة. محادثاتها السابقة باقية للقراءة.', 'Disconnected. Its earlier conversations stay readable.')}</p></div>
+              {c.active && c.kind !== 'telegram' && <button className="btn btn-ghost sm" disabled={!!chBusy} onClick={() => showHook(c)}>{t('بيانات الربط', 'Webhook')}</button>}
               {c.active && <button className="btn btn-ghost sm" disabled={!!chBusy} onClick={() => disconnect(c)}>{offAsk === c.id ? t('تأكيد الفصل', 'Confirm') : t('افصل', 'Disconnect')}</button>}
             </div>
           ))}
+          {hook && <div className="ibx-hook">
+            <b>{t('الصق هذين في تطبيقك على ميتا (Webhooks) ثم اشترك في حقل messages', 'Paste these two into your Meta app (Webhooks), then subscribe to the messages field')}</b>
+            <label>{t('عنوان الاستقبال (Callback URL)', 'Callback URL')}</label>
+            <div className="ibx-code"><code dir="ltr">{hook.url}</code><button className="btn btn-ghost sm" onClick={() => copy(hook.url)}><Copy size={13} /> {t('انسخ', 'Copy')}</button></div>
+            <label>{t('رمز التحقق (Verify token)', 'Verify token')}</label>
+            <div className="ibx-code"><code dir="ltr">{hook.verify}</code><button className="btn btn-ghost sm" onClick={() => copy(hook.verify)}><Copy size={13} /> {t('انسخ', 'Copy')}</button></div>
+          </div>}
           <h4>{t('نافذة دردشة لأي موقع آخر تملكه', 'Chat window for any other website you own')}</h4>
           {!widget && <div><button className="btn btn-ghost sm" disabled={!!chBusy} onClick={() => channelCall('widget')}>{chBusy === 'widget' ? t('جارٍ الإنشاء…', 'Creating…') : t('أنشئ النافذة', 'Create the window')}</button></div>}
           {widget && <>
@@ -213,6 +241,24 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
             <button className="btn btn-primary sm" disabled={!tgToken.trim() || !!chBusy} onClick={connectTelegram}>{chBusy === 'telegram' ? t('جارٍ الربط…', 'Connecting…') : t('اربط', 'Connect')}</button>
           </div>
           <p className="muted" style={{ margin: 0 }}>{t('الرمز يُحفظ في الخادم فقط ولا يظهر بعد الحفظ.', 'The token is kept on the server only and is never shown again.')}</p>
+          <h4>{t('واتساب وماسنجر وإنستغرام', 'WhatsApp, Messenger and Instagram')}</h4>
+          <p className="muted" style={{ margin: 0 }}>{t('الربط الآن عبر تطبيقك أنت على منصة ميتا للمطورين (developers.facebook.com). الربط بضغطة واحدة يأتي لاحقاً.', 'For now you connect through your own app on Meta for Developers (developers.facebook.com). One-click connect comes later.')}</p>
+          <div className="ibx-filters" role="tablist">
+            {(['whatsapp', 'messenger', 'instagram'] as const).map((k) => <button key={k} role="tab" aria-selected={meta.kind === k} className={meta.kind === k ? 'on' : ''} onClick={() => setMeta({ ...meta, kind: k })}>{t(...CHANNEL_LABEL[k])}</button>)}
+          </div>
+          <ol className="ibx-steps">
+            <li>{t('أنشئ تطبيقاً من نوع Business في ميتا للمطورين، وأضف إليه منتج ', 'Create a Business app on Meta for Developers and add the product ')}{meta.kind === 'whatsapp' ? 'WhatsApp' : meta.kind === 'messenger' ? 'Messenger' : 'Instagram'}.</li>
+            <li>{meta.kind === 'whatsapp' ? t('من إعدادات واتساب انسخ «Phone number ID»، وأنشئ رمزاً دائماً لمستخدم نظام بصلاحية whatsapp_business_messaging.', 'From the WhatsApp setup copy the Phone number ID, and create a permanent system-user token with whatsapp_business_messaging.') : meta.kind === 'messenger' ? t('أنشئ رمز الصفحة (Page access token) بصلاحيتي pages_messaging و pages_manage_metadata.', 'Generate the Page access token with pages_messaging and pages_manage_metadata.') : t('اربط حساب إنستغرام الاحترافي بصفحتك، ثم أنشئ رمز الصفحة بصلاحيات instagram_manage_messages و pages_manage_metadata.', 'Link the professional Instagram account to your Page, then generate the Page token with instagram_manage_messages and pages_manage_metadata.')}</li>
+            <li>{t('انسخ «App secret» من إعدادات التطبيق الأساسية، ثم املأ الحقول واضغط «اربط».', 'Copy the App secret from the app’s basic settings, fill the fields and press Connect.')}</li>
+            <li>{t('سنعطيك عنواناً ورمز تحقق تلصقهما في قسم Webhooks بتطبيقك. بعدها تصل الرسائل إلى هذا الصندوق.', 'We then give you an address and a verify token to paste into Webhooks in your app. Messages then land here.')}</li>
+          </ol>
+          <div className="ibx-meta">
+            {meta.kind === 'whatsapp' && <input dir="ltr" inputMode="numeric" autoComplete="off" value={meta.phone} onChange={(e) => setMeta({ ...meta, phone: e.target.value })} placeholder="Phone number ID" aria-label="Phone number ID" />}
+            <input dir="ltr" type="password" autoComplete="off" spellCheck={false} value={meta.token} onChange={(e) => setMeta({ ...meta, token: e.target.value })} placeholder={meta.kind === 'whatsapp' ? 'Access token' : 'Page access token'} aria-label="Access token" />
+            <input dir="ltr" type="password" autoComplete="off" spellCheck={false} value={meta.secret} onChange={(e) => setMeta({ ...meta, secret: e.target.value })} placeholder="App secret" aria-label="App secret" />
+            <button className="btn btn-primary sm" disabled={!meta.token.trim() || !meta.secret.trim() || (meta.kind === 'whatsapp' && !meta.phone.trim()) || !!chBusy} onClick={connectMeta}>{chBusy === 'meta' ? t('جارٍ الربط…', 'Connecting…') : t('اربط', 'Connect')}</button>
+          </div>
+          <p className="muted" style={{ margin: 0 }}>{t('ميتا تسمح بالرد خلال 24 ساعة من آخر رسالة للعميل. بعدها يلزم قالب معتمد.', 'Meta allows replies within 24 hours of the customer’s last message. After that an approved template is required.')}</p>
         </div>
       )}
 

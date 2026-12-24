@@ -1,3 +1,4 @@
+import { META_GRAPH } from '@/lib/inboxChannels';
 import { generateText, tool, stepCountIs } from 'ai';
 import { z } from 'zod';
 import { sbAnon } from '@/lib/supabase/server';
@@ -101,6 +102,25 @@ export async function deliver(channel: ChannelSecret, ext: string, text: string)
         body: JSON.stringify({ chat_id: ext, text: text.slice(0, 3900), disable_web_page_preview: true }), signal: AbortSignal.timeout(9000) });
       const j = (await r.json().catch(() => ({}))) as { ok?: boolean; result?: { message_id?: number } };
       return j.ok ? { ok: true, extId: j.result?.message_id ? 'o' + j.result.message_id : undefined } : { ok: false, error: 'SEND_FAILED' };
+    } catch { return { ok: false, error: 'UNREACHABLE' }; }
+  }
+  if (channel.kind === 'whatsapp' || channel.kind === 'messenger' || channel.kind === 'instagram') {
+    const token = channel.secret.token || '';
+    if (!token) return { ok: false, error: 'NOT_CONNECTED' };
+    const wa = channel.kind === 'whatsapp';
+    // Meta's limits: 4096 characters on WhatsApp, 2000 on Messenger, 1000 on Instagram
+    const body = text.slice(0, wa ? 4000 : channel.kind === 'messenger' ? 1900 : 950);
+    try {
+      const r = await fetch(wa ? `${META_GRAPH}/${channel.external_id}/messages` : `${META_GRAPH}/me/messages`, {
+        method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(9000),
+        body: JSON.stringify(wa ? { messaging_product: 'whatsapp', to: ext, type: 'text', text: { body, preview_url: false } } : { recipient: { id: ext }, messaging_type: 'RESPONSE', message: { text: body } }),
+      });
+      const j = (await r.json().catch(() => ({}))) as { messages?: { id?: string }[]; message_id?: string; error?: { code?: number; error_subcode?: number } };
+      const sent = wa ? j.messages?.[0]?.id : j.message_id;
+      if (r.ok && sent) return { ok: true, extId: String(sent).slice(0, 300) };
+      // 131047 (WhatsApp) and 10 / 2018278 (Messenger, Instagram): more than 24 hours since the customer's last message
+      const late = j.error?.code === 131047 || j.error?.error_subcode === 2018278 || (j.error?.code === 10 && !wa);
+      return { ok: false, error: late ? 'WINDOW_CLOSED' : j.error?.code === 190 ? 'TOKEN_EXPIRED' : 'SEND_FAILED' };
     } catch { return { ok: false, error: 'UNREACHABLE' }; }
   }
   return { ok: false, error: 'NOT_SUPPORTED' };

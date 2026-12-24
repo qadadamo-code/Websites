@@ -19,3 +19,55 @@ export function tgMessage(u: unknown): Incoming | null {
   const name = cleanText([from?.first_name, from?.last_name].filter((x) => typeof x === 'string').join(' '), 120) || (typeof from?.username === 'string' ? '@' + cleanText(from.username, 60) : '');
   return { ext: String(chat.id), name, body, extId: 'm' + m.message_id };
 }
+
+// Meta channels (WhatsApp Cloud API, Messenger, Instagram messaging). The owner connects their own Meta app, so the
+// app secret that signs each notification is theirs, and the notification must name the account they connected.
+export const META_GRAPH = 'https://graph.facebook.com/v24.0';
+export type MetaKind = 'whatsapp' | 'messenger' | 'instagram';
+export const META_KINDS: readonly MetaKind[] = ['whatsapp', 'messenger', 'instagram'];
+
+const MEDIA: Record<string, [string, string]> = {
+  image: ['صورة', 'photo'], audio: ['رسالة صوتية', 'voice'], voice: ['رسالة صوتية', 'voice'], video: ['فيديو', 'video'], document: ['ملف', 'file'], file: ['ملف', 'file'],
+  sticker: ['ملصق', 'sticker'], location: ['موقع', 'location'], contacts: ['جهة اتصال', 'contact'], share: ['منشور', 'post'], story_mention: ['إشارة في قصة', 'story mention'],
+};
+const tag = (type: unknown, text: string) => { const m = MEDIA[String(type)]; return m ? `[${m[0]}]` + (text ? ' ' + text : '') : text; };
+const arr = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') as Record<string, unknown>[] : []);
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+const ID = /^[0-9]{5,25}$/;
+
+/** The customer messages inside one Meta notification that belong to the connected account. Echoes of our own answers,
+ * delivery receipts, reactions and other accounts' messages are left out. */
+export function metaMessages(kind: MetaKind, externalId: string, payload: unknown): Incoming[] {
+  const p = obj(payload), out: Incoming[] = [];
+  if (kind === 'whatsapp') {
+    if (p.object !== 'whatsapp_business_account') return out;
+    for (const e of arr(p.entry)) for (const c of arr(e.changes)) {
+      const v = obj(c.value);
+      if (c.field !== 'messages' || String(obj(v.metadata).phone_number_id || '') !== externalId) continue;
+      const names = new Map(arr(v.contacts).map((x) => [String(x.wa_id || ''), cleanText(obj(x.profile).name, 120)]));
+      for (const m of arr(v.messages)) {
+        const from = String(m.from || ''), id = String(m.id || ''), type = String(m.type || '');
+        if (!ID.test(from) || !id || id.length > 200) continue;
+        let body = '';
+        if (type === 'text') body = cleanText(obj(m.text).body);
+        else if (type === 'button') body = cleanText(obj(m.button).text);
+        else if (type === 'interactive') { const i = obj(m.interactive); body = cleanText(obj(i.button_reply).title) || cleanText(obj(i.list_reply).title); }
+        else body = tag(type, cleanText(obj(m[type]).caption));
+        if (body) out.push({ ext: from, name: names.get(from) || '', body, extId: id });
+      }
+    }
+    return out;
+  }
+  if (p.object !== (kind === 'messenger' ? 'page' : 'instagram')) return out;
+  for (const e of arr(p.entry)) {
+    if (String(e.id || '') !== externalId) continue;
+    for (const ev of arr(e.messaging)) {
+      const m = obj(ev.message), from = String(obj(ev.sender).id || ''), id = String(m.mid || '');
+      if (!ev.message || m.is_echo === true || m.is_deleted === true || !ID.test(from) || from === externalId || !id || id.length > 300) continue;
+      const att = arr(m.attachments)[0];
+      const body = att ? tag(att.type, cleanText(m.text)) : cleanText(m.text);
+      if (body) out.push({ ext: from, name: '', body, extId: id });
+    }
+  }
+  return out;
+}

@@ -57,3 +57,32 @@ assert.equal(tgMessage(tg({})), null, 'nothing to read');
 assert.equal(tgMessage(null), null);
 assert.equal(tgMessage(tg({ text: 'x', from: { username: 'mona' } }))?.name, '@mona');
 console.log('Inbox channel cases passed');
+
+// Meta notifications
+import { metaMessages } from '../lib/inboxChannels';
+import { metaSigOk, appProof } from '../lib/metaSig';
+import { createHmac } from 'crypto';
+const wa = { object: 'whatsapp_business_account', entry: [{ id: '1', changes: [{ field: 'messages', value: { metadata: { phone_number_id: '111222333' }, contacts: [{ wa_id: '201000000001', profile: { name: 'سارة' } }],
+  messages: [{ from: '201000000001', id: 'wamid.A', type: 'text', text: { body: 'مرحبا' } }, { from: '201000000001', id: 'wamid.B', type: 'image', image: { caption: 'هذا' } }, { from: '201000000001', id: 'wamid.C', type: 'reaction', reaction: { emoji: 'x' } },
+    { from: '201000000001', id: 'wamid.D', type: 'interactive', interactive: { button_reply: { title: 'نعم' } } }], statuses: [{ id: 'x', status: 'read' }] } }] }] };
+assert.deepEqual(metaMessages('whatsapp', '111222333', wa), [
+  { ext: '201000000001', name: 'سارة', body: 'مرحبا', extId: 'wamid.A' }, { ext: '201000000001', name: 'سارة', body: '[صورة] هذا', extId: 'wamid.B' }, { ext: '201000000001', name: 'سارة', body: 'نعم', extId: 'wamid.D' }]);
+assert.deepEqual(metaMessages('whatsapp', '999999999', wa), [], 'another number is not ours');
+assert.deepEqual(metaMessages('messenger', '111222333', wa), [], 'wrong object');
+const pg = (object: string) => ({ object, entry: [{ id: '55555', messaging: [
+  { sender: { id: '777777' }, recipient: { id: '55555' }, message: { mid: 'm1', text: 'السعر؟' } },
+  { sender: { id: '55555' }, recipient: { id: '777777' }, message: { mid: 'm2', text: 'ردنا', is_echo: true } },
+  { sender: { id: '777777' }, recipient: { id: '55555' }, message: { mid: 'm3', attachments: [{ type: 'image', payload: { url: 'https://x' } }] } },
+  { sender: { id: '777777' }, recipient: { id: '55555' }, read: { watermark: 1 } }] }, { id: '66666', messaging: [{ sender: { id: '888888' }, message: { mid: 'm9', text: 'x' } }] }] });
+assert.deepEqual(metaMessages('messenger', '55555', pg('page')), [{ ext: '777777', name: '', body: 'السعر؟', extId: 'm1' }, { ext: '777777', name: '', body: '[صورة]', extId: 'm3' }]);
+assert.equal(metaMessages('instagram', '55555', pg('instagram')).length, 2);
+assert.deepEqual(metaMessages('instagram', '55555', pg('page')), []);
+assert.deepEqual(metaMessages('messenger', '55555', null), []);
+const raw = JSON.stringify(wa), sig = 'sha256=' + createHmac('sha256', 'a'.repeat(32)).update(raw).digest('hex');
+assert.equal(metaSigOk(raw, sig, 'a'.repeat(32)), true);
+assert.equal(metaSigOk(raw + ' ', sig, 'a'.repeat(32)), false, 'a changed body fails');
+assert.equal(metaSigOk(raw, sig, 'b'.repeat(32)), false, 'another app secret fails');
+assert.equal(metaSigOk(raw, null, 'a'.repeat(32)), false);
+assert.equal(metaSigOk(raw, sig, ''), false, 'no secret, no trust');
+assert.equal(appProof('tok', 'sec').length, 64);
+console.log('Inbox Meta cases passed');
