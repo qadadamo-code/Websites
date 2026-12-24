@@ -352,3 +352,7 @@
   .ibx.has-sel .ibx-list{display:none}.ibx:not(.has-sel) .ibx-thread{display:none}
   .ibx-back{display:block}.ibx-m{max-width:90%}
 }
+.ibx-code{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ibx-code code{flex:1;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid var(--line-2);background:var(--bg);font-size:12.5px;overflow-x:auto;white-space:nowrap}
+.ibx-code input{flex:1;min-width:180px}
+.ibx-steps{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.7;color:var(--muted)}

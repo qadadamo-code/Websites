@@ -106,12 +106,14 @@ export async function deliver(channel: ChannelSecret, ext: string, text: string)
   return { ok: false, error: 'NOT_SUPPORTED' };
 }
 
+export type Handled = { ok: boolean; mode: 'ai' | 'human'; reply?: string; limited?: boolean };
+
 /** A message from a customer on a connected channel: store it, and let the assistant answer unless the team took over. */
-export async function handleInbound(channelId: string, ext: string, name: string, body: string, extId: string | null): Promise<'ok' | 'ignored'> {
+export async function handleInbound(channelId: string, ext: string, name: string, body: string, extId: string | null): Promise<Handled> {
   const r = await inboxIn(channelId, ext, name, body, extId);
-  if (!r || r.dup || r.limited || !r.kind) return 'ignored';
+  if (!r || r.dup || !r.kind) return { ok: false, mode: 'ai', limited: !!r?.limited };
   const ch = await channelSecret(channelId);
-  if (!ch) return 'ignored';
+  if (!ch) return { ok: false, mode: 'ai' };
   if (r.mode === 'human' || !r.ai_on) {
     // the team answers; outside working hours the customer hears once that the message arrived
     const b = await inboxBrain(r.project);
@@ -120,16 +122,16 @@ export async function handleInbound(channelId: string, ext: string, name: string
       const last = (await inboxHistory(r.conv, 4)) || [];
       if (!last.some((t) => t.by === 'system')) { const d = await deliver(ch, ext, b.away); if (d.ok) await inboxOut(r.conv, 'system', b.away, { extId: d.extId }); }
     }
-    return 'ok';
+    return { ok: true, mode: 'human' };
   }
   const a = await answerConv(r.project, r.conv, r.kind);
   if ('error' in a) {
     // no answer possible: the conversation waits for the team instead of going silent
     if (a.error !== 'EMPTY') await inboxOut(r.conv, 'system', '', { handoff: true, summary: a.error === 'UNPAID' ? 'لم يرد المساعد لأن رصيد النجوم لا يكفي أو بلغ حد اليوم.' : 'لم يتمكن المساعد من الرد.' });
-    return 'ok';
+    return { ok: true, mode: 'human' };
   }
   const d = await deliver(ch, ext, a.text);
   const id = await inboxOut(r.conv, 'ai', a.text, { extId: d.extId, handoff: a.handoff, summary: a.summary });
   if (!d.ok && id) await inboxMark(id, 'failed');
-  return 'ok';
+  return { ok: true, mode: a.handoff ? 'human' : 'ai', reply: a.text };
 }

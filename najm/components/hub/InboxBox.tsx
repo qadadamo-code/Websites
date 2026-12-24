@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Bot, Check, Lock, RotateCcw, Send, Settings2, StickyNote, Trash2, UserRound } from 'lucide-react';
+import { ArrowRight, Bot, Check, Copy, Lock, Plug, RotateCcw, Send, Settings2, StickyNote, Trash2, UserRound } from 'lucide-react';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { CHANNEL_LABEL, ago, cleanHours, cleanTags, type ChannelKind, type Hours } from '@/lib/inbox';
@@ -37,7 +37,10 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
   const [canned, setCanned] = useState<Canned[]>([]);
-  const [panel, setPanel] = useState<'none' | 'settings'>('none');
+  const [panel, setPanel] = useState<'none' | 'settings' | 'channels'>('none');
+  const [tgToken, setTgToken] = useState('');
+  const [chBusy, setChBusy] = useState('');
+  const [offAsk, setOffAsk] = useState('');
   const [st, setSt] = useState<Settings>({ ai_on: true, tone: '', knowledge: '', away: '', hours: cleanHours(null) });
   const [newCan, setNewCan] = useState({ title: '', body: '' });
   const [delCan, setDelCan] = useState<number | null>(null);
@@ -139,6 +142,34 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
     if (!error) setCanned((l) => l.filter((x) => x.id !== id));
   }
 
+  const loadChannels = useCallback(async () => { const { data } = await sb().rpc('najm_inbox_channels_list', { p_project: projectId }); setChannels((data as Channel[]) || []); }, [projectId]);
+  async function channelCall(action: string, extra: Record<string, unknown> = {}) {
+    setChBusy(action);
+    const r = await fetch('/api/inbox/channels', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: projectId, action, ...extra }) }).then((x) => x.json()).catch(() => ({ error: 'NETWORK' }));
+    setChBusy('');
+    const ERR: Record<string, [string, string]> = {
+      TG_TOKEN: ['الرمز غير صحيح. انسخه كما هو من BotFather.', 'The token is not valid. Copy it exactly from BotFather.'],
+      TAKEN: ['هذا البوت مربوط بمشروع آخر. افصله هناك أولاً.', 'This bot is connected to another project. Disconnect it there first.'],
+      TG_HOOK: ['تحقق تيليجرام من الرمز لكنه لم يقبل الربط. حاول بعد دقيقة.', 'Telegram accepted the token but refused the link. Try again in a minute.'],
+      EDITORS_ONLY: ['ربط القنوات لصاحب المشروع والمحررين فقط.', 'Only the owner and editors can connect channels.'],
+      RATE: ['محاولات كثيرة. انتظر قليلاً.', 'Too many attempts. Wait a little.'],
+    };
+    if (r.error || r.ok === false) { const e = ERR[r.error as string]; say(false, e ? t(e[0], e[1]) : t('لم يتم. حاول مرة أخرى.', 'It did not work. Try again.')); return null; }
+    await loadChannels();
+    return r as { ok: true; id?: string; name?: string };
+  }
+  async function connectTelegram() {
+    const r = await channelCall('telegram', { token: tgToken.trim() });
+    if (r) { setTgToken(''); say(true, t(`تم ربط البوت ${r.name || ''}. كل رسالة تصله تظهر هنا.`, `Bot ${r.name || ''} connected. Every message it gets appears here.`)); }
+  }
+  async function disconnect(c: Channel) {
+    if (offAsk !== c.id) { setOffAsk(c.id); return; }
+    setOffAsk('');
+    if (await channelCall('off', { channel: c.id })) say(true, t('فُصلت القناة. المحادثات السابقة باقية.', 'Channel disconnected. Earlier conversations stay.'));
+  }
+  const widget = channels.find((c) => c.kind === 'widget' && c.active);
+  const snippet = widget && typeof window !== 'undefined' ? `<script src="${window.location.origin}/najm-widget.js" data-id="${widget.id}" defer></script>` : '';
+
   if (off) return <div className="db-main"><p className="muted">{t('المحادثات غير مفعّلة بعد على هذا الخادم.', 'Conversations are not switched on yet.')}</p></div>;
   if (!convs) return <div className="db-main"><p className="muted">{t('جارٍ التحميل…', 'Loading…')}</p></div>;
 
@@ -149,10 +180,41 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
     <div className="db-main">
       <div className="db-tools">
         <span className="muted">{t('كل ما يكتبه عملاؤك في مكان واحد. المساعد يرد عنك، وحين ترد أنت تصبح المحادثة لك حتى تعيدها له.', 'Everything your customers write, in one place. The assistant answers for you; once you answer, the conversation is yours until you give it back.')}</span>
-        <button className="btn btn-ghost sm" style={{ marginInlineStart: 'auto' }} onClick={() => setPanel(panel === 'settings' ? 'none' : 'settings')}><Settings2 size={14} /> {t('إعدادات المساعد والردود', 'Assistant and replies')}</button>
+        <button className="btn btn-ghost sm" style={{ marginInlineStart: 'auto' }} onClick={() => setPanel(panel === 'channels' ? 'none' : 'channels')}><Plug size={14} /> {t('القنوات', 'Channels')}</button>
+        <button className="btn btn-ghost sm" onClick={() => setPanel(panel === 'settings' ? 'none' : 'settings')}><Settings2 size={14} /> {t('إعدادات المساعد والردود', 'Assistant and replies')}</button>
       </div>
       {flash && <p className={flash.ok ? 'ibx-ok' : 'ibx-err'} role="status">{flash.text}</p>}
       {waiting > 0 && <p className="ibx-wait">{t(`${waiting} محادثة تنتظر رد الفريق.`, `${waiting} conversation(s) waiting for the team.`)}</p>}
+
+      {panel === 'channels' && (
+        <div className="ibx-set">
+          <h4 style={{ margin: 0 }}>{t('القنوات المتصلة', 'Connected channels')}</h4>
+          <div className="ibx-can"><div><b>{t('دردشة الموقع', 'Site chat')}</b><p>{published ? t('تعمل تلقائياً في موقعك المنشور على نجم.', 'Works automatically on your published Najm site.') : t('تبدأ تلقائياً حين تنشر موقعك.', 'Starts automatically when you publish your site.')}</p></div></div>
+          {channels.filter((c) => c.kind !== 'site' && c.kind !== 'widget').map((c) => (
+            <div key={c.id} className="ibx-can">
+              <div><b>{t(...CHANNEL_LABEL[c.kind])} <span dir="ltr">{c.name}</span></b><p>{c.active ? t('متصلة', 'Connected') : t('مفصولة. محادثاتها السابقة باقية للقراءة.', 'Disconnected. Its earlier conversations stay readable.')}</p></div>
+              {c.active && <button className="btn btn-ghost sm" disabled={!!chBusy} onClick={() => disconnect(c)}>{offAsk === c.id ? t('تأكيد الفصل', 'Confirm') : t('افصل', 'Disconnect')}</button>}
+            </div>
+          ))}
+          <h4>{t('نافذة دردشة لأي موقع آخر تملكه', 'Chat window for any other website you own')}</h4>
+          {!widget && <div><button className="btn btn-ghost sm" disabled={!!chBusy} onClick={() => channelCall('widget')}>{chBusy === 'widget' ? t('جارٍ الإنشاء…', 'Creating…') : t('أنشئ النافذة', 'Create the window')}</button></div>}
+          {widget && <>
+            <p className="muted" style={{ margin: 0 }}>{t('الصق هذا السطر قبل نهاية الصفحة في موقعك. يمكنك تغيير اللون بإضافة data-color="#0F766E".', 'Paste this line before the end of the page on your site. Change the colour by adding data-color="#0F766E".')}</p>
+            <div className="ibx-code"><code dir="ltr">{snippet}</code><button className="btn btn-ghost sm" onClick={() => { navigator.clipboard?.writeText(snippet).then(() => say(true, t('نُسخ السطر.', 'Copied.')), () => say(false, t('لم يُنسخ. انسخه يدوياً.', 'Not copied. Copy it by hand.'))); }}><Copy size={13} /> {t('انسخ', 'Copy')}</button></div>
+          </>}
+          <h4>{t('تيليجرام', 'Telegram')}</h4>
+          <ol className="ibx-steps">
+            <li>{t('افتح تيليجرام وابحث عن BotFather، ثم أرسل له /newbot واتبع ما يطلبه لتسمية بوت نشاطك.', 'Open Telegram, find BotFather, send /newbot and follow it to name your business bot.')}</li>
+            <li>{t('انسخ الرمز الذي يعطيك إياه (يبدأ بأرقام ثم نقطتين).', 'Copy the token it gives you (digits, then a colon).')}</li>
+            <li>{t('الصقه هنا واضغط «اربط». بعدها كل من يراسل البوت تصل رسالته إلى هذا الصندوق ويرد عليه المساعد.', 'Paste it here and press Connect. From then on every message to the bot lands here and the assistant answers.')}</li>
+          </ol>
+          <div className="ibx-code">
+            <input dir="ltr" type="password" autoComplete="off" spellCheck={false} value={tgToken} onChange={(e) => setTgToken(e.target.value)} placeholder="123456789:AA…" aria-label={t('رمز البوت', 'Bot token')} />
+            <button className="btn btn-primary sm" disabled={!tgToken.trim() || !!chBusy} onClick={connectTelegram}>{chBusy === 'telegram' ? t('جارٍ الربط…', 'Connecting…') : t('اربط', 'Connect')}</button>
+          </div>
+          <p className="muted" style={{ margin: 0 }}>{t('الرمز يُحفظ في الخادم فقط ولا يظهر بعد الحفظ.', 'The token is kept on the server only and is never shown again.')}</p>
+        </div>
+      )}
 
       {panel === 'settings' && (
         <div className="ibx-set">

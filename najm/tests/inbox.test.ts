@@ -42,3 +42,18 @@ assert.equal(cleanTags(Array.from({ length: 20 }, (_, i) => 't' + i)).length, 8)
 assert.deepEqual(cleanTags(7), []);
 
 console.log('Inbox cases passed');
+
+// Telegram updates
+import { tgMessage } from '../lib/inboxChannels';
+const tg = (m: Record<string, unknown>) => ({ update_id: 1, message: { message_id: 7, chat: { id: 555, type: 'private' }, from: { first_name: 'منى', last_name: 'علي' }, ...m } });
+assert.deepEqual(tgMessage(tg({ text: ' السعر؟ ' })), { ext: '555', name: 'منى علي', body: 'السعر؟', extId: 'm7' });
+assert.equal(tgMessage(tg({ text: '/start' }))?.body, 'مرحباً');
+assert.equal(tgMessage(tg({ photo: [{}], caption: 'هذا المنتج' }))?.body, '[صورة] هذا المنتج');
+assert.equal(tgMessage(tg({ voice: {} }))?.body, '[رسالة صوتية]');
+assert.equal(tgMessage(tg({ text: 'x', chat: { id: -100, type: 'group' } })), null, 'groups are ignored');
+assert.equal(tgMessage(tg({ text: 'x', from: { is_bot: true } })), null, 'bots are ignored');
+assert.equal(tgMessage({ edited_message: { text: 'x' } }), null);
+assert.equal(tgMessage(tg({})), null, 'nothing to read');
+assert.equal(tgMessage(null), null);
+assert.equal(tgMessage(tg({ text: 'x', from: { username: 'mona' } }))?.name, '@mona');
+console.log('Inbox channel cases passed');
