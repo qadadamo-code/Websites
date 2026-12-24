@@ -131,6 +131,15 @@ export function applyCatalog(html: string, rows: CatRow[]): string {
     const row = by.get(normName(unent(a ?? b ?? '')).slice(0, 160));
     return row && row.active && row.price != null ? open + fmt(row.price) : m;
   });
+  // product lists the page keeps in its own scripts ({name: "…", price: 120}, also the najm-prices list): the price a
+  // card or a cart shows comes from there, so it follows the catalogue too and never differs from what the checkout charges
+  out = out.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, (sc) => {
+    if (/\bid\s*=\s*["']najm-(?:catalog|schema)["']/i.test(sc.slice(0, 200)) || /\bsrc\s*=/i.test(sc.slice(0, sc.indexOf('>') + 1))) return sc;
+    return sc.replace(/(["']?(?:name|title)["']?\s*:\s*(["'`])((?:(?!\2)[^\\\n]){1,160})\2[^{}]{0,300}?["']?(?:price|amount)["']?\s*:\s*["']?)([0-9٠-٩][0-9٠-٩.]*)/g, (m, head: string, _q: string, name: string) => {
+      const row = by.get(normName(name).slice(0, 160));
+      return row && row.active && row.price != null ? head + String(row.price) : m;
+    });
+  });
   const json = JSON.stringify(rows.filter((r) => r.active)).replace(/</g, '\\u003c');
   const block = `<style>[data-najm-off]{display:none!important}</style><script type="application/json" id="najm-catalog">${json}</script>`;
   return /<\/body>/i.test(out) ? out.replace(/<\/body>/i, block + '</body>') : out + block;

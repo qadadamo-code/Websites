@@ -87,3 +87,16 @@ assert.ok(/id="najm-schema"/.test(SYSTEM_DB_DOC));
 const v102 = fs.readFileSync('supabase/schema_v102_ref_check_on_change.sql', 'utf8');
 assert.ok(/NAJM_INVALID:%:min/.test(v102) && /NAJM_INVALID:%:max/.test(v102) && !/\bdrop\b|\bdelete\b|\bupdate\s+public/i.test(v102));
 console.log('qa-round7 ok');
+
+// round 8: the page's own product list follows the owner's catalogue price
+import { applyCatalog, readCatalog } from '@/lib/catalog';
+const cat = readCatalog([{ key: 'دفتر qa', name: 'دفتر QA', price: 130, active: true, options: [] }]);
+assert.equal(cat.length, 1, 'catalogue row read');
+const shopPage = `<html><body><span data-najm-price="دفتر QA">120</span><script type="application/json" id="najm-prices">[{"name":"دفتر QA","price":120},{"name":"قلم QA","price":40}]</script><script>const PRODUCTS=[{id:"nb",name:"دفتر QA",nameEn:"QA Notebook",price:120,stock:25},{id:"pen",name:"قلم QA",price:40}];</script></body></html>`;
+const served = applyCatalog(shopPage, cat);
+assert.ok(served.includes('name:"دفتر QA",nameEn:"QA Notebook",price:130'), 'script list follows the catalogue');
+assert.ok(served.includes('{"name":"دفتر QA","price":130}'), 'price list follows the catalogue');
+assert.ok(served.includes('name:"قلم QA",price:40'), 'a product outside the catalogue is untouched');
+assert.ok(served.includes('<span data-najm-price="دفتر QA">130'));
+assert.equal(applyCatalog(shopPage, []), shopPage);
+console.log('qa-round8 ok');

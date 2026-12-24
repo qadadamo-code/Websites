@@ -308,7 +308,7 @@
     quote: function (items, coupon, zone) { return payCall({ action: 'quote', items: items, coupon: coupon || '', zone: zone || '' }); },
     checkout: function (items, customer) {
       if (!shopOn) return Promise.reject(new Error('OFF'));
-      items = (Array.isArray(items) ? items : [items]).map(function (i) { var x = { name: i.name || i.title, price: Number(i.price), qty: Math.max(1, parseInt(i.qty || i.quantity || 1, 10)) }; var v = String(i.variant || i.option || '').trim(); if (v) x.variant = v.slice(0, 60); var cp = najm.catalog.price(x.name, v); if (cp != null) x.price = cp; return x; });
+      items = (Array.isArray(items) ? items : [items]).map(function (i) { var x = { name: i.name || i.title, price: Number(i.price), qty: Math.max(1, parseInt(i.qty || i.quantity || 1, 10)) }; var v = String(i.variant || i.option || '').trim(); if (v) x.variant = v.slice(0, 60); var cp = najm.catalog.price(x.name, v); if (cp != null) { if (isFinite(x.price) && Math.abs(cp - x.price) > 0.004) x.was = x.price; x.price = cp; } return x; });
       if (customer && customer.name && customer.phone && customer.method) return startPay(items, customer, customer);
       return new Promise(function (resolve, reject) {
         var total = items.reduce(function (a, i) { return a + i.price * i.qty; }, 0), q = null, method = payOn ? 'card' : stripeOn ? 'stripe' : paypalOn ? 'paypal' : 'cod';
@@ -320,7 +320,7 @@
         try { localStorage.removeItem('najm-buyer'); } catch (e) {}
         var o = document.createElement('div'); o.className = 'nj-pay';
         o.innerHTML = '<form novalidate><h3>' + T('إتمام الطلب', 'Checkout') + (payOn || stripeOn || paypalOn ? ' <span class="nj-lock">🔒 ' + T('دفع آمن', 'Secure') + '</span>' : '') + '</h3>' +
-          '<div class="nj-li"><div class="nj-lines">' + items.map(function (i) { return '<div class="nj-row"><span>' + esc2(i.name) + (i.variant ? ' <small>(' + esc2(i.variant) + ')</small>' : '') + ' <small>× ' + i.qty + '</small></span><b dir="ltr">' + money(i.price * i.qty) + '</b></div>'; }).join('') + '</div>' +
+          '<div class="nj-li"><div class="nj-lines">' + items.map(function (i) { return '<div class="nj-row"><span>' + esc2(i.name) + (i.variant ? ' <small>(' + esc2(i.variant) + ')</small>' : '') + ' <small>× ' + i.qty + '</small></span><b dir="ltr">' + money(i.price * i.qty) + '</b></div>' + (i.was != null ? '<div class="nj-row" role="status" style="color:#B45309;font-size:13px"><span>' + T('تغيّر سعر هذا المنتج: كان ', 'The price of this item changed: it was ') + '<span dir="ltr">' + money(i.was) + '</span>' + T(' وصار ', ' and is now ') + '<span dir="ltr">' + money(i.price) + '</span></span></div>' : ''); }).join('') + '</div>' +
           '<div class="nj-extra"></div><div class="nj-row nj-tot"><span>' + T('الإجمالي', 'Total') + '</span><span dir="ltr" class="nj-t">' + money(total) + ' ' + CUR + '</span></div></div>' +
           '<select name="zone" hidden></select>' +
           '<div class="nj-cp"><input name="coupon" dir="ltr" autocomplete="off" placeholder="' + T('كود خصم (اختياري)', 'Discount code (optional)') + '"><button type="button" class="nj-ap">' + T('تطبيق', 'Apply') + '</button></div><div class="nj-cm"></div>' +
