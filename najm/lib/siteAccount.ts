@@ -15,8 +15,10 @@ export function acctChannels() {
   return { wa: base && waReady() && !!process.env.WA_OTP_TEMPLATE, email: base && mailReady(), google: base && googleReady() };
 }
 
-/** Google sign-in for site customers switches on once GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set. */
-export const googleReady = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+/** Google sign-in for site customers needs the Google keys and GOOGLE_SIGNIN_LIVE=1. The flag is separate because the
+ * same keys also serve the inbox's YouTube connection, and while Google still holds the app in "testing" only listed
+ * test users can sign in: a customer of a published site would meet a refusal page. Set the flag once it is published. */
+export const googleReady = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_SIGNIN_LIVE === '1');
 
 const mac = (s: string) => createHmac('sha256', secret()).update('site-acct:' + s).digest('base64url');
 
