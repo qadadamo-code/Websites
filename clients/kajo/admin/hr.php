@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $row = ['name' => trim((string)$_POST['name']), 'phone' => trim((string)($_POST['phone'] ?? '')), 'job' => trim((string)($_POST['job'] ?? '')),
                     'national_id' => trim((string)($_POST['national_id'] ?? '')), 'salary' => to_cents($_POST['salary'] ?? 0),
                     'pay_type' => array_key_exists($_POST['pay_type'] ?? '', KJ_PAY_TYPES) ? $_POST['pay_type'] : 'monthly', 'work_hours' => (float)($_POST['work_hours'] ?? 8),
-                    'hire_date' => $_POST['hire_date'] ?: null, 'user_id' => (int)($_POST['user_id'] ?? 0) ?: null, 'active' => !empty($_POST['active']) ? 1 : 0, 'note' => trim((string)($_POST['note'] ?? '')),
+                    'hire_date' => ($_POST['hire_date'] ?? '') ?: null, 'user_id' => (int)($_POST['user_id'] ?? 0) ?: null, 'active' => !empty($_POST['active']) ? 1 : 0, 'note' => trim((string)($_POST['note'] ?? '')),
                     'is_driver' => !empty($_POST['is_driver']) ? 1 : 0, 'vehicle' => trim((string)($_POST['vehicle'] ?? '')), 'plate' => trim((string)($_POST['plate'] ?? '')),
                     'license_no' => trim((string)($_POST['license_no'] ?? '')), 'license_exp' => ($_POST['license_exp'] ?? '') ?: null, 'driver_fee' => to_cents($_POST['driver_fee'] ?? 0)];
                 if ($row['name'] === '') throw new RuntimeException('اكتب اسم الموظف');

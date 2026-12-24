@@ -132,13 +132,14 @@ function do_roast(int $inId, float $inQty, int $outId, float $outQty, string $le
     }
 }
 
-function upsert_customer(?string $name, ?string $phone, string $source = 'pos'): ?int
+function upsert_customer(?string $name, ?string $phone, string $source = 'pos', bool $touch = true): ?int
 {
     $phone = norm_phone($phone);
     if (strlen($phone) < 8) return null;
     $c = q1('SELECT id, name FROM customers WHERE phone=?', [$phone]);
     if ($c) {
-        if ($name && !$c['name']) q('UPDATE customers SET name=?, updated_at=? WHERE id=?', [$name, now(), $c['id']]);
+        // $touch=false (website guest): link the order to the existing customer but never edit their saved profile
+        if ($touch && $name && !$c['name']) q('UPDATE customers SET name=?, updated_at=? WHERE id=?', [$name, now(), $c['id']]);
         return (int)$c['id'];
     }
     return insert('customers', ['name' => $name ?: null, 'phone' => $phone, 'source' => $source, 'created_at' => now(), 'updated_at' => now()]);
@@ -389,6 +390,8 @@ function complete_online_order(int $orderId, string $method, ?int $shiftId): voi
     $own = !$pdo->inTransaction(); // also called from inside a delivery update
     if ($own) $pdo->beginTransaction();
     try {
+        // Claim the order under the write lock: two cashiers/drivers pressing «تم التسليم» at once can't take stock or post payment twice.
+        if (q("UPDATE orders SET updated_at=? WHERE id=? AND status NOT IN ('paid','cancelled','refunded')", [now(), $orderId])->rowCount() !== 1) throw new RuntimeException('الطلب اتسلم أو اتلغى خلاص');
         $cost = 0;
         foreach (qall('SELECT * FROM order_lines WHERE order_id=?', [$orderId]) as $l) {
             $lc = line_stock_out($l, ['ref_type' => 'order', 'ref_id' => $orderId, 'wh' => (int)($o['wh_id'] ?: wh_for('online'))]);

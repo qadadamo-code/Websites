@@ -7,11 +7,14 @@ $S = [
     'name' => setting('store_name_ar'), 'name_en' => setting('store_name_en'), 'phone' => setting('phone'), 'wa' => setting('whatsapp'),
     'addr' => setting('address_ar'), 'addr_en' => setting('address_en'), 'hours' => setting('hours_ar'), 'hours_en' => setting('hours_en'),
     'fee' => (int)setting('delivery_fee', 0), 'min' => (int)setting('online_min', 0), 'open' => (bool)setting('online_open', true),
-    'instapay' => setting('instapay_handle'), 'vf' => setting('vfcash_number'),
+    'instapay' => setting('instapay_handle'), 'vf' => setting('vfcash_number'), 'pickup' => kj_pickup_ready(), 'map' => (string)setting('map_url', ''),
     'video' => (array)setting('site_video', []) + ['hero' => true, 'reels' => true, 'autoplay' => true],
 ];
-$roast = q1("SELECT r.at, r.level, p.name_ar, p.name_en, p.origin FROM roasts r JOIN products p ON p.id=r.out_product_id WHERE r.kind='roast' ORDER BY r.id DESC LIMIT 1");
-if (!$roast) { $f = q1("SELECT p.name_ar, p.name_en, p.origin, p.roast level FROM products p JOIN categories c ON c.id=p.cat_id WHERE c.line='coffee' AND p.active=1 ORDER BY p.featured DESC, p.sort LIMIT 1"); $roast = ($f ?: ['name_ar' => 'برازيلي وسط', 'name_en' => 'Brazilian medium', 'origin' => 'البرازيل', 'level' => 'وسط']) + ['at' => today() . ' 10:30:00']; }
+$roast = q1("SELECT r.at, r.level, p.name_ar, p.name_en, p.origin FROM roasts r JOIN products p ON p.id=r.out_product_id WHERE r.kind='roast' ORDER BY r.at DESC, r.id DESC LIMIT 1");
+// «دفعة النهارده» only when a roast was really logged today (shop time zone); otherwise the real date as «آخر دفعة تحميص»; no roast at all = no date, no claim.
+if (!$roast) { $f = q1("SELECT p.name_ar, p.name_en, p.origin, p.roast level FROM products p JOIN categories c ON c.id=p.cat_id WHERE c.line='coffee' AND p.active=1 ORDER BY p.featured DESC, p.sort LIMIT 1"); $roast = ($f ?: ['name_ar' => 'برازيلي وسط', 'name_en' => 'Brazilian medium', 'origin' => 'البرازيل', 'level' => 'وسط']) + ['at' => null]; }
+$batchKey = !$roast['at'] ? 'small_batch' : (substr((string)$roast['at'], 0, 10) === today() ? 'today_batch' : 'last_batch');
+$batchAr = ['today_batch' => 'دفعة النهارده', 'last_batch' => 'آخر دفعة تحميص', 'small_batch' => 'بنحمّص على دفعات صغيرة'][$batchKey];
 $hero = null;
 if ($S['video']['hero']) foreach ($cat['videos'] as $v) if ($v['place'] === 'hero') { $hero = $v; break; }
 $m = member();
@@ -81,11 +84,11 @@ $wa = preg_replace('/\D+/', '', (string)$S['wa']);
     </div>
   </div>
   <aside class="batch-card">
-    <div class="stamp" aria-hidden="true"><svg viewBox="0 0 100 100"><defs><path id="circ" d="M50 50m-38 0a38 38 0 1076 0a38 38 0 10-76 0"/></defs><text><textPath href="#circ">ROASTED TODAY · KAJO &amp; BON · </textPath></text></svg><b><svg><use href="#i-bean"/></svg></b></div>
+    <div class="stamp" aria-hidden="true"><svg viewBox="0 0 100 100"><defs><path id="circ" d="M50 50m-38 0a38 38 0 1076 0a38 38 0 10-76 0"/></defs><text><textPath href="#circ"><?= $batchKey === 'today_batch' ? 'ROASTED TODAY' : 'FRESH ROASTED' ?> · KAJO &amp; BON · </textPath></text></svg><b><svg><use href="#i-bean"/></svg></b></div>
     <div>
-      <small data-t="today_batch">دفعة النهارده</small>
+      <small data-t="<?= $batchKey ?>"><?= e($batchAr) ?></small>
       <strong data-ar="<?= e($roast['name_ar']) ?>" data-en="<?= e($roast['name_en'] ?: $roast['name_ar']) ?>"><?= e($roast['name_ar']) ?></strong>
-      <span><?= e(date('d/m', strtotime($roast['at']))) ?> · <?= e(date('H:i', strtotime($roast['at']))) ?></span>
+      <?php if ($roast['at']): ?><span><?= $batchKey === 'today_batch' ? '' : e(date('d/m', strtotime($roast['at']))) . ' · ' ?><?= e(date('H:i', strtotime($roast['at']))) ?></span><?php endif; ?>
     </div>
   </aside>
 </section>
@@ -93,7 +96,7 @@ $wa = preg_replace('/\D+/', '', (string)$S['wa']);
 <div class="facts">
   <div><small data-t="f_del">التوصيل</small><b><?= $S['fee'] ? e(money($S['fee'])) : '<span data-t="free">مجاني</span>' ?></b></div>
   <?php if ($S['min']): ?><div><small data-t="f_min">أقل طلب</small><b><?= e(money($S['min'])) ?></b></div><?php endif; ?>
-  <div><small data-t="f_pick">استلام من المحل</small><b data-t="f_pick2">جاهز في دقايق</b></div>
+  <div><small data-t="f_pick">استلام من المحل</small><?php if ($S['pickup']): ?><b data-t="f_pick2">جاهز في دقايق</b><?php else: ?><b data-t="f_pick3">بعد إعلان عنوان الفرع</b><?php endif; ?></div>
   <div><small data-t="f_pts">نقاط على كل طلب</small><b data-t="f_pts2">تتحول لخصم</b></div>
 </div>
 

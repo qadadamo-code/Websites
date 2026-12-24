@@ -657,6 +657,15 @@
       $('#pays', sh).innerHTML = pays.map(function (p, i) { return '<div><span>' + esc(methods[p.method]) + (p.ref ? ' · ' + esc(p.ref) : '') + '</span><span>' + money(p.amount) + ' <button data-rp="' + i + '">×</button></span></div>'; }).join('');
       $('#remain', sh).className = 'remain' + (r < 0 ? ' change' : '');
       $('#remain', sh).innerHTML = r > 0 ? '<span>الباقي</span><span>' + money(r) + '</span>' : (r < 0 ? '<span>الفكة للعميل</span><span>' + money(-r) + '</span>' : '<span>تمام</span><span>✓</span>');
+      preview();
+    }
+    // Live preview only: what the typed/picked amount would leave as change. Nothing is recorded until «إتمام البيع».
+    function typed() { return Math.round(parseFloat(($('#pamt', sh).value || '0').replace(',', '.')) * 100) || 0; }
+    function preview() {
+      var r = rem(), a = typed(), fb = $('#finish', sh), after = r - (a > 0 ? a : 0);
+      sh.querySelectorAll('[data-q]').forEach(function (x) { x.classList.toggle('on', Math.round(+x.dataset.q * 100) === a && a > 0); });
+      if (r > 0 && a > 0 && method === 'cash' && after < 0) $('#remain', sh).innerHTML = '<span>المستلم ' + money(a) + ' · الفكة للعميل</span><span>' + money(-after) + '</span>', $('#remain', sh).className = 'remain change';
+      fb.textContent = (r > 0 && after > 0) ? 'إتمام البيع' : 'تأكيد وإتمام البيع' + (after < 0 ? ' · فكة ' + money(-after) : (r < 0 ? ' · فكة ' + money(-r) : ''));
     }
     function addCurrent() {
       var a = Math.round(parseFloat(($('#pamt', sh).value || '0').replace(',', '.')) * 100);
@@ -670,13 +679,15 @@
       if (b.id === 'rmax' || b.id === 'r0') { if (pays.length) { toast('امسح الدفعات الأول', 'err'); return; } applyPts(b.id === 'rmax' ? cap : 0); $('#rpts', sh).value = pts || ''; paint(); return; }
       if (b.dataset.pm === 'credit_note') { useVoucher(); return; }
       if (b.dataset.pm) { method = b.dataset.pm; sh.querySelectorAll('[data-pm]').forEach(function (x) { x.classList.toggle('on', x === b); }); paint(); $('#pamt', sh).focus(); }
-      if (b.dataset.q) { $('#pamt', sh).value = b.dataset.q; if (addCurrent()) { if (rem() <= 0) finish(); else paint(); } }
+      if (b.dataset.q) { $('#pamt', sh).value = b.dataset.q; preview(); $('#finish', sh).focus(); return; } // fills the amount + shows change; never completes the sale
       if (b.dataset.rp != null) { pays.splice(+b.dataset.rp, 1); paint(); }
       if (b.id === 'addPay') { if (addCurrent()) paint(); }
-      if (b.id === 'finish') { if (rem() > 0) addCurrent(); if (rem() > 0) { toast('لسه باقي ' + money(rem()), 'err'); paint(); return; } finish(); }
+      if (b.id === 'finish') { if (done) return; if (rem() > 0) addCurrent(); if (rem() > 0) { toast('لسه باقي ' + money(rem()), 'err'); paint(); return; } finish(); }
     });
     if ($('#rpts', sh)) $('#rpts', sh).addEventListener('change', function () { if (pays.length) { this.value = pts || ''; toast('امسح الدفعات الأول', 'err'); return; } applyPts(+this.value); this.value = pts || ''; paint(); });
-    $('#pamt', sh).addEventListener('keydown', function (e) { if (e.key === 'Enter') { if (addCurrent()) { if (rem() <= 0) finish(); else paint(); } } });
+    // Enter records the typed amount as a payment and shows the change; the sale is completed only by «إتمام البيع» (or a second Enter on the confirm button).
+    $('#pamt', sh).addEventListener('input', preview);
+    $('#pamt', sh).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (rem() > 0 && addCurrent()) paint(); if (rem() <= 0) $('#finish', sh).focus(); } });
     function useVoucher(code) {
       if (rem() <= 0) return;
       code = code || prompt('رقم إشعار المرتجع (CN…)', S.voucher ? S.voucher.code : '');
@@ -688,10 +699,12 @@
         var a = Math.min(v.left, rem());
         pays.push({ method: 'credit_note', amount: a, ref: v.code }); S.voucher = null;
         toast('اتخصم ' + money(a) + ' من الرصيد' + (v.left > a ? ' · يفضل ' + money(v.left - a) : ''), 'ok');
-        if (rem() <= 0) finish(); else paint();
+        paint();
       }).catch(function () { toast('الرصيد محتاج نت', 'err'); });
     }
+    var done = false;
     function finish() {
+      if (done) return; done = true; // double-click / double-Enter guard: one sale per confirmation
       var rec = { uuid: o.id, code: nextCode(), status: 'paid', created_at: stamp(), device: S.boot.device, shift_uuid: S.shift && S.shift.uuid,
         lines: o.lines.map(lineOut), discount: t.disc, payments: pays, customer: o.customer ? { id: o.customer.id || 0, name: o.customer.name, phone: o.customer.phone } : null, note: o.note,
         cashier: S.boot.user.name, offer_id: t.offer ? t.offer.id : null, coupon: t.offer && t.offer.coupon ? o.coupon : '',

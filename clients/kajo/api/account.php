@@ -18,16 +18,18 @@ try {
         $phone = norm_phone((string)($in['phone'] ?? ''));
         $pin = (string)($in['pin'] ?? '');
         if ($name === '') $err('اكتب اسمك');
-        if (!preg_match('/^01\d{9}$/', $phone)) $err('رقم الموبايل لازم 11 رقم ويبدأ بـ 01');
+        if (!valid_mobile($phone)) $err('اكتب رقم موبايل مصري صحيح: 11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015');
         if (!preg_match('/^\d{4,6}$/', $pin)) $err('الرقم السري من 4 لـ 6 أرقام');
         if (preg_match('/^(\d)\1+$/', $pin) || in_array($pin, ['1234', '12345', '123456', '4321'], true)) $err('اختار رقم سري أصعب شوية');
         $c = q1('SELECT * FROM customers WHERE phone=?', [$phone]);
         if ($c && $c['pin_hash']) $err('الرقم ده عنده حساب. سجّل دخول', 409);
         if ($c && ((int)$c['orders_count'] > 0 || $c['claim_code'])) {
-            // existing in-store customer: prove it's you with a past order code or the code the cashier gives you
-            $claim = strtoupper(trim((string)($in['claim'] ?? '')));
-            $ok = $claim !== '' && (($c['claim_code'] && hash_equals(strtoupper((string)$c['claim_code']), $claim)) || qv('SELECT id FROM orders WHERE customer_id=? AND UPPER(code)=?', [$c['id'], $claim]));
-            if (!$ok) json_out(['ok' => false, 'error' => 'الرقم ده متسجل عندنا من المحل. اكتب رقم أي فاتورة قديمة أو كود التفعيل من الكاشير', 'need_claim' => true], 409);
+            // Existing in-store customer: prove it's you with the one-time activation code the cashier/admin gives you.
+            // Receipt numbers are sequential (guessable), so they are NOT accepted as proof any more.
+            $claim = preg_replace('/\D+/', '', norm_phone((string)($in['claim'] ?? '')));
+            if ($claim !== '' && !rate_limit('claim:' . $phone, 5, 3600)) $err('محاولات كتير على الرقم ده، اطلب كود جديد من الكاشير بعد ساعة', 429);
+            $ok = $claim !== '' && $c['claim_code'] && hash_equals((string)$c['claim_code'], $claim);
+            if (!$ok) json_out(['ok' => false, 'error' => 'الرقم ده متسجل عندنا من المحل. اطلب كود التفعيل من الكاشير واكتبه هنا', 'need_claim' => true], 409);
         }
         $ref = strtoupper(trim((string)($in['ref'] ?? '')));
         $refBy = $ref !== '' ? (int)qv('SELECT id FROM customers WHERE ref_code=?', [$ref]) : 0;
