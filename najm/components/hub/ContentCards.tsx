@@ -63,7 +63,8 @@ export function ContentCards({ items, kind }: { items: Item[]; kind: string }) {
           {it.hashtags.length > 0 && <p className="muted" style={{ fontSize: 13, margin: 0 }}>{tags(it)}</p>}
           <div className="hx-acts">
             <button className="btn btn-ghost sm" onClick={() => copyText(i, it)}>{t('انسخ النص', 'Copy text')}</button>
-            {social && <><button className="btn btn-ghost sm" onClick={() => download(i, it)}>{t('نزّل الصورة', 'Download image')}</button>
+            {social && !it.image && <button className="btn btn-ghost sm" onClick={() => share(i, it)}>{t('شارك', 'Share')}</button>}
+            {social && it.image && <><button className="btn btn-ghost sm" onClick={() => download(i, it)}>{t('نزّل الصورة', 'Download image')}</button>
               <button className="btn btn-ghost sm" onClick={() => copyBoth(i, it)}>{t('انسخ الصورة والنص', 'Copy image and text')}</button>
               <button className="btn btn-ghost sm" onClick={() => share(i, it)}>{t('شارك', 'Share')}</button></>}
           </div>

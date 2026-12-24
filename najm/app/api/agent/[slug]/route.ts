@@ -2,7 +2,7 @@ import { FRANCO } from '@/lib/prompt';
 import { streamText, tool, stepCountIs } from 'ai';
 import { z } from 'zod';
 import { sbAnon } from '@/lib/supabase/server';
-import { FAST_MODEL, ACTION_CREDITS } from '@/lib/models';
+import { FAST_MODEL, ACTION_CREDITS, LIGHT_THINKING } from '@/lib/models';
 import { memoryBlock } from '@/lib/prompt';
 import { addDays, cairoNow, DAYS_EN, normDate, normTime, weekday } from '@/lib/cairo';
 import { clampCap, clampSlot, freeSlots, nextOpen, takesBookings, weekFromCfg, weekFromText, type BookingCfg, type Taken, type Week } from '@/lib/booking';
@@ -145,7 +145,7 @@ ${memoryBlock(b.memory)}
 Website content:
 ${site}`,
     messages: clean,
-    maxOutputTokens: 600,
+    providerOptions: LIGHT_THINKING, maxOutputTokens: 1800,
     ...(Object.keys(allTools).length ? { tools: allTools, stopWhen: stepCountIs(5) } : {}),
     onFinish: async ({ steps }) => {
       if (!conv) return;

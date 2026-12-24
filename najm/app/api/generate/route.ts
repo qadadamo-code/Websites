@@ -53,7 +53,7 @@ THIS BUILD IS A READY TEMPLATE that many owners will start from and then make th
 
 const STARTER_RULE = `
 
-FREE STARTER PREVIEW (strict, overrides the section list above): build ONLY the general look so the owner sees the direction: (1) sticky header with logo wordmark and nav links, (2) a complete, beautiful hero with headline, subline and the two main buttons, (3) ONE short teaser section of max 3 cards, (4) a slim footer. NO other sections, NO working features (no cart, booking, forms, calculators, search, dashboards, language/theme toggles or JS logic beyond the mobile menu); buttons may link to #. Max 2 images. Keep the whole page under 350 lines.
+FREE STARTER PREVIEW (strict, overrides the section list above): build ONLY the general look so the owner sees the direction: (1) sticky header with logo wordmark and nav links, (2) a complete, beautiful hero with headline, subline and the two main buttons, (3) ONE short teaser section of max 3 cards, (4) a slim footer. NO other sections, NO working features (no cart, booking, forms, calculators, search, dashboards, language/theme toggles or JS logic beyond the mobile menu); buttons may link to #. The mobile menu must really work: a real <button> with aria-label and aria-expanded that opens and closes the nav links. Never use alert() and never write that something is "available in the full version" or "coming soon" anywhere in the page. Max 2 images. Keep the whole page under 350 lines.
 HOW TO TALK ABOUT IT (strict): this is the owner's FIRST DESIGN. Present it with pride, like a designer showing a first concept to a client. In <najm-plan> and <najm-note> NEVER use the words preview, starter, free, trial, basic, simple, initial, معاينة, مبدئي, تجريبي, مجاني, بسيط, and NEVER mention plans, subscribing, paying, upgrading, limits, or what is missing or not included. <najm-note>: 2-3 warm sentences in the owner's dialect: the design direction you chose (colours, mood, typography) and why it suits THIS business and its customers, then ask what they think of it. No technical words (header, footer, hero, font names in Latin). <najm-suggest>: exactly 4 lines, each naming one section or feature that this specific business would gain next, written as a short noun phrase with its benefit, in the owner's dialect, e.g. "صفحة الأطباء بصورهم وتخصصاتهم" or "حجز المواعيد أونلاين مع تأكيد على واتساب".`;
 const STARTER_NOTE = '';
 
@@ -585,7 +585,7 @@ export async function POST(req: Request) {
       const costLine = freeFix ? '\n\nإصلاح البلاغ مجاني، ولم تُخصم أي نجوم.' : `\n\n${isEdit ? "كلفة هذا التعديل" : "كلفة البناء"}: ${charge.toLocaleString("en-US")} نجمة${imgCount ? ` (منها ${imgCount} صورة مولّدة خصيصاً)` : ''}`;
       // The reply never claims more than what landed on the page.
       const leftLine = patchLeft > 0 ? `\n\nتنبيه صريح: من أصل ${patchTotal} تغييرات مقترحة، بقي ${patchLeft} بلا تحقق، فقد يبقى جزء من طلبك دون تنفيذ. أعد إرسال الجزء الناقص وسأنفذه.` : '';
-      const compLine = compBack > 0 ? `\n\nلأن التعديل السابق لم يحل المشكلة، أعاد نجم إلى رصيدك ${compBack.toLocaleString('en-US')} نجمة تلقائياً.` : '';
+      const compLine = compBack > 0 ? `\n\nلأنك أبلغت عن مشكلة بعد تعديل مدفوع قريب، أعاد نجم إلى رصيدك ${compBack.toLocaleString('en-US')} نجمة تلقائياً.` : '';
       let systemProof = '';
       if (isSystem) {
         // This is emitted only after the exact candidate was returned from the save, above.

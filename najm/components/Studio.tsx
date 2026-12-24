@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { ArrowUp, ArrowDown, Copy, EyeOff, Eye, Trash2, Undo2, Redo2, Wand2, X, Layers, Palette, MousePointer2, Bookmark, Plus, GripVertical, ImagePlus, ListTree, ClipboardCopy, ClipboardPaste, LayoutGrid, Smartphone, Tablet, Monitor, MousePointerClick, Type } from 'lucide-react';
-import { annotate, applyOps, colorVars, parseTree, sectionsOf, type Anim, type GTarget, type Hover, type Op, type State, type StyleMap } from '@/lib/visualEdit';
+import { annotate, applyOps, colorVars, globalValue, parseTree, sectionsOf, type Anim, type GTarget, type Hover, type Op, type State, type StyleMap } from '@/lib/visualEdit';
 import { READY_BLOCKS } from '@/lib/blocks';
 import { listAssets, saveBlock, type Asset } from '@/lib/library';
 import { groupBlocks, variantName, nextVariant } from '@/lib/blockVariants';
@@ -106,6 +106,7 @@ export function StudioPanel({ studio, t, saving, note, onSave, onAsk, device = '
   const [states, setStates] = useState(false); const [stt, setStt] = useState<State>('hover');
   const sstyle = (st: StyleMap) => { for (const nid of targets) push({ t: 'sstyle', nid, state: stt, key: newKey(), style: st }); };
   const gstyle = (target: GTarget, st: StyleMap) => push({ t: 'gstyle', target, style: st });
+  const gv = (target: GTarget, prop: string) => globalValue(working, target, prop);
   const [copied, setCopied] = useState<StyleMap | null>(null);
   const [cProp, setCProp] = useState('padding'); const [cVal, setCVal] = useState(''); const [cErr, setCErr] = useState(false);
   const [lay, setLay] = useState(false);
@@ -280,11 +281,11 @@ export function StudioPanel({ studio, t, saving, note, onSave, onAsk, device = '
       {tab === 'colors' && (<div className="stu-global">
         <b><Type size={14} />{t('الخطوط والأنماط العامة للموقع', 'Site-wide fonts and styles')}</b>
         <div className="stu-grid">
-          <label>{t('خط الموقع', 'Site font')}<select value="" onChange={(e) => e.target.value && gstyle('body', { 'font-family': e.target.value })}><option value="">—</option>{FONTS.filter(([v]) => v !== 'inherit').map(([v, n]) => <option key={n} value={v}>{n}</option>)}</select></label>
-          <label>{t('خط العناوين', 'Headings font')}<select value="" onChange={(e) => e.target.value && gstyle('headings', { 'font-family': e.target.value })}><option value="">—</option>{FONTS.map(([v, n]) => <option key={n} value={v}>{n}</option>)}</select></label>
-          <label>{t('حجم النص الأساسي', 'Base text size')}<select value="" onChange={(e) => e.target.value && gstyle('body', { 'font-size': e.target.value })}><option value="">—</option>{SIZES.map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
-          <label>{t('ارتفاع السطر', 'Line height')}<select value="" onChange={(e) => e.target.value && gstyle('body', { 'line-height': e.target.value })}><option value="">—</option>{['1.4', '1.6', '1.8', '2'].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
-          <label>{t('زوايا الأزرار', 'Button corners')}<select value="" onChange={(e) => e.target.value && gstyle('buttons', { 'border-radius': e.target.value })}><option value="">—</option>{['0', '6px', '12px', '999px'].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
+          <label>{t('خط الموقع', 'Site font')}<select value={gv('body', 'font-family')} onChange={(e) => e.target.value && gstyle('body', { 'font-family': e.target.value })}><option value="">—</option>{FONTS.filter(([v]) => v !== 'inherit').map(([v, n]) => <option key={n} value={v}>{n}</option>)}</select></label>
+          <label>{t('خط العناوين', 'Headings font')}<select value={gv('headings', 'font-family')} onChange={(e) => e.target.value && gstyle('headings', { 'font-family': e.target.value })}><option value="">—</option>{FONTS.map(([v, n]) => <option key={n} value={v}>{n}</option>)}</select></label>
+          <label>{t('حجم النص الأساسي', 'Base text size')}<select value={gv('body', 'font-size')} onChange={(e) => e.target.value && gstyle('body', { 'font-size': e.target.value })}><option value="">—</option>{SIZES.map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
+          <label>{t('ارتفاع السطر', 'Line height')}<select value={gv('body', 'line-height')} onChange={(e) => e.target.value && gstyle('body', { 'line-height': e.target.value })}><option value="">—</option>{['1.4', '1.6', '1.8', '2'].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
+          <label>{t('زوايا الأزرار', 'Button corners')}<select value={gv('buttons', 'border-radius')} onChange={(e) => e.target.value && gstyle('buttons', { 'border-radius': e.target.value })}><option value="">—</option>{['0', '6px', '12px', '999px'].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
           <label>{t('لون الروابط', 'Link colour')}<input type="color" defaultValue="#1d4ed8" onChange={(e) => gstyle('links', { color: e.target.value })} /></label>
         </div>
         <small className="muted">{t('تطبَّق على الصفحة كلها كقاعدة، وتبقى التنسيقات الخاصة بكل عنصر كما هي.', 'These apply to the whole page as a base; styles set on single elements stay as they are.')}</small>

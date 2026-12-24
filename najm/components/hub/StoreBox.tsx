@@ -206,7 +206,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
             <input className="input st-in" placeholder={t('اسم المنتج كما في الصفحة', 'Product name as on the page')} value={newD.name} onChange={(e) => setNewD({ ...newD, name: e.target.value })} />
             <input className="input st-in" dir="ltr" placeholder="https://…" value={newD.url} onChange={(e) => setNewD({ ...newD, url: e.target.value })} />
             <input className="input st-in" placeholder={t('ملاحظة للعميل (اختياري)', 'Note for the customer (optional)')} value={newD.note} onChange={(e) => setNewD({ ...newD, note: e.target.value })} />
-            <button className="btn btn-ghost sm" onClick={addDigital}><Plus size={14} /></button>
+            <button className="btn btn-ghost sm" onClick={addDigital} aria-label={t('أضف منتجاً رقمياً', 'Add a digital product')} title={t('أضف منتجاً رقمياً', 'Add a digital product')}><Plus size={14} /></button>
           </div>}
           {!hasMore ? <p className="muted db-empty">{t('المنتجات الرقمية غير مفعّلة بعد على هذا الخادم.', 'Digital products are not switched on yet.')}</p> : digi.length === 0 ? <p className="muted db-empty">{t('لا منتجات رقمية بعد.', 'No digital products yet.')}</p> : digi.map((d) => (
             <div key={d.key} className="fl-item"><div className="fl-head"><b>{d.name}</b><span className="muted" dir="ltr">{d.url.replace(/^https:\/\//, '').slice(0, 60)}</span></div>
@@ -281,7 +281,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
             <button className="btn btn-ghost sm" onClick={fromPage}><Download size={14} />{t('اجلب المنتجات من الصفحة', 'Import products from the page')}</button>
             <input className="input st-in" placeholder={t('اسم المنتج كما في الصفحة', 'Product name as on the page')} value={newS.name} onChange={(e) => setNewS({ ...newS, name: e.target.value })} />
             <input className="input st-qty" type="number" min={0} placeholder={t('الكمية', 'Qty')} value={newS.qty} onChange={(e) => setNewS({ ...newS, qty: e.target.value })} />
-            <button className="btn btn-ghost sm" onClick={addStock}><Plus size={14} /></button>
+            <button className="btn btn-ghost sm" onClick={addStock} aria-label={t('أضف إلى المخزون', 'Add to stock')} title={t('أضف إلى المخزون', 'Add to stock')}><Plus size={14} /></button>
           </div>
           <p className="muted sm">{t('للمقاسات والألوان: أضف سطراً لكل خيار باسم «المنتج / الخيار» كما يختاره العميل، مثل «تيشيرت / أحمر / L».', 'For sizes and colours: add one row per option named "Product / Option" as the customer picks it, e.g. "T-shirt / Red / L".')}</p>
           <p className="muted sm">{t('المنتج المتتبَّع ينقص تلقائياً مع كل طلب مدفوع أو عند الاستلام، ويُرفض الطلب إذا نفد، ويعود المخزون عند إلغاء الطلب.', 'Tracked products go down with each paid or COD order, orders are refused when sold out, and cancelling returns the stock.')}</p>

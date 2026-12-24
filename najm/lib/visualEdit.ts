@@ -255,6 +255,17 @@ function upsertGlobal(html: string, target: GTarget, st: StyleMap): string {
   return putBlock(html, m, `<style id="najm-global">\n${lines.join('\n')}\n</style>`);
 }
 
+/** The page-wide value chosen for one target and property ('' when none), so the menus show what is in effect. */
+export function globalValue(html: string, target: GTarget, prop: string): string {
+  const m = GLOBAL_RE.exec(html);
+  if (!m) return '';
+  for (const line of m[1].split('\n')) {
+    const r = /^([^{}]+)\{([^}]*)\}$/.exec(line.trim());
+    if (r && r[1].trim() === GSEL[target]) return decls(r[2]).get(prop) || '';
+  }
+  return '';
+}
+
 /** Applies one operation to the source. Returns the same string when the target is not found. */
 export function applyOp(html: string, op: Op): string {
   if (op.t === 'var') {

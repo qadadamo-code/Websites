@@ -2,7 +2,7 @@ import { generateText, generateObject, tool, stepCountIs } from 'ai';
 import { z } from 'zod';
 import { after } from 'next/server';
 import { sbAnon } from '@/lib/supabase/server';
-import { FAST_MODEL, VOICE_MODEL } from '@/lib/models';
+import { FAST_MODEL, VOICE_MODEL, LIGHT_THINKING } from '@/lib/models';
 import { memoryBlock, FRANCO } from '@/lib/prompt';
 import { stats } from '@/lib/report';
 import { waText, waImage, waMarkRead, waMedia, waButtons, verifySignature } from '@/lib/wa';
@@ -150,7 +150,7 @@ async function handle(m: WaMsg) {
     model: FAST_MODEL,
     stopWhen: stepCountIs(4),
     tools,
-    maxOutputTokens: 900,
+    providerOptions: LIGHT_THINKING, maxOutputTokens: 2000,
     system: `You are "نجم" (Najm), the owner's ONE smart assistant on WhatsApp for the business "${p?.name || 'no project yet'}". Owner: ${c.name || ''}.
 You are a single assistant named Najm (masculine). Never mention any other assistant or team member name. You handle: orders & bookings, reviews & reputation, numbers, sales and reports, designs & ads (use make_ad), edits to the website (use edit_site), and you also answer customers on the website chat.
 Answer directly in one voice, without a name prefix. Keep it short (max ~8 lines), warm Egyptian/Levantine colloquial unless the owner writes English or Franco. Western digits 0-9. No emojis.

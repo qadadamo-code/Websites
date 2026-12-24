@@ -144,11 +144,13 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
   async function send() {
     if (!cur || !text.trim() || busy) return;
     setBusy(true);
-    const body = text.trim();
-    const r = await fetch('/api/inbox', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ conv: cur.id, body, note }) }).then((x) => x.json()).catch(() => ({ error: 'NETWORK' }));
-    setBusy(false);
-    if (r.error && !r.msg) { say(false, r.error === 'FORBIDDEN' ? t('لا تملك صلاحية الرد في هذا المشروع.', 'You cannot reply in this project.') : r.error === 'RATE' ? t('رسائل كثيرة في دقيقة. انتظر قليلاً.', 'Too many messages in a minute. Wait a little.') : t('لم تُرسل الرسالة. حاول مرة أخرى.', 'The message was not sent. Try again.')); return; }
+    // the box empties at once, so what is typed while this one is on its way (a reply after a note) is never wiped;
+    // if it fails, the text comes back unless something new was written meanwhile
+    const body = text.trim(), asNote = note;
     setText('');
+    const r = await fetch('/api/inbox', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ conv: cur.id, body, note: asNote }) }).then((x) => x.json()).catch(() => ({ error: 'NETWORK' }));
+    setBusy(false);
+    if (r.error && !r.msg) { setText((v) => v || body); say(false, r.error === 'FORBIDDEN' ? t('لا تملك صلاحية الرد في هذا المشروع.', 'You cannot reply in this project.') : r.error === 'RATE' ? t('رسائل كثيرة في دقيقة. انتظر قليلاً.', 'Too many messages in a minute. Wait a little.') : t('لم تُرسل الرسالة. حاول مرة أخرى.', 'The message was not sent. Try again.')); return; }
     if (r.ok === false) say(false, r.error === 'CHANNEL_OFF' ? t('حُفظت الرسالة لكنها لم تصل: القناة غير متصلة.', 'Saved but not delivered: the channel is disconnected.') : r.error === 'WINDOW_CLOSED' && kindOf(cur!) === 'tiktok' ? t('لم تصل: تيك توك يسمح بالرد خلال 48 ساعة من آخر رسالة للعميل فقط.', 'Not delivered: TikTok allows answers only within 48 hours of the customer’s last message.') : r.error === 'WINDOW_CLOSED' ? t('لم تصل: مرّ أكثر من 24 ساعة على آخر رسالة من العميل، وهذه القناة لا تسمح بالرد بعدها إلا بقالب معتمد.', 'Not delivered: more than 24 hours since the customer last wrote, and this channel then allows only an approved template.') : r.error === 'TOKEN_EXPIRED' ? t('لم تصل: انتهت صلاحية رمز القناة. أعد ربطها من «القنوات».', 'Not delivered: the channel token expired. Reconnect it from Channels.') : r.error === 'QUOTA' ? t('لم يُنشر الرد: بلغ يوتيوب حد اليوم. حاول غداً.', 'Not posted: YouTube reached today’s limit. Try tomorrow.') : r.error === 'COMMENT_GONE' ? t('لم يُنشر الرد: التعليق حُذف.', 'Not posted: the comment was removed.') : r.error === 'NO_PERMISSION' ? t('لم يُنشر الرد: رمز القناة لا يملك صلاحية الرد على التعليقات. أضف الصلاحية وأعد الربط.', 'Not posted: the channel token may not answer comments. Add the permission and reconnect.') : t('حُفظت الرسالة لكنها لم تصل إلى العميل.', 'Saved but not delivered to the customer.'));
     await Promise.all([loadMsgs(cur.id), loadConvs()]);
   }

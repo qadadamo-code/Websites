@@ -175,12 +175,28 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
     if (error) { say('', t('تعذّر الحذف.', 'Could not delete.')); return; }
     say(t(`حُذف ${sel.length} سجل. تستطيع استرجاعها من النسخ الاحتياطية.`, `${sel.length} row(s) deleted. You can get them back from a backup.`)); loadRows(); loadColls();
   }
+  // Creating a table answers right beside the box: a clear success, or the exact reason it did not happen.
+  const [mk, setMk] = useState<{ busy?: boolean; ok?: string; err?: string }>({});
+  const newBox = useRef<HTMLInputElement>(null);
   async function createTable(given?: string) {
-    const name = (given ?? newName).trim().toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
-    if (!name) { say('', t('اكتب اسماً بأحرف إنجليزية، مثل products.', 'Use latin letters, e.g. products.')); return; }
-    const { error } = await sb().from('najm_collections').upsert({ project_id: projectId, name, fields: [] });
-    if (error) { say('', t('تعذّر إنشاء الجدول.', 'Could not create the table.')); return; }
-    setNewName(''); setCur(name); setView('schema'); loadColls();
+    // what is really in the box wins: a value typed by an extension or a tool does not always reach the state
+    const raw = (given ?? newBox.current?.value ?? newName).trim();
+    if (mk.busy) return;
+    if (!raw) { setMk({ err: t('اكتب اسم الجدول أولاً، بأحرف إنجليزية مثل products.', 'Type the table name first, in latin letters, e.g. products.') }); newBox.current?.focus(); return; }
+    const name = raw.toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+    if (!name) { setMk({ err: t('الاسم يُكتب بأحرف إنجليزية صغيرة وأرقام وشرطة سفلية فقط، مثل products أو stock_moves.', 'Use lowercase latin letters, digits and underscores only, e.g. products or stock_moves.') }); return; }
+    if ((colls || []).some((c) => c.name === name)) { setMk({ err: t(`الجدول ${name} موجود. فتحته لك.`, `The table ${name} already exists. It is open now.`) }); setCur(name); setView('rows'); return; }
+    setMk({ busy: true }); say('');
+    let failed = '';
+    try {
+      const { data, error } = await sb().from('najm_collections').upsert({ project_id: projectId, name, fields: [] }).select('name');
+      if (error) failed = /row-level security|permission|42501/i.test(error.message + ' ' + (error.code || '')) ? t('صلاحيتك في هذا المشروع لا تسمح بإنشاء جداول.', 'Your role in this project cannot create tables.') : t('تعذّر إنشاء الجدول: ', 'Could not create the table: ') + error.message;
+      else if (!data || !data.length) failed = t('لم يُحفظ الجدول. صلاحيتك في هذا المشروع لا تسمح بإنشاء جداول.', 'The table was not saved. Your role in this project cannot create tables.');
+    } catch { failed = t('تعذّر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.', 'Connection failed. Check your internet and try again.'); }
+    if (failed) { setMk({ err: failed }); if (given) say('', failed); return; }
+    setNewName(''); if (newBox.current) newBox.current.value = '';
+    setMk({ ok: t(`أُنشئ الجدول ${name}. أضف حقوله الآن.`, `Table ${name} created. Add its fields now.`) });
+    await loadColls(); setCur(name); setView('schema');
   }
   const cleanFields = () => fields.map((f) => ({ ...f, key: f.key.trim().slice(0, 40), options: f.type === 'select' ? (f.options || []).map((o) => o.trim()).filter(Boolean).slice(0, 40) : undefined, ref: f.type === 'ref' ? f.ref : undefined })).filter((f) => f.key);
   async function saveSchema(force = false) {
@@ -394,7 +410,12 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
           <aside className="db-colls">
             {colls === null ? <p className="muted">…</p> : colls.length === 0 ? <p className="muted">{t('لا توجد جداول بعد. الأنظمة تنشئها تلقائياً عند أول حفظ، أو أنشئ جدولاً هنا.', 'No tables yet. Systems create them on first save, or create one here.')}</p>
               : colls.map((c) => <button key={c.name} className={cur === c.name ? 'on' : ''} onClick={() => { setCur(c.name); setQ(''); setSort(null); }}><span dir="ltr">{c.name}</span><em dir="ltr">{c.count}</em></button>)}
-            <div className="db-new"><input className="input" dir="ltr" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="products" /><button className="chip" onClick={() => createTable()} aria-label={t('جدول جديد', 'New table')}><Plus size={14} /></button></div>
+            <form className="db-new" onSubmit={(e) => { e.preventDefault(); createTable(); }}>
+              <input ref={newBox} className="input" dir="ltr" value={newName} onChange={(e) => { setNewName(e.target.value); if (mk.err || mk.ok) setMk({}); }} placeholder="products" aria-label={t('اسم الجدول الجديد', 'New table name')} />
+              <button type="submit" className="btn btn-dark sm" disabled={mk.busy} title={t('أنشئ جدولاً جديداً بهذا الاسم', 'Create a new table with this name')}>{mk.busy ? <span className="spin" /> : <Plus size={14} />}{t('جدول جديد', 'New table')}</button>
+            </form>
+            {mk.err && <p className="err db-new-msg" role="alert">{mk.err}</p>}
+            {mk.ok && <p className="ok db-new-msg" role="status">{mk.ok}</p>}
             <button className="btn btn-ghost sm" disabled={busy} onClick={fromSheetLink}>{t('من Google Sheets أو رابط CSV', 'From Google Sheets or a CSV link')}</button>
             <button className="btn btn-ghost sm" disabled={busy} onClick={fromStore}>{t('منتجات من متجر Shopify أو WooCommerce', 'Products from Shopify or WooCommerce')}</button>
             <label className="btn btn-ghost sm db-fromfile"><FileSpreadsheet size={14} />{t('جدول من ملف Excel', 'Table from Excel')}<input type="file" hidden accept=".xlsx,.csv,.json,text/csv,application/json" onChange={(e) => { openFromFile(e.target.files?.[0]); e.target.value = ''; }} /></label>

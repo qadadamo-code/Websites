@@ -1,6 +1,6 @@
 import { generateText } from 'ai';
 import { sbServer } from '@/lib/supabase/server';
-import { FAST_MODEL } from '@/lib/models';
+import { FAST_MODEL, LIGHT_THINKING } from '@/lib/models';
 import { INTENTS, localIntent, REBUILD_RE, type Intent } from '@/lib/intent';
 
 export const dynamic = 'force-dynamic';
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   const local = localIntent(text, !!p.html);
   if (local.sure) return Response.json({ mode: local.mode, by: 'rule' });
   try {
-    const { text: out } = await generateText({ model: FAST_MODEL, abortSignal: AbortSignal.timeout(5000), maxOutputTokens: 200, system: SYSTEM, prompt: `Message:\n"""${text}"""` });
+    const { text: out } = await generateText({ model: FAST_MODEL, abortSignal: AbortSignal.timeout(5000), providerOptions: LIGHT_THINKING, maxOutputTokens: 800, system: SYSTEM, prompt: `Message:\n"""${text}"""` });
     const word = (out || '').toLowerCase().match(/[a-z]+/g)?.find((w) => (INTENTS as string[]).includes(w)) as Intent | undefined;
     if (word && !(word === 'build' && !REBUILD_RE.test(text))) return Response.json({ mode: word, by: 'model' });
   } catch (e) {

@@ -195,7 +195,7 @@ export function FlowsBox({ projectId }: { projectId: string }) {
 function TestOut({ test, t, onClose }: { test: { status: string; steps: Run['steps'] }; t: (a: string, b: string) => string; onClose: () => void }) {
   return (
     <div className="fl-test">
-      <div className="db-top"><b>{t('نتيجة التجربة', 'Test result')}: {t(...(STATUS[test.status] || [test.status, test.status]))}</b><button className="btn btn-ghost sm" onClick={onClose}><X size={13} /></button></div>
+      <div className="db-top"><b>{t('نتيجة التجربة', 'Test result')}: {t(...(STATUS[test.status] || [test.status, test.status]))}</b><button className="btn btn-ghost sm" onClick={onClose} aria-label={t('إغلاق', 'Close')} title={t('إغلاق', 'Close')}><X size={13} /></button></div>
       <p className="muted sm">{t('التجربة لا ترسل شيئاً خارج نجم: كل خطوة تقول ما كانت ستفعله.', 'A test sends nothing outside Najm: each step says what it would do.')}</p>
       <ol>{test.steps.map((s) => <li key={s.i} className={s.ok ? '' : 'bad'}>{s.ok ? '✓' : '✗'} {s.type}{s.note ? ' · ' + s.note : ''}</li>)}</ol>
     </div>

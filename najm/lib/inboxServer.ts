@@ -5,7 +5,7 @@ import { xDmList, xDms, xDrain, xMentionList, xMentions, xReady, xRefresh, xRepl
 import { generateText, tool, stepCountIs } from 'ai';
 import { z } from 'zod';
 import { sbAnon } from '@/lib/supabase/server';
-import { FAST_MODEL, ACTION_CREDITS } from '@/lib/models';
+import { FAST_MODEL, ACTION_CREDITS, LIGHT_THINKING } from '@/lib/models';
 import { FRANCO, memoryBlock } from '@/lib/prompt';
 import { cairoNow } from '@/lib/cairo';
 import { CHANNEL_LABEL, cleanText, isOptOut, teamOpen, toModel, type ChannelKind, type Turn } from '@/lib/inbox';
@@ -88,7 +88,7 @@ export async function answerConv(project: string, conv: string, kind: ChannelKin
   let handoff = false, summary = '';
   try {
     const { text } = await generateText({
-      model: FAST_MODEL, system: systemFor(b, kind, comment), messages: history, maxOutputTokens: comment ? 250 : 600,
+      model: FAST_MODEL, system: systemFor(b, kind, comment), messages: history, providerOptions: LIGHT_THINKING, maxOutputTokens: comment ? 900 : 1800,
       tools: { handoff_to_team: handoffTool((r, s) => { handoff = true; summary = [r, s].filter(Boolean).join(' · '); }) },
       stopWhen: stepCountIs(3),
     });

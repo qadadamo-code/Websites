@@ -4,7 +4,7 @@ import { mailReady, sendMail } from '@/lib/mail';
 import { deliver } from '@/lib/hooks';
 import { allowStrict } from '@/lib/rateLimit';
 import { generateText } from 'ai';
-import { FAST_MODEL } from '@/lib/models';
+import { FAST_MODEL, LIGHT_THINKING } from '@/lib/models';
 import { siteUrl } from '@/lib/env';
 import { plainReport, stats, type Ev } from '@/lib/report';
 
@@ -356,7 +356,7 @@ export async function runFlow(flow: Flow, ctx: { project: Project; ownerEmail: s
     if (pe || paid !== true) { data[a.save] = ''; steps.push({ i, type: 'ai', ok: false, note: pe ? 'could not charge' : 'not enough stars' }); return; }
     try {
       const { text } = await generateText({
-        model: FAST_MODEL, maxOutputTokens: 500,
+        model: FAST_MODEL, providerOptions: LIGHT_THINKING, maxOutputTokens: 1500,
         system: 'You write one short text for a small business automation, in the language of the instruction. Reply with the text only: no markdown, no quotes, no explanations. Never invent prices, discounts, dates or promises that are not in the instruction.',
         prompt,
       });

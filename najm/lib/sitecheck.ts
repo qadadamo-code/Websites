@@ -21,6 +21,15 @@ function inlineScripts(html: string) {
 }
 
 /** Checks the server can make on the page code alone. */
+/** Words a control uses when it only announces itself instead of working ("available in the full version", "coming soon"). */
+export const STUB_WORDS = /النسخة الكاملة|النسخه الكامله|ستكون متاح|سيكون متاح|هتكون متاح|غير متاح(ة)? حالي|قريب[اً]{1,2}\s*[!.]?\s*$|\bcoming soon\b|\bfull version\b|\bnot available yet\b|\bunder construction\b|\bnot implemented\b/i;
+/** Message boxes in the page code that stand in for a feature: a menu or button that answers "available later" does not work. */
+export function stubAlerts(html: string): string[] {
+  const out: string[] = [];
+  for (const m of html.matchAll(/\balert\s*\(\s*(["'`])((?:\\.|(?!\1)[^\\\n]){3,240})\1/g)) { if (STUB_WORDS.test(m[2])) out.push(m[2].slice(0, 100)); }
+  return [...new Set(out)];
+}
+
 export function serverChecks(html: string): CheckItem[] {
   const items: CheckItem[] = [];
   if (!html || html.length < 200 || !/<body[\s>]/i.test(html)) {
@@ -33,6 +42,8 @@ export function serverChecks(html: string): CheckItem[] {
     try { new vm.Script(code); } catch (e) { bad++; if (!sample) sample = String((e as Error).message || e).slice(0, 140); }
   }
   if (bad) items.push({ id: 'syntax', level: 'critical', count: bad, sample, ar: 'سكربت في الصفحة فيه خطأ برمجي يمنع تشغيله', en: 'A script on the page has a syntax error and cannot run' });
+  const stubs = stubAlerts(html);
+  if (stubs.length) items.push({ id: 'stub', level: 'warn', count: stubs.length, sample: stubs.slice(0, 2).join(' | '), ar: 'زر أو قائمة تعرض رسالة «ستتوفر لاحقاً» بدل أن تعمل', en: 'A button or menu shows a "coming later" message instead of working' });
   for (const f of scanHtml(html)) {
     if (f.level === 'high') items.push({ id: 'safety-' + f.id, level: 'critical', count: f.count, sample: f.sample, ar: f.ar, en: f.en });
   }
@@ -92,6 +103,7 @@ export function visitorProblems(html: string): Problem[] {
     if (c.id === 'syntax') out.push({ id: 'syntax', ar: 'الأزرار والقوائم لا تستجيب: في الصفحة سكربت معطّل', en: 'Buttons and menus do not respond: a script on the page is broken' });
     else if (c.id === 'cut' || c.id === 'empty') out.push({ id: c.id, ar: c.ar, en: c.en });
   }
+  if (stubAlerts(html).length) out.push({ id: 'stub', ar: 'زر أو قائمة تعرض رسالة «ستتوفر لاحقاً» بدل أن تعمل', en: 'A button or menu shows a "coming later" message instead of working' });
   const ids = new Set([...html.matchAll(/\sid=["']([^"']+)["']/g)].map((m) => m[1]));
   const dead = [...new Set([...html.matchAll(/<a\b[^>]*\shref=["']#([^"']+)["']/gi)].map((m) => m[1]))].filter((x) => !ids.has(x));
   if (dead.length) out.push({ id: 'anchors', ar: `${dead.length} رابط داخلي لا يوصل إلى أي قسم`, en: `${dead.length} in-page link(s) lead nowhere` });

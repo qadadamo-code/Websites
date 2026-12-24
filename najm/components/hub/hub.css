@@ -58,7 +58,7 @@
 .db-colls>button{display:flex;justify-content:space-between;gap:8px;border:0;background:rgba(127,127,127,.06);border-radius:10px;padding:8px 10px;cursor:pointer;font:inherit;font-size:13px}
 .db-colls>button.on{background:rgba(252,187,0,.18);font-weight:700}
 .db-colls em{font-style:normal;opacity:.6}
-.db-new{display:flex;gap:4px;margin-top:6px}.db-new .input{height:34px;font-size:13px}
+.db-new{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}.db-new .input{height:34px;font-size:13px;flex:1;min-width:110px}.db-new .btn{white-space:nowrap}.db-new-msg{font-size:13px;margin:6px 0 0;padding:6px 10px}
 .db-main{display:flex;flex-direction:column;gap:10px;min-width:0}
 .db-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .db-q{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:0 10px;height:34px;flex:1 1 180px}

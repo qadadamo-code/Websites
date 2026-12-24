@@ -1,6 +1,6 @@
 import { generateObject } from 'ai';
 import { z } from 'zod';
-import { FAST_MODEL } from './models';
+import { FAST_MODEL, LIGHT_THINKING } from './models';
 import { addDays, cairoNow, cairoToUtc, fromMin, normDate, normTime, toMin, weekday } from './cairo';
 
 // Booking hours the owner sets in the Integrations tab (najm_integrations.booking).
@@ -35,7 +35,7 @@ export async function weekFromText(text: string): Promise<Week | null> {
         days: z.array(z.object({ open: z.string().nullable().describe('HH:MM 24h, or null if closed or unknown'), close: z.string().nullable().describe('HH:MM 24h; 00:00 for midnight') })).length(7).describe('index 0 = Sunday ... 6 = Saturday'),
       }),
       prompt: `Extract the weekly opening or appointment hours of a business in Egypt from the owner's notes below. Use 24-hour HH:MM. "يومياً" means every day. If the notes do not clearly give hours, set stated=false and every day to null. Never guess.\n\nNotes:\n"""${text.slice(0, 3000)}"""`,
-      maxOutputTokens: 500,
+      providerOptions: LIGHT_THINKING, maxOutputTokens: 1500,
     });
     if (!object.stated) return null;
     const w: Week = object.days.map((x) => { const a = normTime(x.open), b = normTime(x.close); return a && b ? [a, b] : null; });

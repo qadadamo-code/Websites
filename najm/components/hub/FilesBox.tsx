@@ -317,7 +317,7 @@ export function FilesBox({ projectId }: { projectId: string }) {
               {!f.home && <button className="btn btn-ghost sm db-del" onClick={() => remove(f.path)} title={t('حذف', 'Delete')}><Trash2 size={12} />{ask === f.path ? t('مجدداً', 'Again') : ''}</button>}
             </div>
           ))}
-          <div className="fx-new"><input className="input" dir="ltr" placeholder="about.html / css/site.css" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn btn-ghost sm" onClick={create}><Plus size={14} /></button></div>
+          <div className="fx-new"><input className="input" dir="ltr" placeholder="about.html / css/site.css" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn btn-ghost sm" onClick={create} aria-label={t('أنشئ ملفاً جديداً', 'Create a new file')} title={t('أنشئ ملفاً جديداً', 'Create a new file')}><Plus size={14} /></button></div>
           <button className="btn btn-ghost sm fx-up" onClick={() => upRef.current?.click()}><FileUp size={14} />{t('ارفع ملفاً من جهازك', 'Upload a file')}</button>
           <input ref={upRef} type="file" hidden accept=".html,.css,.js,.json,.txt,.svg,.xml,.md" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
           <button className="btn btn-ghost sm fx-up" disabled={!!upDir} onClick={() => dirRef.current?.click()}><Upload size={14} />{upDir ? t(`جارٍ الرفع ${upDir}`, `Uploading ${upDir}`) : t('ارفع مجلداً كاملاً', 'Upload a folder')}</button>
