@@ -173,3 +173,21 @@ assert.deepEqual(ytComments('UCowner00000000000000001', null, ''), []);
 assert.equal(isComment('c:UgzNEWthread_AaABAg'), true);
 assert.equal(isComment('c:a/b'), false);
 console.log('Inbox YouTube cases passed');
+
+// TikTok notifications
+import { tiktokMessage, tiktokSigOk } from '../lib/inboxTiktok';
+const ttBody = JSON.stringify({ event: 'im_receive_msg', user_openid: 'biz_open_id_001', content: JSON.stringify({ message_id: 'msg-1', conversation_id: 'conv-abc123', type: 'text', text: { body: 'السعر؟' }, from_user: { id: 'cust-9', role: 'personal_account', display_name: 'منى' } }) });
+assert.deepEqual(tiktokMessage(JSON.parse(ttBody)), { account: 'biz_open_id_001', msg: { ext: 'conv-abc123', name: 'منى', body: 'السعر؟', extId: 'msg-1' } });
+assert.equal(tiktokMessage({ event: 'im_send_msg', user_openid: 'biz_open_id_001', content: '{}' }), null, 'our own answers are not customer messages');
+assert.equal(tiktokMessage({ event: 'im_receive_msg', user_openid: 'biz_open_id_001', content: JSON.stringify({ message_id: 'm', conversation_id: 'conv-abc123', type: 'text', text: { body: 'x' }, from_user: { id: 'biz_open_id_001', role: 'business_account' } }) }), null);
+assert.equal(tiktokMessage({ event: 'im_receive_msg', user_openid: 'biz_open_id_001', content: 'not json' }), null);
+assert.equal(tiktokMessage({ event: 'im_receive_msg', user_openid: 'biz_open_id_001', content: JSON.stringify({ message_id: 'm2', conversation_id: 'conv-abc123', type: 'image', from_user: { id: 'cust-9' } }) })?.msg.body, '[صورة]');
+assert.equal(tiktokMessage({ event: 'im_receive_msg', user_openid: 'biz_open_id_001', content: JSON.stringify({ message_id: 'm3', conversation_id: 'c:17900000001', type: 'text', text: { body: 'x' } }) }), null, 'never mistaken for a comment thread');
+const ttSig = (t: number, body: string, key: string) => `t=${t},s=${createHmac('sha256', key).update(`${t}.${body}`).digest('hex')}`;
+assert.equal(tiktokSigOk(ttBody, ttSig(1798000000, ttBody, 'appsecret'), 'appsecret', 1798000100), true);
+assert.equal(tiktokSigOk(ttBody, ttSig(1798000000, ttBody, 'appsecret'), 'appsecret', 1798000400), false, 'older than five minutes');
+assert.equal(tiktokSigOk(ttBody + ' ', ttSig(1798000000, ttBody, 'appsecret'), 'appsecret', 1798000100), false);
+assert.equal(tiktokSigOk(ttBody, ttSig(1798000000, ttBody, 'other'), 'appsecret', 1798000100), false);
+assert.equal(tiktokSigOk(ttBody, null, 'appsecret'), false);
+assert.equal(tiktokSigOk(ttBody, ttSig(1798000000, ttBody, ''), '', 1798000100), false, 'no secret, no trust');
+console.log('Inbox TikTok cases passed');

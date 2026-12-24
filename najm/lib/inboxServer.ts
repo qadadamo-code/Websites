@@ -1,5 +1,6 @@
 import { META_GRAPH, isComment, mediaRefOk, ytComments, type Media } from '@/lib/inboxChannels';
 import { googleAccess, ytReply, ytThreads, youtubeReady } from '@/lib/inboxYoutube';
+import { tiktokRefresh, tiktokSend } from '@/lib/inboxTiktok';
 import { generateText, tool, stepCountIs } from 'ai';
 import { z } from 'zod';
 import { sbAnon } from '@/lib/supabase/server';
@@ -107,6 +108,17 @@ export async function deliver(channel: ChannelSecret, ext: string, text: string)
       const j = (await r.json().catch(() => ({}))) as { ok?: boolean; result?: { message_id?: number } };
       return j.ok ? { ok: true, extId: j.result?.message_id ? 'o' + j.result.message_id : undefined } : { ok: false, error: 'SEND_FAILED' };
     } catch { return { ok: false, error: 'UNREACHABLE' }; }
+  }
+  if (channel.kind === 'tiktok') {
+    let access = channel.secret.access || '';
+    if (Number(channel.secret.exp || 0) < Date.now() / 1000 + 600) {
+      // the day-long token is about to end: renew it and keep the new pair, because TikTok replaces both
+      const t = await tiktokRefresh(channel.secret.refresh || '', channel.external_id);
+      if (!t) return { ok: false, error: 'TOKEN_EXPIRED' };
+      access = t.access;
+      await rpc<boolean>('najm_inbox_channel_patch', { p_channel: channel.id, p_value: { access: t.access, refresh: t.refresh, exp: String(t.exp) } });
+    }
+    return tiktokSend(access, channel.external_id, ext, text);
   }
   if (channel.kind === 'youtube') {
     if (!isComment(ext)) return { ok: false, error: 'NOT_SUPPORTED' };

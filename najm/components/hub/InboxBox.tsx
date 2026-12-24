@@ -102,7 +102,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
 
   const cur = useMemo(() => convs?.find((c) => c.id === sel) || null, [convs, sel]);
   const kindOf = useCallback((c: Conv) => channels.find((x) => x.id === c.channel_id)?.kind || 'site', [channels]);
-  const [offer, setOffer] = useState<{ youtube?: boolean }>({});
+  const [offer, setOffer] = useState<{ youtube?: boolean; tiktok?: boolean }>({});
   useEffect(() => {
     fetch('/api/inbox/channels').then((r) => r.json()).then((j) => setOffer(j || {})).catch(() => {});
     // back from signing in with an outside service: say what happened, once
@@ -112,9 +112,10 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
       NOT_CONFIGURED: ['هذا الربط غير مفعّل في نجم بعد.', 'This connection is not enabled in Najm yet.'], EDITORS_ONLY: ['ربط القنوات لصاحب المشروع والمحررين فقط.', 'Only the owner and editors can connect channels.'],
       EXPIRED: ['انتهت مهلة الربط. ابدأ من جديد.', 'The connection timed out. Start again.'], DENIED: ['لم تكتمل الموافقة. لم يُربط شيء.', 'Approval was not completed. Nothing was connected.'],
       YT_DENIED: ['لم تمنح جوجل صلاحية التعليقات. أعد الربط ووافق على الصلاحية المطلوبة.', 'Google did not grant the comments permission. Connect again and allow it.'], YT_NO_CHANNEL: ['هذا الحساب ليس له قناة يوتيوب.', 'This account has no YouTube channel.'],
+      TT_DENIED: ['لم يكتمل الربط مع تيك توك. تأكد أن الحساب حساب أعمال ووافق على كل الصلاحيات.', 'TikTok did not complete the connection. Make sure it is a Business account and allow every permission.'], TT_HOOK: ['حُفظ الحساب لكن تيك توك لم يقبل عنوان الاستقبال. أعد الربط بعد دقيقة.', 'Saved, but TikTok did not accept the receiving address. Connect again in a minute.'],
       TAKEN: ['هذه القناة مربوطة بمشروع آخر. افصلها هناك أولاً.', 'This channel is connected to another project. Disconnect it there first.'], NOT_READY: ['لم يُحفظ الربط. حاول مرة أخرى.', 'The connection was not saved. Try again.'],
     };
-    if (okCh) say(true, t('تم ربط القناة. التعليقات الجديدة تصل هنا خلال دقائق.', 'Channel connected. New comments arrive here within minutes.'));
+    if (okCh) say(true, okCh === 'tiktok' ? t('تم ربط حساب تيك توك. الرسائل الجديدة تصل هنا.', 'TikTok account connected. New messages arrive here.') : t('تم ربط القناة. التعليقات الجديدة تصل هنا خلال دقائق.', 'Channel connected. New comments arrive here within minutes.'));
     else { const e = BAD[bad || '']; say(false, e ? t(e[0], e[1]) : t('لم يتم الربط.', 'Not connected.')); }
     setPanel('channels');
     q.delete('channel_ok'); q.delete('channel_error');
@@ -147,7 +148,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
     setBusy(false);
     if (r.error && !r.msg) { say(false, r.error === 'FORBIDDEN' ? t('لا تملك صلاحية الرد في هذا المشروع.', 'You cannot reply in this project.') : r.error === 'RATE' ? t('رسائل كثيرة في دقيقة. انتظر قليلاً.', 'Too many messages in a minute. Wait a little.') : t('لم تُرسل الرسالة. حاول مرة أخرى.', 'The message was not sent. Try again.')); return; }
     setText('');
-    if (r.ok === false) say(false, r.error === 'CHANNEL_OFF' ? t('حُفظت الرسالة لكنها لم تصل: القناة غير متصلة.', 'Saved but not delivered: the channel is disconnected.') : r.error === 'WINDOW_CLOSED' ? t('لم تصل: مرّ أكثر من 24 ساعة على آخر رسالة من العميل، وهذه القناة لا تسمح بالرد بعدها إلا بقالب معتمد.', 'Not delivered: more than 24 hours since the customer last wrote, and this channel then allows only an approved template.') : r.error === 'TOKEN_EXPIRED' ? t('لم تصل: انتهت صلاحية رمز القناة. أعد ربطها من «القنوات».', 'Not delivered: the channel token expired. Reconnect it from Channels.') : r.error === 'QUOTA' ? t('لم يُنشر الرد: بلغ يوتيوب حد اليوم. حاول غداً.', 'Not posted: YouTube reached today’s limit. Try tomorrow.') : r.error === 'COMMENT_GONE' ? t('لم يُنشر الرد: التعليق حُذف.', 'Not posted: the comment was removed.') : r.error === 'NO_PERMISSION' ? t('لم يُنشر الرد: رمز القناة لا يملك صلاحية الرد على التعليقات. أضف الصلاحية وأعد الربط.', 'Not posted: the channel token may not answer comments. Add the permission and reconnect.') : t('حُفظت الرسالة لكنها لم تصل إلى العميل.', 'Saved but not delivered to the customer.'));
+    if (r.ok === false) say(false, r.error === 'CHANNEL_OFF' ? t('حُفظت الرسالة لكنها لم تصل: القناة غير متصلة.', 'Saved but not delivered: the channel is disconnected.') : r.error === 'WINDOW_CLOSED' && kindOf(cur!) === 'tiktok' ? t('لم تصل: تيك توك يسمح بالرد خلال 48 ساعة من آخر رسالة للعميل فقط.', 'Not delivered: TikTok allows answers only within 48 hours of the customer’s last message.') : r.error === 'WINDOW_CLOSED' ? t('لم تصل: مرّ أكثر من 24 ساعة على آخر رسالة من العميل، وهذه القناة لا تسمح بالرد بعدها إلا بقالب معتمد.', 'Not delivered: more than 24 hours since the customer last wrote, and this channel then allows only an approved template.') : r.error === 'TOKEN_EXPIRED' ? t('لم تصل: انتهت صلاحية رمز القناة. أعد ربطها من «القنوات».', 'Not delivered: the channel token expired. Reconnect it from Channels.') : r.error === 'QUOTA' ? t('لم يُنشر الرد: بلغ يوتيوب حد اليوم. حاول غداً.', 'Not posted: YouTube reached today’s limit. Try tomorrow.') : r.error === 'COMMENT_GONE' ? t('لم يُنشر الرد: التعليق حُذف.', 'Not posted: the comment was removed.') : r.error === 'NO_PERMISSION' ? t('لم يُنشر الرد: رمز القناة لا يملك صلاحية الرد على التعليقات. أضف الصلاحية وأعد الربط.', 'Not posted: the channel token may not answer comments. Add the permission and reconnect.') : t('حُفظت الرسالة لكنها لم تصل إلى العميل.', 'Saved but not delivered to the customer.'));
     await Promise.all([loadMsgs(cur.id), loadConvs()]);
   }
 
@@ -410,6 +411,11 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
             <button className="btn btn-primary sm" disabled={!tgToken.trim() || !!chBusy} onClick={connectTelegram}>{chBusy === 'telegram' ? t('جارٍ الربط…', 'Connecting…') : t('اربط', 'Connect')}</button>
           </div>
           <p className="muted" style={{ margin: 0 }}>{t('الرمز يُحفظ في الخادم فقط ولا يظهر بعد الحفظ.', 'The token is kept on the server only and is never shown again.')}</p>
+          {offer.tiktok && <>
+            <h4>{t('تيك توك', 'TikTok')}</h4>
+            <p className="muted" style={{ margin: 0 }}>{t('لحسابات الأعمال على تيك توك (خارج أوروبا وبريطانيا). بعد الربط تصل الرسائل الخاصة إلى هذا الصندوق. تيك توك يسمح بالرد خلال 48 ساعة من آخر رسالة للعميل، ولا يسمح ببدء محادثة.', 'For TikTok Business accounts (outside Europe and the UK). After connecting, private messages land here. TikTok allows answers within 48 hours of the customer’s last message and does not allow starting a conversation.')}</p>
+            <div><a className="btn btn-primary sm" href={`/api/inbox/oauth/tiktok?project=${projectId}`}>{t('اربط حساب تيك توك', 'Connect a TikTok account')}</a></div>
+          </>}
           {offer.youtube && <>
             <h4>{t('يوتيوب', 'YouTube')}</h4>
             <p className="muted" style={{ margin: 0 }}>{t('يوتيوب ليس فيه رسائل خاصة. نربط قناتك لتصل تعليقات فيديوهاتك إلى هذا الصندوق خلال دقائق، وتردّ عليها من هنا باسم القناة. التعليقات السابقة للربط لا تُستورد.', 'YouTube has no private messages. Connect your channel and the comments on your videos land here within minutes, and you answer them from here as the channel. Comments written before connecting are not imported.')}</p>
