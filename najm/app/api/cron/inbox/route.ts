@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { sbAnon } from '@/lib/supabase/server';
 import { mailReady, sendMail } from '@/lib/mail';
 import { lateConvMail } from '@/lib/ownerMail';
-import { runCampaigns } from '@/lib/inboxServer';
+import { pollChannels, runCampaigns } from '@/lib/inboxServer';
 
 export const maxDuration = 300;
 
@@ -15,6 +15,9 @@ export async function POST(req: Request) {
   const got = req.headers.get('x-najm-secret') || '';
   const ok = secret.length >= 16 && got.length === secret.length && timingSafeEqual(Buffer.from(got), Buffer.from(secret));
   if (!ok) return new Response('unauthorized', { status: 401 });
+  const job = ((await req.json().catch(() => ({}))) as { job?: string }).job;
+  // channels that never call us (YouTube comments) are asked for news on their own schedule
+  if (job === 'poll') return Response.json({ ok: true, poll: await pollChannels(240_000) });
   // campaigns that are due go out first; they do not depend on mail
   const camp = await runCampaigns(90_000);
   // without a mail server nothing is marked as alerted, so the alerts go out once mail works

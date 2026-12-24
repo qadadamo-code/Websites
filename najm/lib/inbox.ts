@@ -1,10 +1,10 @@
 // Customer conversations (inbox): pure helpers with no server imports, so they can be tested alone.
 
-export const CHANNEL_KINDS = ['site', 'widget', 'telegram', 'whatsapp', 'messenger', 'instagram', 'email'] as const;
+export const CHANNEL_KINDS = ['site', 'widget', 'telegram', 'whatsapp', 'messenger', 'instagram', 'email', 'youtube', 'tiktok', 'x'] as const;
 export type ChannelKind = (typeof CHANNEL_KINDS)[number];
 export const CHANNEL_LABEL: Record<ChannelKind, [string, string]> = {
   site: ['دردشة الموقع', 'Site chat'], widget: ['نافذة الدردشة', 'Chat widget'], telegram: ['تيليجرام', 'Telegram'], whatsapp: ['واتساب', 'WhatsApp'],
-  messenger: ['ماسنجر', 'Messenger'], instagram: ['إنستغرام', 'Instagram'], email: ['البريد', 'Email'],
+  messenger: ['ماسنجر', 'Messenger'], instagram: ['إنستغرام', 'Instagram'], email: ['البريد', 'Email'], youtube: ['يوتيوب', 'YouTube'], tiktok: ['تيك توك', 'TikTok'], x: ['إكس', 'X'],
 };
 
 /** A site visitor's own random key: it is the only thing that opens their conversation, so it must be long and plain. */

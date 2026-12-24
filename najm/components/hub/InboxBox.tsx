@@ -102,6 +102,25 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
 
   const cur = useMemo(() => convs?.find((c) => c.id === sel) || null, [convs, sel]);
   const kindOf = useCallback((c: Conv) => channels.find((x) => x.id === c.channel_id)?.kind || 'site', [channels]);
+  const [offer, setOffer] = useState<{ youtube?: boolean }>({});
+  useEffect(() => {
+    fetch('/api/inbox/channels').then((r) => r.json()).then((j) => setOffer(j || {})).catch(() => {});
+    // back from signing in with an outside service: say what happened, once
+    const q = new URLSearchParams(window.location.search), okCh = q.get('channel_ok'), bad = q.get('channel_error');
+    if (!okCh && !bad) return;
+    const BAD: Record<string, [string, string]> = {
+      NOT_CONFIGURED: ['هذا الربط غير مفعّل في نجم بعد.', 'This connection is not enabled in Najm yet.'], EDITORS_ONLY: ['ربط القنوات لصاحب المشروع والمحررين فقط.', 'Only the owner and editors can connect channels.'],
+      EXPIRED: ['انتهت مهلة الربط. ابدأ من جديد.', 'The connection timed out. Start again.'], DENIED: ['لم تكتمل الموافقة. لم يُربط شيء.', 'Approval was not completed. Nothing was connected.'],
+      YT_DENIED: ['لم تمنح جوجل صلاحية التعليقات. أعد الربط ووافق على الصلاحية المطلوبة.', 'Google did not grant the comments permission. Connect again and allow it.'], YT_NO_CHANNEL: ['هذا الحساب ليس له قناة يوتيوب.', 'This account has no YouTube channel.'],
+      TAKEN: ['هذه القناة مربوطة بمشروع آخر. افصلها هناك أولاً.', 'This channel is connected to another project. Disconnect it there first.'], NOT_READY: ['لم يُحفظ الربط. حاول مرة أخرى.', 'The connection was not saved. Try again.'],
+    };
+    if (okCh) say(true, t('تم ربط القناة. التعليقات الجديدة تصل هنا خلال دقائق.', 'Channel connected. New comments arrive here within minutes.'));
+    else { const e = BAD[bad || '']; say(false, e ? t(e[0], e[1]) : t('لم يتم الربط.', 'Not connected.')); }
+    setPanel('channels');
+    q.delete('channel_ok'); q.delete('channel_error');
+    window.history.replaceState(null, '', window.location.pathname + (q.toString() ? '?' + q.toString() : ''));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const nameOf = useCallback((c: Conv) => c.contact?.name || (ar ? 'زائر ' : 'Visitor ') + (c.contact?.external_id || '').slice(-4), [ar]);
   const shown = useMemo(() => (convs || []).filter((c) => {
     if (filter === 'open' && c.status === 'closed') return false;
@@ -128,7 +147,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
     setBusy(false);
     if (r.error && !r.msg) { say(false, r.error === 'FORBIDDEN' ? t('لا تملك صلاحية الرد في هذا المشروع.', 'You cannot reply in this project.') : r.error === 'RATE' ? t('رسائل كثيرة في دقيقة. انتظر قليلاً.', 'Too many messages in a minute. Wait a little.') : t('لم تُرسل الرسالة. حاول مرة أخرى.', 'The message was not sent. Try again.')); return; }
     setText('');
-    if (r.ok === false) say(false, r.error === 'CHANNEL_OFF' ? t('حُفظت الرسالة لكنها لم تصل: القناة غير متصلة.', 'Saved but not delivered: the channel is disconnected.') : r.error === 'WINDOW_CLOSED' ? t('لم تصل: مرّ أكثر من 24 ساعة على آخر رسالة من العميل، وهذه القناة لا تسمح بالرد بعدها إلا بقالب معتمد.', 'Not delivered: more than 24 hours since the customer last wrote, and this channel then allows only an approved template.') : r.error === 'TOKEN_EXPIRED' ? t('لم تصل: انتهت صلاحية رمز القناة. أعد ربطها من «القنوات».', 'Not delivered: the channel token expired. Reconnect it from Channels.') : r.error === 'COMMENT_GONE' ? t('لم يُنشر الرد: التعليق حُذف.', 'Not posted: the comment was removed.') : r.error === 'NO_PERMISSION' ? t('لم يُنشر الرد: رمز القناة لا يملك صلاحية الرد على التعليقات. أضف الصلاحية وأعد الربط.', 'Not posted: the channel token may not answer comments. Add the permission and reconnect.') : t('حُفظت الرسالة لكنها لم تصل إلى العميل.', 'Saved but not delivered to the customer.'));
+    if (r.ok === false) say(false, r.error === 'CHANNEL_OFF' ? t('حُفظت الرسالة لكنها لم تصل: القناة غير متصلة.', 'Saved but not delivered: the channel is disconnected.') : r.error === 'WINDOW_CLOSED' ? t('لم تصل: مرّ أكثر من 24 ساعة على آخر رسالة من العميل، وهذه القناة لا تسمح بالرد بعدها إلا بقالب معتمد.', 'Not delivered: more than 24 hours since the customer last wrote, and this channel then allows only an approved template.') : r.error === 'TOKEN_EXPIRED' ? t('لم تصل: انتهت صلاحية رمز القناة. أعد ربطها من «القنوات».', 'Not delivered: the channel token expired. Reconnect it from Channels.') : r.error === 'QUOTA' ? t('لم يُنشر الرد: بلغ يوتيوب حد اليوم. حاول غداً.', 'Not posted: YouTube reached today’s limit. Try tomorrow.') : r.error === 'COMMENT_GONE' ? t('لم يُنشر الرد: التعليق حُذف.', 'Not posted: the comment was removed.') : r.error === 'NO_PERMISSION' ? t('لم يُنشر الرد: رمز القناة لا يملك صلاحية الرد على التعليقات. أضف الصلاحية وأعد الربط.', 'Not posted: the channel token may not answer comments. Add the permission and reconnect.') : t('حُفظت الرسالة لكنها لم تصل إلى العميل.', 'Saved but not delivered to the customer.'));
     await Promise.all([loadMsgs(cur.id), loadConvs()]);
   }
 
@@ -363,7 +382,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
           {channels.filter((c) => c.kind !== 'site' && c.kind !== 'widget').map((c) => (
             <div key={c.id} className="ibx-can">
               <div><b>{t(...CHANNEL_LABEL[c.kind])} <span dir="ltr">{c.name}</span></b><p>{c.active ? t('متصلة', 'Connected') : t('مفصولة. محادثاتها السابقة باقية للقراءة.', 'Disconnected. Its earlier conversations stay readable.')}</p></div>
-              {c.active && c.kind !== 'telegram' && <button className="btn btn-ghost sm" disabled={!!chBusy} onClick={() => showHook(c)}>{t('بيانات الربط', 'Webhook')}</button>}
+              {c.active && (c.kind === 'whatsapp' || c.kind === 'messenger' || c.kind === 'instagram') && <button className="btn btn-ghost sm" disabled={!!chBusy} onClick={() => showHook(c)}>{t('بيانات الربط', 'Webhook')}</button>}
               {c.active && <button className="btn btn-ghost sm" disabled={!!chBusy} onClick={() => disconnect(c)}>{offAsk === c.id ? t('تأكيد الفصل', 'Confirm') : t('افصل', 'Disconnect')}</button>}
             </div>
           ))}
@@ -391,6 +410,11 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
             <button className="btn btn-primary sm" disabled={!tgToken.trim() || !!chBusy} onClick={connectTelegram}>{chBusy === 'telegram' ? t('جارٍ الربط…', 'Connecting…') : t('اربط', 'Connect')}</button>
           </div>
           <p className="muted" style={{ margin: 0 }}>{t('الرمز يُحفظ في الخادم فقط ولا يظهر بعد الحفظ.', 'The token is kept on the server only and is never shown again.')}</p>
+          {offer.youtube && <>
+            <h4>{t('يوتيوب', 'YouTube')}</h4>
+            <p className="muted" style={{ margin: 0 }}>{t('يوتيوب ليس فيه رسائل خاصة. نربط قناتك لتصل تعليقات فيديوهاتك إلى هذا الصندوق خلال دقائق، وتردّ عليها من هنا باسم القناة. التعليقات السابقة للربط لا تُستورد.', 'YouTube has no private messages. Connect your channel and the comments on your videos land here within minutes, and you answer them from here as the channel. Comments written before connecting are not imported.')}</p>
+            <div><a className="btn btn-primary sm" href={`/api/inbox/oauth/youtube?project=${projectId}`}>{t('اربط قناة يوتيوب', 'Connect a YouTube channel')}</a></div>
+          </>}
           <h4>{t('واتساب وماسنجر وإنستغرام', 'WhatsApp, Messenger and Instagram')}</h4>
           <p className="muted" style={{ margin: 0 }}>{t('الربط الآن عبر تطبيقك أنت على منصة ميتا للمطورين (developers.facebook.com). الربط بضغطة واحدة يأتي لاحقاً.', 'For now you connect through your own app on Meta for Developers (developers.facebook.com). One-click connect comes later.')}</p>
           <div className="ibx-filters" role="tablist">

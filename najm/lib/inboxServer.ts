@@ -1,4 +1,5 @@
-import { META_GRAPH, isComment, mediaRefOk, type Media } from '@/lib/inboxChannels';
+import { META_GRAPH, isComment, mediaRefOk, ytComments, type Media } from '@/lib/inboxChannels';
+import { googleAccess, ytReply, ytThreads, youtubeReady } from '@/lib/inboxYoutube';
 import { generateText, tool, stepCountIs } from 'ai';
 import { z } from 'zod';
 import { sbAnon } from '@/lib/supabase/server';
@@ -106,6 +107,12 @@ export async function deliver(channel: ChannelSecret, ext: string, text: string)
       const j = (await r.json().catch(() => ({}))) as { ok?: boolean; result?: { message_id?: number } };
       return j.ok ? { ok: true, extId: j.result?.message_id ? 'o' + j.result.message_id : undefined } : { ok: false, error: 'SEND_FAILED' };
     } catch { return { ok: false, error: 'UNREACHABLE' }; }
+  }
+  if (channel.kind === 'youtube') {
+    if (!isComment(ext)) return { ok: false, error: 'NOT_SUPPORTED' };
+    const g = await googleAccess(channel.secret.refresh || '');
+    if (!g.access) return { ok: false, error: g.gone ? 'TOKEN_EXPIRED' : 'UNREACHABLE' };
+    return ytReply(g.access, ext.slice(2), text);
   }
   if (channel.kind === 'whatsapp' || channel.kind === 'messenger' || channel.kind === 'instagram') {
     const token = channel.secret.token || '';
@@ -242,4 +249,30 @@ export async function fetchMedia(channel: ChannelSecret, media: Media): Promise<
     return new Response(f.body, { headers: { 'content-type': type, 'cache-control': 'private, max-age=300', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox",
       'content-disposition': type === 'application/octet-stream' || type === 'application/pdf' ? 'attachment; filename="file"' : 'inline' } });
   } catch { return null; }
+}
+
+type PollRow = { id: string; project: string; kind: ChannelKind; external_id: string; secret: Record<string, string> };
+/** Reads the new comments of every connected YouTube channel and passes each through the same path as any message.
+ * Where reading stopped is kept beside the channel, so a comment is taken once and old comments are never imported. */
+export async function pollChannels(budgetMs = 120_000): Promise<{ channels: number; comments: number }> {
+  if (!youtubeReady()) return { channels: 0, comments: 0 };
+  const end = Date.now() + budgetMs, rows = (await rpc<PollRow[]>('najm_inbox_poll_list', {})) || [];
+  let comments = 0, channels = 0;
+  for (const c of rows) {
+    if (Date.now() > end) break;
+    const g = await googleAccess(c.secret.refresh || '');
+    if (!g.access) { if (g.gone) console.error('inbox youtube: access was removed for channel', c.id); continue; }
+    const since = c.secret.cursor || new Date().toISOString();
+    const data = await ytThreads(g.access, c.external_id);
+    if (!data) continue;
+    channels++;
+    let cursor = c.secret.cursor ? since : '';
+    for (const m of ytComments(c.external_id, data, since).slice(0, 25)) {
+      if (Date.now() > end) break;
+      await handleInbound(c.id, m.ext, m.name, m.body, m.extId);
+      cursor = m.at; comments++;
+    }
+    if (!c.secret.cursor || cursor !== since) await rpc<boolean>('najm_inbox_channel_patch', { p_channel: c.id, p_value: { cursor: cursor || since } });
+  }
+  return { channels, comments };
 }

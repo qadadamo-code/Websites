@@ -156,3 +156,20 @@ assert.equal(mediaRefOk('whatsapp', { type: 'audio', ref: '998877665544' }), tru
 assert.equal(mediaRefOk('messenger', { type: 'exe', ref: 'https://x.fbcdn.net/a' }), false);
 assert.equal(mediaRefOk('site', { type: 'image', ref: '998877665544' }), false);
 console.log('Inbox attachment cases passed');
+
+// YouTube comments
+import { ytComments } from '../lib/inboxChannels';
+const yt = { items: [
+  { id: 'UgzNEWthread_AaABAg', snippet: { topLevelComment: { id: 'UgzNEWthread_AaABAg', snippet: { textOriginal: 'بكام الدورة؟', authorDisplayName: 'منى', authorChannelId: { value: 'UCviewer0000000000000001' }, publishedAt: '2026-12-24T12:10:00Z' } } },
+    replies: { comments: [{ id: 'UgzNEWthread_AaABAg.r1', snippet: { parentId: 'UgzNEWthread_AaABAg', textOriginal: 'ردنا', authorChannelId: { value: 'UCowner00000000000000001' }, publishedAt: '2026-12-24T12:11:00Z' } },
+      { id: 'UgzNEWthread_AaABAg.r2', snippet: { parentId: 'UgzNEWthread_AaABAg', textOriginal: 'شكراً', authorDisplayName: 'منى', authorChannelId: { value: 'UCviewer0000000000000001' }, publishedAt: '2026-12-24T12:12:00Z' } }] } },
+  { id: 'UgzOLDthread_AaABAg', snippet: { topLevelComment: { id: 'UgzOLDthread_AaABAg', snippet: { textOriginal: 'قديم', authorChannelId: { value: 'UCviewer0000000000000002' }, publishedAt: '2026-12-20T10:00:00Z' } } },
+    replies: { comments: [{ id: 'UgzOLDthread_AaABAg.r9', snippet: { textOriginal: 'رد جديد على قديم', authorDisplayName: 'علي', authorChannelId: { value: 'UCviewer0000000000000003' }, publishedAt: '2026-12-24T12:05:00Z' } }] } },
+  { id: 'bad/../id', snippet: { topLevelComment: { id: 'x', snippet: { textOriginal: 'x', authorChannelId: { value: 'UCv' }, publishedAt: '2026-12-24T12:30:00Z' } } } }] };
+assert.deepEqual(ytComments('UCowner00000000000000001', yt, '2026-12-24T12:00:00Z').map((m) => [m.ext, m.body, m.extId]), [
+  ['c:UgzOLDthread_AaABAg', 'رد جديد على قديم', 'cUgzOLDthread_AaABAg.r9'], ['c:UgzNEWthread_AaABAg', 'بكام الدورة؟', 'cUgzNEWthread_AaABAg'], ['c:UgzNEWthread_AaABAg', 'شكراً', 'cUgzNEWthread_AaABAg.r2']]);
+assert.equal(ytComments('UCowner00000000000000001', yt, '2026-12-24T12:11:30Z').length, 1, 'only what came after the last read');
+assert.deepEqual(ytComments('UCowner00000000000000001', null, ''), []);
+assert.equal(isComment('c:UgzNEWthread_AaABAg'), true);
+assert.equal(isComment('c:a/b'), false);
+console.log('Inbox YouTube cases passed');

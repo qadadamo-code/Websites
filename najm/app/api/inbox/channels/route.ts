@@ -6,9 +6,15 @@ import { UUID } from '@/lib/inbox';
 import { channelSecret } from '@/lib/inboxServer';
 import { META_GRAPH, META_KINDS, type MetaKind } from '@/lib/inboxChannels';
 import { appProof } from '@/lib/metaSig';
+import { youtubeReady } from '@/lib/inboxYoutube';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
+
+/** GET: which sign-in channels this Najm installation can offer (they need Najm's own app on that service). No secrets. */
+export async function GET() {
+  return Response.json({ youtube: youtubeReady() }, { headers: { 'cache-control': 'private, max-age=60' } });
+}
 
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://najm.theplanetco.com').replace(/\/+$/, '');
 const tg = async (token: string, method: string, body?: unknown) => {

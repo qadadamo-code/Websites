@@ -96,7 +96,7 @@ export function metaMessages(kind: MetaKind, externalId: string, payload: unknow
 
 // Public comments on the owner's Instagram posts and Facebook Page posts. One thread (the top comment and the replies
 // under it) is one conversation, keyed "c:" + the top comment's id, and an answer is posted as a reply under it.
-export const COMMENT_EXT = /^c:[0-9_]{5,80}$/;
+export const COMMENT_EXT = /^c:[A-Za-z0-9_-]{5,80}$/;
 export const isComment = (ext: string) => COMMENT_EXT.test(ext);
 const CID = /^[0-9_]{5,80}$/;
 
@@ -123,4 +123,24 @@ export function metaComments(kind: MetaKind, externalId: string, payload: unknow
     }
   }
   return out;
+}
+
+/** New comments in a YouTube answer (commentThreads.list), oldest first: top comments and the replies under them that
+ * were written after `since` by anyone but the channel itself. `at` is when each was written, to remember where we stopped. */
+export function ytComments(ownChannelId: string, payload: unknown, since: string): (Incoming & { at: string })[] {
+  const out: (Incoming & { at: string })[] = [], from = Date.parse(since) || 0;
+  const YID = /^[A-Za-z0-9_-]{5,80}$/;
+  const take = (thread: string, c: Record<string, unknown>) => {
+    const sn = obj(c.snippet), id = String(c.id || ''), at = String(sn.publishedAt || ''), who = String(obj(sn.authorChannelId).value || '');
+    const body = cleanText(sn.textOriginal) || cleanText(sn.textDisplay);
+    if (!id || id.length > 200 || !body || !who || who === ownChannelId || !(Date.parse(at) > from)) return;
+    out.push({ ext: 'c:' + thread, name: cleanText(sn.authorDisplayName, 120), body, extId: 'c' + id, at });
+  };
+  for (const t of arr(obj(payload).items)) {
+    const thread = String(t.id || '');
+    if (!YID.test(thread)) continue;
+    take(thread, obj(obj(t.snippet).topLevelComment));
+    for (const r of arr(obj(t.replies).comments)) take(thread, r);
+  }
+  return out.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
