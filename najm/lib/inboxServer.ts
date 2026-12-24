@@ -1,7 +1,7 @@
 import { META_GRAPH, isComment, mediaRefOk, ytComments, type Media } from '@/lib/inboxChannels';
 import { googleAccess, ytReply, ytThreads, youtubeReady } from '@/lib/inboxYoutube';
 import { tiktokRefresh, tiktokSend } from '@/lib/inboxTiktok';
-import { xDmList, xDms, xMentionList, xMentions, xReady, xRefresh, xReply, xSendDm, xUserId } from '@/lib/inboxX';
+import { xDmList, xDms, xDrain, xMentionList, xMentions, xReady, xRefresh, xReply, xSendDm, xUserId } from '@/lib/inboxX';
 import { generateText, tool, stepCountIs } from 'ai';
 import { z } from 'zod';
 import { sbAnon } from '@/lib/supabase/server';
@@ -192,6 +192,9 @@ export async function runCampaigns(budgetMs = 200_000): Promise<{ sent: number; 
     for (const r of rows) {
       if (!chans.has(r.channel)) chans.set(r.channel, await channelSecret(r.channel));
       const ch = chans.get(r.channel);
+      // asked again at the last moment: the campaign may have been canceled or the customer may have opted out since
+      // this batch was taken, and a send that already left once is never handed over twice
+      if (!(await rpc<boolean>('najm_inbox_campaign_go', { p_send: r.send }))) continue;
       const d = !ch ? { ok: false, error: 'CHANNEL_OFF' as string, extId: undefined } : ch.kind === 'whatsapp' ? (r.template ? await deliverTemplate(ch, r.ext, r.template) : { ok: false, error: 'NO_TEMPLATE' as string, extId: undefined }) : await deliver(ch, r.ext, r.body);
       await rpc<boolean>('najm_inbox_campaign_mark', { p_send: r.send, p_ok: d.ok, p_error: d.error || '', p_ext_id: d.extId || null });
       if (d.ok) sent++; else failed++;
@@ -201,12 +204,14 @@ export async function runCampaigns(budgetMs = 200_000): Promise<{ sent: number; 
   return { sent, failed };
 }
 
-export type Handled = { ok: boolean; mode: 'ai' | 'human'; reply?: string; limited?: boolean };
+/** lost = the message could not be written to the database, so whoever delivered it must keep it and try again. */
+export type Handled = { ok: boolean; mode: 'ai' | 'human'; reply?: string; limited?: boolean; lost?: boolean };
 
 /** A message from a customer on a connected channel: store it, and let the assistant answer unless the team took over. */
-export async function handleInbound(channelId: string, ext: string, name: string, body: string, extId: string | null, media?: Media): Promise<Handled> {
-  const r = await inboxIn(channelId, ext, name, body, extId);
-  if (!r || r.dup || !r.kind) return { ok: false, mode: 'ai', limited: !!r?.limited };
+export async function handleInbound(channelId: string, ext: string, name: string, body: string, extId: string | null, media?: Media, stored?: InResult): Promise<Handled> {
+  const r = stored || (await inboxIn(channelId, ext, name, body, extId));
+  if (!r) return { ok: false, mode: 'ai', lost: true };
+  if (r.dup || !r.kind) return { ok: false, mode: 'ai', limited: !!r.limited };
   if (media && r.msg && mediaRefOk(r.kind, media)) await rpc<boolean>('najm_inbox_media_set', { p_msg: r.msg, p_media: media });
   const ch = await channelSecret(channelId);
   if (!ch) return { ok: false, mode: 'ai' };
@@ -293,14 +298,18 @@ export async function pollChannels(budgetMs = 120_000): Promise<{ channels: numb
       const access = await xToken(c.id, c.secret);
       if (!access) { console.error('inbox x: could not renew access for channel', c.id); continue; }
       channels++;
-      const found = [xMentionList(c.external_id, await xMentions(access, c.external_id, c.secret.mcur), c.secret.mcur), xDmList(c.external_id, await xDms(access), c.secret.dcur)];
-      for (const m of [...found[0].items, ...found[1].items].slice(0, 25)) {
-        if (Date.now() > end) break;
-        await handleInbound(c.id, m.ext, m.name, m.body, m.extId);
-        comments++;
+      const mp = await xMentions(access, c.external_id, c.secret.mcur), dp = await xDms(access, c.secret.dcur);
+      const streams = [mp ? xMentionList(c.external_id, mp, c.secret.mcur) : null, dp ? xDmList(c.external_id, dp, c.secret.dcur) : null];
+      const marks = [c.secret.mcur, c.secret.dcur];
+      let room = 25;
+      // each mark moves only as far as what was really written (see xDrain)
+      for (let i = 0; i < streams.length; i++) {
+        const f = streams[i];
+        if (!f) continue;
+        const d = await xDrain(f, marks[i], room, async (m) => !(await handleInbound(c.id, m.ext, m.name, m.body, m.extId)).lost, () => Date.now() > end);
+        marks[i] = d.mark; room -= d.taken; comments += d.taken;
       }
-      // a message taken twice is refused by its id, so moving both marks forward together is safe
-      if (found[0].cursor !== c.secret.mcur || found[1].cursor !== c.secret.dcur) await rpc<boolean>('najm_inbox_channel_patch', { p_channel: c.id, p_value: { mcur: found[0].cursor, dcur: found[1].cursor } });
+      if (marks[0] !== c.secret.mcur || marks[1] !== c.secret.dcur) await rpc<boolean>('najm_inbox_channel_patch', { p_channel: c.id, p_value: { mcur: marks[0], dcur: marks[1] } });
       continue;
     }
     if (c.kind !== 'youtube' || !youtubeReady()) continue;
@@ -313,7 +322,8 @@ export async function pollChannels(budgetMs = 120_000): Promise<{ channels: numb
     let cursor = c.secret.cursor ? since : '';
     for (const m of ytComments(c.external_id, data, since).slice(0, 25)) {
       if (Date.now() > end) break;
-      await handleInbound(c.id, m.ext, m.name, m.body, m.extId);
+      const h = await handleInbound(c.id, m.ext, m.name, m.body, m.extId).catch(() => ({ lost: true }) as Handled);
+      if (h.lost) break;
       cursor = m.at; comments++;
     }
     if (!c.secret.cursor || cursor !== since) await rpc<boolean>('najm_inbox_channel_patch', { p_channel: c.id, p_value: { cursor: cursor || since } });

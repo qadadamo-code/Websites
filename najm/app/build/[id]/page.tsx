@@ -103,6 +103,10 @@ const TOUR: TourStep[] = [
   { key: 'business', titleAr: 'إدارة النشاط', titleEn: 'Your business', ar: 'هنا الطلبات والحجوزات والبيانات والأتمتة والمتجر، كلها في مكان واحد.', en: 'Orders, bookings, data, automations and the store, all in one place.' },
   { key: 'publish', titleAr: 'النشر', titleEn: 'Publishing', ar: 'حين يعجبك الموقع انشره برابط خاص بك، ويفحصه نجم قبل النشر.', en: 'When you like the site, publish it on your own link; Najm checks it before it goes live.' },
 ];
+// On the free plan the tour does not invite to what the plan refuses: it says what is open now and what a plan adds.
+const TOUR_FREE: TourStep[] = TOUR.map((s) => s.key === 'ask' ? { ...s, titleAr: 'تصميمك الأول', titleEn: 'Your first design', ar: 'هذا تصميمك الأول كما بناه نجم. تعديله وإكمال بقية أقسامه يبدآن مع أي باقة مدفوعة، وما تكتبه هنا يبقى محفوظاً حتى تشترك.', en: 'This is your first design as Najm built it. Editing it and completing the rest starts with any paid plan, and what you type here is kept until you subscribe.' }
+  : s.key === 'preview' ? { ...s, ar: 'جرّب موقعك على الهاتف والحاسوب.', en: 'Try your site on phone and desktop.' }
+  : s.key === 'publish' ? { ...s, ar: 'انشر تصميمك الأول تجربةً مجانية لأيام محدودة برابط من نجم، ويفحصه نجم قبل النشر.', en: 'Publish your first design as a free trial for a limited number of days on a Najm link; Najm checks it first.' } : s);
 
 type SavedPreview = { live: string | null; draft: string | null | undefined };
 
@@ -331,6 +335,8 @@ export default function Builder() {
 
   const run = useCallback(async (message?: string, files: { url: string; name: string; type: string; size: number }[] = [], issueId?: number, mode?: string) => {
     if (running) return;
+    // the free plan does not edit: say so before anything looks started, and keep what the owner wrote in the box
+    if (plan === 'free' && savedPreview.current?.live) { if (message) setInput((x) => x || message); setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; }
     const t0 = Date.now(); const before = savedPreview.current; setSummary(null);
     setBusy(true); setStream(''); setLivePreview(''); setTab('preview'); setSince(Date.now()); runOk.current = false; stopAsked.current = false;
     document.body.dataset.busy = '1';
@@ -341,7 +347,12 @@ export default function Builder() {
       if (res.status === 402) {
         const j = await res.json().catch(() => ({}));
         if (j?.error === 'NO_CREDITS' && !issueId && (message || files.length)) setHeld({ message, files, credits: Number(j.credits) || 0, at: Date.now() });
-        else { setPlanBlock(['PLAN_REQUIRED', 'PLAN_MODEL', 'SITE_LIMIT'].includes(j?.error) ? j.error : ''); setModal('credits'); }
+        else {
+          // refused before any work: the request goes back into the box in the owner's own words
+          if (message) setInput((x) => x || message);
+          if (message || files.length) setMsgs((x) => (x.length && x[x.length - 1].role === 'user' ? x.slice(0, -1) : x));
+          setPlanBlock(['PLAN_REQUIRED', 'PLAN_MODEL', 'SITE_LIMIT'].includes(j?.error) ? j.error : ''); setModal('credits');
+        }
         setBusy(false); load(); return;
       }
       if (res.status === 503) {
@@ -415,7 +426,7 @@ export default function Builder() {
     } catch (e) {
       setMsgs((x) => [...x, { ...loc(x, chatRef.current), role: 'assistant', content: t('حدث خطأ في الاتصال، حاول مجدداً.', 'Connection error, please try again.') }]);
     } finally { window.dispatchEvent(new CustomEvent('najm-live', { detail: 0 })); window.dispatchEvent(new Event('najm-credits')); setBusy(false); setStream(''); setLivePreview(''); delete document.body.dataset.busy; load(); }
-  }, [running, id, load, t, model]);
+  }, [running, id, load, t, model, plan]);
 
   useEffect(() => { load().then((p) => { if (!p || autoRan.current) return; if (!p.html && p.prompt && sp.get('auto') === '1') { autoRan.current = true; run(); } else if (!p.html && sp.get('plan') === '1') { autoRan.current = true; setTalk(true); if (p.prompt) discuss(p.prompt, p); } }); }, []); // eslint-disable-line
   // The build keeps running on the server after a refresh or leaving the page: poll until it lands.
@@ -1144,7 +1155,7 @@ export default function Builder() {
 
   return (
     <div>
-      {!member && <GuidedTour id="build" steps={TOUR} ready={!!project?.html && !busy} />}
+      {!member && <GuidedTour id="build" steps={plan === 'free' ? TOUR_FREE : TOUR} ready={!!project?.html && !busy} />}
       <div className="b-top">
         <Link href="/dashboard" className="chip" aria-label={t('العودة إلى مشاريعي', 'Back to my projects')}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ transform: 'var(--flip, none)' }}><path d="M15 18l-6-6 6-6" /></svg>
@@ -1251,7 +1262,7 @@ export default function Builder() {
           {plan !== 'free' && !member && !held && !busy && !lowHide && lowLine > 0 && credits !== null && credits < lowLine && (
             <div className="bb-low" role="status">
               <span>{t(`رصيدك منخفض: ${credits.toLocaleString('en-US')} نجمة.`, `Low balance: ${credits.toLocaleString('en-US')} stars.`)}</span>
-              <Link href="/billing#checkout">{t('اشحن الآن', 'Top up')}</Link>
+              <Link href="/billing?mode=pack#checkout">{t('اشحن الآن', 'Top up')}</Link>
               <button type="button" aria-label={t('إخفاء', 'Hide')} onClick={() => { setLowHide(true); try { sessionStorage.setItem('najm-low-hide', '1'); } catch { /* private mode */ } }}>×</button>
             </div>)}
           {heldBack && <div className="bb-back" role="status">{t('وصلت نجومك. يكمل نجم طلبك الآن من حيث توقف.', 'Your stars arrived. Najm is continuing your request from where it stopped.')}</div>}
@@ -1261,7 +1272,7 @@ export default function Builder() {
               <p>{t('موقعك وكل ما بُني محفوظ. بعد وصول النجوم يكمل نجم هذا الطلب تلقائياً، دون أن تعيد كتابته.', 'Your site and everything built so far are saved. Once stars arrive, Najm carries out this request by itself. No need to type it again.')}</p>
               {(held.message || held.files.length > 0) && <q dir="auto">{held.message || t('مرفقات', 'Attachments')}{held.files.length ? ' · ' + held.files.length + ' ' + t('مرفق', 'files') : ''}</q>}
               <div>
-                <Link href="/billing" className="btn btn-dark sm">{t('اشحن رصيدك', 'Top up')}</Link>
+                <Link href="/billing?mode=pack#checkout" className="btn btn-dark sm">{t('اشحن رصيدك', 'Top up')}</Link>
                 <button type="button" onClick={() => { setInput((x) => x || held.message || ''); setHeld(null); }}>{t('إلغاء الطلب', 'Cancel request')}</button>
               </div>
             </div>)}

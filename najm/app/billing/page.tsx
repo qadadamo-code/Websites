@@ -257,7 +257,7 @@ function Billing() {
                         </button>
                       </div>); })}
                   </div>
-                  {paid === false && <p className="ck-note">{t('النجوم تُستخدم في البناء والتعديل. التعديل والنشر يتطلبان باقة مدفوعة، فإن كنت على الباقة المجانية فاختر اشتراكاً أولاً.', 'Stars pay for builds and edits. Editing and publishing need a paid plan, so pick a subscription first if you are on the free plan.')}</p>}
+                  {paid === false && <p className="ck-note">{t('شراء النجوم لا يغيّر باقتك. الباقة المجانية تبني تصميمك الأول وتنشره تجربةً لأيام محدودة، أما التعديل والنشر الدائم فيتطلبان باقة مدفوعة، فاختر اشتراكاً أولاً إن أردتهما.', 'Buying stars does not change your plan. The free plan builds your first design and publishes it as a trial for a limited number of days. Editing and permanent publishing need a paid plan, so pick a subscription first if you want them.')}</p>}
                 </section>
               )}
               {isDomain && (

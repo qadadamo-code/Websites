@@ -203,4 +203,25 @@ assert.deepEqual(xd.items.map(i => [i.ext, i.body, i.extId]), [['7', 'مرحبا
 assert.equal(xd.cursor, '53', 'the mark passes skipped items so they are not read again');
 assert.deepEqual(xDmList('100', null, '45'), { items: [], cursor: '45' });
 assert.equal(xCursorNow(1288834974657 + 1000), String(1000n << 22n));
-console.log('Inbox X cases passed');
+
+// X: nothing is lost when one poll cannot take everything (20 mentions + 10 private messages, room for 25)
+import { xDrain, type Found } from '../lib/inboxX';
+const mk = (from: number, n: number, tag: string): Found => ({ cursor: String(from + n + 5), items: Array.from({ length: n }, (_, i) => ({ ext: 'u', name: '', body: 'b', extId: tag + (from + i) })) });
+(async () => {
+  const seen: string[] = [], take = async (m: { extId: string }) => { seen.push(m.extId); return true; };
+  const a = await xDrain(mk(1000, 20, 'xp'), '900', 25, take), b = await xDrain(mk(2000, 10, 'xd'), '1900', 25 - a.taken, take);
+  assert.deepEqual([a.taken, a.mark, b.taken, b.mark], [20, '1025', 5, '2004'], 'the second mark stops at the last written message');
+  // the next poll reads what is ahead of the mark again and takes the other five
+  const rest = mk(2000, 10, 'xd'); rest.items = rest.items.filter(i => BigInt(i.extId.slice(2)) > BigInt(b.mark));
+  const c = await xDrain(rest, b.mark, 25, take);
+  assert.deepEqual([c.taken, c.mark, new Set(seen).size], [5, '2015', 30], 'all thirty were taken once');
+  // the database refuses the third message: the mark stays on the second, nothing after it is passed on
+  let n = 0; const d = await xDrain(mk(3000, 6, 'xp'), '2900', 25, async () => ++n !== 3);
+  assert.deepEqual([d.taken, d.mark, n], [2, '3001', 3]);
+  const e = await xDrain(mk(3000, 6, 'xp'), '2900', 25, async () => { throw new Error('db'); });
+  assert.deepEqual(e, { mark: '2900', taken: 0 }, 'a thrown error moves nothing');
+  const f = await xDrain(mk(3000, 6, 'xp'), '2900', 25, take, () => true);
+  assert.deepEqual(f, { mark: '2900', taken: 0 }, 'out of time moves nothing');
+  assert.deepEqual(await xDrain({ items: [], cursor: '77' }, '70', 25, take), { mark: '77', taken: 0 }, 'only skipped items: the mark passes them');
+  console.log('Inbox X cases passed');
+})().catch((e) => { console.error(e); process.exit(1); });

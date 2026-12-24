@@ -1,7 +1,7 @@
 import { later } from '@/lib/events';
 import { UUID } from '@/lib/inbox';
 import { META_KINDS, metaComments, metaMessages, type MetaKind } from '@/lib/inboxChannels';
-import { channelSecret, handleInbound } from '@/lib/inboxServer';
+import { channelSecret, handleInbound, inboxIn, type InResult } from '@/lib/inboxServer';
 import { metaSigOk, sameKey } from '@/lib/metaSig';
 
 export const dynamic = 'force-dynamic';
@@ -22,14 +22,23 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 }
 
 /** A notification from the owner's Meta app. It counts only when it is signed with their app secret and names the
- * account they connected. Meta gets its 200 at once; answers are written afterwards. */
+ * account they connected. Meta sends several events in one call: every one is written to the database before Meta gets
+ * its 200, so none is lost if the function stops afterwards. When one cannot be written, Meta is told to send the call
+ * again; what was already written is refused as a repeat then. Answers are written after the 200. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const id = (await params).id, raw = await req.text();
+  const id = (await params).id, raw = await req.text(), t0 = Date.now();
   if (raw.length > 400_000) return new Response('no', { status: 413 });
   const ch = await channel(id);
   if (!ch || !metaSigOk(raw, req.headers.get('x-hub-signature-256'), ch.secret?.app_secret || '')) return new Response('no', { status: 403 });
   let payload: unknown = null; try { payload = JSON.parse(raw); } catch { /* ignored below */ }
-  const msgs = [...metaMessages(ch.kind as MetaKind, ch.external_id, payload), ...metaComments(ch.kind as MetaKind, ch.external_id, payload)].slice(0, 20);
-  if (msgs.length) later(async () => { for (const m of msgs) await handleInbound(id, m.ext, m.name, m.body, m.extId, m.media); });
-  return Response.json({ ok: true });
+  const msgs = [...metaMessages(ch.kind as MetaKind, ch.external_id, payload), ...metaComments(ch.kind as MetaKind, ch.external_id, payload)];
+  const kept: { m: (typeof msgs)[number]; r: InResult }[] = [];
+  let all = true;
+  for (const m of msgs) {
+    const r = Date.now() - t0 > 12_000 ? null : await inboxIn(id, m.ext, m.name, m.body, m.extId);
+    if (!r) { all = false; break; }
+    kept.push({ m, r });
+  }
+  if (kept.length) later(async () => { for (const k of kept) await handleInbound(id, k.m.ext, k.m.name, k.m.body, k.m.extId, k.m.media, k.r); });
+  return all ? Response.json({ ok: true }) : new Response('retry', { status: 503 });
 }

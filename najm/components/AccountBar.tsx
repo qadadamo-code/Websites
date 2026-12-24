@@ -151,7 +151,7 @@ export function AccountBar({ compact = false }: { compact?: boolean } = {}) {
             <div className="ab-dots">{Array.from({ length: dots }).map((_, i) => <i key={i} className={i < lit ? 'on' : ''} />)}</div>
           </Link>
           <div className="ab-row2">
-            <Link href="/billing#checkout" className="ab-tile" onClick={() => setOpen('')}><Ico d="plus" s={16} /><span>{t('شحن النجوم', 'Top up stars')}</span><em>{t('شحن', 'Get')}</em></Link>
+            <Link href="/billing?mode=pack#checkout" className="ab-tile" onClick={() => setOpen('')}><Ico d="plus" s={16} /><span>{t('شحن النجوم', 'Top up stars')}</span><em>{t('شحن', 'Get')}</em></Link>
             <Link href="/billing" className="ab-tile" onClick={() => setOpen('')}><Ico d="bolt" s={16} /><span>{t('جميع النماذج المتقدمة', 'Premium models')}</span><em>{active ? t('مفعّل', 'On') : t('ترقية', 'Get')}</em></Link>
           </div>
           <nav className="ab-items">

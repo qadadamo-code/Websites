@@ -48,13 +48,31 @@ export async function xMe(access: string): Promise<{ id: string; name: string } 
   const d = obj((await get(access, '/users/me'))?.data), id = String(d.id || '');
   return ID.test(id) ? { id, name: cleanText(d.username ? '@' + d.username : d.name, 80) } : null;
 }
+/** Reads every page of a listing (X gives the newest first), so a busy account loses nothing between two polls.
+ * A failed page means the whole read is void: the marks stay where they were and the next poll starts again. */
+async function pages(access: string, path: string, done: (data: Json[]) => boolean): Promise<Json | null> {
+  const data: Json[] = [], users: Json[] = [];
+  let next = '';
+  for (let n = 0; n < 8; n++) {
+    const j = await get(access, path + (next ? '&pagination_token=' + encodeURIComponent(next) : ''));
+    if (!j) return null;
+    const page = arr(j.data);
+    data.push(...page); users.push(...arr(obj(j.includes).users));
+    next = String(obj(j.meta).next_token || '');
+    if (!next || !page.length || done(page)) return { data, includes: { users } };
+  }
+  console.error('inbox x: more new items than one poll reads, the oldest were left', path.split('?')[0]);
+  return { data, includes: { users } };
+}
 export const xMentions = (access: string, me: string, since: string) =>
-  get(access, `/users/${me}/mentions?max_results=20&since_id=${since}&expansions=author_id&user.fields=name,username&tweet.fields=author_id`);
-export const xDms = (access: string) =>
-  get(access, '/dm_events?event_types=MessageCreate&max_results=10&dm_event.fields=id,text,sender_id,dm_conversation_id&expansions=sender_id&user.fields=name,username');
+  pages(access, `/users/${me}/mentions?max_results=100&since_id=${since}&expansions=author_id&user.fields=name,username&tweet.fields=author_id`, () => false);
+/** Private messages have no "since" filter, so reading stops at the first page that reaches what was already taken. */
+export const xDms = (access: string, since: string) =>
+  pages(access, '/dm_events?event_types=MessageCreate&max_results=100&dm_event.fields=id,text,sender_id,dm_conversation_id&expansions=sender_id&user.fields=name,username',
+    page => page.some(e => !newer(String(e.id || ''), since)));
 
 const names = (payload: unknown) => new Map(arr(obj(obj(payload).includes).users).map(u => [String(u.id), cleanText(u.name || u.username, 120)]));
-type Found = { items: Incoming[]; cursor: string };
+export type Found = { items: Incoming[]; cursor: string };
 /** Posts that mention the account, oldest first. Each is its own thread, keyed "c:<post id>", answered by a reply. */
 export function xMentionList(me: string, payload: unknown, since: string): Found {
   const who = names(payload), items: Incoming[] = []; let cursor = since;
@@ -78,6 +96,18 @@ export function xDmList(me: string, payload: unknown, since: string): Found {
     items.push({ ext: sender, name: who.get(sender) || '', body, extId: 'xd' + id });
   }
   return { items: items.sort((a, b) => (newer(a.extId.slice(2), b.extId.slice(2)) ? 1 : -1)), cursor };
+}
+
+/** Passes one listing's items on, oldest first, and says where its mark may move to. The mark follows only what was
+ * really written: when room or time runs out, or the database refuses one, it stops at the last written item, so the
+ * rest is read again next time. Only a listing taken whole moves the mark to its end. */
+export async function xDrain(found: Found, since: string, room: number, take: (m: Incoming) => Promise<boolean>, timeUp: () => boolean = () => false): Promise<{ mark: string; taken: number }> {
+  let mark = since, taken = 0;
+  for (const m of found.items) {
+    if (taken >= room || timeUp() || !(await take(m).catch(() => false))) return { mark, taken };
+    mark = m.extId.slice(2); taken++;
+  }
+  return { mark: found.cursor, taken };
 }
 
 type Sent = { ok: boolean; extId?: string; error?: string };
