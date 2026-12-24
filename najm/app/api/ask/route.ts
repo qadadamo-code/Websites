@@ -37,6 +37,7 @@ export async function POST(req: Request) {
     system: `${system}
 ${FRANCO}
 ${memoryBlock(p.memory)}
+The business memory above is background only: mention a fact from it (a colour, a code, a phone number, a price) only when the question is about that fact.
 Totals (90 days): ${JSON.stringify(stats(events))}
 Visits per day: ${JSON.stringify(visitsByDay)}
 Events newest first (JSON, t=type, d=data): ${JSON.stringify(compact).slice(0, 60000)}`,

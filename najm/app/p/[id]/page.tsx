@@ -221,6 +221,16 @@ export default function BusinessHub() {
     setBusy(false);
   }
 
+  // What was generated before stays reachable: the last saved pieces of this kind can be opened again.
+  const [cSaved, setCSaved] = useState<{ id: string; created_at: string; content: { topic?: string; items?: Item[] } }[]>([]);
+  useEffect(() => {
+    if (!p?.id || tab !== 'content' || ['logo', 'video', 'blog'].includes(cKind)) { setCSaved([]); return; }
+    let on = true;
+    sb().from('najm_content').select('id,created_at,content').eq('project_id', p.id).eq('kind', cKind).order('id', { ascending: false }).limit(6)
+      .then(({ data }) => { if (on) setCSaved(((data as typeof cSaved) || []).filter((r) => Array.isArray(r.content?.items) && r.content.items.length)); });
+    return () => { on = false; };
+  }, [p?.id, tab, cKind, cRefresh]);
+
   async function makeContent() {
     if (!p || busy) return; setBusy(true); setErr(''); setItems([]);
     const r = await fetch('/api/content', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: p.id, kind: cKind, topic: cTopic, count: cKind === 'slides' ? 8 : 3, lang: cLang }) });
@@ -321,6 +331,11 @@ export default function BusinessHub() {
               <button className="btn btn-mint" onClick={makeContent} disabled={busy}>{busy ? <span className="spin" /> : t('أنشئ المحتوى', 'Generate')}</button>
             </div>
             {cKind === 'blog' && p ? <BlogPanel projectId={p.id} slug={p.slug} published={p.published} domain={p.domain} refresh={cRefresh} /> : cKind === 'slides' && p ? <SlidesDeck projectId={p.id} name={p.name} brand={mem.brand_color} logo={mem.logo || mem.seo_icon} items={items} contentId={cId} rtl={cLang === 'ar'} /> : <ContentCards items={items} kind={cKind} />}
+            {cKind !== 'blog' && cSaved.filter((r) => r.id !== cId).length > 0 && <div className="c-saved">
+              <b>{t('ما أنشأته سابقاً', 'Made earlier')}</b>
+              {cSaved.filter((r) => r.id !== cId).map((r) => <button key={r.id} type="button" className="btn btn-ghost sm" onClick={() => { setItems(r.content.items || []); setCId(r.id); }}>
+                <span dir="auto">{(r.content.topic || r.content.items?.[0]?.title || t('بلا عنوان', 'Untitled')).slice(0, 60)}</span> <span className="muted" dir="ltr">{new Date(r.created_at).toLocaleDateString('en-GB')}</span></button>)}
+            </div>}
             </>}
           </div>
         )}
@@ -477,8 +492,8 @@ export default function BusinessHub() {
             </div>
             <div className="card">
               <h3>{wa?.verified ? t('رقمك مرتبط', 'Your number is linked') : t('اربط رقمك', 'Link your number')}</h3>
-              <label className="field">{t('رقم واتساب', 'Your WhatsApp number')}<input className="input" dir="ltr" value={waPhone} onChange={(e) => setWaPhone(e.target.value)} placeholder="01012345678" /></label>
-              <button className="btn btn-ghost sm" style={{ marginTop: 10 }} onClick={waLink}>{wa?.verified ? t('تغيير الرقم', 'Change number') : t('أرسل رمز الربط', 'Get link code')}</button>
+              <label className="field">{t('رقم واتساب', 'Your WhatsApp number')}<input className="input" dir="ltr" type="tel" inputMode="tel" autoComplete="tel" value={waPhone} onChange={(e) => setWaPhone(e.target.value.replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/[^\d+\s-]/g, ''))} placeholder="01012345678" /></label>
+              <button className="btn btn-ghost sm" style={{ marginTop: 10 }} onClick={waLink} disabled={waPhone.replace(/\D/g, '').length < 10}>{wa?.verified ? t('تغيير الرقم', 'Change number') : t('أرسل رمز الربط', 'Get link code')}</button>
               {waCode && <div className="card" style={{ marginTop: 12, background: 'var(--card-2)' }}>
                 <p>{t('أرسل هذا الرمز من رقمك إلى واتساب نجم خلال 30 دقيقة:', 'Send this code from your number to Najm on WhatsApp within 30 minutes:')}</p>
                 <b dir="ltr" style={{ fontSize: 28, letterSpacing: 4 }}>{waCode}</b>

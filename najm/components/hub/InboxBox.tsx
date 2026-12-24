@@ -4,7 +4,7 @@ import { ArrowRight, BarChart3, Bot, Megaphone, Check, Copy, Download, Lock, Plu
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { isComment } from '@/lib/inboxChannels';
-import { CAMPAIGN_KINDS, CHANNEL_LABEL, type Campaign, ago, aiShare, cleanHours, cleanTags, fmtSecs, peakHour, reportCsv, type ChannelKind, type Hours, type InboxReport } from '@/lib/inbox';
+import { CAMPAIGN_KINDS, CHANNEL_LABEL, type Campaign, ago, aiShare, autoReplies, cleanHours, cleanTags, fmtSecs, peakHour, reportCsv, type ChannelKind, type Hours, type InboxReport } from '@/lib/inbox';
 import './hub.css';
 
 // Customer conversations (schema v92): everything customers write on the project's channels in one place.
@@ -325,12 +325,12 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
               <div><b>{report.convs_new}</b><span>{t('عملاء جدد', 'New customers')}</span></div>
               <div><b>{aiShare(report)}%</b><span>{t('أنهاها المساعد وحده', 'Finished by the assistant alone')}</span></div>
               <div><b>{report.handoffs}</b><span>{t('حُوّلت إلى الفريق', 'Handed to the team')}</span></div>
-              <div><b>{report.reply_team.n ? fmtSecs(report.reply_team.median, ar) : '·'}</b><span>{t('وسيط زمن رد الفريق', 'Team median reply time')}</span></div>
-              <div><b>{report.reply_ai.n ? fmtSecs(report.reply_ai.median, ar) : '·'}</b><span>{t('وسيط زمن رد المساعد', 'Assistant median reply time')}</span></div>
+              <div><b>{report.reply_team.n ? fmtSecs(report.reply_team.median, ar) : t('لا عينة', 'No sample')}</b><span>{t('وسيط زمن رد الفريق', 'Team median reply time')}</span></div>
+              <div><b>{report.reply_ai.n ? fmtSecs(report.reply_ai.median, ar) : t('لا عينة', 'No sample')}</b><span>{t('وسيط زمن رد المساعد', 'Assistant median reply time')}</span></div>
               <div><b>{report.closed}</b><span>{t('أُغلقت', 'Closed')}</span></div>
               <div><b>{report.waiting_now}</b><span>{t('تنتظر الفريق الآن', 'Waiting for the team now')}</span></div>
             </div>
-            <p className="muted" style={{ margin: 0 }}>{t(`رسائل العملاء ${report.msgs_in}، ردود المساعد ${report.msgs_ai}، ردود الفريق ${report.msgs_team}`, `Customer messages ${report.msgs_in}, assistant answers ${report.msgs_ai}, team answers ${report.msgs_team}`)}{report.failed ? t(`، لم تصل ${report.failed}`, `, not delivered ${report.failed}`) : ''}{peakHour(report.by_hour) >= 0 ? t(`. ساعة الذروة ${peakHour(report.by_hour)}:00 بتوقيت القاهرة.`, `. Peak hour ${peakHour(report.by_hour)}:00 Cairo time.`) : '.'}</p>
+            <p className="muted" style={{ margin: 0 }}>{t(`رسائل العملاء ${report.msgs_in}، ردود المساعد ${report.msgs_ai}، ردود الفريق ${report.msgs_team}، ردود تلقائية (خارج الدوام) ${autoReplies(report)}`, `Customer messages ${report.msgs_in}, assistant answers ${report.msgs_ai}, team answers ${report.msgs_team}, automatic (out of hours) ${autoReplies(report)}`)}{report.failed ? t(`، لم تصل ${report.failed}`, `, not delivered ${report.failed}`) : ''}{peakHour(report.by_hour) >= 0 ? t(`. ساعة الذروة ${peakHour(report.by_hour)}:00 بتوقيت القاهرة.`, `. Peak hour ${peakHour(report.by_hour)}:00 Cairo time.`) : '.'}</p>
             <h4>{t('رسائل العملاء حسب الساعة', 'Customer messages by hour')}</h4>
             <div className="ibx-hoursbar" role="img" aria-label={t('توزيع رسائل العملاء على ساعات اليوم', 'Customer messages across the hours of the day')}>
               {report.by_hour.map((c, h) => { const max = Math.max(1, ...report.by_hour); return <i key={h} title={`${h}:00 · ${c}`} style={{ height: Math.max(3, Math.round((c / max) * 56)) + 'px', opacity: c ? 1 : 0.25 }} />; })}
@@ -498,7 +498,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
                 <span className="ibx-row-txt" dir="auto">{c.last_by !== 'customer' ? '↩ ' : ''}{c.last_text}</span>
                 <span className="ibx-row-meta">
                   <i>{t(...CHANNEL_LABEL[kindOf(c)])}</i>{isComment(c.contact?.external_id || '') && <i>{t('تعليق', 'Comment')}</i>}
-                  <i className={c.mode === 'human' ? 'team' : ''}>{c.status === 'closed' ? t('مغلقة', 'Closed') : c.mode === 'human' ? t('الفريق', 'Team') : t('المساعد', 'Assistant')}</i>
+                  <i className={c.mode === 'human' ? 'team' : ''}>{c.status === 'closed' ? t('مغلقة', 'Closed') : c.mode === 'human' ? t('الفريق', 'Team') : st.ai_on ? t('المساعد', 'Assistant') : t('المساعد متوقف', 'Assistant off')}</i>
                   {c.unread > 0 && <em>{c.unread}</em>}
                 </span>
               </button>
@@ -512,7 +512,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
             <>
               <header className="ibx-head">
                 <button className="ibx-back" onClick={() => setSel(null)} aria-label={t('رجوع إلى القائمة', 'Back to the list')}><ArrowRight size={18} /></button>
-                <div className="ibx-who"><b dir="auto">{nameOf(cur)}</b><small>{t(...CHANNEL_LABEL[kindOf(cur)])}{isComment(cur.contact?.external_id || '') ? t(' · تعليق عام، ردّك يظهر للجميع', ' · public comment, your answer is visible to all') : ''} · {cur.status === 'closed' ? t('مغلقة', 'Closed') : cur.mode === 'human' ? t('يرد الفريق', 'The team answers') : t('يرد المساعد', 'The assistant answers')}</small></div>
+                <div className="ibx-who"><b dir="auto">{nameOf(cur)}</b><small>{t(...CHANNEL_LABEL[kindOf(cur)])}{isComment(cur.contact?.external_id || '') ? t(' · تعليق عام، ردّك يظهر للجميع', ' · public comment, your answer is visible to all') : ''} · {cur.status === 'closed' ? t('مغلقة', 'Closed') : cur.mode === 'human' ? t('يرد الفريق', 'The team answers') : st.ai_on ? t('يرد المساعد', 'The assistant answers') : t('الرد التلقائي متوقف، فالرد عليك', 'Automatic answers are off: the answer is yours')}</small></div>
                 <div className="ibx-acts">
                   {cur.status !== 'closed' && (cur.mode === 'ai'
                     ? <button className="btn btn-ghost sm" onClick={() => patch(cur.id, { mode: 'human', assignee: cur.assignee || me })}><UserRound size={14} /> {t('أرد أنا', 'I will answer')}</button>

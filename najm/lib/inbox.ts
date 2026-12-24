@@ -96,15 +96,17 @@ export const aiShare = (r: Pick<InboxReport, 'ai_only' | 'convs_active'>) => (r.
 /** The hour of the day (Cairo) with the most customer messages, or -1 when there were none. */
 export function peakHour(hours: number[]): number { let best = -1, max = 0; (hours || []).forEach((c, h) => { if (c > max) { max = c; best = h; } }); return best; }
 const cell = (v: unknown) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+/** Answers that neither the assistant nor a person wrote: the out-of-hours line. All answers minus the two named kinds. */
+export const autoReplies = (r: InboxReport) => Math.max(0, (r.by_day || []).reduce((n, d) => n + (Number(d.out) || 0), 0) - r.msgs_ai - r.msgs_team);
 /** The report as a CSV file. Cells that a spreadsheet would run as a formula are written as text. */
 export function reportCsv(r: InboxReport): string {
   const rows: unknown[][] = [
     ['metric', 'value'], ['days', r.days], ['new conversations', r.convs_new], ['active conversations', r.convs_active], ['closed', r.closed], ['open now', r.open_now], ['waiting for team now', r.waiting_now],
-    ['customer messages', r.msgs_in], ['assistant answers', r.msgs_ai], ['team answers', r.msgs_team], ['not delivered', r.failed], ['handed to team', r.handoffs], ['finished by assistant alone', r.ai_only],
-    ['assistant median reply (s)', r.reply_ai.median], ['team median reply (s)', r.reply_team.median], ['team average reply (s)', r.reply_team.avg],
+    ['customer messages', r.msgs_in], ['assistant answers', r.msgs_ai], ['team answers', r.msgs_team], ['automatic out-of-hours answers', autoReplies(r)], ['not delivered', r.failed], ['handed to team', r.handoffs], ['finished by assistant alone', r.ai_only],
+    ['assistant median reply (s)', r.reply_ai.n ? r.reply_ai.median : 'n/a'], ['assistant replies timed', r.reply_ai.n], ['team median reply (s)', r.reply_team.n ? r.reply_team.median : 'n/a'], ['team average reply (s)', r.reply_team.n ? r.reply_team.avg : 'n/a'], ['team replies timed', r.reply_team.n],
     [], ['channel', 'name', 'conversations'], ...r.by_channel.map((c) => [c.kind, c.name, c.convs]),
     [], ['team member', 'answers', 'conversations', 'average reply (s)'], ...r.by_agent.map((a) => [a.who, a.replies, a.convs, a.avg]),
-    [], ['day', 'customer messages', 'answers'], ...r.by_day.map((d) => [d.day, d.in, d.out]),
+    [], ['day', 'customer messages', 'answers (assistant + team + automatic)'], ...r.by_day.map((d) => [d.day, d.in, d.out]),
     [], ['hour (Cairo)', 'customer messages'], ...(r.by_hour || []).map((c, h) => [h, c]),
   ];
   return '\uFEFF' + rows.map((x) => x.map(cell).join(',')).join('\r\n');

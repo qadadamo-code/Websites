@@ -170,7 +170,13 @@ export function VoiceCall() {
       conv.current = c;
     } catch (e) {
       const denied = e instanceof Error && /NotAllowed|Permission|denied/i.test(e.name + e.message);
-      conv.current = null; finish(denied ? t('اسمح باستخدام الميكروفون من إعدادات المتصفح ثم حاول مجدداً.', 'Allow microphone access in your browser settings and try again.') : t('تعذّر بدء المكالمة. حاول مجدداً.', 'Could not start the call. Try again.'));
+      const txt = e instanceof Error ? e.name + ' ' + e.message : String(e || '');
+      const noMic = /NotFound|DevicesNotFound|Requested device not found|NotReadable|OverconstrainedError/i.test(txt) || !navigator.mediaDevices?.getUserMedia;
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      conv.current = null; finish(denied ? t('اسمح باستخدام الميكروفون من إعدادات المتصفح ثم حاول مجدداً.', 'Allow microphone access in your browser settings and try again.')
+        : noMic ? t('لم نجد ميكروفوناً على هذا الجهاز. وصّل ميكروفوناً أو جرّب من الجوال. لم تُخصم نجوم.', 'No microphone was found on this device. Connect one or try from your phone. No stars were charged.')
+        : offline ? t('لا يوجد اتصال بالإنترنت الآن. تحقق من الشبكة ثم حاول مجدداً.', 'You are offline. Check your connection and try again.')
+        : t('تعذّر بدء المكالمة من جهتنا. حاول بعد قليل، ولم تُخصم نجوم.', 'The call could not start on our side. Try again shortly. No stars were charged.'));
     }
   }, [stage, t, finish, hang]);
 
