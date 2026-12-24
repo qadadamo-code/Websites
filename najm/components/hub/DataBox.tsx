@@ -93,6 +93,13 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
     const list = (data as Coll[]) || []; setColls(list);
     setCur((c) => c || list[0]?.name || '');
   }, [projectId]);
+  // Links that point at a record that is no longer there (possible after restoring an older backup).
+  const [orphans, setOrphans] = useState<{ collection: string; field: string; ref: string; count: number }[]>([]);
+  const checkLinks = useCallback(async () => {
+    const { data, error } = await sb().rpc('najm_data_orphans', { p_project: projectId });
+    setOrphans(!error && Array.isArray(data) ? (data as typeof orphans) : []);
+  }, [projectId]);
+  useEffect(() => { checkLinks(); }, [checkLinks]);
   const loadRows = useCallback(async () => {
     if (!cur) { setRows([]); setFields([]); return; }
     const [{ data: r }, { data: c }] = await Promise.all([
@@ -127,7 +134,8 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
     const r = rows.find((x) => x.id === edit.id); if (!r) return;
     const data = { ...r.data, [edit.k]: edit.v };
     const { error } = await sb().from('najm_records').update({ data, updated_at: new Date().toISOString() }).eq('id', edit.id);
-    if (error) { say('', invalidText(error.message, t) || t('تعذّر الحفظ.', 'Could not save.')); return; }
+    // a refused edit closes the box, so the old value is what stays on screen
+    if (error) { setEdit(null); say('', t('لم يُحفظ التعديل وبقيت القيمة السابقة. ', 'The edit was not saved and the old value stays. ') + (invalidText(error.message, t) || '')); return; }
     setRows((x) => x.map((y) => (y.id === edit.id ? { ...y, data } : y))); setEdit(null); say(t('حُفظ.', 'Saved.'));
   }
   async function addRow() {
@@ -363,7 +371,7 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
     setBusy(false); setAsk(null);
     if (error) { say('', t('تعذّرت الاستعادة.', 'Could not restore.')); return; }
     say(t(`تمت الاستعادة${(data as { rows?: number })?.rows ? ` (${(data as { rows: number }).rows} سجل)` : ''}. أخذتُ قبلها نسخة من الحالة السابقة فتستطيع التراجع.`, 'Restored. A copy of the previous state was saved first, so you can undo.'));
-    loadColls(); loadRows();
+    loadColls(); loadRows(); checkLinks();
   }
   const who = (a: string) => a === 'site:admin' ? t('صاحب النظام (رمز الدخول)', 'System owner (PIN)') : a.startsWith('site:member:') ? t('عضو #', 'Member #') + a.split(':')[2] : a.startsWith('user:') ? t('من لوحة نجم', 'From the Najm dashboard') : a === 'restore' ? t('استعادة نسخة', 'Backup restore') : a;
   const when = (s: string) => day(s, true);
@@ -410,6 +418,11 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
           <aside className="db-colls">
             {colls === null ? <p className="muted">…</p> : colls.length === 0 ? <p className="muted">{t('لا توجد جداول بعد. الأنظمة تنشئها تلقائياً عند أول حفظ، أو أنشئ جدولاً هنا.', 'No tables yet. Systems create them on first save, or create one here.')}</p>
               : colls.map((c) => <button key={c.name} className={cur === c.name ? 'on' : ''} onClick={() => { setCur(c.name); setQ(''); setSort(null); }}><span dir="ltr">{c.name}</span><em dir="ltr">{c.count}</em></button>)}
+            {orphans.length > 0 && <div className="err db-new-msg" role="alert" style={{ marginBottom: 10 }}>
+              <b>{t('روابط تشير إلى سجلات غير موجودة', 'Links pointing at missing records')}</b>
+              {orphans.map((o) => <div key={o.collection + o.field}><span dir="ltr">{o.collection}.{o.field} → {o.ref}</span>: {o.count} {t('سجل', 'records')}</div>)}
+              <span>{t('افتح الجدول وصحّح رقم السجل المرتبط في هذه الصفوف. باقي الحقول تُعدّل عادي.', 'Open the table and correct the linked record number in those rows. Other fields can be edited as usual.')}</span>
+            </div>}
             <form className="db-new" onSubmit={(e) => { e.preventDefault(); createTable(); }}>
               <input ref={newBox} className="input" dir="ltr" value={newName} onChange={(e) => { setNewName(e.target.value); if (mk.err || mk.ok) setMk({}); }} placeholder="products" aria-label={t('اسم الجدول الجديد', 'New table name')} />
               <button type="submit" className="btn btn-dark sm" disabled={mk.busy} title={t('أنشئ جدولاً جديداً بهذا الاسم', 'Create a new table with this name')}>{mk.busy ? <span className="spin" /> : <Plus size={14} />}{t('جدول جديد', 'New table')}</button>
