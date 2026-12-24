@@ -1,6 +1,6 @@
 import { later } from '@/lib/events';
 import { UUID } from '@/lib/inbox';
-import { META_KINDS, metaMessages, type MetaKind } from '@/lib/inboxChannels';
+import { META_KINDS, metaComments, metaMessages, type MetaKind } from '@/lib/inboxChannels';
 import { channelSecret, handleInbound } from '@/lib/inboxServer';
 import { metaSigOk, sameKey } from '@/lib/metaSig';
 
@@ -29,7 +29,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const ch = await channel(id);
   if (!ch || !metaSigOk(raw, req.headers.get('x-hub-signature-256'), ch.secret?.app_secret || '')) return new Response('no', { status: 403 });
   let payload: unknown = null; try { payload = JSON.parse(raw); } catch { /* ignored below */ }
-  const msgs = metaMessages(ch.kind as MetaKind, ch.external_id, payload).slice(0, 20);
+  const msgs = [...metaMessages(ch.kind as MetaKind, ch.external_id, payload), ...metaComments(ch.kind as MetaKind, ch.external_id, payload)].slice(0, 20);
   if (msgs.length) later(async () => { for (const m of msgs) await handleInbound(id, m.ext, m.name, m.body, m.extId); });
   return Response.json({ ok: true });
 }

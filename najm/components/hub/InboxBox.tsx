@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BarChart3, Bot, Megaphone, Check, Copy, Download, Lock, Plug, RotateCcw, Send, Settings2, StickyNote, Trash2, UserRound } from 'lucide-react';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
+import { isComment } from '@/lib/inboxChannels';
 import { CAMPAIGN_KINDS, CHANNEL_LABEL, type Campaign, ago, aiShare, cleanHours, cleanTags, fmtSecs, peakHour, reportCsv, type ChannelKind, type Hours, type InboxReport } from '@/lib/inbox';
 import './hub.css';
 
@@ -14,7 +15,7 @@ type Conv = { id: string; channel_id: string; status: 'open' | 'pending' | 'clos
 type Msg = { id: number; dir: 'in' | 'out' | 'note'; sender: 'customer' | 'ai' | 'agent' | 'system'; author: string; body: string; status: string; created_at: string };
 type Channel = { id: string; kind: ChannelKind; name: string; active: boolean };
 type Canned = { id: number; title: string; body: string };
-type Settings = { ai_on: boolean; tone: string; knowledge: string; away: string; hours: Hours; route: 'none' | 'round_robin'; alert_mins: number };
+type Settings = { ai_on: boolean; tone: string; knowledge: string; away: string; hours: Hours; route: 'none' | 'round_robin'; alert_mins: number; comments_ai: boolean };
 type Audit = { id: number; actor: string; action: 'mode' | 'assign' | 'status'; detail: string; created_at: string };
 type Filter = 'open' | 'team' | 'mine' | 'closed';
 
@@ -52,7 +53,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
   const [offAsk, setOffAsk] = useState('');
   const [meta, setMeta] = useState<{ kind: 'whatsapp' | 'messenger' | 'instagram'; token: string; secret: string; phone: string }>({ kind: 'whatsapp', token: '', secret: '', phone: '' });
   const [hook, setHook] = useState<{ id: string; url: string; verify: string } | null>(null);
-  const [st, setSt] = useState<Settings>({ ai_on: true, tone: '', knowledge: '', away: '', hours: cleanHours(null), route: 'none', alert_mins: 0 });
+  const [st, setSt] = useState<Settings>({ ai_on: true, tone: '', knowledge: '', away: '', hours: cleanHours(null), route: 'none', alert_mins: 0, comments_ai: false });
   const [newCan, setNewCan] = useState({ title: '', body: '' });
   const [delCan, setDelCan] = useState<number | null>(null);
   const end = useRef<HTMLDivElement | null>(null);
@@ -79,12 +80,12 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
         s.rpc('najm_inbox_channels_list', { p_project: projectId }),
         s.from('najm_members').select('email,role').eq('project_id', projectId),
         s.from('najm_inbox_canned').select('id,title,body').eq('project_id', projectId).order('id'),
-        s.from('najm_inbox_settings').select('ai_on,tone,knowledge,away,hours,route,alert_mins').eq('project_id', projectId).maybeSingle(),
+        s.from('najm_inbox_settings').select('ai_on,tone,knowledge,away,hours,route,alert_mins,comments_ai').eq('project_id', projectId).maybeSingle(),
       ]);
       setChannels((ch as Channel[]) || []);
       setTeam([...new Set([mine, ...(((mem as { email: string; role: string }[]) || []).filter((m) => m.role === 'editor' || m.role === 'orders').map((m) => m.email))].filter(Boolean))]);
       setCanned((can as Canned[]) || []);
-      if (set) setSt({ ai_on: set.ai_on !== false, tone: set.tone || '', knowledge: set.knowledge || '', away: set.away || '', hours: cleanHours(set.hours), route: set.route === 'round_robin' ? 'round_robin' : 'none', alert_mins: Math.min(1440, Math.max(0, Number(set.alert_mins) || 0)) });
+      if (set) setSt({ ai_on: set.ai_on !== false, tone: set.tone || '', knowledge: set.knowledge || '', away: set.away || '', hours: cleanHours(set.hours), route: set.route === 'round_robin' ? 'round_robin' : 'none', alert_mins: Math.min(1440, Math.max(0, Number(set.alert_mins) || 0)), comments_ai: set.comments_ai === true });
       loadConvs();
     })();
   }, [projectId, loadConvs]);
@@ -127,7 +128,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
     setBusy(false);
     if (r.error && !r.msg) { say(false, r.error === 'FORBIDDEN' ? t('لا تملك صلاحية الرد في هذا المشروع.', 'You cannot reply in this project.') : r.error === 'RATE' ? t('رسائل كثيرة في دقيقة. انتظر قليلاً.', 'Too many messages in a minute. Wait a little.') : t('لم تُرسل الرسالة. حاول مرة أخرى.', 'The message was not sent. Try again.')); return; }
     setText('');
-    if (r.ok === false) say(false, r.error === 'CHANNEL_OFF' ? t('حُفظت الرسالة لكنها لم تصل: القناة غير متصلة.', 'Saved but not delivered: the channel is disconnected.') : r.error === 'WINDOW_CLOSED' ? t('لم تصل: مرّ أكثر من 24 ساعة على آخر رسالة من العميل، وهذه القناة لا تسمح بالرد بعدها إلا بقالب معتمد.', 'Not delivered: more than 24 hours since the customer last wrote, and this channel then allows only an approved template.') : r.error === 'TOKEN_EXPIRED' ? t('لم تصل: انتهت صلاحية رمز القناة. أعد ربطها من «القنوات».', 'Not delivered: the channel token expired. Reconnect it from Channels.') : t('حُفظت الرسالة لكنها لم تصل إلى العميل.', 'Saved but not delivered to the customer.'));
+    if (r.ok === false) say(false, r.error === 'CHANNEL_OFF' ? t('حُفظت الرسالة لكنها لم تصل: القناة غير متصلة.', 'Saved but not delivered: the channel is disconnected.') : r.error === 'WINDOW_CLOSED' ? t('لم تصل: مرّ أكثر من 24 ساعة على آخر رسالة من العميل، وهذه القناة لا تسمح بالرد بعدها إلا بقالب معتمد.', 'Not delivered: more than 24 hours since the customer last wrote, and this channel then allows only an approved template.') : r.error === 'TOKEN_EXPIRED' ? t('لم تصل: انتهت صلاحية رمز القناة. أعد ربطها من «القنوات».', 'Not delivered: the channel token expired. Reconnect it from Channels.') : r.error === 'COMMENT_GONE' ? t('لم يُنشر الرد: التعليق حُذف.', 'Not posted: the comment was removed.') : r.error === 'NO_PERMISSION' ? t('لم يُنشر الرد: رمز القناة لا يملك صلاحية الرد على التعليقات. أضف الصلاحية وأعد الربط.', 'Not posted: the channel token may not answer comments. Add the permission and reconnect.') : t('حُفظت الرسالة لكنها لم تصل إلى العميل.', 'Saved but not delivered to the customer.'));
     await Promise.all([loadMsgs(cur.id), loadConvs()]);
   }
 
@@ -136,7 +137,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
     if (error) say(false, t('لم يُحفظ.', 'Not saved.')); else { say(true, t('حُفظ.', 'Saved.')); loadConvs(); }
   }
   async function saveSettings() {
-    const { error } = await sb().from('najm_inbox_settings').upsert({ project_id: projectId, ai_on: st.ai_on, tone: st.tone.slice(0, 300), knowledge: st.knowledge.slice(0, 12000), away: st.away.slice(0, 500), hours: cleanHours(st.hours), route: st.route, alert_mins: Math.min(1440, Math.max(0, Math.round(st.alert_mins) || 0)), updated_at: new Date().toISOString() });
+    const { error } = await sb().from('najm_inbox_settings').upsert({ project_id: projectId, ai_on: st.ai_on, tone: st.tone.slice(0, 300), knowledge: st.knowledge.slice(0, 12000), away: st.away.slice(0, 500), hours: cleanHours(st.hours), route: st.route, alert_mins: Math.min(1440, Math.max(0, Math.round(st.alert_mins) || 0)), comments_ai: st.comments_ai, updated_at: new Date().toISOString() });
     say(!error, error ? t('لم تُحفظ الإعدادات.', 'Settings were not saved.') : t('حُفظت الإعدادات.', 'Settings saved.'));
   }
   async function addCanned() {
@@ -400,6 +401,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
             <li>{meta.kind === 'whatsapp' ? t('من إعدادات واتساب انسخ «Phone number ID»، وأنشئ رمزاً دائماً لمستخدم نظام بصلاحية whatsapp_business_messaging.', 'From the WhatsApp setup copy the Phone number ID, and create a permanent system-user token with whatsapp_business_messaging.') : meta.kind === 'messenger' ? t('أنشئ رمز الصفحة (Page access token) بصلاحيتي pages_messaging و pages_manage_metadata.', 'Generate the Page access token with pages_messaging and pages_manage_metadata.') : t('اربط حساب إنستغرام الاحترافي بصفحتك، ثم أنشئ رمز الصفحة بصلاحيات instagram_manage_messages و pages_manage_metadata.', 'Link the professional Instagram account to your Page, then generate the Page token with instagram_manage_messages and pages_manage_metadata.')}</li>
             <li>{t('انسخ «App secret» من إعدادات التطبيق الأساسية، ثم املأ الحقول واضغط «اربط».', 'Copy the App secret from the app’s basic settings, fill the fields and press Connect.')}</li>
             <li>{t('سنعطيك عنواناً ورمز تحقق تلصقهما في قسم Webhooks بتطبيقك. بعدها تصل الرسائل إلى هذا الصندوق.', 'We then give you an address and a verify token to paste into Webhooks in your app. Messages then land here.')}</li>
+            {meta.kind !== 'whatsapp' && <li>{meta.kind === 'messenger' ? t('للتعليقات أيضاً (اختياري): أضف للرمز صلاحيات pages_read_engagement و pages_read_user_content و pages_manage_engagement، وفعّل حقل feed في Webhooks.', 'For comments too (optional): add pages_read_engagement, pages_read_user_content and pages_manage_engagement to the token, and turn on the feed field in Webhooks.') : t('للتعليقات أيضاً (اختياري): أضف للرمز صلاحيتي instagram_manage_comments و pages_read_engagement، وفعّل حقل comments لإنستغرام في Webhooks.', 'For comments too (optional): add instagram_manage_comments and pages_read_engagement to the token, and turn on the Instagram comments field in Webhooks.')}</li>}
           </ol>
           <div className="ibx-meta">
             {meta.kind === 'whatsapp' && <input dir="ltr" inputMode="numeric" autoComplete="off" value={meta.phone} onChange={(e) => setMeta({ ...meta, phone: e.target.value })} placeholder="Phone number ID" aria-label="Phone number ID" />}
@@ -414,6 +416,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
       {panel === 'settings' && (
         <div className="ibx-set">
           <label className="ibx-check"><input type="checkbox" checked={st.ai_on} onChange={(e) => setSt({ ...st, ai_on: e.target.checked })} /> {t('المساعد يرد على العملاء تلقائياً', 'The assistant answers customers automatically')}</label>
+          <label className="ibx-check"><input type="checkbox" checked={st.comments_ai} onChange={(e) => setSt({ ...st, comments_ai: e.target.checked })} /> {t('المساعد يرد أيضاً على التعليقات العامة في إنستغرام وفيسبوك (رده يظهر للجميع تحت المنشور)', 'The assistant also answers public comments on Instagram and Facebook (its answer is visible to everyone under the post)')}</label>
           <label>{t('أسلوب الرد (اختياري)', 'Tone (optional)')}<input dir="auto" value={st.tone} maxLength={300} onChange={(e) => setSt({ ...st, tone: e.target.value })} placeholder={t('مثال: ودود ومختصر، بلهجة مصرية', 'Example: friendly and short')} /></label>
           <label>{t('ما يجب أن يعرفه المساعد: الأسعار، السياسات، إجابات الأسئلة المتكررة', 'What the assistant must know: prices, policies, answers to common questions')}<textarea dir="auto" rows={6} value={st.knowledge} maxLength={12000} onChange={(e) => setSt({ ...st, knowledge: e.target.value })} /></label>
           <label>{t('حين يحوّل المساعد محادثة إلى الفريق', 'When the assistant hands a conversation to the team')}
@@ -456,7 +459,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
                 <span className="ibx-row-top"><b dir="auto">{nameOf(c)}</b><time>{ago(c.last_at, Date.now(), ar)}</time></span>
                 <span className="ibx-row-txt" dir="auto">{c.last_by !== 'customer' ? '↩ ' : ''}{c.last_text}</span>
                 <span className="ibx-row-meta">
-                  <i>{t(...CHANNEL_LABEL[kindOf(c)])}</i>
+                  <i>{t(...CHANNEL_LABEL[kindOf(c)])}</i>{isComment(c.contact?.external_id || '') && <i>{t('تعليق', 'Comment')}</i>}
                   <i className={c.mode === 'human' ? 'team' : ''}>{c.status === 'closed' ? t('مغلقة', 'Closed') : c.mode === 'human' ? t('الفريق', 'Team') : t('المساعد', 'Assistant')}</i>
                   {c.unread > 0 && <em>{c.unread}</em>}
                 </span>
@@ -471,7 +474,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
             <>
               <header className="ibx-head">
                 <button className="ibx-back" onClick={() => setSel(null)} aria-label={t('رجوع إلى القائمة', 'Back to the list')}><ArrowRight size={18} /></button>
-                <div className="ibx-who"><b dir="auto">{nameOf(cur)}</b><small>{t(...CHANNEL_LABEL[kindOf(cur)])} · {cur.status === 'closed' ? t('مغلقة', 'Closed') : cur.mode === 'human' ? t('يرد الفريق', 'The team answers') : t('يرد المساعد', 'The assistant answers')}</small></div>
+                <div className="ibx-who"><b dir="auto">{nameOf(cur)}</b><small>{t(...CHANNEL_LABEL[kindOf(cur)])}{isComment(cur.contact?.external_id || '') ? t(' · تعليق عام، ردّك يظهر للجميع', ' · public comment, your answer is visible to all') : ''} · {cur.status === 'closed' ? t('مغلقة', 'Closed') : cur.mode === 'human' ? t('يرد الفريق', 'The team answers') : t('يرد المساعد', 'The assistant answers')}</small></div>
                 <div className="ibx-acts">
                   {cur.status !== 'closed' && (cur.mode === 'ai'
                     ? <button className="btn btn-ghost sm" onClick={() => patch(cur.id, { mode: 'human', assignee: cur.assignee || me })}><UserRound size={14} /> {t('أرد أنا', 'I will answer')}</button>

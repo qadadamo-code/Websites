@@ -83,8 +83,10 @@ export async function POST(req: Request) {
     if (error || !saved) return Response.json({ error: 'NOT_READY' }, { status: 503 });
     if (saved.error === 'TAKEN') return Response.json({ error: 'TAKEN' }, { status: 409 });
     // a Page delivers its messages only to apps subscribed to it
-    const sub = kind === 'whatsapp' ? null : await graph(`/${page}/subscribed_apps?subscribed_fields=messages`, 'POST');
-    return Response.json({ ok: true, id: saved.id, name, hook: `${SITE}/api/inbox/hook/meta/${saved.id}`, verify: saved.hook_key, subscribed: !sub || sub.success === true });
+    // and its comments only when the token may read them; without that, messages alone still work
+    let sub = kind === 'whatsapp' ? null : await graph(`/${page}/subscribed_apps?subscribed_fields=messages,feed`, 'POST'), comments = !!sub && sub.success === true;
+    if (sub && !comments) sub = await graph(`/${page}/subscribed_apps?subscribed_fields=messages`, 'POST');
+    return Response.json({ ok: true, id: saved.id, name, hook: `${SITE}/api/inbox/hook/meta/${saved.id}`, verify: saved.hook_key, subscribed: !sub || sub.success === true, comments });
   }
 
   if (b.action === 'hook') {

@@ -71,3 +71,34 @@ export function metaMessages(kind: MetaKind, externalId: string, payload: unknow
   }
   return out;
 }
+
+// Public comments on the owner's Instagram posts and Facebook Page posts. One thread (the top comment and the replies
+// under it) is one conversation, keyed "c:" + the top comment's id, and an answer is posted as a reply under it.
+export const COMMENT_EXT = /^c:[0-9_]{5,80}$/;
+export const isComment = (ext: string) => COMMENT_EXT.test(ext);
+const CID = /^[0-9_]{5,80}$/;
+
+/** The customers' comments inside one Meta notification for the connected account. The account's own comments and
+ * replies, edits, removals, likes and posts are left out. */
+export function metaComments(kind: MetaKind, externalId: string, payload: unknown): Incoming[] {
+  const p = obj(payload), out: Incoming[] = [];
+  if (kind === 'whatsapp' || p.object !== (kind === 'messenger' ? 'page' : 'instagram')) return out;
+  for (const e of arr(p.entry)) {
+    if (String(e.id || '') !== externalId) continue;
+    for (const c of arr(e.changes)) {
+      const v = obj(c.value), from = obj(v.from), who = String(from.id || '');
+      if (!who || who === externalId) continue;
+      if (kind === 'instagram') {
+        const id = String(v.id || ''), parent = String(v.parent_id || ''), body = cleanText(v.text);
+        if (c.field !== 'comments' || !CID.test(id) || (parent && !CID.test(parent)) || !body) continue;
+        out.push({ ext: 'c:' + (parent || id), name: typeof from.username === 'string' ? '@' + cleanText(from.username, 60) : '', body, extId: 'c' + id });
+      } else {
+        const id = String(v.comment_id || ''), parent = String(v.parent_id || ''), post = String(v.post_id || ''), body = cleanText(v.message);
+        if (c.field !== 'feed' || v.item !== 'comment' || v.verb !== 'add' || !CID.test(id) || !body) continue;
+        const top = parent && parent !== post && CID.test(parent) ? parent : id;
+        out.push({ ext: 'c:' + top, name: cleanText(from.name, 120), body, extId: 'c' + id });
+      }
+    }
+  }
+  return out;
+}

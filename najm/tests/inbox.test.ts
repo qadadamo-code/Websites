@@ -105,3 +105,31 @@ import { isOptOut } from '../lib/inbox';
 assert.equal(isOptOut(' STOP. '), true); assert.equal(isOptOut('إلغاء الاشتراك'), true); assert.equal(isOptOut('أوقف الرسائل'), true);
 assert.equal(isOptOut('please do not stop the offer'), false); assert.equal(isOptOut('أريد إلغاء الطلب'), false); assert.equal(isOptOut(''), false);
 console.log('Inbox campaign cases passed');
+
+// public comments
+import { metaComments, isComment } from '../lib/inboxChannels';
+const igc = { object: 'instagram', entry: [{ id: '55555', changes: [
+  { field: 'comments', value: { id: '17900000001', text: 'بكام؟', from: { id: '777777', username: 'mona' }, media: { id: '1' } } },
+  { field: 'comments', value: { id: '17900000002', parent_id: '17900000001', text: 'ومتى التوصيل', from: { id: '777777', username: 'mona' } } },
+  { field: 'comments', value: { id: '17900000003', parent_id: '17900000001', text: 'ردنا', from: { id: '55555', username: 'shop' } } },
+  { field: 'mentions', value: { id: '17900000004', text: 'x', from: { id: '888888' } } },
+  { field: 'comments', value: { id: 'abc<script>', text: 'x', from: { id: '888888' } } }] }] };
+assert.deepEqual(metaComments('instagram', '55555', igc), [
+  { ext: 'c:17900000001', name: '@mona', body: 'بكام؟', extId: 'c17900000001' }, { ext: 'c:17900000001', name: '@mona', body: 'ومتى التوصيل', extId: 'c17900000002' }]);
+assert.deepEqual(metaComments('instagram', '66666', igc), [], 'another account is not ours');
+assert.deepEqual(metaComments('whatsapp', '55555', igc), []);
+const fbc = { object: 'page', entry: [{ id: '55555', changes: [
+  { field: 'feed', value: { item: 'comment', verb: 'add', comment_id: '10_20', post_id: '55555_10', parent_id: '55555_10', message: 'السعر؟', from: { id: '777777', name: 'منى' } } },
+  { field: 'feed', value: { item: 'comment', verb: 'add', comment_id: '10_30', post_id: '55555_10', parent_id: '10_20', message: 'شكراً', from: { id: '777777', name: 'منى' } } },
+  { field: 'feed', value: { item: 'comment', verb: 'add', comment_id: '10_40', post_id: '55555_10', parent_id: '10_20', message: 'ردنا', from: { id: '55555', name: 'Shop' } } },
+  { field: 'feed', value: { item: 'comment', verb: 'remove', comment_id: '10_50', post_id: '55555_10', from: { id: '777777' } } },
+  { field: 'feed', value: { item: 'reaction', verb: 'add', post_id: '55555_10', from: { id: '777777' } } },
+  { field: 'feed', value: { item: 'status', verb: 'add', post_id: '55555_11', message: 'منشور', from: { id: '999999' } } }] }] };
+assert.deepEqual(metaComments('messenger', '55555', fbc), [
+  { ext: 'c:10_20', name: 'منى', body: 'السعر؟', extId: 'c10_20' }, { ext: 'c:10_20', name: 'منى', body: 'شكراً', extId: 'c10_30' }]);
+assert.deepEqual(metaComments('instagram', '55555', fbc), []);
+assert.equal(isComment('c:10_20'), true);
+assert.equal(isComment('777777'), false);
+assert.equal(isComment('c:../me'), false, 'only digits and underscores reach the Graph path');
+assert.deepEqual(metaMessages('messenger', '55555', fbc), [], 'comments are not private messages');
+console.log('Inbox comment cases passed');
