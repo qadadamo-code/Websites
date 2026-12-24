@@ -195,6 +195,21 @@ $same = array_values(array_filter((array)$C['social'])); if ($same) $ld['sameAs'
   </div>
   <nav class="menu__tabs" id="menuTabs" aria-label="أقسام المنيو"></nav>
   <div id="chapters"></div>
+<?php $CH = $C['charges']; $SN = $CH['note']; if ($SN['show'] && $CH['service'] > 0): $pct = rtrim(rtrim(number_format($CH['service'], 2), '0'), '.'); ?>
+  <aside class="svc-note wrap" aria-label="<?= htmlspecialchars($SN['title']) ?>">
+    <div class="svc-note__card">
+      <span class="svc-note__cut" aria-hidden="true"></span>
+      <div class="svc-note__pct latin"><b><?= $pct ?></b><i>%</i></div>
+      <div class="svc-note__body">
+        <span class="eyebrow latin">— SERVICE CHARGE</span>
+        <h3><?= htmlspecialchars($SN['title']) ?></h3>
+        <p><?= htmlspecialchars($SN['text']) ?></p>
+        <?php if ($SN['scope'] && $CH['serviceTypes']): ?><small>تُطبّق على: <?= htmlspecialchars(implode(' · ', $CH['serviceTypes'])) ?></small><?php endif; ?>
+      </div>
+      <span class="bc-sep svc-note__bars" aria-hidden="true"></span>
+    </div>
+  </aside>
+<?php endif; ?>
 </section>
 
 <!-- ============ MOOD SCANNER ============ -->
