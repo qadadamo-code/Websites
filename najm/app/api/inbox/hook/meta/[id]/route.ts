@@ -30,6 +30,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!ch || !metaSigOk(raw, req.headers.get('x-hub-signature-256'), ch.secret?.app_secret || '')) return new Response('no', { status: 403 });
   let payload: unknown = null; try { payload = JSON.parse(raw); } catch { /* ignored below */ }
   const msgs = [...metaMessages(ch.kind as MetaKind, ch.external_id, payload), ...metaComments(ch.kind as MetaKind, ch.external_id, payload)].slice(0, 20);
-  if (msgs.length) later(async () => { for (const m of msgs) await handleInbound(id, m.ext, m.name, m.body, m.extId); });
+  if (msgs.length) later(async () => { for (const m of msgs) await handleInbound(id, m.ext, m.name, m.body, m.extId, m.media); });
   return Response.json({ ok: true });
 }

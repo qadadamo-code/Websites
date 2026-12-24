@@ -1,4 +1,4 @@
-import { META_GRAPH, isComment } from '@/lib/inboxChannels';
+import { META_GRAPH, isComment, mediaRefOk, type Media } from '@/lib/inboxChannels';
 import { generateText, tool, stepCountIs } from 'ai';
 import { z } from 'zod';
 import { sbAnon } from '@/lib/supabase/server';
@@ -178,9 +178,10 @@ export async function runCampaigns(budgetMs = 200_000): Promise<{ sent: number; 
 export type Handled = { ok: boolean; mode: 'ai' | 'human'; reply?: string; limited?: boolean };
 
 /** A message from a customer on a connected channel: store it, and let the assistant answer unless the team took over. */
-export async function handleInbound(channelId: string, ext: string, name: string, body: string, extId: string | null): Promise<Handled> {
+export async function handleInbound(channelId: string, ext: string, name: string, body: string, extId: string | null, media?: Media): Promise<Handled> {
   const r = await inboxIn(channelId, ext, name, body, extId);
   if (!r || r.dup || !r.kind) return { ok: false, mode: 'ai', limited: !!r?.limited };
+  if (media && r.msg && mediaRefOk(r.kind, media)) await rpc<boolean>('najm_inbox_media_set', { p_msg: r.msg, p_media: media });
   const ch = await channelSecret(channelId);
   if (!ch) return { ok: false, mode: 'ai' };
   const comment = isComment(ext);
@@ -211,4 +212,34 @@ export async function handleInbound(channelId: string, ext: string, name: string
   const id = await inboxOut(r.conv, 'ai', a.text, { extId: d.extId, handoff: a.handoff, summary: a.summary });
   if (!d.ok && id) await inboxMark(id, 'failed');
   return { ok: true, mode: a.handoff ? 'human' : 'ai', reply: a.text };
+}
+
+const SAFE_TYPE = /^(image\/(jpeg|png|webp|gif)|audio\/[a-z0-9.+-]+|video\/(mp4|webm|quicktime|3gpp)|application\/pdf)$/;
+/** Opens a customer's attachment from the channel it came on, with the channel's own credentials. The file is passed
+ * through, never stored. Anything that is not a plain picture, sound, video or PDF comes back as a download. */
+export async function fetchMedia(channel: ChannelSecret, media: Media): Promise<Response | null> {
+  if (!mediaRefOk(channel.kind, media)) return null;
+  const token = channel.secret.token || '';
+  try {
+    let url = '', headers: Record<string, string> = {};
+    if (channel.kind === 'telegram') {
+      const r = await fetch(`https://api.telegram.org/bot${token}/getFile`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ file_id: media.ref }), signal: AbortSignal.timeout(9000), cache: 'no-store' });
+      const j = (await r.json().catch(() => ({}))) as { ok?: boolean; result?: { file_path?: string } };
+      if (!j.ok || !j.result?.file_path || !/^[\w./-]{1,300}$/.test(j.result.file_path) || j.result.file_path.includes('..')) return null;
+      url = `https://api.telegram.org/file/bot${token}/${j.result.file_path}`;
+    } else if (channel.kind === 'whatsapp') {
+      const r = await fetch(`${META_GRAPH}/${media.ref}`, { headers: { authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(9000), cache: 'no-store' });
+      const j = (await r.json().catch(() => ({}))) as { url?: string };
+      const u = typeof j.url === 'string' ? j.url : '';
+      if (!/^https:\/\/[a-z0-9.-]+\.(whatsapp\.net|fbsbx\.com|fbcdn\.net|facebook\.com)\//.test(u)) return null;
+      url = u; headers = { authorization: 'Bearer ' + token };
+    } else url = media.ref;
+    const f = await fetch(url, { headers, signal: AbortSignal.timeout(20000), cache: 'no-store', redirect: 'error' });
+    if (!f.ok || !f.body || Number(f.headers.get('content-length') || 0) > 25_000_000) return null;
+    const got = (f.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    // Telegram serves every file as a plain download, so a picture or a voice note is named by what the customer sent
+    const type = SAFE_TYPE.test(got) ? got : media.type === 'image' && channel.kind === 'telegram' ? 'image/jpeg' : media.type === 'audio' && channel.kind === 'telegram' ? 'audio/ogg' : 'application/octet-stream';
+    return new Response(f.body, { headers: { 'content-type': type, 'cache-control': 'private, max-age=300', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox",
+      'content-disposition': type === 'application/octet-stream' || type === 'application/pdf' ? 'attachment; filename="file"' : 'inline' } });
+  } catch { return null; }
 }

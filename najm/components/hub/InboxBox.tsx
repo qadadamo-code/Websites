@@ -12,7 +12,7 @@ import './hub.css';
 
 type Contact = { id: string; name: string; phone: string; email: string; notes: string; external_id: string; no_campaigns?: boolean };
 type Conv = { id: string; channel_id: string; status: 'open' | 'pending' | 'closed'; mode: 'ai' | 'human'; assignee: string; tags: string[]; unread: number; last_at: string; last_text: string; last_by: string; waiting_since: string | null; summary: string; contact: Contact | null };
-type Msg = { id: number; dir: 'in' | 'out' | 'note'; sender: 'customer' | 'ai' | 'agent' | 'system'; author: string; body: string; status: string; created_at: string };
+type Msg = { id: number; dir: 'in' | 'out' | 'note'; sender: 'customer' | 'ai' | 'agent' | 'system'; author: string; body: string; status: string; created_at: string; media?: { type: 'image' | 'audio' | 'video' | 'file' } | null };
 type Channel = { id: string; kind: ChannelKind; name: string; active: boolean };
 type Canned = { id: number; title: string; body: string };
 type Settings = { ai_on: boolean; tone: string; knowledge: string; away: string; hours: Hours; route: 'none' | 'round_robin'; alert_mins: number; comments_ai: boolean };
@@ -67,7 +67,7 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
     setConvs((data as unknown as Conv[]) || []);
   }, [projectId]);
   const loadMsgs = useCallback(async (id: string) => {
-    const { data } = await sb().from('najm_inbox_msgs').select('id,dir,sender,author,body,status,created_at').eq('conv_id', id).order('id', { ascending: false }).limit(200);
+    const { data } = await sb().from('najm_inbox_msgs').select('id,dir,sender,author,body,status,created_at,media').eq('conv_id', id).order('id', { ascending: false }).limit(200);
     if (selRef.current === id) setMsgs(((data as Msg[]) || []).reverse());
   }, []);
 
@@ -490,6 +490,12 @@ export function InboxBox({ projectId, published }: { projectId: string; publishe
                   <div key={m.id} className={'ibx-m ' + (m.dir === 'note' ? 'note' : m.sender === 'customer' ? 'in' : m.sender === 'system' ? 'sys' : 'out')}>
                     {m.dir === 'note' && <small><StickyNote size={11} /> {t('ملاحظة داخلية لا يراها العميل', 'Internal note, hidden from the customer')} · {m.author === me ? t('أنت', 'You') : m.author.split('@')[0]}</small>}
                     {m.dir !== 'note' && m.sender !== 'customer' && <small>{who(m)}{m.status === 'failed' ? ' · ' + t('لم تصل', 'not delivered') : ''}</small>}
+                    {m.media && m.dir === 'in' && (m.media.type === 'image'
+                      // eslint-disable-next-line @next/next/no-img-element
+                      ? <a href={`/api/inbox/media/${m.id}`} target="_blank" rel="noreferrer"><img className="ibx-media" src={`/api/inbox/media/${m.id}`} alt={t('صورة من العميل', 'Picture from the customer')} loading="lazy" /></a>
+                      : m.media.type === 'audio' ? <audio className="ibx-media" controls preload="none" src={`/api/inbox/media/${m.id}`} />
+                      : m.media.type === 'video' ? <video className="ibx-media" controls preload="none" src={`/api/inbox/media/${m.id}`} />
+                      : <a className="btn sm" href={`/api/inbox/media/${m.id}`} target="_blank" rel="noreferrer">{t('افتح الملف', 'Open the file')}</a>)}
                     <p dir="auto">{m.body}</p>
                     <time>{new Date(m.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</time>
                   </div>

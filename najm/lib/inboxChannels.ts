@@ -2,7 +2,22 @@ import { cleanText } from '@/lib/inbox';
 
 // What each outside channel sends us, read into one plain shape. Pure functions: tested without the network.
 
-export type Incoming = { ext: string; name: string; body: string; extId: string };
+export type MediaType = 'image' | 'audio' | 'video' | 'file';
+/** What the customer attached: `ref` is the channel's own handle for the file (a Telegram file id, a WhatsApp media id, or Meta's link). */
+export type Media = { type: MediaType; ref: string };
+export type Incoming = { ext: string; name: string; body: string; extId: string; media?: Media };
+
+const TG_FILE = /^[A-Za-z0-9_-]{10,250}$/, WA_MEDIA = /^[0-9]{5,40}$/;
+/** Meta's own file servers: the only hosts a Messenger or Instagram attachment may be fetched from. */
+export function metaFileUrl(v: unknown): string {
+  if (typeof v !== 'string' || v.length > 1500) return '';
+  try { const u = new URL(v); return u.protocol === 'https:' && !u.port && !u.username && /(^|\.)(fbcdn\.net|fbsbx\.com|cdninstagram\.com)$/.test(u.hostname) ? u.toString() : ''; } catch { return ''; }
+}
+export function mediaRefOk(kind: string, m: unknown): m is Media {
+  const x = (m && typeof m === 'object' ? m : {}) as Partial<Media>;
+  if (!['image', 'audio', 'video', 'file'].includes(String(x.type)) || typeof x.ref !== 'string') return false;
+  return kind === 'telegram' ? TG_FILE.test(x.ref) : kind === 'whatsapp' ? WA_MEDIA.test(x.ref) : kind === 'messenger' || kind === 'instagram' ? metaFileUrl(x.ref) === x.ref : false;
+}
 
 /** A Telegram update: only a person's private message to the bot counts. Groups, channels, edits and other bots are ignored. */
 export function tgMessage(u: unknown): Incoming | null {
@@ -17,7 +32,11 @@ export function tgMessage(u: unknown): Incoming | null {
   if (body === '/start' || body.startsWith('/start ')) body = 'مرحباً';
   if (!body) return null;
   const name = cleanText([from?.first_name, from?.last_name].filter((x) => typeof x === 'string').join(' '), 120) || (typeof from?.username === 'string' ? '@' + cleanText(from.username, 60) : '');
-  return { ext: String(chat.id), name, body, extId: 'm' + m.message_id };
+  const fid = (v: unknown) => { const id = (v && typeof v === 'object' ? (v as { file_id?: unknown }).file_id : null); return typeof id === 'string' && TG_FILE.test(id) ? id : ''; };
+  const photo = Array.isArray(m.photo) ? fid(m.photo[m.photo.length - 1]) : '';
+  const media: Media | undefined = photo ? { type: 'image', ref: photo } : fid(m.voice) ? { type: 'audio', ref: fid(m.voice) } : fid(m.audio) ? { type: 'audio', ref: fid(m.audio) }
+    : fid(m.video) ? { type: 'video', ref: fid(m.video) } : fid(m.video_note) ? { type: 'video', ref: fid(m.video_note) } : fid(m.document) ? { type: 'file', ref: fid(m.document) } : undefined;
+  return { ext: String(chat.id), name, body, extId: 'm' + m.message_id, ...(media ? { media } : {}) };
 }
 
 // Meta channels (WhatsApp Cloud API, Messenger, Instagram messaging). The owner connects their own Meta app, so the
@@ -30,6 +49,7 @@ const MEDIA: Record<string, [string, string]> = {
   image: ['صورة', 'photo'], audio: ['رسالة صوتية', 'voice'], voice: ['رسالة صوتية', 'voice'], video: ['فيديو', 'video'], document: ['ملف', 'file'], file: ['ملف', 'file'],
   sticker: ['ملصق', 'sticker'], location: ['موقع', 'location'], contacts: ['جهة اتصال', 'contact'], share: ['منشور', 'post'], story_mention: ['إشارة في قصة', 'story mention'],
 };
+const MTYPE: Record<string, MediaType> = { image: 'image', sticker: 'image', audio: 'audio', voice: 'audio', video: 'video', document: 'file', file: 'file' };
 const tag = (type: unknown, text: string) => { const m = MEDIA[String(type)]; return m ? `[${m[0]}]` + (text ? ' ' + text : '') : text; };
 const arr = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') as Record<string, unknown>[] : []);
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
@@ -53,7 +73,8 @@ export function metaMessages(kind: MetaKind, externalId: string, payload: unknow
         else if (type === 'button') body = cleanText(obj(m.button).text);
         else if (type === 'interactive') { const i = obj(m.interactive); body = cleanText(obj(i.button_reply).title) || cleanText(obj(i.list_reply).title); }
         else body = tag(type, cleanText(obj(m[type]).caption));
-        if (body) out.push({ ext: from, name: names.get(from) || '', body, extId: id });
+        const mid = String(obj(m[type]).id || ''), mt = MTYPE[type];
+        if (body) out.push({ ext: from, name: names.get(from) || '', body, extId: id, ...(mt && WA_MEDIA.test(mid) ? { media: { type: mt, ref: mid } } : {}) });
       }
     }
     return out;
@@ -66,7 +87,8 @@ export function metaMessages(kind: MetaKind, externalId: string, payload: unknow
       if (!ev.message || m.is_echo === true || m.is_deleted === true || !ID.test(from) || from === externalId || !id || id.length > 300) continue;
       const att = arr(m.attachments)[0];
       const body = att ? tag(att.type, cleanText(m.text)) : cleanText(m.text);
-      if (body) out.push({ ext: from, name: '', body, extId: id });
+      const url = att ? metaFileUrl(obj(att.payload).url) : '', mt = att ? MTYPE[String(att.type)] : undefined;
+      if (body) out.push({ ext: from, name: '', body, extId: id, ...(mt && url ? { media: { type: mt, ref: url } } : {}) });
     }
   }
   return out;

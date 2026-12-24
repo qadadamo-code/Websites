@@ -133,3 +133,26 @@ assert.equal(isComment('777777'), false);
 assert.equal(isComment('c:../me'), false, 'only digits and underscores reach the Graph path');
 assert.deepEqual(metaMessages('messenger', '55555', fbc), [], 'comments are not private messages');
 console.log('Inbox comment cases passed');
+
+// attachments
+import { mediaRefOk, metaFileUrl } from '../lib/inboxChannels';
+assert.deepEqual(tgMessage(tg({ photo: [{ file_id: 'AgACAgIAAxkBAAIsmall' }, { file_id: 'AgACAgIAAxkBAAIlarge' }], caption: 'هذا' }))?.media, { type: 'image', ref: 'AgACAgIAAxkBAAIlarge' });
+assert.deepEqual(tgMessage(tg({ voice: { file_id: 'AwACAgIAAxkBAAIvoice' } }))?.media, { type: 'audio', ref: 'AwACAgIAAxkBAAIvoice' });
+assert.equal(tgMessage(tg({ text: 'x' }))?.media, undefined);
+assert.equal(tgMessage(tg({ photo: [{ file_id: '../../etc' }] }))?.media, undefined, 'an odd file id is dropped');
+const waM = { object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: '111222333' }, messages: [{ from: '201000000001', id: 'wamid.M', type: 'audio', audio: { id: '998877665544' } }] } }] }] };
+assert.deepEqual(metaMessages('whatsapp', '111222333', waM)[0].media, { type: 'audio', ref: '998877665544' });
+const pgM = { object: 'page', entry: [{ id: '55555', messaging: [{ sender: { id: '777777' }, message: { mid: 'mm', attachments: [{ type: 'image', payload: { url: 'https://scontent.xx.fbcdn.net/v/a.jpg?x=1' } }] } },
+  { sender: { id: '777777' }, message: { mid: 'mn', attachments: [{ type: 'image', payload: { url: 'https://evil.example/a.jpg' } }] } }] }] };
+const pm = metaMessages('messenger', '55555', pgM);
+assert.deepEqual(pm[0].media, { type: 'image', ref: 'https://scontent.xx.fbcdn.net/v/a.jpg?x=1' });
+assert.equal(pm[1].media, undefined, 'a link outside Meta is never fetched');
+assert.equal(metaFileUrl('http://scontent.xx.fbcdn.net/a.jpg'), '');
+assert.equal(metaFileUrl('https://fbcdn.net.evil.example/a.jpg'), '');
+assert.equal(metaFileUrl('https://lookaside.fbsbx.com/x'), 'https://lookaside.fbsbx.com/x');
+assert.equal(mediaRefOk('telegram', { type: 'image', ref: 'AgACAgIAAxkBAAIlarge' }), true);
+assert.equal(mediaRefOk('telegram', { type: 'image', ref: 'https://x.fbcdn.net/a' }), false);
+assert.equal(mediaRefOk('whatsapp', { type: 'audio', ref: '998877665544' }), true);
+assert.equal(mediaRefOk('messenger', { type: 'exe', ref: 'https://x.fbcdn.net/a' }), false);
+assert.equal(mediaRefOk('site', { type: 'image', ref: '998877665544' }), false);
+console.log('Inbox attachment cases passed');

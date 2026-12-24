@@ -19,6 +19,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const ch = await channelSecret(id);
   if (!ch || ch.kind !== 'telegram' || !ch.active || !same(key, ch.hook_key)) return new Response('no', { status: 403 });
   const m = tgMessage(await req.json().catch(() => null));
-  if (m) later(() => handleInbound(id, m.ext, m.name, m.body, m.extId));
+  if (m) later(() => handleInbound(id, m.ext, m.name, m.body, m.extId, m.media));
   return Response.json({ ok: true });
 }
