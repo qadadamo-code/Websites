@@ -26,10 +26,18 @@ export function withSafeHead(html: string): string {
 /** Preview iframes (srcdoc) resolve links against the builder URL: keep every click inside the page. */
 /** Owner preview only: a click on a control that still waits for something from the owner (data-najm-needs) tells the builder, which shows what is needed. The click itself still works. */
 export const PREVIEW_NEEDS = `<script>document.addEventListener('click',function(e){var n=e.target&&e.target.closest?e.target.closest('[data-najm-needs]'):null;if(!n)return;var t=(n.getAttribute('data-najm-needs')||'').slice(0,240);if(t)parent.postMessage({najmNeeds:{text:t,label:(n.textContent||'').replace(/\\s+/g,' ').trim().slice(0,60)}},'*')},true)</script>`;
+/** A need must be owner-readable text, not an interpolated expression from generated JavaScript. */
+export function ownerNeedText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const t = value.replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, '&').replace(/[<>]/g, '').trim().slice(0, 240);
+  return t.length >= 4 && !/^['"`+\s]|['"`]\s*\+|\+\s*['"`]|\$\{/.test(t) ? t : '';
+}
 /** What the built page still waits for from its owner, in the page's own words. */
 export function needsOf(html: string | null | undefined): string[] {
   const out: string[] = [];
-  for (const m of String(html || '').matchAll(/\sdata-najm-needs=(?:"([^"]{4,240})"|'([^']{4,240})')/g)) { const t = (m[1] || m[2] || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/[<>]/g, '').trim(); if (t && !/^['"`+\s]|['"`]\s*\+|\+\s*['"`]|\$\{/.test(t) && !out.includes(t)) out.push(t); if (out.length >= 6) break; }
+  for (const m of String(html || '').matchAll(/\sdata-najm-needs=(?:"([^"]{4,240})"|'([^']{4,240})')/g)) {
+    const t = ownerNeedText(m[1] || m[2] || ''); if (t && !out.includes(t)) out.push(t); if (out.length >= 6) break;
+  }
   return out;
 }
 export const PREVIEW_NAV = `<script>document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a||e.defaultPrevented)return;var h=a.getAttribute('href')||'';if(/^(https?:|mailto:|tel:|sms:|whatsapp:)/i.test(h)){if(!a.target)a.target='_blank';return}e.preventDefault();var id=h.indexOf('#')>=0?h.slice(h.indexOf('#')+1):'';var el=id&&document.getElementById(decodeURIComponent(id));if(el)el.scrollIntoView({behavior:'smooth',block:'start'});else if(h==='#'||h==='/'||!id)window.scrollTo({top:0,behavior:'smooth'});else if(h.charAt(0)==='#'){try{if(location.hash!=='#'+id)location.hash='#'+id}catch(_){}}},false);document.addEventListener('submit',function(e){var f=e.target;if(f&&f.getAttribute&&!/^https?:/i.test(f.getAttribute('action')||''))e.preventDefault()},false)</script>`;

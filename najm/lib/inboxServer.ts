@@ -1,7 +1,7 @@
 import { META_GRAPH, isComment, mediaRefOk, ytComments, type Media } from '@/lib/inboxChannels';
 import { googleAccess, ytReply, ytThreads, youtubeReady } from '@/lib/inboxYoutube';
 import { tiktokRefresh, tiktokSend } from '@/lib/inboxTiktok';
-import { xDmList, xDms, xDrain, xMentionList, xMentions, xReady, xRefresh, xReply, xSendDm, xUserId } from '@/lib/inboxX';
+import { xDmList, xDmScan, xMentionList, xMentionScan, xPollStream, xReady, xRefresh, xReply, xSendDm, xUserId } from '@/lib/inboxX';
 import { generateText, tool, stepCountIs } from 'ai';
 import { z } from 'zod';
 import { sbAnon } from '@/lib/supabase/server';
@@ -213,8 +213,10 @@ export async function runCampaigns(budgetMs = 200_000): Promise<{ sent: number; 
     const rows = (await rpc<Take[]>('najm_inbox_campaign_take', { p_limit: 40 })) || [];
     if (!rows.length) break;
     for (const r of rows) {
+      if (Date.now() >= end) break; // unattempted rows can be reclaimed, a new send must not begin after the budget
       if (!chans.has(r.channel)) chans.set(r.channel, await channelSecret(r.channel));
       const ch = chans.get(r.channel);
+      if (Date.now() >= end) break;
       // asked again at the last moment: the campaign may have been canceled or the customer may have opted out since
       // this batch was taken, and a send that already left once is never handed over twice
       if (!(await rpc<boolean>('najm_inbox_campaign_go', { p_send: r.send }))) continue;
@@ -315,18 +317,21 @@ export async function pollChannels(budgetMs = 120_000): Promise<{ channels: numb
       const access = await xToken(c.id, c.secret);
       if (!access) { console.error('inbox x: could not renew access for channel', c.id); continue; }
       channels++;
-      const mp = await xMentions(access, c.external_id, c.secret.mcur), dp = await xDms(access, c.secret.dcur);
-      const streams = [mp ? xMentionList(c.external_id, mp, c.secret.mcur) : null, dp ? xDmList(c.external_id, dp, c.secret.dcur) : null];
       const marks = [c.secret.mcur, c.secret.dcur];
+      const resumes = [c.secret.mresume || '', c.secret.dresume || ''];
+      const timeUp = () => Date.now() > end;
       let room = 25;
-      // each mark moves only as far as what was really written (see xDrain)
-      for (let i = 0; i < streams.length; i++) {
-        const f = streams[i];
-        if (!f) continue;
-        const d = await xDrain(f, marks[i], room, async (m) => !(await handleInbound(c.id, m.ext, m.name, m.body, m.extId)).lost, () => Date.now() > end);
-        marks[i] = d.mark; room -= d.taken; comments += d.taken;
+      // Alternate which stream gets the shared budget first so a busy mentions feed cannot starve DMs forever.
+      const order = c.secret.xturn === 'dm' ? [1, 0] : [0, 1];
+      for (const i of order) {
+        const d = await xPollStream(marks[i], resumes[i], room,
+          token => i === 0 ? xMentionScan(access, c.external_id, marks[i], token, timeUp) : xDmScan(access, marks[i], token, timeUp),
+          payload => i === 0 ? xMentionList(c.external_id, payload, marks[i]) : xDmList(c.external_id, payload, marks[i]),
+          async m => !(await handleInbound(c.id, m.ext, m.name, m.body, m.extId)).lost, timeUp);
+        marks[i] = d.mark; resumes[i] = d.resume; room -= d.taken; comments += d.taken;
       }
-      if (marks[0] !== c.secret.mcur || marks[1] !== c.secret.dcur) await rpc<boolean>('najm_inbox_channel_patch', { p_channel: c.id, p_value: { mcur: marks[0], dcur: marks[1] } });
+      await rpc<boolean>('najm_inbox_channel_patch', { p_channel: c.id, p_value: { mcur: marks[0], dcur: marks[1],
+        mresume: resumes[0], dresume: resumes[1], xturn: order[0] === 0 ? 'dm' : 'mentions' } });
       continue;
     }
     if (c.kind !== 'youtube' || !youtubeReady()) continue;
