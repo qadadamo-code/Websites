@@ -473,7 +473,7 @@
     // rotating words
     const wd = $('.words'); if (wd) { let i = 0; const sp = $$('span', wd); const iv = setInterval(() => { sp[i].classList.remove('on'); i = (i + 1) % sp.length; sp[i].classList.add('on') }, 2200); cleanup.push(() => clearInterval(iv)) }
     // cursor
-    const cur = $('.cur'); if (cur) { const mm = e => { cur.style.left = e.clientX + 'px'; cur.style.top = e.clientY + 'px'; cur.classList.toggle('big', !!e.target.closest('a,button,.wk,.reel')) }; addEventListener('mousemove', mm); cleanup.push(() => removeEventListener('mousemove', mm)) }
+    const cur = $('.cur'); if (cur) { const mm = e => { cur.classList.add('on'); cur.style.left = e.clientX + 'px'; cur.style.top = e.clientY + 'px'; cur.classList.toggle('big', !!e.target.closest('a,button,.wk,.reel')) }; addEventListener('mousemove', mm); cleanup.push(() => removeEventListener('mousemove', mm)) }
     // scroll effects
     const hdr = $('.hdr'), prog = $('.prog'), heroEl = $('.hero'), procs = $('.proc-tl'), mani = $('.mani')
     const mw = mani ? $$('.wd', mani) : []
