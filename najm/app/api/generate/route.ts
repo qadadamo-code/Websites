@@ -26,7 +26,7 @@ import { keepHistory } from '@/lib/brain';
 import { isResume, makeCut, resumeBlock } from '@/lib/resume';
 import { flagOn, pausedResponse } from '@/lib/flags';
 import { hidePrivatePhone } from '@/lib/privatePhone';
-import { readSchema, schemaToSeed } from '@/lib/systemSchema';
+import { readSchema } from '@/lib/systemSchema';
 import { cleanBrain, understand, ledgerBlock, lessonsBlock, pickModel, canUseModel, reviewerFor, mentionsLogo, quickPlan, titleName, autoNamed, tradeLessons, tradeBlock, type Lesson } from '@/lib/brain';
 
 export const maxDuration = 800;
@@ -516,6 +516,7 @@ export async function POST(req: Request) {
       { const gi = { html, baseHtml: isEdit ? baseHtml : '', published: !!project.published, draftOpen: toDraft }; await recordGate('web', { project: project.id, kind: project.kind, model: m, ms: Date.now() - buildT0 }, gi, qualityGate(gi)); }
       clearInterval(watch); // from here the result is saved: too late to stop
       let draftLine = '';
+      let schemaLine = '';
       if (toDraft) {
         // The live site stays as it is. The version is recorded when the owner applies the draft.
         const label = priv ? '' : (userText || '').replace(/\s+/g, ' ').trim(); // a private chat stores no text
@@ -551,24 +552,21 @@ export async function POST(req: Request) {
       }
       const { data: savedPage, error: saveErr } = moved ? { data: null, error: null }
         : await s.from('najm_projects').update({ html, updated_at: new Date().toISOString(), building_since: null }).eq('id', project.id).select('html').maybeSingle();
-      // A system's declared data rules become the server rules of its tables that have neither rules nor records yet.
-      if (isSystem && !guest && !moved && !saveErr && savedPage?.html === html) {
+      // v103 seeds empty system tables atomically with the owner's saved HTML (including approved drafts).
+      // Never overwrite owner rules based on partial/failed reads; only verify that declared collections have rules.
+      if (isSystem && !guest && !starter && !moved && !saveErr && savedPage?.html === html) {
         try {
           const declared = readSchema(html);
-          if (declared.length) {
-            const names = declared.map((d) => d.name);
-            const [{ data: have }, { data: rows }] = await Promise.all([
-              s.from('najm_collections').select('name,fields').eq('project_id', project.id).in('name', names),
-              s.from('najm_records').select('collection').eq('project_id', project.id).in('collection', names).limit(1000),
-            ]);
-            const ruled = (have || []).filter((c) => Array.isArray(c.fields) && c.fields.length).map((c) => String(c.name));
-            const seed = schemaToSeed(declared, ruled, [...new Set((rows || []).map((r) => String(r.collection)))]);
-            if (seed.length) {
-              const { error: se } = await s.from('najm_collections').upsert(seed.map((d) => ({ project_id: project.id, name: d.name, fields: d.fields, updated_at: new Date().toISOString() })), { onConflict: 'project_id,name' });
-              console.log('najm schema rules', project.id, se ? 'failed ' + se.message.slice(0, 120) : seed.map((d) => d.name).join(','));
+          const names = declared.map((d) => d.name);
+          if (names.length) {
+            const { data: have, error: re } = await s.from('najm_collections').select('name,fields').eq('project_id', project.id).in('name', names);
+            if (re || names.some((name) => !(have || []).some((c) => c.name === name && Array.isArray(c.fields) && c.fields.length))) {
+              schemaLine = '\n\nلم أتمكن من إثبات وجود قواعد تحقق لكل جدول. راجع تبويب البيانات وحقول الجداول قبل استخدامه ببيانات حقيقية.';
             }
-          }
-        } catch (e) { console.error('najm schema rules crashed', String((e as Error)?.message || e).slice(0, 160)); }
+          } else schemaLine = '\n\nلم أجد وصفاً صالحاً لقواعد البيانات في هذه النسخة. راجع تبويب البيانات وحقول الجداول قبل استخدامه ببيانات حقيقية.';
+        } catch {
+          schemaLine = '\n\nتعذّر التحقق من قواعد الجداول. راجع تبويب البيانات قبل استخدام النظام ببيانات حقيقية.';
+        }
       }
       if (moved || saveErr || savedPage?.html !== html) {
         // the result could not be saved: nothing is charged and the site stays as it was
@@ -628,7 +626,7 @@ export async function POST(req: Request) {
           + (toDraft ? ' افتح «اختبر المسودة» لمعرفة نتيجة اختبار الواجهة قبل الاعتماد.' : '')
           + (starter ? '\nهذه نسخة تصميم للمعاينة، ولم تُربط فيها وظائف قاعدة البيانات بعد.' : '');
       }
-      const replyText = withSuggest(withPlan((systemProof || (patchLeft > 0 ? 'حفظتُ التغييرات التي وصلت إلى الصفحة، لكنني لم أتحقق من اكتمال طلبك.' : (note || 'تم.'))) + (starter ? STARTER_NOTE : '') + qaLine + secLine + (gateLine || draftLine) + leftLine + costLine + compLine, isSystem ? { intro: `قبل البناء: ${und.say}`, steps: upfrontSteps.map((step, idx) => ({ id: `step${idx + 1}`, text: step })) } : plan), suggest);
+      const replyText = withSuggest(withPlan((systemProof || (patchLeft > 0 ? 'حفظتُ التغييرات التي وصلت إلى الصفحة، لكنني لم أتحقق من اكتمال طلبك.' : (note || 'تم.'))) + (starter ? STARTER_NOTE : '') + qaLine + secLine + (gateLine || draftLine) + schemaLine + leftLine + costLine + compLine, isSystem ? { intro: `قبل البناء: ${und.say}`, steps: upfrontSteps.map((step, idx) => ({ id: `step${idx + 1}`, text: step })) } : plan), suggest);
       if (!priv) await s.from('najm_messages').insert({ project_id: project.id, owner: uid, role: 'assistant', ...inChat, content: replyText });
       else push(`\n<najm-reply>${encodeURIComponent(replyText)}</najm-reply>`); // shown once on this screen, never stored
       // the whole cost in one charge, once for this request (never split, never twice)
