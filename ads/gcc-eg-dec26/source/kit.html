@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{--navy:#143659;--navy2:#0b2340;--mint:#92C5B4;--mint2:#c4e3d8;--gold:#E9C46A;--ink:#081a2e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000;font-family:'IBM Plex Sans Arabic',sans-serif;color:#fff}
+.cd{position:relative;width:1080px;height:1350px;overflow:hidden;background:radial-gradient(120% 80% at 50% 20%,#1b4670,#0b2340 55%,#06172a)}
+.full{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.top{position:absolute;top:60px;left:70px;display:flex;align-items:center;gap:16px;direction:ltr;z-index:5}
+.top img{height:58px}.top .t{font-family:Manrope;font-weight:800;font-size:27px;line-height:1}.top .t small{display:block;font-weight:700;font-size:15px;color:var(--mint);letter-spacing:.1em;margin-top:5px}
+.num{position:absolute;top:66px;right:70px;font-family:Manrope;font-weight:700;font-size:26px;color:rgba(255,255,255,.6);direction:ltr}
+h1{font-weight:700;line-height:1.2}h1 em{font-style:normal;color:var(--mint)}h1 b{color:var(--gold)}
+.pill{display:inline-flex;align-items:center;gap:14px;padding:12px 28px;border-radius:999px;background:rgba(8,26,46,.72);border:1.5px solid rgba(146,197,180,.55);color:var(--mint2);font-weight:600;font-size:30px}
+.pill i{width:12px;height:12px;border-radius:50%;background:var(--gold)}
+.swipe{position:absolute;bottom:60px;left:70px;display:flex;align-items:center;gap:14px;font-size:30px;font-weight:600;color:var(--mint2)}
+.br{border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 30px 70px rgba(0,0,0,.55)}
+.br .bar{height:34px;background:#eef1f4;display:flex;align-items:center;gap:7px;padding:0 14px;direction:ltr}
+.br .bar i{width:10px;height:10px;border-radius:50%;background:#ff5f57}.br .bar i:nth-child(2){background:#febc2e}.br .bar i:nth-child(3){background:#28c840}
+.br .bar u{text-decoration:none;margin-left:10px;flex:1;height:22px;border-radius:6px;background:#fff;color:#4a5568;font-family:Manrope;font-size:13px;font-weight:700;display:flex;align-items:center;padding-left:10px}
+.br img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top}
+.lb{margin-top:16px}.lb .n{font-size:34px;font-weight:700}.lb .d{font-size:24px;color:var(--mint2);font-weight:500}
+.flag{display:inline-block;padding:3px 16px;border-radius:999px;background:var(--gold);color:var(--ink);font-weight:700;font-size:21px;margin-right:10px;vertical-align:middle}
+.pt{display:flex;align-items:center;gap:22px;font-size:40px;font-weight:600;margin-bottom:26px}
+.pt:before{content:"";flex:none;width:52px;height:52px;border-radius:50%;background:var(--mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23081a2e' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/62% no-repeat}
+.px:before{background:#ff6b6b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E") center/58% no-repeat}
+.search{height:104px;border-radius:52px;background:#fff;color:#1d1d1f;display:flex;align-items:center;padding:0 40px;gap:20px;font-size:36px;font-weight:600;box-shadow:0 30px 70px rgba(0,0,0,.5)}
+.nores{margin-top:20px;border-radius:26px;background:rgba(255,255,255,.96);color:#202124;padding:28px 40px}
+.nores .k{font-size:26px;color:#70757a}.nores .n{font-size:36px;font-weight:700;color:#c5221f;margin-top:6px}
+.price{display:flex;align-items:baseline;justify-content:center;gap:20px}
+.price .v{font-family:Manrope;font-weight:800;font-size:210px;line-height:1;letter-spacing:-.04em}
+.price .u{font-size:54px;font-weight:700;color:var(--gold)}
+.cta{display:inline-flex;align-items:center;gap:18px;background:#25D366;color:#fff;font-weight:700;border-radius:999px;padding:26px 50px;font-size:40px;box-shadow:0 18px 60px rgba(37,211,102,.4)}
+.cta svg{width:48px;height:48px}
+</style></head><body><div id="root"></div>
+<script>
+const WA='<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
+const C={
+om:{c1:'زبائنك يدوّرون عنك في جوجل...<br><b>هل يلقونك؟</b>',s1:'موقع احترافي لمشروعك بـ 145 ريال عماني',swipe:'اسحب وشوف',
+ q:'محل عود وبخور في مطرح',nk:'نتائج البحث عن محلك',nn:'محلك مو موجود',
+ c2:'اللي ما عنده موقع...<br><b>يروح زبونه لغيره</b>',pts:['زبونك يقارن أونلاين قبل ما يزور أي محل','بدون موقع ما يشوف منتجاتك ولا أسعارك','الموقع يعطي مشروعك ثقة واسم'],
+ c3:'من أعمالنا',s3:'مواقع بنيناها لمطاعم ومعارض وشركات في مصر والسعودية والخليج',
+ w1:[['aldali','الدالي للمفروشات','معرض أثاث','السعودية'],['zaza','Zaza','مطعم راقٍ','مصر والكويت'],['advland','أرض المغامرات','مدينة ألعاب','الإمارات'],['stern-ipr','ستيرن','ملكية فكرية','مصر']],
+ w2:[['marosca','ماروسكا','أثاث وإضاءة','مصر'],['glace','جلاسيه','كافيه وآيس كريم','مصر'],['jinet','جينيت','شركة زراعية','مصر'],['gamal-elraay','جمال الراعي','أثاث راقٍ','مصر']],
+ c5:'موقعك <em>كامل</em>',v:'145',u:'ريال عماني',inc:['الاستضافة والدومين لسنة كاملة','لوحة تحكم','تعديلات على الموقع','تسليم خلال 5 أيام'],cta:'راسلنا الحين على واتساب'},
+sa:{c1:'عميلك يدوّر عليك في قوقل...<br><b>وش يلقى؟</b>',s1:'موقع احترافي بهوية مشروعك بـ 999 ريال',swipe:'اسحب وشوف',
+ q:'مطعم برجر في الرياض',nk:'نتائج البحث عن مشروعك',nn:'ولا شي',
+ c2:'بدون موقع...<br><b>تخسر ثقة عميلك</b> قبل لا يشوفك',pts:['أغلب العملاء يقررون من الجوال','يدوّر على منتجاتك وأسعارك قبل يتواصل','الموقع يعطي مشروعك هوية وثقة'],
+ c3:'من أعمالنا',s3:'مواقع سويناها لمطاعم ومعارض أثاث وشركات في السعودية ومصر',
+ w1:[['aldali','الدالي للمفروشات','معرض أثاث','السعودية'],['zaza','Zaza','مطعم راقٍ','مصر والكويت'],['advland','أرض المغامرات','مدينة ألعاب','الإمارات'],['gamal-elraay','جمال الراعي','أثاث راقٍ','مصر']],
+ w2:[['aaa-ip','AAA','ملكية فكرية','مصر'],['westeros','Westeros','مطعم برجر','مصر'],['marosca','ماروسكا','أثاث وإضاءة','مصر'],['jinet','جينيت','شركة زراعية','مصر']],
+ c5:'موقعك <em>كامل</em>',v:'999',u:'ريال سعودي',inc:['الاستضافة والدومين لسنة كاملة','لوحة تحكم','تعديلات على الموقع','تسليم خلال 5 أيام'],cta:'تواصل معنا الحين على واتساب'},
+eg:{c1:'عميلك بيدوّر عليك على جوجل...<br><b>لاقيك؟</b>',s1:'موقع احترافي بـ 1200 جنيه شامل كل حاجة',swipe:'اسحب وشوف',
+ q:'محل هدوم في مدينة نصر',nk:'نتايج البحث عن محلك',nn:'مفيش موقع',
+ c2:'اللي ملوش موقع...<br><b>زبونه بيروح لغيره</b>',pts:['الزبون بيشوفك أونلاين الأول قبل ما ييجي','من غير موقع مش هيشوف منتجاتك ولا أسعارك','الموقع بيدّي مشروعك ثقة واسم'],
+ c3:'من شغلنا',s3:'مواقع عملناها لمطاعم ومعارض وشركات في مصر والسعودية',
+ w1:[['zaza','Zaza','مطعم راقٍ','مصر'],['alshawwa','الشوَّا','مشويات','مصر'],['aldali','الدالي للمفروشات','معرض أثاث','السعودية'],['tayseer','التيسير','مطعم','مصر']],
+ w2:[['komys','كوميز','معرض أثاث','مصر'],['gamal-elraay','جمال الراعي','أثاث راقٍ','مصر'],['harmony','محطة الانسجام','مطعم','مصر'],['ananas','أناناس','ستائر','مصر']],
+ c5:'موقعك <em>كامل</em>',v:'1200',u:'جنيه مصري',inc:['الاستضافة والدومين لمدة سنة','لوحة تحكم','تعديلات على الموقع','تسليم خلال 5 أيام'],cta:'كلمنا دلوقتي على واتساب'}};
+const P=new URLSearchParams(location.search);const c=P.get('c')||'om',n=+P.get('n')||1;const D=C[c];
+const TOPB=`<div class="top"><img src="a/mark-light.png"><div class="t">PLANET<small>Creative Marketing</small></div></div><div class="num">${n} / 5</div>`;
+const sw=`<div class="swipe">${D.swipe}<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c4e3d8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></div>`;
+const img=k=>`a/${k=='aldali'?'aldali2':k}.jpg`;
+const grid=ws=>`<div style="position:absolute;left:60px;right:60px;top:330px;display:grid;grid-template-columns:1fr 1fr;gap:44px 40px">${ws.map(w=>`<div><div class="br"><div class="bar"><i></i><i></i><i></i><u>web.theplanetco.com/${w[0]}</u></div><img src="${img(w[0])}"></div><div class="lb"><div class="n">${w[1]}<span class="flag">${w[3]}</span></div><div class="d">${w[2]}</div></div></div>`).join('')}</div>`;
+let h='';
+if(n==1)h=`<img class="full" src="a/${c}_c.png"><div class="full" style="background:linear-gradient(180deg,rgba(8,26,46,.9),rgba(8,26,46,.55) 38%,rgba(8,26,46,.1) 60%,rgba(8,26,46,.75))"></div>${TOPB}
+<div style="position:absolute;left:70px;right:70px;top:190px"><h1 style="font-size:92px">${D.c1}</h1><div style="margin-top:30px" class="pill"><i></i>${D.s1}</div></div>${sw}`;
+if(n==2)h=`${TOPB}<div style="position:absolute;left:70px;right:70px;top:190px"><h1 style="font-size:78px">${D.c2}</h1></div>
+<div style="position:absolute;left:70px;right:70px;top:520px"><div class="search"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#5f6368" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>${D.q}</div><div class="nores"><div class="k">${D.nk}</div><div class="n">${D.nn}</div></div></div>
+<div style="position:absolute;left:70px;right:70px;top:930px">${D.pts.map((p,i)=>`<div class="pt ${i<2?'px':''}">${p}</div>`).join('')}</div>${sw}`;
+if(n==3||n==4)h=`${TOPB}<div style="position:absolute;left:70px;right:70px;top:170px"><div class="pill"><i></i>${D.c3}</div><div style="font-size:32px;font-weight:500;color:var(--mint2);margin-top:18px">${n==3?D.s3:'تصاميم مختلفة... بهوية كل مشروع'}</div></div>${grid(n==3?D.w1:D.w2)}${sw}`;
+if(n==5)h=`${TOPB}<div style="position:absolute;left:70px;right:70px;top:180px;text-align:center"><h1 style="font-size:80px">${D.c5}</h1>
+<div class="price" style="margin-top:10px"><span class="v">${D.v}</span><span class="u">${D.u}</span></div></div>
+<div style="position:absolute;left:110px;right:110px;top:640px">${D.inc.map(p=>`<div class="pt">${p}</div>`).join('')}</div>
+<div style="position:absolute;left:0;right:0;top:1060px;text-align:center"><div class="cta">${WA}<span>${D.cta}</span></div></div>
+<div style="position:absolute;left:0;right:0;bottom:50px;text-align:center;font-family:Manrope;font-weight:700;font-size:30px;color:var(--mint2);direction:ltr">theplanetco.com</div>`;
+document.getElementById('root').innerHTML=`<div class="cd">${h}</div>`;
+</script></body></html>

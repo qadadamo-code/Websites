@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{--navy:#143659;--navy2:#0b2340;--mint:#92C5B4;--mint2:#c4e3d8;--gold:#E9C46A;--ink:#081a2e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000;font-family:'IBM Plex Sans Arabic',sans-serif;color:#fff}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:var(--ink)}
+.L{position:absolute;inset:0;opacity:0}
+.full{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.shade{position:absolute;inset:0}
+.top{position:absolute;top:96px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:18px;z-index:30;direction:ltr}
+.top img{height:64px}
+.top .t{font-family:Manrope;font-weight:800;font-size:30px;line-height:1;letter-spacing:.02em}
+.top .t small{display:block;font-weight:700;font-size:17px;color:var(--mint);letter-spacing:.1em;margin-top:5px}
+h1{font-weight:700;line-height:1.22;letter-spacing:-.01em}
+h1 em{font-style:normal;color:var(--mint)}
+h1 b{color:var(--gold);font-weight:700}
+.w{display:inline-block;opacity:0;transform:translateY(34px);margin-left:.22em}
+.search{position:absolute;left:80px;right:80px;height:124px;border-radius:62px;background:#fff;color:#1d1d1f;display:flex;align-items:center;padding:0 46px;gap:24px;font-size:42px;font-weight:600;box-shadow:0 30px 70px rgba(0,0,0,.5)}
+.cur{display:inline-block;width:3px;height:50px;background:#1a73e8}
+.nores{position:absolute;left:80px;right:80px;border-radius:30px;background:rgba(255,255,255,.96);color:#202124;padding:34px 46px;box-shadow:0 30px 70px rgba(0,0,0,.45)}
+.nores .k{font-size:30px;color:#70757a;font-weight:500}
+.nores .n{font-size:40px;font-weight:700;color:#c5221f;margin-top:8px;display:flex;align-items:center;gap:16px}
+.pill{display:inline-flex;align-items:center;gap:14px;padding:14px 30px;border-radius:999px;background:rgba(146,197,180,.14);border:1.5px solid rgba(146,197,180,.55);color:var(--mint2);font-weight:600;font-size:32px}
+.pill i{width:13px;height:13px;border-radius:50%;background:var(--gold);box-shadow:0 0 14px var(--gold)}
+.browser{position:absolute;left:70px;width:940px;border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 50px 110px rgba(0,0,0,.65)}
+.browser .bar{height:52px;background:#eef1f4;display:flex;align-items:center;gap:10px;padding:0 20px;direction:ltr}
+.browser .bar i{width:15px;height:15px;border-radius:50%;background:#ff5f57}.browser .bar i:nth-child(2){background:#febc2e}.browser .bar i:nth-child(3){background:#28c840}
+.browser .bar u{text-decoration:none;margin-left:16px;flex:1;height:32px;border-radius:9px;background:#fff;color:#4a5568;font-family:Manrope;font-size:19px;font-weight:700;display:flex;align-items:center;padding-left:16px}
+.browser img{display:block;width:100%;height:587px;object-fit:cover;object-position:top}
+.cap{position:absolute;left:70px;right:70px;text-align:center}
+.cap .n{font-size:62px;font-weight:700}
+.cap .d{font-size:34px;color:var(--mint2);font-weight:500;margin-top:6px}
+.flag{display:inline-block;padding:6px 22px;border-radius:999px;background:var(--gold);color:var(--ink);font-weight:700;font-size:28px;margin-top:16px}
+.dots{position:absolute;left:0;right:0;display:flex;justify-content:center;gap:12px;direction:ltr}
+.dots i{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.25)}
+.dots i.on{background:var(--mint);width:40px;border-radius:7px}
+.card{position:absolute;left:70px;right:70px;border-radius:44px;background:linear-gradient(160deg,rgba(20,54,89,.93),rgba(8,26,46,.95));border:2px solid rgba(146,197,180,.45);padding:58px 60px;box-shadow:0 50px 120px rgba(0,0,0,.6);backdrop-filter:blur(14px)}
+.price{display:flex;align-items:baseline;justify-content:center;gap:22px;direction:rtl}
+.price .v{font-family:Manrope;font-weight:800;font-size:220px;line-height:1;letter-spacing:-.04em;color:#fff}
+.price .u{font-size:58px;font-weight:700;color:var(--gold)}
+.inc{margin-top:34px;display:flex;flex-direction:column;gap:22px}
+.inc div{display:flex;align-items:center;gap:24px;font-size:50px;font-weight:600;opacity:0}
+.inc div:before{content:"";flex:none;width:56px;height:56px;border-radius:50%;background:var(--mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23081a2e' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/62% no-repeat}
+.cta{display:inline-flex;align-items:center;gap:20px;background:#25D366;color:#fff;font-weight:700;border-radius:999px;padding:30px 56px;font-size:46px;box-shadow:0 18px 60px rgba(37,211,102,.45)}
+.cta svg{width:54px;height:54px}
+.glow{position:absolute;width:1400px;height:1400px;border-radius:50%;background:radial-gradient(circle,rgba(146,197,180,.22),rgba(146,197,180,0) 60%);left:-160px}
+</style></head><body>
+<div id="stage">
+ <div class="top" id="top"><img src="a/mark-light.png"><div class="t">PLANET<small>Creative Marketing</small></div></div>
+
+ <!-- BG layers -->
+ <div class="L" id="bgA"><img class="full" id="imA"><div class="shade" style="background:linear-gradient(180deg,rgba(8,26,46,.82),rgba(8,26,46,.25) 38%,rgba(8,26,46,.35) 60%,rgba(8,26,46,.92))"></div></div>
+ <div class="L" id="bgV"><img class="full" id="imV"><div class="shade" style="background:linear-gradient(180deg,rgba(8,26,46,.88),rgba(8,26,46,.4) 40%,rgba(8,26,46,.94))"></div></div>
+ <div class="L" id="bgN" style="background:radial-gradient(120% 80% at 50% 30%,#1b4670,#0b2340 55%,#06172a)"><div class="glow" id="glow" style="top:200px"></div></div>
+ <div class="L" id="bgB"><img class="full" id="imB"><div class="shade" style="background:linear-gradient(180deg,rgba(8,26,46,.6),rgba(8,26,46,.55) 30%,rgba(8,26,46,.9))"></div></div>
+
+ <!-- hook -->
+ <div class="L" id="tHook">
+  <div style="position:absolute;left:80px;right:80px;top:330px"><h1 id="hk" style="font-size:96px"></h1></div>
+  <div class="search" id="srch" style="top:1330px"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#5f6368" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span id="q"></span><span class="cur" id="cur"></span></div>
+  <div class="nores" id="nores" style="top:1490px"><div class="k" id="nk"></div><div class="n" id="nn"></div></div>
+ </div>
+ <!-- problem -->
+ <div class="L" id="tProb">
+  <div style="position:absolute;left:80px;right:80px;top:300px"><div class="pill" id="pp"><i></i><span id="ppt"></span></div></div>
+  <div style="position:absolute;left:80px;right:80px;top:420px"><h1 id="p1" style="font-size:88px"></h1></div>
+  <div style="position:absolute;left:80px;right:80px;bottom:330px"><h1 id="p2" style="font-size:96px"></h1></div>
+ </div>
+ <!-- planet / portfolio -->
+ <div class="L" id="tWork">
+  <div id="intro" style="position:absolute;left:0;right:0;top:620px;text-align:center">
+   <img src="a/lockup-light.png" id="introLogo" style="width:400px">
+   <h1 style="font-size:66px;margin-top:40px" id="introT"></h1>
+  </div>
+  <div id="gal" style="position:absolute;inset:0;opacity:0">
+   <div style="position:absolute;left:0;right:0;top:250px;text-align:center"><div class="pill"><i></i><span id="galT"></span></div></div>
+   <div id="brs"></div>
+   <div class="cap" id="cap" style="top:1110px"><div class="n" id="cn"></div><div class="d" id="cd"></div><div class="flag" id="cf"></div></div>
+   <div class="dots" id="dots" style="top:1440px"></div>
+   <div style="position:absolute;left:80px;right:80px;top:1530px;text-align:center"><h1 style="font-size:50px;color:var(--mint2);font-weight:600" id="galB"></h1></div>
+  </div>
+ </div>
+ <!-- price -->
+ <div class="L" id="tPrice">
+  <div style="position:absolute;left:80px;right:80px;top:250px;text-align:center"><h1 style="font-size:76px" id="prH"></h1></div>
+  <div class="card" id="card" style="top:470px">
+   <div style="text-align:center;font-size:38px;color:var(--mint2);font-weight:600" id="prK"></div>
+   <div class="price" style="margin-top:10px"><span class="v" id="prV"></span><span class="u" id="prU"></span></div>
+   <div style="height:2px;background:rgba(146,197,180,.35);margin:36px 0 6px"></div>
+   <div class="inc" id="inc"></div>
+  </div>
+ </div>
+ <!-- cta -->
+ <div class="L" id="tCta">
+  <div class="glow" style="top:120px"></div>
+  <div style="position:absolute;left:0;right:0;top:300px;text-align:center"><img src="a/lockup-light.png" id="ctaLogo" style="width:520px"></div>
+  <div style="position:absolute;left:70px;right:70px;top:1000px;text-align:center"><h1 style="font-size:74px" id="ctaH"></h1></div>
+  <div style="position:absolute;left:0;right:0;top:1290px;text-align:center"><div class="cta" id="ctaB"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg><span>راسلنا على واتساب</span></div></div>
+  <div style="position:absolute;left:0;right:0;top:1540px;text-align:center;font-family:Manrope;font-weight:700;font-size:38px;color:var(--mint2);direction:ltr">theplanetco.com</div>
+ </div>
+</div>
+<script>
+const C={
+om:{T:{prob:4.3,work:10.5,price:20.0,cta:29.7,end:35},
+ hook:'كم زبون يدوّر عن <em>محلك</em> في جوجل... <b>وما يلقاك؟</b>',
+ q:'محل عود وبخور في مطرح',nk:'نتائج البحث عن محلك',nn:'محلك مو موجود',
+ pill:'المشكلة اللي تواجه أصحاب المحلات',
+ p1:'زبائنك صاروا يبحثون <em>أونلاين</em> قبل ما يزورون أي محل',
+ p2:'واللي ما عنده موقع... <b>يروح زبونه لغيره</b>',
+ intro:'نبني لك موقع <em>احترافي</em> يليق باسم مشروعك',
+ galT:'من أعمالنا',galB:'مطاعم ومعارض وشركات في مصر والسعودية والخليج',
+ work:[['aldali','الدالي للمفروشات','معرض أثاث','السعودية'],['zaza','Zaza','مطعم مصري راقٍ','مصر والكويت'],['advland','أرض المغامرات','مدينة ألعاب أطفال','الإمارات'],['stern-ipr','ستيرن','مكتب ملكية فكرية','مصر'],['marosca','ماروسكا','أثاث وإضاءة','مصر'],['glace','جلاسيه','كافيه وآيس كريم','مصر']],
+ prH:'موقعك <em>كامل</em>',prK:'سعر الموقع',v:'145',u:'ريال عماني',
+ inc:['الاستضافة والدومين لسنة كاملة','لوحة تحكم','تعديلات على الموقع','تسليم خلال 5 أيام'],
+ cta:'خل مشروعك <em>يبان</em> قدام زبائنه'},
+sa:{T:{prob:4.16,work:10.5,price:19.28,cta:29.07,end:34.2},
+ hook:'عميلك يدوّر عليك في قوقل... <b>وش يلقى؟</b>',
+ q:'مطعم برجر في الرياض',nk:'نتائج البحث عن مشروعك',nn:'ولا شي',
+ pill:'التحدي اللي يواجه أصحاب المشاريع',
+ p1:'اليوم أغلب العملاء <em>يقررون من الجوال</em>',
+ p2:'واللي ما عنده موقع <b>يخسر ثقتهم</b> قبل لا يشوفونه',
+ intro:'نبني لك موقع <em>احترافي</em> بهوية مشروعك',
+ galT:'من أعمالنا',galB:'مطاعم ومعارض أثاث وشركات في السعودية ومصر',
+ work:[['aldali','الدالي للمفروشات','معرض أثاث','السعودية'],['zaza','Zaza','مطعم راقٍ','مصر والكويت'],['advland','أرض المغامرات','مدينة ألعاب أطفال','الإمارات'],['gamal-elraay','جمال الراعي','أثاث راقٍ','مصر'],['aaa-ip','AAA','ملكية فكرية','مصر'],['westeros','Westeros','مطعم برجر','مصر']],
+ prH:'موقعك <em>كامل</em>',prK:'سعر الموقع',v:'999',u:'ريال سعودي',
+ inc:['الاستضافة والدومين لسنة كاملة','لوحة تحكم','تعديلات على الموقع','تسليم خلال 5 أيام'],
+ cta:'خل مشروعك <em>يوصل</em> لعملائه'},
+eg:{T:{prob:3.4,work:9.1,price:16.36,cta:24.37,end:29.2},
+ hook:'عميلك بيدوّر عليك على جوجل... <b>ومش لاقيك</b>',
+ q:'محل هدوم في مدينة نصر',nk:'نتايج البحث عن محلك',nn:'مفيش موقع',
+ pill:'مشكلة بتواجه أصحاب المحلات',
+ p1:'النهارده الزبون <em>بيشوفك أونلاين</em> الأول قبل ما ييجي',
+ p2:'واللي ملوش موقع... <b>زبونه بيروح لغيره</b>',
+ intro:'بنعملك موقع <em>احترافي</em> باسم مشروعك',
+ galT:'من شغلنا',galB:'مطاعم ومعارض وشركات في مصر والسعودية',
+ work:[['zaza','Zaza','مطعم مصري راقٍ','مصر'],['alshawwa','الشوَّا','مشويات','مصر'],['aldali','الدالي للمفروشات','معرض أثاث','السعودية'],['tayseer','التيسير','مطعم','مصر'],['komys','كوميز','معرض أثاث','مصر'],['gamal-elraay','جمال الراعي','أثاث راقٍ','مصر']],
+ prH:'موقعك <em>كامل</em>',prK:'سعر الموقع',v:'1200',u:'جنيه مصري',
+ inc:['الاستضافة والدومين لمدة سنة','لوحة تحكم','تعديلات على الموقع','تسليم خلال 5 أيام'],
+ cta:'خلّي مشروعك <em>يتشاف</em>'}};
+const c=new URLSearchParams(location.search).get('c')||'om';const D=C[c];const T=D.T;
+const $=id=>document.getElementById(id);
+function words(el,html){ // split into word spans, keeping em/b
+ const tmp=document.createElement('div');tmp.innerHTML=html;let out='';
+ tmp.childNodes.forEach(n=>{const txt=n.textContent.trim().split(/\s+/).filter(Boolean);const tag=n.nodeType==1?n.tagName.toLowerCase():null;
+  txt.forEach(w=>{out+=tag?`<${tag} class="w">${w}</${tag}>`:`<span class="w">${w}</span>`;});});
+ el.innerHTML=out;return [...el.querySelectorAll('.w')];}
+const W={hk:words($('hk'),D.hook),p1:words($('p1'),D.p1),p2:words($('p2'),D.p2),introT:words($('introT'),D.intro),prH:words($('prH'),D.prH),ctaH:words($('ctaH'),D.cta)};
+$('ppt').textContent=D.pill;$('nk').textContent=D.nk;$('nn').innerHTML='<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c5221f" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/></svg>'+D.nn;
+$('galT').textContent=D.galT;$('galB').textContent=D.galB;$('prK').textContent=D.prK;$('prV').textContent=D.v;$('prU').textContent=D.u;
+$('inc').innerHTML=D.inc.map(s=>`<div>${s}</div>`).join('');
+$('brs').innerHTML=D.work.map(w=>`<div class="browser" style="top:470px;opacity:0"><div class="bar"><i></i><i></i><i></i><u>web.theplanetco.com/${w[0]}</u></div><img src="a/${w[0]=='aldali'?'aldali2':w[0]}.jpg"></div>`).join('');
+$('dots').innerHTML=D.work.map(()=>'<i></i>').join('');
+const BR=[...document.querySelectorAll('.browser')],DOT=[...document.querySelectorAll('.dots i')],INC=[...document.querySelectorAll('.inc div')];
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));const ease=x=>{x=cl(x);return 1-Math.pow(1-x,3)};const io=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const seg=(t,a,b,f=.35)=>cl(Math.min((t-a)/f,(b-t)/f));
+function wordsAt(ws,t,t0,step=.09){ws.forEach((w,i)=>{const k=ease((t-t0-i*step)/.4);w.style.opacity=k;w.style.transform=`translateY(${(1-k)*34}px)`;});}
+function frame(id,dir,t,rate){const n=Math.min(180,Math.max(1,Math.floor(t*30*rate)+1));const s=`fr/${c}_${dir}/${String(n).padStart(3,'0')}.jpg`;const im=$(id);if(!im.src.endsWith(s))im.src=s;return im.decode().catch(()=>{});}
+async function render(t){
+ const ps=[];
+ // bg A: clip a 0..6 (rate 1), crossfade into still V from 5.6 to work
+ const aOp=seg(t,-1,Math.min(6,T.work)-.05,.45);$('bgA').style.opacity=aOp;if(aOp>0)ps.push(frame('imA','a',t,1));
+ const vOp=seg(t,5.6,T.work+.2,.5);$('bgV').style.opacity=vOp;if(vOp>0){$('imV').src=`a/${c}_v.png`;const k=(t-5.6)/(T.work-5.6);$('imV').style.transform=`scale(${1.06+.08*k}) translateY(${-20*k}px)`;}
+ const nOp=seg(t,T.work,T.price+.3,.4);$('bgN').style.opacity=nOp;$('glow').style.transform=`translateY(${Math.sin(t*.6)*60}px)`;
+ const bDur=T.cta-T.price;const bOp=seg(t,T.price,T.cta+.2,.4);$('bgB').style.opacity=bOp;if(bOp>0){ps.push(frame('imB','b',t-T.price,5.9/bDur));$('imB').style.transform=`scale(${1.04+.04*(t-T.price)/bDur})`;}
+ $('top').style.opacity=t<T.cta?ease(t/.6):1-ease((t-T.cta)/.3);
+ // hook
+ $('tHook').style.opacity=seg(t,-1,T.prob,.3);wordsAt(W.hk,t,.15,.12);
+ const qs=1.0,qe=qs+1.4;const n=Math.round(cl((t-qs)/(qe-qs))*D.q.length);$('q').textContent=D.q.slice(0,n);
+ $('cur').style.opacity=(Math.floor(t*2.5)%2||t<qe)?1:0;
+ const sk=ease((t-.6)/.5);$('srch').style.opacity=sk;$('srch').style.transform=`translateY(${(1-sk)*60}px)`;
+ const nk=ease((t-(qe+.25))/.45);$('nores').style.opacity=nk;$('nores').style.transform=`translateY(${(1-nk)*40}px)`;
+ // problem
+ $('tProb').style.opacity=seg(t,T.prob-.1,T.work,.3);const pk=ease((t-T.prob)/.5);$('pp').style.opacity=pk;
+ wordsAt(W.p1,t,T.prob+.2,.1);const p2s=T.prob+(T.work-T.prob)*.5;wordsAt(W.p2,t,p2s,.11);
+ // work
+ $('tWork').style.opacity=seg(t,T.work-.05,T.price,.3);
+ const iEnd=T.work+2.6;const ik=ease((t-T.work)/.6);$('introLogo').style.transform=`scale(${.8+.2*ik})`;$('intro').style.opacity=t<iEnd?ik:1-ease((t-iEnd)/.35);
+ wordsAt(W.introT,t,T.work+.5,.09);
+ const gs=iEnd+.1;$('gal').style.opacity=ease((t-gs)/.4);const per=(T.price-gs)/BR.length;
+ BR.forEach((b,i)=>{const a=gs+i*per,e=a+per;let o=0,x=0,s=1;
+  if(t>=a-.3&&t<e+.3){const ki=ease((t-a+.3)/.5),ko=ease((t-e+.1)/.4);o=Math.min(ki,1-ko);x=(1-ki)*-260+ko*260;s=.94+.06*ki;}
+  b.style.opacity=o;b.style.transform=`translateX(${x}px) scale(${s})`;
+  b.querySelector('img').style.objectPosition=`top`;
+  if(t>=a&&t<e||(i==BR.length-1&&t>=e)){const w=D.work[i];$('cn').textContent=w[1];$('cd').textContent=w[2];$('cf').textContent=w[3];const ck=ease((t-a)/.4);$('cap').style.opacity=ck;$('cap').style.transform=`translateY(${(1-ck)*30}px)`;}
+  DOT[i].className=(t>=a&&t<e)?'on':'';});
+ // price
+ $('tPrice').style.opacity=seg(t,T.price,T.cta,.3);wordsAt(W.prH,t,T.price+.1,.12);
+ const ck=ease((t-T.price-.3)/.6);$('card').style.opacity=ck;$('card').style.transform=`translateY(${(1-ck)*80}px)`;
+ const pv=ease((t-T.price-.7)/1.0);$('prV').textContent=Math.round(pv*(+D.v));
+ const i0=T.price+2.6,ist=(T.cta-.8-i0)/INC.length;INC.forEach((d,i)=>{const k=ease((t-i0-i*ist)/.45);d.style.opacity=k;d.style.transform=`translateX(${(1-k)*-60}px)`;});
+ // cta
+ $('tCta').style.opacity=ease((t-T.cta)/.4);const lk=ease((t-T.cta)/.7);$('ctaLogo').style.transform=`scale(${.85+.15*lk})`;
+ wordsAt(W.ctaH,t,T.cta+.4,.1);const bk=ease((t-T.cta-1)/.5);$('ctaB').style.opacity=bk;$('ctaB').style.transform=`scale(${.9+.1*bk+.025*Math.sin(Math.max(0,t-T.cta-1.5)*5)})`;
+ await Promise.all(ps);
+}
+window.DUR=T.end;
+</script></body></html>
