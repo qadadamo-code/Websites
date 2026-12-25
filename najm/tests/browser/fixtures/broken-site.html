@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>صفحة معطوبة للاختبار</title>
+<style>body{margin:0;font-family:system-ui,sans-serif}.wide{width:1400px;background:#eee;padding:20px}button{padding:12px 18px;min-height:44px}</style>
+</head>
+<body>
+<h1>متجر الأدوات المنزلية</h1>
+<p>هذه صفحة فيها أعطال مقصودة حتى نتأكد أن الفحص يكتشفها: أزرار لا تفعل شيئاً، نموذج لا يرسل، عنصر أعرض من الشاشة، وخطأ برمجي عند الفتح، واتجاه الصفحة من اليسار إلى اليمين مع أن نصها عربي.</p>
+<div class="wide">شريط عروض أعرض من أي شاشة هاتف</div>
+<button>أضف إلى السلة</button><button>اشترِ الآن</button><button>المفضلة</button><button>قارن</button>
+<a href="#nowhere">انتقل إلى العروض</a>
+<form id="f"><label>بريدك<input name="email" type="email"></label><button type="submit">اشترك</button></form>
+<script>
+document.getElementById('f').addEventListener('submit',function(e){e.preventDefault()});
+startSlider();
+</script>
+</body></html>

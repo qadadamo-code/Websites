@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "نجم",
+    "slug": "najm",
+    "scheme": "najm",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#1A0B3D",
+    "splash": { "image": "./assets/splash.png", "resizeMode": "contain", "backgroundColor": "#1A0B3D" },
+    "ios": {
+      "bundleIdentifier": "com.theplanetco.najm",
+      "supportsTablet": true,
+      "associatedDomains": ["applinks:asknajm.com"],
+      "infoPlist": {
+        "NSCameraUsageDescription": "لالتقاط صور لموقعك أو مشروعك.",
+        "NSMicrophoneUsageDescription": "لوصف مشروعك بصوتك.",
+        "NSPhotoLibraryUsageDescription": "لاختيار صور لموقعك أو مشروعك."
+      }
+    },
+    "android": {
+      "package": "com.theplanetco.najm",
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#1A0B3D" },
+      "permissions": ["CAMERA", "RECORD_AUDIO", "POST_NOTIFICATIONS"],
+      "intentFilters": [
+        { "action": "VIEW", "autoVerify": true, "data": [{ "scheme": "https", "host": "asknajm.com" }], "category": ["BROWSABLE", "DEFAULT"] }
+      ]
+    },
+    "plugins": [
+      ["expo-notifications", { "color": "#7B3FF2" }],
+      ["expo-splash-screen", { "image": "./assets/splash.png", "backgroundColor": "#1A0B3D", "imageWidth": 160 }]
+    ],
+    "extra": {
+      "appUrl": "https://asknajm.com",
+      "appHosts": ["asknajm.com", "najm.theplanetco.com"],
+      "eas": { "projectId": "" }
+    }
+  }
+}
