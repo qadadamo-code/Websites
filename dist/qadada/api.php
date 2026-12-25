@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 119;
+const DATA_VERSION = 120;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1826,6 +1826,10 @@ function migrate(array &$t): void {
             foreach ($M as $x) { if (($x['id'] ?? '') === $par) $ok = true; if (($x['id'] ?? '') === $id || (($x['parent'] ?? '') === $par && trim($x['name'] ?? '') === $nm)) $dup = true; }
             if ($ok && !$dup) $M[] = ['id' => $id, 'parent' => $par, 'name' => $nm, 'gender' => 'm', 'status' => 'confirmed'];
         }
+    }
+    if ($v < 120) {
+        // 2026-12-25 (تصحيح الوالد): صهيب وكرم أبناء حمزة (y28_27) بن أحمد بن حسن، مش أنس
+        foreach ($M as &$x) if (in_array($x['id'] ?? '', ['z119_1', 'z119_2'], true)) $x['parent'] = 'y28_27'; unset($x);
     }
     $t['members'] = $M;
     $t['v'] = DATA_VERSION;
