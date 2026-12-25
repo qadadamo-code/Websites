@@ -951,8 +951,24 @@ export default function Builder() {
       s.from('najm_review_notes').select('*').eq('project_id', id).order('id', { ascending: false }).limit(30),
     ]);
     if (l.error) { setRvOff(true); setRv(null); setRvNotes([]); return; }
-    setRv(l.data || null); setRvNotes((n.data as RvNote[]) || []);
+    setRv(l.data || null); setRvNotes((n.data as RvNote[]) || []); setRvNew(0);
   }
+  // While the review window is open, new reviewer notes arrive by themselves (every 12 seconds, and when the tab is shown again).
+  const [rvNew, setRvNew] = useState(0); const [rvSync, setRvSync] = useState(false);
+  async function refreshReview(manual = false) {
+    if (manual) setRvSync(true);
+    const { data, error } = await sb().from('najm_review_notes').select('*').eq('project_id', id).order('id', { ascending: false }).limit(30);
+    if (manual) setRvSync(false);
+    if (error || !data) return;
+    setRvNotes((old) => { const seen = new Set(old.map((x) => x.id)); const fresh = (data as RvNote[]).filter((x) => !seen.has(x.id)).length; if (fresh && old.length) setRvNew((k) => k + fresh); return data as RvNote[]; });
+  }
+  useEffect(() => {
+    if (modal !== 'review' || rvOff) return;
+    const tick = () => { if (document.visibilityState === 'visible') refreshReview(); };
+    const iv = setInterval(tick, 12000); document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', tick); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modal, rvOff, id]);
   async function setReview(on: boolean) {
     setRvBusy(true); setRvErr('');
     const { data, error } = await sb().rpc('najm_review_link', { p_project: id, p_on: on });
@@ -1576,14 +1592,14 @@ export default function Builder() {
             </>)}
             {modal === 'review' && (<>
               <h3>{t('رابط مراجعة خاص', 'Private review link')}</h3>
-              <p className="muted">{t('رابط سري يعرض تصميمك الحالي لمن ترسله إليه، دون نشر الموقع. يستطيع المراجع أن يعلّق على أي جزء من الصفحة، أو يوافق على التصميم، أو يطلب تعديلات، وتصلك هنا مع إشعار. يعمل الرابط 14 يوماً وتستطيع إلغاءه متى شئت.', 'A secret link that shows your current design to whoever you send it to, without publishing. The reviewer can comment on any part of the page, approve the design or ask for changes; it all arrives here with a notification. It works for 14 days and you can cancel it any time.')}</p>
+              <p className="muted">{t('رابط سري يعرض تصميمك الحالي لمن ترسله إليه، دون نشر الموقع. يستطيع المراجع أن يعلّق على أي جزء من الصفحة، أو يوافق على التصميم، أو يطلب تعديلات، وتصلك هنا مع إشعار. يعمل الرابط 14 يوماً وتستطيع إلغاءه متى شئت. الرابط ليس مربوطاً بشخص: كل من يصله يستطيع فتحه وإعادة إرساله، ويرى تعليقات الآخرين وردودك. إن وصل إلى من لا تريد فألغه وأنشئ رابطاً جديداً.', 'A secret link that shows your current design to whoever you send it to, without publishing. The reviewer can comment on any part of the page, approve the design or ask for changes; it all arrives here with a notification. It works for 14 days and you can cancel it any time. The link is not tied to a person: anyone who gets it can open it and pass it on, and sees the other comments and your replies. If it reaches someone it should not, cancel it and create a new one.')}</p>
               {rvOff ? <div className="err">{t('هذه الميزة لم تُفعَّل بعد. ستعمل قريباً.', 'This feature is not switched on yet.')}</div> : rv ? (<>
                 <div className="lv-url"><a href={rvUrl} target="_blank" dir="ltr">{rvUrl.replace(/^https?:\/\//, '')}</a><button type="button" className="btn btn-ghost sm" onClick={copyReview}>{rvCopied ? <Check size={15} /> : <Copy size={15} />}{rvCopied ? t('نُسخ', 'Copied') : t('نسخ', 'Copy')}</button></div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><a className="btn btn-dark sm" href={rvUrl} target="_blank">{t('افتح الرابط', 'Open the link')}</a><button type="button" className="btn btn-ghost sm" disabled={rvBusy} onClick={() => setReview(false)}>{t('إلغاء الرابط', 'Cancel the link')}</button></div>
               </>) : <div><button type="button" className="btn btn-dark" disabled={rvBusy} onClick={() => setReview(true)}>{rvBusy ? t('جارٍ الإنشاء…', 'Creating…') : t('أنشئ رابط المراجعة', 'Create the review link')}</button></div>}
               {rvErr && <div className="err">{rvErr}</div>}
               {!rvOff && (<div className="rvn">
-                <b>{t('ملاحظات المراجعين', 'Reviewer notes')}{rvNotes.length > 0 && <span dir="ltr"> {rvNotes.length}</span>}</b>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><b>{t('ملاحظات المراجعين', 'Reviewer notes')}{rvNotes.length > 0 && <span dir="ltr"> {rvNotes.length}</span>}</b><button type="button" className="btn btn-ghost sm" disabled={rvSync} onClick={() => refreshReview(true)}>{rvSync ? t('جارٍ التحديث…', 'Refreshing…') : t('تحديث', 'Refresh')}</button><small className="muted" role="status" aria-live="polite">{rvNew > 0 ? t(`وصلت ${rvNew} ملاحظة جديدة`, `${rvNew} new`) : t('تتحدّث تلقائياً', 'Updates by itself')}</small></div>
                 {(() => { const d = rvNotes.find((n) => n.kind && n.kind !== 'note'); return d ? <p className={'rv-dec ' + d.kind}>{d.kind === 'approve' ? t(`وافق ${d.name || 'المراجع'} على التصميم`, `${d.name || 'The reviewer'} approved the design`) : t(`طلب ${d.name || 'المراجع'} تعديلات`, `${d.name || 'The reviewer'} asked for changes`)} <small className="muted">{new Date(d.created_at).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'short', timeStyle: 'short' })}</small></p> : null; })()}
                 {rvNotes.length === 0 ? <p className="muted">{t('لا توجد ملاحظات بعد.', 'No notes yet.')}</p> : <ul>{rvNotes.map((n) => <li key={n.id} className={n.done ? 'done' : ''}>
                   <div><em dir="auto">{n.name || t('مراجع', 'Reviewer')}{n.kind === 'approve' ? ' · ' + t('موافقة', 'Approved') : n.kind === 'changes' ? ' · ' + t('طلب تعديلات', 'Changes requested') : ''}</em>{n.anchor && <small className="muted" dir="auto" style={{ display: 'block' }}>{n.anchor}</small>}<p dir="auto">{n.body}</p>
