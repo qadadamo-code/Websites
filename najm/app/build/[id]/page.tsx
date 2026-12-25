@@ -1,7 +1,7 @@
 'use client';
 import { branchRows, branchTitle, MAX_CHATS, likePattern, otherChatHits } from '@/lib/chatBranch';
 import { INTENTS, INTENT_LABEL, REBUILD_RE, localIntent, type Intent } from '@/lib/intent';
-import { withSafeHead, PREVIEW_NAV, PREVIEW_NEEDS, needsOf } from '@/lib/safeRuntime';
+import { withSafeHead, PREVIEW_NAV, PREVIEW_NEEDS, needsOf, ownerNeedText } from '@/lib/safeRuntime';
 import { rewriteImages } from '@/lib/images';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -20,6 +20,7 @@ import { localPlan, ownerWords, BRIEF_MARK } from '@/lib/localPlan';
 import { VoiceButton } from '@/components/VoiceButton';
 import { Library, Phone, Plus, Paperclip, History, Check, CircleAlert, Copy, ExternalLink, Share2, MessageSquareText, Rocket, ShieldCheck, Download, LayoutDashboard, LifeBuoy, ChevronLeft, Table2, Lock, MessagesSquare, ChevronDown, Trash2, UserRound, FlaskConical, Smartphone, Tablet, Monitor, Ruler, PenTool, Crosshair, Search, PanelRightClose, PanelRightOpen, ArrowLeftRight } from 'lucide-react';
 import { readTable, toCsv, type Table } from '@/lib/sheet';
+import { readSchema } from '@/lib/systemSchema';
 import QRCode from 'qrcode';
 import { seoCheck, type SeoItem } from '@/lib/seoCheck';
 import { extractPalette, looksLikeLogo } from '@/lib/palette';
@@ -336,7 +337,7 @@ export default function Builder() {
   const run = useCallback(async (message?: string, files: { url: string; name: string; type: string; size: number }[] = [], issueId?: number, mode?: string) => {
     if (running) return;
     // the free plan does not edit: say so before anything looks started, and keep what the owner wrote in the box
-    if (plan === 'free' && savedPreview.current?.live) { if (message) setInput((x) => x || message); setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; }
+    if (plan === 'free' && savedPreview.current?.live) { if (message) setInput((x) => x || message); if (files.length) setAtts((old) => [...old, ...files.filter((f) => !old.some((a) => a.url === f.url)).map((f): Att => ({ ...f, key: f.url }))]); setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; }
     const t0 = Date.now(); const before = savedPreview.current; setSummary(null);
     setBusy(true); setStream(''); setLivePreview(''); setTab('preview'); setSince(Date.now()); runOk.current = false; stopAsked.current = false;
     document.body.dataset.busy = '1';
@@ -350,6 +351,7 @@ export default function Builder() {
         else {
           // refused before any work: the request goes back into the box in the owner's own words
           if (message) setInput((x) => x || message);
+          if (files.length) setAtts((old) => [...old, ...files.filter((f) => !old.some((a) => a.url === f.url)).map((f): Att => ({ ...f, key: f.url }))]);
           if (message || files.length) setMsgs((x) => (x.length && x[x.length - 1].role === 'user' ? x.slice(0, -1) : x));
           setPlanBlock(['PLAN_REQUIRED', 'PLAN_MODEL', 'SITE_LIMIT'].includes(j?.error) ? j.error : ''); setModal('credits');
         }
@@ -607,6 +609,8 @@ export default function Builder() {
       setQueued((q) => ({ v: q?.v ? q.v + '\n' + v : v, atts: [...(q?.atts || []), ...atts.filter((a) => a.url)] }));
       setInput(''); setAtts([]); return;
     }
+    // Keep the exact draft and attachments before intent classification or clearing the composer.
+    if (plan === 'free' && project?.html) { setPlanBlock('PLAN_REQUIRED'); setModal('credits'); return; }
     // Najm reads the message and decides by itself what kind of work it is; the owner never picks a mode.
     const first = !project?.html;
     let m: Intent = talk && first ? 'plan' : localIntent(v, !first).mode;
@@ -782,8 +786,9 @@ export default function Builder() {
     const on = (e: MessageEvent) => {
       if (!frameRef.current || e.source !== frameRef.current.contentWindow) return;
       const d = (e.data as { najmNeeds?: { text?: unknown; label?: unknown } } | null)?.najmNeeds;
-      if (!d || typeof d.text !== 'string' || !d.text.trim()) return;
-      setNeed({ text: d.text.replace(/[<>]/g, '').slice(0, 240), label: typeof d.label === 'string' ? d.label.slice(0, 60) : '' });
+      const text = ownerNeedText(d?.text);
+      if (!d || !text) return;
+      setNeed({ text, label: typeof d.label === 'string' ? d.label.slice(0, 60) : '' });
     };
     window.addEventListener('message', on);
     return () => window.removeEventListener('message', on);
@@ -888,10 +893,22 @@ export default function Builder() {
       setDraftNote(t('لم أتمكن من تأكيد أن النسخة المختبرة هي النسخة الحالية. افحص المعاينة قبل اعتبارها معتمدة.', 'I could not verify the tested draft is the current version. Check the preview before treating it as applied.'));
       return;
     }
+    let rulesNote = '';
+    if (system) {
+      const names = readSchema(savedHtml).map((d) => d.name);
+      const warning = t(' لم أتحقق من قواعد كل الجداول؛ راجع حقول البيانات قبل استخدامها ببيانات حقيقية.', ' I could not verify the rules for every table; review the data fields before using live data.');
+      // a system with no declared rules (built before rules existed) gets no warning here: nothing changed for it
+      if (names.length) {
+        try {
+          const { data: rules, error: rulesError } = await sb().from('najm_collections').select('name,fields').eq('project_id', id).in('name', names);
+          if (rulesError || names.some((name) => !(rules || []).some((r) => r.name === name && Array.isArray(r.fields) && r.fields.length))) rulesNote = warning;
+        } catch { rulesNote = warning; }
+      }
+    }
     setModal('');
-    setMsgs((x) => [...x, { role: 'assistant', content: project?.published
+    setMsgs((x) => [...x, { role: 'assistant', content: (project?.published
       ? t('تحققتُ من أن النسخة المعتمدة أصبحت النسخة الحالية. راجع رابط النشر بعد تحديث الصفحة.', 'I verified the approved draft is the current version. Refresh the published link to review it.')
-      : t('اعتمدتُ المسودة فأصبحت موقعك الحالي، وحُفظت في سجل النسخ.', 'Applied. The draft is now your current site and is saved in the version history.') }]);
+      : t('اعتمدتُ المسودة فأصبحت موقعك الحالي، وحُفظت في سجل النسخ.', 'Applied. The draft is now your current site and is saved in the version history.')) + rulesNote }]);
   }
   async function discardDraft() {
     if (!draft || draftBusy || busy) return;
@@ -943,36 +960,48 @@ export default function Builder() {
   const [rv, setRv] = useState<{ token: string; expires_at: string } | null>(null); const [rvNotes, setRvNotes] = useState<RvNote[]>([]);
   const [rvBusy, setRvBusy] = useState(false); const [rvErr, setRvErr] = useState(''); const [rvCopied, setRvCopied] = useState(false); const [rvOff, setRvOff] = useState(false);
   const rvUrl = rv ? `${SITES_ORIGIN}/s/review/${rv.token}` : '';
-  async function openReview() {
-    setModal('review'); setRvErr(''); setRvCopied(false); setRvOff(false);
-    const s = sb();
-    const [l, n] = await Promise.all([
-      s.from('najm_review_links').select('token,expires_at').eq('project_id', id).gt('expires_at', new Date().toISOString()).maybeSingle(),
-      s.from('najm_review_notes').select('*').eq('project_id', id).order('id', { ascending: false }).limit(30),
-    ]);
-    if (l.error) { setRvOff(true); setRv(null); setRvNotes([]); return; }
-    setRv(l.data || null); setRvNotes((n.data as RvNote[]) || []); setRvNew(0);
-  }
-  // While the review window is open, new reviewer notes arrive by themselves (every 12 seconds, and when the tab is shown again).
   const [rvNew, setRvNew] = useState(0); const [rvSync, setRvSync] = useState(false);
-  async function refreshReview(manual = false) {
-    if (manual) setRvSync(true);
-    const { data, error } = await sb().from('najm_review_notes').select('*').eq('project_id', id).order('id', { ascending: false }).limit(30);
-    if (manual) setRvSync(false);
-    if (error || !data) return;
-    setRvNotes((old) => { const seen = new Set(old.map((x) => x.id)); const fresh = (data as RvNote[]).filter((x) => !seen.has(x.id)).length; if (fresh && old.length) setRvNew((k) => k + fresh); return data as RvNote[]; });
+  const [rvLoading, setRvLoading] = useState(false); const [rvRefreshError, setRvRefreshError] = useState(false);
+  const rvRefresh = useRef<(() => Promise<void>) | null>(null); const rvMutation = useRef(0);
+  function openReview() {
+    setRvLoading(true); setModal('review'); setRvErr(''); setRvCopied(false); setRvOff(false); setRvRefreshError(false); setRvNew(0); setRvReply({});
+    setRv(null); setRvNotes([]);
   }
+  // All link/notes reads share a single in-flight request. Poll only while the dialog is open,
+  // discard responses from before a successful owner mutation or after the window closes.
   useEffect(() => {
-    if (modal !== 'review' || rvOff) return;
-    const tick = () => { if (document.visibilityState === 'visible') refreshReview(); };
-    const iv = setInterval(tick, 12000); document.addEventListener('visibilitychange', tick);
-    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', tick); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modal, rvOff, id]);
+    if (modal !== 'review') return;
+    let active = true; let inFlight = false; let initial = true; let seen = new Set<number>();
+    const loadReview = async () => {
+      if (!active || inFlight || document.visibilityState === 'hidden') return;
+      inFlight = true; const mutation = rvMutation.current; const client = sb();
+      if (!initial) setRvSync(true);
+      try {
+        const [l, n] = await Promise.all([
+          client.from('najm_review_links').select('token,expires_at').eq('project_id', id).gt('expires_at', new Date().toISOString()).maybeSingle(),
+          client.from('najm_review_notes').select('*').eq('project_id', id).order('id', { ascending: false }).limit(30),
+        ]);
+        if (!active || mutation !== rvMutation.current) return;
+        if (l.error || n.error) { setRvRefreshError(true); if (initial && l.error?.code === '42P01') setRvOff(true); return; }
+        const notes = (n.data as RvNote[]) || [];
+        if (!initial) { const fresh = notes.filter((note) => !seen.has(note.id)).length; if (fresh) setRvNew((count) => count + fresh); }
+        seen = new Set(notes.map((note) => note.id)); initial = false;
+        setRvRefreshError(false); setRvOff(false); setRv(l.data || null); setRvNotes(notes);
+      } catch { if (active) setRvRefreshError(true); }
+      finally { inFlight = false; if (active) { setRvLoading(false); setRvSync(false); } }
+    };
+    rvRefresh.current = loadReview;
+    void loadReview();
+    const timer = window.setInterval(() => void loadReview(), 12000);
+    const onFocus = () => void loadReview();
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => { active = false; rvRefresh.current = null; window.clearInterval(timer); window.removeEventListener('focus', onFocus); document.removeEventListener('visibilitychange', onFocus); };
+  }, [id, modal]);
   async function setReview(on: boolean) {
-    setRvBusy(true); setRvErr('');
+    rvMutation.current++; setRvBusy(true); setRvErr('');
     const { data, error } = await sb().rpc('najm_review_link', { p_project: id, p_on: on });
-    setRvBusy(false);
+    rvMutation.current++; setRvBusy(false);
     const r = (data || {}) as { ok?: boolean; token?: string | null; expires_at?: string; error?: string };
     if (error || !r.ok) { setRvErr(r.error === 'PLAN_REQUIRED' ? t('رابط المراجعة متاح في الباقات المدفوعة.', 'The review link is available on paid plans.') : t('تعذّر تنفيذ الطلب. حاول مرة أخرى.', 'Could not do that. Try again.')); return; }
     setRv(on && r.token ? { token: r.token, expires_at: r.expires_at || '' } : null);
@@ -980,11 +1009,23 @@ export default function Builder() {
   async function copyReview() { try { await navigator.clipboard.writeText(rvUrl); setRvCopied(true); setTimeout(() => setRvCopied(false), 2500); } catch { setRvCopied(false); } }
   async function replyNote(n: RvNote) {
     const v = (rvReply[n.id] ?? '').trim();
+    rvMutation.current++;
     const { data, error } = await sb().rpc('najm_review_reply', { p_id: n.id, p_reply: v });
+    rvMutation.current++;
     if (error || !data) { setRvErr(t('تعذّر حفظ الرد. حاول مرة أخرى.', 'Could not save the reply. Try again.')); return; }
     setRvNotes((x) => x.map((y) => y.id === n.id ? { ...y, reply: v || null } : y)); setRvReply((r) => { const c = { ...r }; delete c[n.id]; return c; });
   }
-  function useNote(n: RvNote) { sb().rpc('najm_review_note_done', { p_id: n.id }).then(() => {}, () => {}); setRvNotes((x) => x.map((y) => y.id === n.id ? { ...y, done: true } : y)); setModal(''); setTalk(false); setInput(t('نفّذ هذه الملاحظة من مراجع التصميم دون تغيير أي شيء آخر: ', 'Apply this reviewer note without changing anything else: ') + n.body); }
+  // Preparing an edit is not proof that it was executed. Only mark it handled after the owner
+  // explicitly confirms the result; cancelling or failing a draft leaves the note open.
+  function useNote(n: RvNote) { setModal(''); setTalk(false); setInput(t('نفّذ هذه الملاحظة من مراجع التصميم دون تغيير أي شيء آخر: ', 'Apply this reviewer note without changing anything else: ') + n.body); }
+  async function markReviewDone(n: RvNote) {
+    if (rvBusy) return;
+    rvMutation.current++; setRvBusy(true); setRvErr('');
+    const { data, error } = await sb().rpc('najm_review_note_done', { p_id: n.id });
+    rvMutation.current++; setRvBusy(false);
+    if (error || data !== true) { setRvErr(t('تعذّر تأكيد معالجة الملاحظة. حاول مرة أخرى.', 'Could not mark the note as addressed. Please try again.')); return; }
+    setRvNotes((x) => x.map((y) => y.id === n.id ? { ...y, done: true } : y));
+  }
   async function openVersions() {
     setModal('versions'); setVers(null); setVSel(null); setVHtml(''); setVNote('');
     const r = await fetch('/api/versions?project=' + id).then((x) => x.json()).catch(() => ({}));
@@ -1592,21 +1633,22 @@ export default function Builder() {
             </>)}
             {modal === 'review' && (<>
               <h3>{t('رابط مراجعة خاص', 'Private review link')}</h3>
-              <p className="muted">{t('رابط سري يعرض تصميمك الحالي لمن ترسله إليه، دون نشر الموقع. يستطيع المراجع أن يعلّق على أي جزء من الصفحة، أو يوافق على التصميم، أو يطلب تعديلات، وتصلك هنا مع إشعار. يعمل الرابط 14 يوماً وتستطيع إلغاءه متى شئت. الرابط ليس مربوطاً بشخص: كل من يصله يستطيع فتحه وإعادة إرساله، ويرى تعليقات الآخرين وردودك. إن وصل إلى من لا تريد فألغه وأنشئ رابطاً جديداً.', 'A secret link that shows your current design to whoever you send it to, without publishing. The reviewer can comment on any part of the page, approve the design or ask for changes; it all arrives here with a notification. It works for 14 days and you can cancel it any time. The link is not tied to a person: anyone who gets it can open it and pass it on, and sees the other comments and your replies. If it reaches someone it should not, cancel it and create a new one.')}</p>
-              {rvOff ? <div className="err">{t('هذه الميزة لم تُفعَّل بعد. ستعمل قريباً.', 'This feature is not switched on yet.')}</div> : rv ? (<>
+              <p className="muted">{t('رابط سري يعرض تصميمك الحالي لمن ترسله إليه، دون نشر الموقع. يستطيع المراجع أن يعلّق على أي جزء من الصفحة، أو يوافق على التصميم، أو يطلب تعديلات، وتصلك هنا؛ يُرسل إشعار للتعليقات العادية بحد أقصى مرة كل 15 دقيقة، وتصل الموافقات وطلبات التعديل منفردة. يعمل الرابط 14 يوماً وتستطيع إلغاءه متى شئت. الرابط ليس مربوطاً بشخص: كل من يصله يستطيع فتحه وإعادة إرساله، ويرى تعليقات الآخرين وردودك. إن وصل إلى من لا تريد فألغه وأنشئ رابطاً جديداً.', 'A secret link that shows your current design to whoever you send it to, without publishing. The reviewer can comment on any part of the page, approve the design or ask for changes; they appear here; ordinary comment notifications are throttled to one every 15 minutes, with separate notifications for approval and change requests. It works for 14 days and you can cancel it any time. The link is not tied to a person: anyone who gets it can open it and pass it on, and sees the other comments and your replies. If it reaches someone it should not, cancel it and create a new one.')}</p>
+              {rvLoading ? <p role="status" className="muted">{t('جارٍ تحميل رابط المراجعة…', 'Loading the review link…')}</p> : rvOff ? <div className="err">{t('هذه الميزة لم تُفعَّل بعد. ستعمل قريباً.', 'This feature is not switched on yet.')}</div> : rvRefreshError && !rv ? <div role="status" className="err">{t('تعذّر تحميل رابط المراجعة. حاول التحديث.', 'Could not load the review link. Try refreshing.')}</div> : rv ? (<>
                 <div className="lv-url"><a href={rvUrl} target="_blank" dir="ltr">{rvUrl.replace(/^https?:\/\//, '')}</a><button type="button" className="btn btn-ghost sm" onClick={copyReview}>{rvCopied ? <Check size={15} /> : <Copy size={15} />}{rvCopied ? t('نُسخ', 'Copied') : t('نسخ', 'Copy')}</button></div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><a className="btn btn-dark sm" href={rvUrl} target="_blank">{t('افتح الرابط', 'Open the link')}</a><button type="button" className="btn btn-ghost sm" disabled={rvBusy} onClick={() => setReview(false)}>{t('إلغاء الرابط', 'Cancel the link')}</button></div>
               </>) : <div><button type="button" className="btn btn-dark" disabled={rvBusy} onClick={() => setReview(true)}>{rvBusy ? t('جارٍ الإنشاء…', 'Creating…') : t('أنشئ رابط المراجعة', 'Create the review link')}</button></div>}
               {rvErr && <div className="err">{rvErr}</div>}
               {!rvOff && (<div className="rvn">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><b>{t('ملاحظات المراجعين', 'Reviewer notes')}{rvNotes.length > 0 && <span dir="ltr"> {rvNotes.length}</span>}</b><button type="button" className="btn btn-ghost sm" disabled={rvSync} onClick={() => refreshReview(true)}>{rvSync ? t('جارٍ التحديث…', 'Refreshing…') : t('تحديث', 'Refresh')}</button><small className="muted" role="status" aria-live="polite">{rvNew > 0 ? t(`وصلت ${rvNew} ملاحظة جديدة`, `${rvNew} new`) : t('تتحدّث تلقائياً', 'Updates by itself')}</small></div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><b>{t('ملاحظات المراجعين', 'Reviewer notes')}{rvNotes.length > 0 && <span dir="ltr"> {rvNotes.length}</span>}</b><button type="button" className="btn btn-ghost sm" disabled={rvLoading || rvSync || rvBusy} onClick={() => void rvRefresh.current?.()}>{rvSync ? t('جارٍ التحديث…', 'Refreshing…') : t('تحديث', 'Refresh')}</button><small className="muted" role="status" aria-live="polite">{rvNew > 0 ? t(`وصلت ${rvNew} ملاحظة جديدة`, `${rvNew} new`) : t('تتحدّث تلقائياً', 'Updates by itself')}</small></div>
+                {rvRefreshError && <p className="muted" role="status">{t('تعذّر تحديث الملاحظات. بقيت آخر نسخة ظاهرة.', 'Could not refresh notes. The last loaded notes remain visible.')}</p>}
                 {(() => { const d = rvNotes.find((n) => n.kind && n.kind !== 'note'); return d ? <p className={'rv-dec ' + d.kind}>{d.kind === 'approve' ? t(`وافق ${d.name || 'المراجع'} على التصميم`, `${d.name || 'The reviewer'} approved the design`) : t(`طلب ${d.name || 'المراجع'} تعديلات`, `${d.name || 'The reviewer'} asked for changes`)} <small className="muted">{new Date(d.created_at).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'short', timeStyle: 'short' })}</small></p> : null; })()}
-                {rvNotes.length === 0 ? <p className="muted">{t('لا توجد ملاحظات بعد.', 'No notes yet.')}</p> : <ul>{rvNotes.map((n) => <li key={n.id} className={n.done ? 'done' : ''}>
+                {rvLoading ? null : rvNotes.length === 0 ? <p className="muted">{t('لا توجد ملاحظات بعد.', 'No notes yet.')}</p> : <ul>{rvNotes.map((n) => <li key={n.id} className={n.done ? 'done' : ''}>
                   <div><em dir="auto">{n.name || t('مراجع', 'Reviewer')}{n.kind === 'approve' ? ' · ' + t('موافقة', 'Approved') : n.kind === 'changes' ? ' · ' + t('طلب تعديلات', 'Changes requested') : ''}</em>{n.anchor && <small className="muted" dir="auto" style={{ display: 'block' }}>{n.anchor}</small>}<p dir="auto">{n.body}</p>
                     {n.reply != null && rvReply[n.id] === undefined && <p className="rv-rep" dir="auto">{t('ردّك: ', 'Your reply: ')}{n.reply}</p>}
-                    {rvReply[n.id] !== undefined && <div className="rv-rf"><input dir="auto" maxLength={1000} value={rvReply[n.id]} onChange={(e) => setRvReply({ ...rvReply, [n.id]: e.target.value })} placeholder={t('ردّك يراه كل من لديه الرابط', 'Everyone with the link sees your reply')} /><button type="button" className="btn btn-dark sm" onClick={() => replyNote(n)}>{t('حفظ', 'Save')}</button></div>}
+                    {rvReply[n.id] !== undefined && <div className="rv-rf"><input dir="auto" maxLength={1000} value={rvReply[n.id]} onChange={(e) => setRvReply({ ...rvReply, [n.id]: e.target.value })} aria-label={t('ردّك على المراجع', 'Your reply to the reviewer')} placeholder={t('ردّك يراه كل من لديه الرابط', 'Everyone with the link sees your reply')} /><button type="button" className="btn btn-dark sm" onClick={() => replyNote(n)}>{t('حفظ', 'Save')}</button></div>}
                   </div>
-                  <div className="rv-act">{n.kind !== 'approve' && <button type="button" className="btn btn-ghost sm" onClick={() => useNote(n)}>{n.done ? t('نفّذها مجدداً', 'Apply again') : t('نفّذها', 'Apply')}</button>}<button type="button" className="btn btn-ghost sm" onClick={() => setRvReply({ ...rvReply, [n.id]: n.reply || '' })}>{n.reply ? t('عدّل الرد', 'Edit reply') : t('ردّ', 'Reply')}</button></div></li>)}</ul>}
+                  <div className="rv-act">{n.kind !== 'approve' && <button type="button" className="btn btn-ghost sm" onClick={() => useNote(n)}>{n.done ? t('جهّز التعديل مجدداً', 'Prepare edit again') : t('جهّز التعديل', 'Prepare edit')}</button>}{n.kind !== 'approve' && !n.done && <button type="button" className="btn btn-ghost sm" disabled={rvBusy} onClick={() => markReviewDone(n)}>{t('تأكيد معالجتها', 'Confirm addressed')}</button>}<button type="button" className="btn btn-ghost sm" onClick={() => setRvReply({ ...rvReply, [n.id]: n.reply || '' })}>{n.reply ? t('عدّل الرد', 'Edit reply') : t('ردّ', 'Reply')}</button></div></li>)}</ul>}
               </div>)}
               <div><button className="btn btn-ghost sm" onClick={() => setModal('')}>{t('إغلاق', 'Close')}</button></div>
             </>)}

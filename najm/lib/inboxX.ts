@@ -48,28 +48,68 @@ export async function xMe(access: string): Promise<{ id: string; name: string } 
   const d = obj((await get(access, '/users/me'))?.data), id = String(d.id || '');
   return ID.test(id) ? { id, name: cleanText(d.username ? '@' + d.username : d.name, 80) } : null;
 }
-/** Reads every page of a listing (X gives the newest first), so a busy account loses nothing between two polls.
- * A failed page means the whole read is void: the marks stay where they were and the next poll starts again. */
-async function pages(access: string, path: string, done: (data: Json[]) => boolean): Promise<Json | null> {
+/** X gives the newest events first. Do not advance a watermark until its oldest unread boundary was reached.
+ * For a very busy channel, save only a continuation token (not a partial newest-first payload) and resume on the
+ * next poll. Once the oldest tail is reached, drain its events first, advance only as far as the writes, and rescan
+ * the newer range. If a token expires we restart the scan with the unchanged watermark. */
+export type XScan = { state: 'complete'; payload: Json } | { state: 'more'; token: string } | { state: 'failed' };
+const tokenOk = (v: string) => v.length > 0 && v.length <= 1600;
+async function pages(access: string, path: string, done: (data: Json[]) => boolean, resume = '', timeUp: () => boolean = () => false): Promise<XScan> {
   const data: Json[] = [], users: Json[] = [];
-  let next = '';
+  const seenTokens = new Set<string>();
+  let next = resume, overlap = resume;
+  if (next) seenTokens.add(next);
+  // Replay the final page of each chunk in the next scan. If the old watermark is exactly the first event
+  // on the following page, we must still have the preceding unread page to drain; otherwise progress stalls.
+  const more = (): XScan => tokenOk(overlap) ? { state: 'more', token: overlap } : { state: 'failed' };
   for (let n = 0; n < 8; n++) {
+    if (timeUp()) return more();
+    overlap = next;
     const j = await get(access, path + (next ? '&pagination_token=' + encodeURIComponent(next) : ''));
-    if (!j) return null;
+    if (!j || (Array.isArray(j.errors) && j.errors.length && !Array.isArray(j.data))) return { state: 'failed' };
     const page = arr(j.data);
     data.push(...page); users.push(...arr(obj(j.includes).users));
     next = String(obj(j.meta).next_token || '');
-    if (!next || !page.length || done(page)) return { data, includes: { users } };
+    if (!next || done(page)) return { state: 'complete', payload: { data, includes: { users } } };
+    // A continuation without progress (empty page or repeated token) does not prove completeness.
+    if (!page.length || !tokenOk(next) || seenTokens.has(next)) {
+      console.error('inbox x: pagination made no progress; cursor retained', path.split('?')[0]);
+      return { state: 'failed' };
+    }
+    seenTokens.add(next);
   }
-  console.error('inbox x: more new items than one poll reads, the oldest were left', path.split('?')[0]);
-  return { data, includes: { users } };
+  return more();
 }
-export const xMentions = (access: string, me: string, since: string) =>
-  pages(access, `/users/${me}/mentions?max_results=100&since_id=${since}&expansions=author_id&user.fields=name,username&tweet.fields=author_id`, () => false);
+export const xMentionScan = (access: string, me: string, since: string, resume = '', timeUp?: () => boolean) =>
+  pages(access, `/users/${me}/mentions?max_results=100&since_id=${since}&expansions=author_id&user.fields=name,username&tweet.fields=author_id`, () => false, resume, timeUp);
 /** Private messages have no "since" filter, so reading stops at the first page that reaches what was already taken. */
-export const xDms = (access: string, since: string) =>
+export const xDmScan = (access: string, since: string, resume = '', timeUp?: () => boolean) =>
   pages(access, '/dm_events?event_types=MessageCreate&max_results=100&dm_event.fields=id,text,sender_id,dm_conversation_id&expansions=sender_id&user.fields=name,username',
-    page => page.some(e => !newer(String(e.id || ''), since)));
+    page => page.some(e => ID.test(String(e.id || '')) && !newer(String(e.id || ''), since)), resume, timeUp);
+const fullScan = (result: XScan) => result.state === 'complete' ? result.payload : null;
+export const xMentions = async (access: string, me: string, since: string) => fullScan(await xMentionScan(access, me, since));
+export const xDms = async (access: string, since: string) => fullScan(await xDmScan(access, since));
+
+function scanToken(saved: string, since: string): string {
+  try { const v = JSON.parse(saved || '{}'); return v.since === since && typeof v.token === 'string' && tokenOk(v.token) ? v.token : ''; }
+  catch { return ''; }
+}
+const savedToken = (token: string, since: string) => token ? JSON.stringify({ token, since }) : '';
+/** One stream's working checkpoint. Continuations are tied to the original watermark; a failed/expired scan
+ * clears the token and makes no claim that any unseen events were consumed. */
+export async function xPollStream(since: string, saved: string, room: number, scan: (token: string) => Promise<XScan>,
+  extract: (payload: Json) => Found, take: (m: Incoming) => Promise<boolean>, timeUp: () => boolean = () => false):
+  Promise<{ mark: string; resume: string; taken: number }> {
+  const token = scanToken(saved, since);
+  if (room <= 0 || timeUp()) return { mark: since, resume: savedToken(token, since), taken: 0 };
+  const result = await scan(token);
+  if (result.state === 'failed') return { mark: since, resume: '', taken: 0 };
+  if (result.state === 'more') return { mark: since, resume: savedToken(result.token, since), taken: 0 };
+  const drained = await xDrain(extract(result.payload), since, room, take, timeUp);
+  // When we could not write anything, retry the same tail; if the watermark moved, the old token no longer
+  // describes that range and must be dropped. Re-read from the newest page next time, without skipping a gap.
+  return { ...drained, resume: drained.mark === since ? savedToken(token, since) : '' };
+}
 
 const names = (payload: unknown) => new Map(arr(obj(obj(payload).includes).users).map(u => [String(u.id), cleanText(u.name || u.username, 120)]));
 export type Found = { items: Incoming[]; cursor: string };

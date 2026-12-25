@@ -373,7 +373,14 @@ export function DataBox({ projectId, member = false }: { projectId: string; memb
     setBusy(true);
     const { data, error } = await sb().rpc('najm_backup_restore', { p_backup: ask.id, p_what: ask.what });
     setBusy(false); setAsk(null);
-    if (error) { say('', t('تعذّرت الاستعادة.', 'Could not restore.')); return; }
+    if (error) {
+      const reason = error.message;
+      say('', reason.includes('NAJM_RESTORE_INCOMPLETE_SNAPSHOT') ? t('قد تكون نسخة البيانات غير مكتملة. لم تتغيّر بياناتك. يمكنك استعادة الموقع فقط.', 'This data snapshot may be incomplete. Your data was not changed. You can restore the site only.')
+        : reason.includes('NAJM_RESTORE_UNSAFE_UNDO') ? t('عدد السجلات الحالي يتجاوز حدّ الاستعادة الآمنة. لم تُستبدل البيانات.', 'The current record count exceeds the safe restore limit. No data was replaced.')
+        : reason.includes('NAJM_RESTORE_LEGACY_LINKS') ? t('هذه النسخة القديمة لا تحفظ معرّفات السجلات المرتبطة. لم تُستبدل البيانات حتى لا تنقطع الروابط.', 'This older backup has no record IDs for linked tables. No data was replaced, to avoid breaking the links.')
+        : reason.includes('NAJM_RESTORE_ID_CONFLICT') || reason.includes('NAJM_RESTORE_INVALID_SNAPSHOT') ? t('النسخة غير آمنة للاستعادة. لم تتغيّر بياناتك.', 'This snapshot cannot be safely restored. Your data was not changed.')
+        : t('تعذّرت الاستعادة.', 'Could not restore.')); return;
+    }
     say(t(`تمت الاستعادة${(data as { rows?: number })?.rows ? ` (${(data as { rows: number }).rows} سجل)` : ''}. أخذتُ قبلها نسخة من الحالة السابقة فتستطيع التراجع.`, 'Restored. A copy of the previous state was saved first, so you can undo.'));
     loadColls(); loadRows(); checkLinks();
   }
