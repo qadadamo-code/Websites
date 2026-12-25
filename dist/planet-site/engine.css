@@ -703,3 +703,5 @@ html[lang=ar] .ftr h4{letter-spacing:0}
 .hero[data-h=circle] .media::after{background:color-mix(in srgb,#000 calc(40% + var(--p,0) * 25%),transparent)}
 .hero[data-h=circle] .btn.gh{color:#fff}
 .now .chip img{height:20px;width:auto;max-width:44px;object-fit:contain;filter:var(--logof)}
+.scroll-cue{inset-inline-end:auto;left:50%;transform:translateX(-50%);flex-direction:column}
+.cur{opacity:0}.cur.on{opacity:1}
