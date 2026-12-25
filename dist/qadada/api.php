@@ -11,7 +11,7 @@ const PEND_FILE   = STORE_DIR . '/pending.json';
 const RATE_FILE   = STORE_DIR . '/rate.json';
 const SEED_FILE   = __DIR__ . '/data/seed.json';
 const UPLOAD_DIR  = __DIR__ . '/uploads/members';
-const DATA_VERSION = 118;
+const DATA_VERSION = 119;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -1816,6 +1816,15 @@ function migrate(array &$t): void {
             $b = $M[$i]; $b['parent'] = 'm5'; array_splice($M, $i, 1);
             $pos = array_search('m6', array_column($M, 'id'), true);
             if ($pos === false) $M[] = $b; else array_splice($M, $pos, 0, [$b]);
+        }
+    }
+    if ($v < 119) {
+        // 2026-12-25 (طلب الوالد): صهيب وكرم بن أنس (y28_28) بن أحمد بن حسن بن أحمد بن علي، فرع يافا
+        $add = [['z119_1', 'y28_28', 'صهيب'], ['z119_2', 'y28_28', 'كرم']];
+        foreach ($add as [$id, $par, $nm]) {
+            $ok = false; $dup = false;
+            foreach ($M as $x) { if (($x['id'] ?? '') === $par) $ok = true; if (($x['id'] ?? '') === $id || (($x['parent'] ?? '') === $par && trim($x['name'] ?? '') === $nm)) $dup = true; }
+            if ($ok && !$dup) $M[] = ['id' => $id, 'parent' => $par, 'name' => $nm, 'gender' => 'm', 'status' => 'confirmed'];
         }
     }
     $t['members'] = $M;
