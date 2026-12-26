@@ -25,6 +25,12 @@ $SITES  = [
 // Overrides from sites.php next to this file (so the server list can be changed without a code change).
 if (is_file(__DIR__ . '/sites.php')) { $SITES = require __DIR__ . '/sites.php'; }
 
+// Planet's main site theplanetco.com = the static themed site in dist/planet-site (switched 2026-12-26 at Mohammed's request).
+// Added after the sites.php override on purpose, so a server-side list can't drop it.
+$MAIN_ROOT = $HOME . '/theplanetco.com';
+$MAIN_BK   = $HOME . '/planet-main-backup-20261226';
+$SITES['planet-site'] = $MAIN_ROOT;
+
 $STATE_DIR = __DIR__ . '/state';
 @mkdir($STATE_DIR, 0700, true);
 $LOG = $STATE_DIR . '/deploy.log';
@@ -72,6 +78,40 @@ if ($zip->open($tmp) !== true) { logline('bad zip'); @unlink($tmp); exit(1); }
 
 $root = $zip->getNameIndex(0);
 $root = substr($root, 0, strpos($root, '/') + 1);
+
+// One-off backup of the old Next.js site before the first switch. If it fails, the switch is skipped.
+if (!is_file("$MAIN_BK/done")) {
+    $bkOk = is_dir($MAIN_ROOT) && (is_dir($MAIN_BK) || @mkdir($MAIN_BK, 0700, true));
+    if ($bkOk && is_file("$MAIN_ROOT/.htaccess")) $bkOk = @copy("$MAIN_ROOT/.htaccess", "$MAIN_BK/htaccess.orig");
+    $prefix = $root . 'dist/planet-site/';
+    $added = [];
+    for ($i = 0; $bkOk && $i < $zip->numFiles; $i++) {
+        $name = $zip->getNameIndex($i);
+        if (strpos($name, $prefix) !== 0 || substr($name, -1) === '/') continue;
+        $rel = substr($name, strlen($prefix));
+        if ($rel === '' || strpos($rel, '..') !== false) continue;
+        $dest = "$MAIN_ROOT/$rel";
+        if (file_exists($dest)) {
+            @mkdir(dirname("$MAIN_BK/overwritten/$rel"), 0700, true);
+            $bkOk = @copy($dest, "$MAIN_BK/overwritten/$rel");
+        } else {
+            $added[] = $rel;
+        }
+    }
+    if ($bkOk) {
+        file_put_contents("$MAIN_BK/added-files.txt", implode("\n", $added) . "\n");
+        if (function_exists('exec')) {
+            @exec('tar czf ' . escapeshellarg("$MAIN_BK/docroot.tgz") . ' -C ' . escapeshellarg($HOME)
+                . ' --exclude=node_modules --exclude=.next/cache --exclude=.next-old theplanetco.com 2>&1', $out, $rc);
+            logline("planet-main: docroot tar rc=$rc");
+        }
+        file_put_contents("$MAIN_BK/done", date('c'));
+        logline("planet-main: backup ready in $MAIN_BK");
+    } else {
+        logline('planet-main: backup FAILED, switch skipped');
+        unset($SITES['planet-site']);
+    }
+}
 $ok = true;
 foreach ($SITES as $folder => $webroot) {
     $prefix = $root . 'dist/' . trim($folder, '/') . '/';
@@ -95,4 +135,33 @@ foreach ($SITES as $folder => $webroot) {
 }
 $zip->close();
 @unlink($tmp);
+
+// Static site on the main domain: Passenger (Next.js) off, code folder and dotfiles closed, old paths sent home.
+if (isset($SITES['planet-site']) && is_file("$MAIN_ROOT/index.html")) {
+    $ht = <<<'HT'
+# theplanetco.com: static themed site (old Next.js .htaccess saved in ~/planet-main-backup-20261226/htaccess.orig)
+Options -Indexes
+DirectoryIndex index.html
+RewriteEngine On
+RewriteCond %{HTTPS} off
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+RewriteRule ^web-nextjs(/|$) - [F,L]
+RewriteRule (^|/)\.(?!well-known/) - [F,L]
+RewriteRule \.(tgz|gz|zip|sql|env|log|sh|bak)$ - [F,L,NC]
+RewriteRule ^en/?$ /?lang=en [R=302,L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ / [R=302,L]
+<IfModule mod_headers.c>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+HT;
+    if (@file_get_contents("$MAIN_ROOT/.htaccess") !== $ht) {
+        file_put_contents("$MAIN_ROOT/.htaccess.tmp", $ht);
+        rename("$MAIN_ROOT/.htaccess.tmp", "$MAIN_ROOT/.htaccess");
+        logline('planet-main: .htaccess switched to the static site');
+    }
+}
 if ($ok) file_put_contents($stateFile, "$sha $sitesKey");
