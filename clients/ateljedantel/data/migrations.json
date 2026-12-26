@@ -316,5 +316,23 @@
    "brud": 60,
    "herr": 30
   }
+ },
+ {
+  "id": "2026-12-26-dantel2027",
+  "coupons": [
+   {
+    "id": "c-dantel2027",
+    "code": "DANTEL2027",
+    "type": "percent",
+    "value": 10,
+    "min": 0,
+    "from": "",
+    "to": "",
+    "limit": 0,
+    "uses": 0,
+    "active": true,
+    "note": "10 % – erbjudande i sociala medier, nyår 2027"
+   }
+  ]
  }
 ]
