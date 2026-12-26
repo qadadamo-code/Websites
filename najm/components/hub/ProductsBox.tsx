@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Download, Plus, Trash2, Upload } from 'lucide-react';
+import { Copy, Download, Plus, Rss, Trash2, Upload } from 'lucide-react';
+import { siteUrl } from '@/lib/env';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 
@@ -22,6 +23,9 @@ export function ProductsBox({ projectId, say }: { projectId: string; say: (ok: s
   const [off, setOff] = useState(false);
   const [nw, setNw] = useState({ name: '', price: '' });
   const [delAsk, setDelAsk] = useState<string | null>(null);
+  const [feed, setFeed] = useState<string | null>(null);
+  // the product feed address of the published store, for Facebook, Instagram and Google shopping
+  useEffect(() => { sb().from('najm_projects').select('slug,published').eq('id', projectId).maybeSingle().then(({ data }) => setFeed(data?.slug && data.published ? siteUrl(String(data.slug), '/products.xml') : null)); }, [projectId]);
   const load = useCallback(async () => {
     const { data, error } = await sb().from('najm_products').select('id,name,price,sku,category,image,images,collections,compare_at,options,active,cost').eq('project_id', projectId).order('sort').order('name');
     if (error) { setOff(true); setRows([]); return; }
@@ -80,6 +84,14 @@ export function ProductsBox({ projectId, say }: { projectId: string; say: (ok: s
       <p className="muted sm">{t('ملف CSV: الصف الأول عناوين (الاسم، السعر، التكلفة، الرمز، التصنيف، الصورة، الخيارات)، ثم منتج في كل صف. الاسم الموجود يُحدَّث والجديد يُضاف.', 'CSV file: first row is headers (name, price, cost, sku, category, image, options), then one product per row. Known names are updated, new ones added.')}</p>
       <p className="muted sm">{t('الخيارات (مقاس، لون): اكتبها مفصولة بفاصلة، ولخيار بسعر مختلف اكتب «XL=270».', 'Options (size, colour): separate with commas; for an option with its own price write "XL=270".')}</p>
       <p className="muted sm">{t('الصور: حتى 8 روابط تبدأ بـ https تفصل بينها بـ |، والأولى هي الصورة الرئيسية. المجموعات (مثل «عروض الشتاء»): اكتبها مفصولة بفاصلة، والمنتج يدخل أكثر من مجموعة. يعرضها الموقع عند بنائه أو تعديله التالي.', 'Photos: up to 8 links starting with https, separated by |; the first is the main photo. Collections (such as "Winter offers"): separate with commas; a product can be in several. The site shows them from its next build or edit.')}</p>
+      {feed && rows && rows.length > 0 && (
+        <div className="pb-feed">
+          <b><Rss size={14} /> {t('رابط كتالوج المتجر', 'Store catalogue link')}</b>
+          <p className="muted sm">{t('الصقه في Meta Commerce Manager (مصدر بيانات من رابط) لتظهر منتجاتك في متجر فيسبوك وإنستغرام، أو في Google Merchant Center (ملف بيانات مجدول) للظهور في Google للتسوق. يتحدّث وحده بأسعارك وصورك ومخزونك كل ربع ساعة تقريباً. المنتج بلا صورة ترفضه Google.', 'Paste it into Meta Commerce Manager (data source from a link) to show your products in your Facebook and Instagram shop, or into Google Merchant Center (scheduled feed) for Google Shopping. It updates itself with your prices, photos and stock about every 15 minutes. Google rejects products without a photo.')}</p>
+          <div className="db-tools"><input className="input" dir="ltr" readOnly value={feed} onFocus={(e) => e.target.select()} aria-label={t('رابط كتالوج المتجر', 'Store catalogue link')} />
+            <button className="btn btn-ghost sm" onClick={() => { navigator.clipboard?.writeText(feed).then(() => say(t('نُسخ الرابط.', 'Link copied.'))).catch(() => undefined); }}><Copy size={14} />{t('انسخ', 'Copy')}</button></div>
+        </div>
+      )}
       {rows === null ? null : rows.length === 0 ? <p className="muted db-empty">{t('لا منتجات بعد. المتجر يعمل بأسعار الصفحة كما هي.', 'No products yet. The store uses the page prices as they are.')}</p> : (
         <div className="db-tb"><table><thead><tr><th>{t('المنتج', 'Product')}</th><th>{t('السعر', 'Price')}</th><th title={t('ما يكلفك المنتج. لا يراه الزائر، ويُحسب منه الربح في تقرير المبيعات.', 'What the product costs you. Visitors never see it; the sales report uses it for profit.')}>{t('التكلفة', 'Cost')}</th><th>{t('الخيارات', 'Options')}</th><th>{t('الصور', 'Photos')}</th><th>{t('المجموعات', 'Collections')}</th><th>{t('التصنيف', 'Category')}</th><th>{t('الرمز', 'SKU')}</th><th>{t('معروض', 'On sale')}</th><th /></tr></thead><tbody>
           {rows.map((p) => (
