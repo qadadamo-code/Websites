@@ -8,3 +8,7 @@
 - Asset paths go through lib/asset.ts (BP) so a sub-folder build works.
 - Preview build: `NEXT_BASE_PATH=/planet-v4 npx next build`, add out/index.html redirect to ar/, then
   `python3 scripts-prefix.py out /planet-v4` (CSS url() only). Root-domain build: plain `npx next build`.
+
+## Gateway + game (2026-12-26)
+- `gateway/index.html` is the start page (cards: website, game, web.theplanetco.com, erp, v2 3D, live CRM). After `next build`, copy it to `out/index.html` (replaces the old ar/en redirect), and copy `gateway/play/` to `out/play/` and `gateway/v4gw/` to `out/v4gw/`. All paths in them are relative, so the same files work at the root and under /planet-v4.
+- `?door` always shows the gateway (the "open my last choice" setting is skipped).

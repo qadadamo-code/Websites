@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>بلانيت: تصفّحنا كلعبة | Planet: the game</title>
+<meta name="theme-color" content="#050a14">
+<script>
+(function(){var d=document.documentElement,q=new URLSearchParams(location.search),S={};try{S=JSON.parse(localStorage.getItem('planet-gw')||'{}')}catch(e){}
+var l=q.get('lang')||S.lang||'ar';if(l!=='en')l='ar';d.lang=l;d.dir=l==='ar'?'rtl':'ltr';})();
+</script>
+<style>
+@font-face{font-family:Armstrong;src:url(../fonts/armstrong-extrabold.woff2) format('woff2');font-weight:800;font-display:swap}
+@font-face{font-family:Alexandria;src:url(../fonts/g/alex-arabic-500_800.woff2) format('woff2');font-weight:500 800;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFC,U+200C-200E}
+@font-face{font-family:Alexandria;src:url(../fonts/g/alex-latin-500_800.woff2) format('woff2');font-weight:500 800;font-display:swap;unicode-range:U+0000-002F,U+003A-00FF,U+2000-206F}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url(../fonts/g/plexar-arabic-400.woff2) format('woff2');font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url(../fonts/g/plexar-latin-400.woff2) format('woff2');font-weight:400;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F}
+:root{--mint:#92C5B4;--navy:#143659;--bg:#050a14;--card:#0d1729;--fg:#eef4f8;--fg2:#b6c4d3;--muted:#7d8ea3;--line:rgba(146,197,180,.2)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--fg);overflow:hidden;font:400 15px/1.55 'IBM Plex Sans Arabic',system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+.disp{font-family:Armstrong,Alexandria,sans-serif;font-weight:800}
+html[lang=ar] .disp{font-family:Alexandria,Armstrong,sans-serif}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+canvas#g{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+.top{position:absolute;top:max(14px,env(safe-area-inset-top));inset-inline:14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pill{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:999px;background:rgba(13,23,41,.72);border:1px solid var(--line);backdrop-filter:blur(10px);font-size:13px}
+.pill b{font:800 14px/1 Armstrong,sans-serif;color:var(--mint)}
+.dots{display:flex;gap:5px}.dots i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--c);opacity:.6}.dots i.on{background:var(--c);opacity:1;box-shadow:0 0 8px var(--c)}
+.mini{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));inset-inline-end:14px;width:150px;height:100px;border-radius:14px;background:rgba(13,23,41,.72);border:1px solid var(--line);backdrop-filter:blur(10px);overflow:hidden}
+.mini canvas{width:100%;height:100%}
+.prompt{position:absolute;left:50%;bottom:max(26px,calc(env(safe-area-inset-bottom) + 18px));transform:translate(-50%,20px);opacity:0;transition:.3s;pointer-events:auto;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 18px;border-radius:999px;background:rgba(13,23,41,.85);border:1px solid var(--c,var(--mint));box-shadow:0 0 30px -6px var(--c,var(--mint));backdrop-filter:blur(10px);white-space:nowrap}
+.prompt.on{opacity:1;transform:translate(-50%,0)}
+.prompt button{height:34px;padding:0 16px;border-radius:999px;background:var(--c,var(--mint));color:#06121c;font-weight:700}
+.prompt kbd{font:600 11px/1 Armstrong,monospace;padding:5px 7px;border-radius:6px;border:1px solid var(--line);border-bottom-width:3px}
+.hint{position:absolute;bottom:max(26px,calc(env(safe-area-inset-bottom) + 18px));inset-inline-start:14px;font-size:12px;color:var(--muted);max-width:40vw}
+/* overlays */
+.ov{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:18px;background:rgba(3,7,14,.6);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .35s}
+.ov.open{opacity:1;pointer-events:auto}
+.box{width:min(760px,100%);max-height:min(86svh,820px);overflow:auto;border-radius:26px;background:linear-gradient(180deg,#0f1b30,#0b1426);border:1px solid var(--c,var(--line));box-shadow:0 0 0 1px rgba(255,255,255,.03),0 0 80px -30px var(--c,var(--mint)),0 40px 100px -40px #000;padding:26px;transform:translateY(16px) scale(.98);transition:transform .4s cubic-bezier(.2,.8,.2,1);-webkit-user-select:text;user-select:text;overscroll-behavior:contain;touch-action:pan-y}
+.ov.open .box{transform:none}
+.box-h{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:16px}
+.box-h small{display:inline-block;font-size:12px;color:var(--c,var(--mint));padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--c,var(--mint)) 14%,transparent);margin-bottom:8px}
+.box h2{font-size:clamp(1.5rem,3.4vw,2.2rem);line-height:1.15}
+.box p.lead{color:var(--fg2);margin-top:6px}
+.x{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.svc{padding:14px;border-radius:16px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)}
+.svc b{display:block;font-size:15px;margin-bottom:4px}.svc span{font-size:13px;color:var(--fg2)}
+.work{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:4/5;background:#111c30}
+.work img{width:100%;height:100%;object-fit:cover}
+.work span{position:absolute;inset:auto 0 0;padding:20px 10px 8px;font-size:12px;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.person{text-align:center}
+.person img{width:100%;aspect-ratio:1;border-radius:16px;object-fit:cover;object-position:top;background:#111c30;margin-bottom:6px}
+.person b{display:block;font-size:13.5px}.person span{font-size:12px;color:var(--muted)}
+.logo{height:86px;border-radius:14px;background:#fff;display:grid;place-items:center;padding:12px}
+.logo img{max-width:100%;max-height:100%;object-fit:contain}
+.logo.t{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);color:var(--fg2);font-size:13px;text-align:center}
+.news{display:grid;gap:10px}
+.news div{padding:14px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)}
+.news b{display:block;margin-bottom:2px}.news span{font-size:13px;color:var(--fg2)}.news time{display:block;font:500 11px/1 Armstrong,monospace;color:var(--muted);margin-top:8px;direction:ltr;text-align:start}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.btn{height:46px;padding:0 20px;border-radius:999px;display:inline-flex;align-items:center;gap:8px;font-weight:600;border:1px solid var(--line)}
+.btn.p{background:var(--mint);color:#06121c;border-color:var(--mint)}
+.intro .box{text-align:center;border-color:var(--line)}
+.intro h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.1;margin:10px 0}
+.intro h1 em{font-style:normal;color:var(--mint)}
+.ctrls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0;text-align:start}
+.ctrls div{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);font-size:13px;color:var(--fg2)}
+.ctrls b{display:block;color:var(--fg);margin-bottom:4px}
+kbd{font:600 11px/1 Armstrong,monospace;padding:4px 6px;border-radius:6px;border:1px solid var(--line);border-bottom-width:3px;color:var(--fg);direction:ltr;display:inline-block}
+.intro .cta{justify-content:center}
+@media (max-width:600px){.ctrls{grid-template-columns:1fr}.mini{width:110px;height:74px}.hint{display:none}.box{padding:20px}.grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<canvas id="g" aria-label="Planet game"></canvas>
+<div class="hud">
+  <div class="top">
+    <a class="pill" href="../?door" id="back"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6" id="backArrow"/></svg><span data-ar="البوابة" data-en="Home"></span></a>
+    <div class="pill"><span data-ar="اكتشفت" data-en="Explored"></span> <b id="vc">0/6</b> <span class="dots" id="dots"></span></div>
+    <div class="pill"><span data-ar="غبار نجوم" data-en="Stardust"></span> <b id="sc">0</b></div>
+  </div>
+  <div class="hint" id="hint"></div>
+  <div class="prompt" id="prompt"><span id="pText"></span><kbd>SPACE</kbd><button id="land" type="button"></button></div>
+  <div class="mini"><canvas id="mini"></canvas></div>
+</div>
+
+<div class="ov intro open" id="intro">
+  <div class="box">
+    <svg width="56" height="56" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#143659"/><path d="M12 30V10h9.2c4.6 0 7.6 2.7 7.6 6.8s-3 6.8-7.6 6.8H17V30z M17 19.4h3.8c2 0 3.2-1 3.2-2.6s-1.2-2.6-3.2-2.6H17z" fill="#fff"/><circle cx="29.5" cy="28.5" r="3" fill="#92C5B4"/></svg>
+    <h1 class="disp" data-ar="تصفّح بلانيت <em>كلعبة.</em>" data-en="Browse Planet <em>as a game.</em>"></h1>
+    <p class="lead" data-ar="قود الصاروخ بين 6 كواكب. كل كوكب قسم من بلانيت كرييتيف ماركتينج، والمحتوى مباشر من نظامنا. اكتشفها كلها." data-en="Fly between 6 planets. Each one is a part of Planet Creative Marketing, with live content from our system. Explore them all."></p>
+    <div class="ctrls">
+      <div><b data-ar="على الكمبيوتر" data-en="On desktop"></b><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <span data-ar="أو الأسهم للطيران، و" data-en="or arrows to fly, and"></span> <kbd>SPACE</kbd> <span data-ar="للهبوط" data-en="to land"></span></div>
+      <div><b data-ar="على الموبايل" data-en="On mobile"></b><span data-ar="اضغط مطوّل على الشاشة والصاروخ يطير لعندك، وزر «اهبط» لما تقرّب من كوكب." data-en="Press and hold anywhere and the rocket flies there. Tap «Land» near a planet."></span></div>
+    </div>
+    <div class="cta"><button class="btn p" id="start" type="button" data-ar="انطلق" data-en="Launch"></button><a class="btn" id="skipSite" href="../ar/" data-ar="الموقع العادي" data-en="Regular website"></a></div>
+  </div>
+</div>
+
+<div class="ov" id="panel"><div class="box" id="pbox"></div></div>
+
+<script>
+(function(){
+var d=document.documentElement,lang=d.lang,$=function(s){return document.querySelector(s)};
+var S={};try{S=JSON.parse(localStorage.getItem('planet-gw')||'{}')}catch(e){}
+var sound=S.sound!=='off',low=S.motion==='low'||matchMedia('(prefers-reduced-motion: reduce)').matches;
+function t(a,e){return lang==='ar'?a:e}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function strip(s){return String(s||'').replace(/^[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F\s]+/u,'')}
+document.querySelectorAll('[data-ar]').forEach(function(el){el.innerHTML=el.getAttribute('data-'+lang)});
+$('#skipSite').href='../'+lang+'/';
+if(lang==='en')$('#backArrow').setAttribute('d','M15 6l-6 6 6 6');
+$('#hint').textContent=t('W A S D أو الأسهم · SPACE للهبوط','WASD or arrows · SPACE to land');
+$('#land').textContent=t('اهبط','Land');
+
+/* ---------- world ---------- */
+var W=3600,H=2400;
+var P=[
+ {k:'services',x:900,y:700,r:110,c:'#92C5B4',ar:'خدماتنا',en:'Services',ring:1},
+ {k:'work',x:2700,y:620,r:130,c:'#ff4fa3',ar:'أعمالنا',en:'Our work'},
+ {k:'team',x:2950,y:1650,r:105,c:'#8b7bff',ar:'فريقنا',en:'Our team',ring:1},
+ {k:'clients',x:1800,y:1950,r:120,c:'#ffb547',ar:'عملاؤنا',en:'Clients'},
+ {k:'news',x:620,y:1750,r:95,c:'#4fb3ff',ar:'جديدنا',en:"What's new"},
+ {k:'contact',x:1800,y:1150,r:85,c:'#3ee6a0',ar:'تواصل معنا',en:'Contact',hq:1}
+];
+P.forEach(function(p){p.seen=false;p.spin=Math.random()*6});
+var ship={x:1800,y:1500,vx:0,vy:0,a:-Math.PI/2},cam={x:ship.x,y:ship.y},score=0,near=null,running=false,paused=true;
+var stars=[];for(var i=0;i<900;i++)stars.push({x:Math.random()*W,y:Math.random()*H,z:Math.random()*.8+.2,p:Math.random()*6});
+var dust=[];function spawnDust(n){for(var i=0;i<n;i++)dust.push({x:150+Math.random()*(W-300),y:150+Math.random()*(H-300),p:Math.random()*6})}spawnDust(120);
+var trail=[],sparks=[];
+var keys={},ptr=null;
+var cv=$('#g'),cx=cv.getContext('2d'),mv=$('#mini'),mx=mv.getContext('2d'),dpr=1,vw=0,vh=0;
+function rs(){dpr=Math.min(devicePixelRatio||1,2);vw=innerWidth;vh=innerHeight;cv.width=vw*dpr;cv.height=vh*dpr;mv.width=mv.clientWidth*dpr;mv.height=mv.clientHeight*dpr}
+rs();addEventListener('resize',rs);
+var dots=$('#dots');dots.innerHTML=P.map(function(p){return '<i style="--c:'+p.c+'"></i>'}).join('');
+
+/* ---------- sound ---------- */
+var ac=null,hum=null,hg=null;
+function audio(){if(!sound||ac)return;try{ac=new (window.AudioContext||window.webkitAudioContext)();hum=ac.createOscillator();hum.type='sawtooth';hum.frequency.value=55;var f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=260;hg=ac.createGain();hg.gain.value=0;hum.connect(f);f.connect(hg);hg.connect(ac.destination);hum.start()}catch(e){ac=null}}
+function blip(fr,dur,vol){if(!ac)return;var o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(fr,ac.currentTime);o.frequency.exponentialRampToValueAtTime(fr*1.6,ac.currentTime+dur);g.gain.setValueAtTime(vol||.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+dur);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+dur)}
+
+/* ---------- input ---------- */
+addEventListener('keydown',function(e){
+  if($('#panel').classList.contains('open')){if(e.key==='Escape'||e.key===' '){e.preventDefault();closePanel()}return}
+  if(!running){if(e.key==='Enter'||e.key===' '){e.preventDefault();start()}return}
+  keys[e.key.toLowerCase()]=true;
+  if(e.key===' '){e.preventDefault();if(near)openPanel(near)}
+  if(e.key.indexOf('Arrow')===0)e.preventDefault();
+});
+addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false});
+cv.addEventListener('pointerdown',function(e){if(!running)return;ptr={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',function(e){if(ptr){ptr.x=e.clientX;ptr.y=e.clientY}});
+function up(){ptr=null}cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+$('#land').addEventListener('click',function(){if(near)openPanel(near)});
+$('#start').addEventListener('click',start);
+function start(){audio();$('#intro').classList.remove('open');running=true;paused=false;blip(440,.25,.06)}
+
+/* ---------- loop ---------- */
+var last=performance.now();
+function step(now){
+  var dt=Math.min(.05,(now-last)/1000);last=now;
+  if(running&&!paused)update(dt,now);
+  draw(now);requestAnimationFrame(step);
+}
+function update(dt,now){
+  var th=0,turn=0;
+  if(keys['arrowleft']||keys['a'])turn-=1;
+  if(keys['arrowright']||keys['d'])turn+=1;
+  if(keys['arrowup']||keys['w'])th=1;
+  if(keys['arrowdown']||keys['s'])th=-.5;
+  if(ptr){var wx=cam.x+(ptr.x-vw/2),wy=cam.y+(ptr.y-vh/2),ta=Math.atan2(wy-ship.y,wx-ship.x),da=Math.atan2(Math.sin(ta-ship.a),Math.cos(ta-ship.a));turn=Math.max(-1,Math.min(1,da*3));var dist=Math.hypot(wx-ship.x,wy-ship.y);th=dist>40?1:0}
+  ship.a+=turn*3.6*dt;
+  var acc=th*900;ship.vx+=Math.cos(ship.a)*acc*dt;ship.vy+=Math.sin(ship.a)*acc*dt;
+  var drag=Math.pow(.42,dt);ship.vx*=drag;ship.vy*=drag;
+  var sp=Math.hypot(ship.vx,ship.vy),max=620;if(sp>max){ship.vx*=max/sp;ship.vy*=max/sp}
+  ship.x+=ship.vx*dt;ship.y+=ship.vy*dt;
+  if(ship.x<40){ship.x=40;ship.vx*=-.4}if(ship.x>W-40){ship.x=W-40;ship.vx*=-.4}
+  if(ship.y<40){ship.y=40;ship.vy*=-.4}if(ship.y>H-40){ship.y=H-40;ship.vy*=-.4}
+  // planets: soft collision
+  near=null;
+  P.forEach(function(p){var dx=ship.x-p.x,dy=ship.y-p.y,dd=Math.hypot(dx,dy);
+    if(dd<p.r+18){var nx=dx/dd,ny=dy/dd;ship.x=p.x+nx*(p.r+18);ship.y=p.y+ny*(p.r+18);var dot=ship.vx*nx+ship.vy*ny;if(dot<0){ship.vx-=1.6*dot*nx;ship.vy-=1.6*dot*ny}}
+    if(dd<p.r+150)near=p});
+  // dust
+  for(var i=dust.length-1;i>=0;i--){var q=dust[i];if(Math.hypot(q.x-ship.x,q.y-ship.y)<34){dust.splice(i,1);score++;$('#sc').textContent=score;blip(880+Math.random()*300,.12,.04);for(var k=0;k<6;k++)sparks.push({x:q.x,y:q.y,vx:(Math.random()-.5)*220,vy:(Math.random()-.5)*220,l:.5})}}
+  if(dust.length<60)spawnDust(40);
+  if(th>0&&!low)trail.push({x:ship.x-Math.cos(ship.a)*14,y:ship.y-Math.sin(ship.a)*14,l:.6});
+  trail.forEach(function(p){p.l-=dt});trail=trail.filter(function(p){return p.l>0});
+  sparks.forEach(function(p){p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt});sparks=sparks.filter(function(p){return p.l>0});
+  if(hg)hg.gain.setTargetAtTime(th>0?.035:0,ac.currentTime,.08);
+  cam.x+=(ship.x-cam.x)*Math.min(1,dt*4);cam.y+=(ship.y-cam.y)*Math.min(1,dt*4);
+  var pr=$('#prompt');
+  if(near){pr.style.setProperty('--c',near.c);$('#pText').textContent=t('كوكب ','Planet ')+(lang==='ar'?near.ar:near.en);pr.classList.add('on')}else pr.classList.remove('on');
+}
+function planetFill(p,x,y,r,now){
+  var g=cx.createRadialGradient(x-r*.35,y-r*.4,r*.1,x,y,r);g.addColorStop(0,'#ffffff');g.addColorStop(.18,p.c);g.addColorStop(1,shade(p.c,-.62));
+  cx.fillStyle=g;cx.beginPath();cx.arc(x,y,r,0,6.283);cx.fill();
+  cx.save();cx.beginPath();cx.arc(x,y,r,0,6.283);cx.clip();cx.globalAlpha=.07;cx.strokeStyle='#fff';cx.lineWidth=r*.06;
+  for(var b=-1;b<=1;b++){cx.beginPath();cx.ellipse(x,y+b*r*.34+Math.sin(now/1600+p.spin+b)*r*.04,r*1.1,r*.09,0,0,6.283);cx.stroke()}
+  cx.restore();cx.globalAlpha=1;
+}
+function shade(h,a){var n=parseInt(h.slice(1),16),r=n>>16,g=(n>>8)&255,b=n&255;function f(v){return Math.max(0,Math.min(255,Math.round(a<0?v*(1+a):v+(255-v)*a)))}return 'rgb('+f(r)+','+f(g)+','+f(b)+')'}
+function draw(now){
+  cx.setTransform(dpr,0,0,dpr,0,0);
+  var bg=cx.createRadialGradient(vw*.7,vh*.2,0,vw*.5,vh*.5,Math.max(vw,vh));bg.addColorStop(0,'#0e1e38');bg.addColorStop(1,'#03060d');cx.fillStyle=bg;cx.fillRect(0,0,vw,vh);
+  var ox=cam.x-vw/2,oy=cam.y-vh/2;
+  stars.forEach(function(s){var x=(s.x-ox*s.z)%W,y=(s.y-oy*s.z)%H;if(x<0)x+=W;if(y<0)y+=H;if(x>vw||y>vh)return;cx.globalAlpha=s.z*(low?.8:(.55+.45*Math.sin(now/700+s.p)));cx.fillStyle='#dfeee9';cx.fillRect(x,y,s.z*1.8,s.z*1.8)});
+  cx.globalAlpha=1;
+  cx.save();cx.translate(-ox,-oy);
+  // grid
+  cx.strokeStyle='rgba(146,197,180,.05)';cx.lineWidth=1;for(var gx=0;gx<=W;gx+=200){cx.beginPath();cx.moveTo(gx,0);cx.lineTo(gx,H);cx.stroke()}for(var gy=0;gy<=H;gy+=200){cx.beginPath();cx.moveTo(0,gy);cx.lineTo(W,gy);cx.stroke()}
+  cx.strokeStyle='rgba(146,197,180,.35)';cx.lineWidth=2;cx.setLineDash([10,14]);cx.strokeRect(20,20,W-40,H-40);cx.setLineDash([]);
+  // dust
+  dust.forEach(function(q){var s=3+Math.sin(now/300+q.p)*1.2;cx.fillStyle='#92C5B4';cx.shadowColor='#92C5B4';cx.shadowBlur=12;cx.beginPath();cx.arc(q.x,q.y,s,0,6.283);cx.fill()});cx.shadowBlur=0;
+  // planets
+  P.forEach(function(p){
+    var isN=near===p;
+    cx.globalAlpha=isN?.5:.18;cx.strokeStyle=p.c;cx.lineWidth=2;cx.setLineDash([4,10]);cx.beginPath();cx.arc(p.x,p.y,p.r+150,0,6.283);cx.stroke();cx.setLineDash([]);cx.globalAlpha=1;
+    cx.shadowColor=p.c;cx.shadowBlur=isN?70:40;cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,p.r*.98,0,6.283);cx.fill();cx.shadowBlur=0;
+    planetFill(p,p.x,p.y,p.r,now);
+    if(p.ring){cx.strokeStyle=p.c;cx.globalAlpha=.55;cx.lineWidth=5;cx.beginPath();cx.ellipse(p.x,p.y,p.r*1.7,p.r*.38,-.35,0,6.283);cx.stroke();cx.globalAlpha=1}
+    if(p.hq){cx.fillStyle='#143659';cx.font='800 '+(p.r*.9)+'px Armstrong,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('P',p.x-6,p.y+4);cx.fillStyle='#fff';cx.beginPath();cx.arc(p.x+p.r*.33,p.y+p.r*.33,p.r*.09,0,6.283);cx.fill()}
+    var mo=now/1000*(p.r>100?.6:.9)+p.spin;cx.fillStyle='#cfd8e3';cx.beginPath();cx.arc(p.x+Math.cos(mo)*(p.r+40),p.y+Math.sin(mo)*(p.r+40)*.6,8,0,6.283);cx.fill();
+    cx.font='700 22px Alexandria,Armstrong,sans-serif';cx.textAlign='center';cx.textBaseline='alphabetic';cx.fillStyle='#fff';cx.fillText(lang==='ar'?p.ar:p.en,p.x,p.y+p.r+44);
+    if(p.seen){cx.fillStyle=p.c;cx.font='700 16px Armstrong,sans-serif';cx.fillText('✓',p.x,p.y+p.r+68)}
+  });
+  // trail
+  trail.forEach(function(q){cx.globalAlpha=q.l*1.2;cx.fillStyle=q.l>.4?'#fff':'#92C5B4';cx.beginPath();cx.arc(q.x,q.y,q.l*10,0,6.283);cx.fill()});
+  sparks.forEach(function(q){cx.globalAlpha=q.l*2;cx.fillStyle='#bff5e3';cx.fillRect(q.x,q.y,3,3)});cx.globalAlpha=1;
+  // ship
+  cx.save();cx.translate(ship.x,ship.y);cx.rotate(ship.a);
+  cx.shadowColor='#92C5B4';cx.shadowBlur=18;
+  cx.fillStyle='#eef4f8';cx.beginPath();cx.moveTo(26,0);cx.quadraticCurveTo(8,-14,-16,-12);cx.lineTo(-10,0);cx.lineTo(-16,12);cx.quadraticCurveTo(8,14,26,0);cx.fill();
+  cx.shadowBlur=0;cx.fillStyle='#143659';cx.beginPath();cx.arc(6,0,6,0,6.283);cx.fill();cx.fillStyle='#92C5B4';cx.beginPath();cx.arc(6,0,2.4,0,6.283);cx.fill();
+  cx.restore();
+  cx.restore();
+  // minimap
+  var mw=mv.width,mh=mv.height;mx.clearRect(0,0,mw,mh);var k=mw/W;
+  P.forEach(function(p){mx.fillStyle=p.c;mx.globalAlpha=p.seen?1:.55;mx.beginPath();mx.arc(p.x*k,p.y*mh/H,Math.max(3*dpr,p.r*k*.6),0,6.283);mx.fill()});mx.globalAlpha=1;
+  mx.strokeStyle='rgba(255,255,255,.35)';mx.lineWidth=dpr;mx.strokeRect((cam.x-vw/2)*k,(cam.y-vh/2)*mh/H,vw*k,vh*mh/H);
+  mx.fillStyle='#fff';mx.beginPath();mx.arc(ship.x*k,ship.y*mh/H,2.6*dpr,0,6.283);mx.fill();
+}
+requestAnimationFrame(step);
+
+/* ---------- content ---------- */
+var feed=null;
+fetch('https://crm.theplanetco.com/api/public/site-feed').then(function(r){return r.json()}).then(function(j){if(j&&j.ok)feed=j}).catch(function(){});
+var SVC=[
+ ['استراتيجية العلامة والنمو','Brand & growth strategy','بحث السوق، التموضع والخطة اللي يوافق عليها مجلس إدارتك.','Market research, positioning and a plan your board signs off.'],
+ ['الهوية البصرية','Brand identity','الاسم، الشعار، الألوان والخطوط ودليل هوية يكبر معك.','Naming, logo, colour, type and a guideline that scales.'],
+ ['إدارة السوشيال ميديا','Social media management','خطة محتوى شهرية، تصميم، كتابة ونشر وإدارة مجتمع.','Monthly content plans, design, copy and community management.'],
+ ['فيديو، موشن وتصوير','Film, motion & photography','إعلانات، ريلز، تصوير منتجات وموشن جرافيك.','Ads, reels, product shoots and motion graphics.'],
+ ['المواقع والتجارة الإلكترونية','Websites & e-commerce','مواقع عربي وإنجليزي سريعة، متاجر ودفع إلكتروني.','Fast Arabic/English sites, stores and online payments.'],
+ ['أنظمة ERP والأعمال','ERP & business systems','أنظمة تشغيل مخصّصة: مهام، عملاء، مالية وفريق.','Custom operating systems: tasks, clients, finance and team.'],
+ ['التسويق بالأداء','Performance marketing','حملات ميتا وجوجل بقياس واضح لكل جنيه.','Meta and Google campaigns with clear return on every pound.']
+];
+function body(p){
+  var f=feed||{},h='';
+  if(p.k==='services')h='<div class="grid">'+SVC.map(function(s){return '<div class="svc"><b>'+esc(t(s[0],s[1]))+'</b><span>'+esc(t(s[2],s[3]))+'</span></div>'}).join('')+'</div>';
+  if(p.k==='work'){var w=(f.works||[]).filter(function(x){return x.cover}).slice(0,12);h=w.length?'<div class="grid">'+w.map(function(x){return '<div class="work"><img src="'+esc(x.cover)+'" alt="" loading="lazy"><span>'+esc(x.client||'')+'</span></div>'}).join('')+'</div>':loading()}
+  if(p.k==='team'){var tm=(f.team||[]);h=tm.length?'<div class="grid">'+tm.map(function(m){return '<div class="person">'+(m.photoUrl?'<img src="'+esc(m.photoUrl)+'" alt="" loading="lazy">':'')+'<b>'+esc(t(m.name,m.nameEn||m.name))+'</b><span>'+esc(m.title||'')+'</span></div>'}).join('')+'</div>':loading()}
+  if(p.k==='clients'){var cl=(f.clients||[]).filter(function(c){return c.name&&!/planet/i.test(c.name)});h=cl.length?'<div class="grid">'+cl.map(function(c){return c.logo&&c.logoUrl?'<div class="logo"><img src="'+esc(c.logoUrl)+'" alt="'+esc(c.name)+'" loading="lazy"></div>':'<div class="logo t">'+esc(t(c.brand||c.name,c.name))+'</div>'}).join('')+'</div>':loading()}
+  if(p.k==='news'){var u=(f.updates||[]).filter(function(x){return x.title&&x.area!=='culture'&&x.area!=='hr'}).slice(0,8);h=u.length?'<div class="news">'+u.map(function(x){return '<div><b>'+esc(strip(t(x.title,x.titleEn||x.title)))+'</b><span>'+esc(t(x.line||'',x.lineEn||x.line||''))+'</span><time>'+esc(x.at||'')+'</time></div>'}).join('')+'</div>':loading()}
+  if(p.k==='contact')h='<p class="lead">'+esc(t('جاهزين نسمعك. ابعتلنا على واتساب، أو ابدأ البريف وبنرجعلك بخطة.','Ready when you are. Message us on WhatsApp, or start a brief and we will come back with a plan.'))+'</p><div class="cta"><a class="btn p" href="https://wa.me/201203101104" rel="noopener">WhatsApp 01203101104</a><a class="btn" href="mailto:info@theplanetco.com">info@theplanetco.com</a><a class="btn" href="../'+lang+'/#brief">'+esc(t('ابدأ البريف','Start a brief'))+'</a></div>';
+  return h;
+}
+function loading(){return '<p class="lead">'+esc(t('بنجيب المحتوى من نظامنا… اقفل وارجع افتح بعد ثانية.','Loading from our system… close and reopen in a second.'))+'</p>'}
+var LEAD={services:['كل اللي يحتاجه البزنس عشان يكبر، تحت سقف واحد.','Everything a business needs to grow, under one roof.'],work:['آخر الشغل اللي طلع من الفريق، مباشر من نظامنا.','The latest work from the team, live from our system.'],team:['الناس اللي بتشتغل على علامتك.','The people who work on your brand.'],clients:['علامات بتثق فينا.','Brands that trust us.'],news:['آخر اللي أضفناه وبنيناه.','The latest things we added and built.'],contact:['خلّينا نبدأ.',"Let's start."]};
+function openPanel(p){
+  paused=true;keys={};ptr=null;if(hg)hg.gain.value=0;
+  var first=!p.seen;p.seen=true;var n=P.filter(function(x){return x.seen}).length;
+  $('#vc').textContent=n+'/6';dots.children[P.indexOf(p)].classList.add('on');
+  blip(520,.35,.07);
+  var done=first&&n===6;
+  var box=$('#pbox');box.style.setProperty('--c',p.c);$('#panel').style.setProperty('--c',p.c);
+  box.innerHTML='<div class="box-h"><div><small>'+esc(t('كوكب','Planet'))+' '+(P.indexOf(p)+1)+'/6</small><h2 class="disp">'+esc(t(p.ar,p.en))+'</h2><p class="lead">'+esc(t(LEAD[p.k][0],LEAD[p.k][1]))+'</p></div><button class="x" id="px" aria-label="close">✕</button></div>'+body(p)+
+   (done?'<div class="news" style="margin-top:18px"><div style="border-color:var(--mint)"><b>'+esc(t('مبروك! اكتشفت بلانيت كلها.','Well done! You explored all of Planet.'))+'</b><span>'+esc(t('جمعت ','You collected '))+score+esc(t(' غبار نجوم. جاهز نشتغل سوا؟',' stardust. Ready to work together?'))+'</span></div></div><div class="cta"><a class="btn p" href="../'+lang+'/#brief">'+esc(t('ابدأ البريف','Start a brief'))+'</a><a class="btn" href="../'+lang+'/">'+esc(t('الموقع الكامل','Full website'))+'</a></div>':'');
+  $('#panel').classList.add('open');$('#px').addEventListener('click',closePanel);$('#px').focus();
+}
+function closePanel(){$('#panel').classList.remove('open');paused=false;last=performance.now()}
+$('#panel').addEventListener('click',function(e){if(e.target.id==='panel')closePanel()});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&hg)hg.gain.value=0});
+})();
+</script>
+</body>
+</html>

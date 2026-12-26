@@ -7,7 +7,8 @@ import { SkinHero } from "@/components/v4/hero";
 import { CrmClients, CrmTeam, CrmUpdates, CrmWorks } from "@/components/v4/crm";
 import { getFeed } from "@/lib/crm";
 import { Imagined } from "@/components/v4/imagined";
-import { DrawLine, DriftColumns, HorizontalTrack, Manifesto, ShowreelExpand, StackCards } from "@/components/v2/sections/scroll";
+import { MgChecklist, MgProcess, MgSystem } from "@/components/v4/mg";
+import { DriftColumns, HorizontalTrack, Manifesto, ShowreelExpand, StackCards } from "@/components/v2/sections/scroll";
 import { SystemsShowcase } from "@/components/v2/sections/systems";
 import { Arrow, CapabilityPanel, CtaBand, FaqList, LogoMarquee, LogoTile, SectionHead, TeamCard, WebCard } from "@/components/v2/blocks";
 import { InViewVideo } from "@/components/v2/bits";
@@ -56,7 +57,7 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
 
   return (
     <>
-      <SkinHero lang={lang} eyebrow={t(s.heroEyebrow, lang)} title={t(s.heroTitle, lang)} lead={t(s.heroLead, lang)} words={lines(s.heroWords, lang)} stats={stats} cards={heroCards} posts={mixed.length ? mixed : pool.map((x) => x.src)} webs={websites} clips={clips} logos={clients} system={systems[0]} />
+      <SkinHero lang={lang} eyebrow={t(s.heroEyebrow, lang)} title={t(s.heroTitle, lang)} lead={t(s.heroLead, lang)} words={lines(s.heroWords, lang)} stats={stats} cards={heroCards} posts={mixed.length ? mixed : pool.map((x) => x.src)} webs={websites} clips={clips} logos={clients} system={systems[0]} steps={steps.map((st) => t(st.title, lang))} services={caps.map((c) => t(c.title, lang))} />
 
       {/* Clients marquee */}
       <section className="border-y border-[var(--line)] py-10">
@@ -66,6 +67,8 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
       <ShowreelExpand src={s.showreel} poster={s.showreelPoster} left={reelWords.slice(0, half).join(" ")} right={reelWords.slice(half).join(" ")} label={d.sections.reel} />
 
       <Manifesto eyebrow={lang === "ar" ? "إحنا مين" : "Who we are"} text={t(s.manifesto, lang)} />
+
+      <MgSystem lang={lang} services={caps.map((c) => t(c.title, lang))} stats={stats} />
 
       {/* Capabilities — horizontal */}
       <HorizontalTrack
@@ -269,32 +272,8 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
         </div>
       </section>
 
-      {/* Process */}
-      <section className="section">
-        <div className="wrap">
-          <SectionHead eyebrow={d.sections.process} title={d.sections.processTitle} />
-          <div className="relative mt-20">
-            <DrawLine />
-            <ol className="space-y-16">
-              {steps.map((st, i) => (
-                <li key={st.slug} className="relative grid gap-4 ps-10 md:grid-cols-4 md:ps-0" data-reveal="up">
-                  <span className="absolute start-0 top-2 h-[15px] w-[15px] rounded-full border-2 border-[var(--color-mint)] bg-[var(--bg)] md:start-[calc(25%-7px)]" />
-                  <div className="md:pe-12 md:text-end">
-                    <span className="mono text-[var(--muted)]" dir="ltr">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    <p className="mint mt-1 text-sm font-medium">{t(st.duration, lang)}</p>
-                  </div>
-                  <div className="md:col-span-3 md:ps-14">
-                    <h3 className="display d-md">{t(st.title, lang)}</h3>
-                    <p className="mt-3 max-w-xl text-[var(--fg-2)]">{t(st.body, lang)}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </div>
-      </section>
+      {/* Process: pinned diagram that builds itself */}
+      <MgProcess lang={lang} eyebrow={d.sections.process} title={d.sections.processTitle} steps={steps.map((st) => ({ title: t(st.title, lang), body: t(st.body, lang), dur: t(st.duration, lang) }))} />
 
       {/* Team */}
       <section className="section border-t border-[var(--line)]">
@@ -328,18 +307,7 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
       <section className="section border-t border-[var(--line)]">
         <div className="wrap">
           <SectionHead eyebrow={d.sections.why} title={d.sections.whyTitle} />
-          <div className="mt-16 grid gap-px overflow-hidden rounded-[26px] border border-[var(--line)] bg-[var(--line)] md:grid-cols-2 lg:grid-cols-3" data-reveal="stagger">
-            {pillars.map((p, i) => (
-              <div key={p.slug} data-item className="group relative overflow-hidden bg-[var(--bg)] p-8 transition-colors duration-500 hover:bg-[var(--bg-2)] md:p-10">
-                <div className="pointer-events-none absolute -end-20 -top-20 h-48 w-48 rounded-full opacity-0 blur-[60px] transition-opacity duration-700 group-hover:opacity-100" style={{ background: "var(--glow)" }} />
-                <span className="mono text-[var(--muted)]" dir="ltr">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <h3 className="mt-8 text-xl font-semibold">{t(p.title, lang)}</h3>
-                <p className="mt-3 text-[var(--fg-2)]">{t(p.body, lang)}</p>
-              </div>
-            ))}
-          </div>
+          <MgChecklist lang={lang} items={pillars.map((p) => ({ title: t(p.title, lang), body: t(p.body, lang) }))} />
           <div className="mt-24 grid gap-12 lg:grid-cols-12">
             <div className="lg:col-span-4">
               <p className="eyebrow">{d.sections.faq}</p>
