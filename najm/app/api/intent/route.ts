@@ -2,6 +2,7 @@ import { generateText } from 'ai';
 import { sbServer } from '@/lib/supabase/server';
 import { FAST_MODEL, LIGHT_THINKING } from '@/lib/models';
 import { INTENTS, localIntent, REBUILD_RE, type Intent } from '@/lib/intent';
+import { allowStrict } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 15;
@@ -31,6 +32,8 @@ export async function POST(req: Request) {
   const text = String(b.message || '').slice(0, 3000);
   const local = localIntent(text, !!p.html);
   if (local.sure) return Response.json({ mode: local.mode, by: 'rule' });
+  // The model call below is free for the owner, so each account gets a budget per hour; past it the builder keeps its own local reading.
+  if (!(await allowStrict('intent:' + auth.user.id, 3600, 300))) return Response.json({ error: 'RATE' }, { status: 429 });
   try {
     const { text: out } = await generateText({ model: FAST_MODEL, abortSignal: AbortSignal.timeout(5000), providerOptions: LIGHT_THINKING, maxOutputTokens: 800, system: SYSTEM, prompt: `Message:\n"""${text}"""` });
     const word = (out || '').toLowerCase().match(/[a-z]+/g)?.find((w) => (INTENTS as string[]).includes(w)) as Intent | undefined;
