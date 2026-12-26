@@ -29,8 +29,8 @@ export default function MemberStore() {
     setName(proj.name); setAcc(ma);
   }, [id, router]);
   useEffect(() => { load(); }, [load]);
-  const only: ('products' | 'stock' | 'coupons' | 'report' | 'expenses')[] = [];
-  if (acc?.perms.includes('store')) only.push('products', 'stock', 'coupons');
+  const only: ('pos' | 'products' | 'stock' | 'coupons' | 'report' | 'expenses')[] = [];
+  if (acc?.perms.includes('store')) only.push('pos', 'products', 'stock', 'coupons');
   if (acc?.perms.includes('finance')) only.push('report', 'expenses');
   return (
     <>
