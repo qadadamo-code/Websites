@@ -94,6 +94,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (pe === 'paypal_off') return fail('PAYPAL_OFF', 404);
   if (pe === 'currency') return fail('CURRENCY', 409);
 
+  // an online order holds its stock for 45 minutes while the visitor pays (schema v105); when the
+  // provider will not open checkout, the hold ends now so the piece is free for the next visitor
+  const release = async () => { try { await sb.rpc('najm_pay_release', { p_secret: secret, p_ref: ref }); } catch { /* the hold lapses on its own */ } };
   const origin = new URL(req.url).origin;
   const back = (/^https:\/\//.test(origin) ? origin : SITES_ORIGIN) + `/s/${slug}/order/${ref}`;
   if (method === 'cod') {
@@ -103,26 +106,26 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   }
   if (method === 'paypal') {
     const pp = await paypalCheckout({ projectId: site.project_id, ref, total: q.total, currency: site.currency || 'EGP', site: site.name, back });
-    if (!pp.ok) return Response.json({ error: pp.error, message: ERR.PAYMOB }, { status: 502 });
+    if (!pp.ok) { await release(); return Response.json({ error: pp.error, message: ERR.PAYMOB }, { status: 502 }); }
     // the owner's PayPal sandbox app: the order is a test, labelled and kept apart from real sales
     if (pp.sandbox) await sb.rpc('najm_pay_mark_test', { p_secret: secret, p_ref: ref });
     return Response.json({ ok: true, ref, total: q.total, url: pp.url, order: back });
   }
   if (method === 'stripe') {
     const st = await stripeCheckout({ projectId: site.project_id, ref, total: q.total, currency: site.currency || 'EGP', site: site.name, email, back });
-    if (!st.ok) return Response.json({ error: st.error, message: ERR.PAYMOB }, { status: 502 });
+    if (!st.ok) { await release(); return Response.json({ error: st.error, message: ERR.PAYMOB }, { status: 502 }); }
     // the owner's Stripe test key: the order is a test, labelled and kept apart from real sales (schema v59)
     if (/\/cs_test_/.test(st.url || '')) await sb.rpc('najm_pay_mark_test', { p_secret: secret, p_ref: ref });
     return Response.json({ ok: true, ref, total: q.total, url: st.url, order: back });
   }
   const full = await sb.rpc('najm_pay_site', { p_secret: secret, p_slug: slug });
   const keys = full.data as { secret_key: string; public_key: string; integration_ids: number[] } | null;
-  if (!keys) return fail('OFF', 404);
+  if (!keys) { await release(); return fail('OFF', 404); }
   const it = await createIntention({
     secretKey: keys.secret_key, integrationIds: (keys.integration_ids || []).map(Number), ref, items, total: q.total, customer,
     notificationUrl: SITES_ORIGIN + '/api/pay/webhook', redirectionUrl: back,
   });
-  if (!it.ok) return Response.json({ error: it.error, message: ERR.PAYMOB }, { status: 502 });
+  if (!it.ok) { await release(); return Response.json({ error: it.error, message: ERR.PAYMOB }, { status: 502 }); }
   if (/_sk_test_/.test(keys.secret_key || '')) await sb.rpc('najm_pay_mark_test', { p_secret: secret, p_ref: ref });
   await sb.rpc('najm_pay_set_intention', { p_secret: secret, p_ref: ref, p_intention: it.id, ...(it.orderId ? { p_order: it.orderId } : {}) });
   return Response.json({ ok: true, ref, total: q.total, url: checkoutUrl(keys.public_key, it.clientSecret), order: back });

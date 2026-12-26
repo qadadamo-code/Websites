@@ -13,6 +13,8 @@ export async function stripeCheckout(o: { projectId: string; ref: string; total:
   if (!c?.key) return { ok: false, error: 'STRIPE_OFF' };
   const f = new URLSearchParams();
   f.set('mode', 'payment');
+  // Stripe's shortest allowed life (30 min) plus a margin, inside the 45-minute stock hold (schema v105)
+  f.set('expires_at', String(Math.floor(Date.now() / 1000) + 35 * 60));
   f.set('client_reference_id', o.ref);
   f.set('metadata[najm_ref]', o.ref);
   f.set('payment_intent_data[metadata][najm_ref]', o.ref);
