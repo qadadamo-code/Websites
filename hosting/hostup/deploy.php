@@ -193,6 +193,19 @@ if (!is_file("$V3_BK/done")) {
     if ($v3ok) { file_put_contents("$V3_BK/done", date('c')); logline("planet-main: v3 backup ready in $V3_BK"); }
     else { logline('planet-main: v3 backup FAILED, v4 switch skipped'); unset($SITES['planet-main']); }
 }
+// One-off backup of the v4 site (45 themes, no start page) before the start page + game version is copied over it.
+$V4_BK = $HOME . '/planet-main-backup-v4';
+if (isset($SITES['planet-main']) && !is_file("$V4_BK/done")) {
+    $v4ok = function_exists('exec') && (is_dir($V4_BK) || @mkdir($V4_BK, 0700, true));
+    if ($v4ok) {
+        @exec('tar czf ' . escapeshellarg("$V4_BK/docroot-v4.tgz") . ' -C ' . escapeshellarg($HOME)
+            . ' --exclude=web-nextjs --exclude=node_modules theplanetco.com 2>&1', $out, $rc);
+        $v4ok = $rc === 0;
+        if (is_file("$MAIN_ROOT/.htaccess")) @copy("$MAIN_ROOT/.htaccess", "$V4_BK/htaccess.v4");
+    }
+    if ($v4ok) { file_put_contents("$V4_BK/done", date('c')); logline("planet-main: v4 backup ready in $V4_BK"); }
+    else { logline('planet-main: v4 backup FAILED, update skipped'); unset($SITES['planet-main']); }
+}
 $ok = true;
 foreach ($SITES as $folder => $webroot) {
     $prefix = $root . 'dist/' . trim($folder, '/') . '/';
