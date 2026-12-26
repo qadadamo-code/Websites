@@ -1,0 +1,1618 @@
+@import "tailwindcss";
+
+/* ============================================================================
+   PLANET — "CALCULATED GRAVITY" DESIGN SYSTEM
+   Tokens transcribed verbatim from planet-brand-guidelines.pdf (V3 Cinematic).
+   Rule of the system: one gradient, one glow per surface, three depths only.
+   ========================================================================== */
+
+@theme {
+  /* --- Ground & ink ------------------------------------------------------ */
+  --color-void: #06091a; /* cinematic ground — must stay near-black */
+  --color-deep-space: #0a0d2e; /* dark ground for web surfaces */
+  --color-space-2: #0e1238; /* card / panel fill on dark */
+  --color-ink: #12153a; /* brand text colour — untouchable */
+  --color-orbit-navy: #062b4b; /* secondary */
+
+  /* --- Accent ------------------------------------------------------------ */
+  --color-signal: #3986d3; /* CTAs, links, the traveling dot, glow core */
+  --color-nebula: #555eae; /* tints, hairlines @20%, gradient start */
+  --color-ionosphere: #92c5b4; /* Planet mint — soft accent + rim light on dark only */
+  --color-mint: #92c5b4; /* Planet brand mint (logo dot) */
+  --color-solar: #ffb547; /* ≤2%, light surfaces only, never a headline */
+
+  /* Accessibility variants.
+     Signal at #3986D3 reaches only 3.80:1 on white, and white on Signal is the
+     same — both below the 4.5:1 AA threshold for normal text. These deepened
+     tones are used wherever Signal or Solar *carries text* on a light surface,
+     or carries white text on itself. The brand values are untouched wherever
+     they act as graphics: dots, glows, rings, borders and rim light. */
+  --color-signal-ink: #2e6ba9; /* 5.54:1 on white · 4.72:1 on Stratus */
+  --color-solar-ink: #805b24; /* 6.11:1 on white · 5.20:1 on Stratus */
+
+  /* --- Neutral ----------------------------------------------------------- */
+  --color-stratus: #e9edf4;
+  --color-haze: #6e7ba6; /* dimmed words in mixed-emphasis — dark only */
+  --color-text-on-dark: #dfe5f2;
+  --color-text-dim: #8b93b8;
+
+  /* --- Typography -------------------------------------------------------- */
+  --font-display: var(--font-armstrong), "Arial Black", sans-serif;
+  --font-personality: var(--font-atelier), var(--font-armstrong), sans-serif;
+  --font-body: var(--font-montserrat), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Fixed scale — "no in-betweens" (guidelines 05/13) */
+  --text-mono-xs: 0.6875rem; /* 11px */
+  --text-mono: 0.75rem; /* 12px  instrument voice */
+  --text-body-sm: 0.9375rem; /* 15px */
+  --text-body: 1.0625rem; /* 17px  body 16–18 */
+  --text-body-lg: 1.1875rem; /* 19px */
+  --text-h3: 1.5rem; /* 24px  Armstrong floor */
+  --text-h2: 2.125rem; /* 34px */
+  --text-display: 4rem; /* 64px  display floor */
+  --text-display-lg: 6rem; /* 96px  display ceiling */
+  --text-stat: 7.5rem; /* 120px Armstrong stat max */
+
+  /* --- Radius — the 14px pill stays -------------------------------------- */
+  --radius-chip: 999px;
+  --radius-card: 14px;
+  --radius-panel: 18px;
+  /* Header glass. The reference's card reads ~7% of its width; at header
+     scale that lands at 28px, stepping down to 20px on small screens. */
+  --radius-glass: 28px;
+  --radius-glass-sm: 20px;
+
+  /* --- Motion — physics, not decoration ---------------------------------- */
+  --ease-gravity: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 200ms; /* 150–250ms micro-interactions */
+  --dur-reveal: 300ms; /* reveals ≤300ms */
+  --dur-ident: 1200ms; /* ident moments */
+
+  /* --- Layout ------------------------------------------------------------ */
+  --container-content: 72rem;
+  --container-wide: 84rem;
+  --container-prose: 65ch; /* body max measure */
+}
+
+/* ============================================================================
+   THE ONE GRADIENT & THE ONE GLOW
+   ========================================================================== */
+:root {
+  --grad-brand: linear-gradient(95deg, #555eae 0%, #0a0d2e 100%);
+  --grad-text: linear-gradient(95deg, #92c5b4 0%, #3986d3 100%);
+  --glow-signal: radial-gradient(
+    circle,
+    rgba(57, 134, 211, 0.42) 0%,
+    rgba(57, 134, 211, 0.14) 38%,
+    transparent 70%
+  );
+
+  --line: rgba(85, 94, 174, 0.28);
+  --line-soft: rgba(85, 94, 174, 0.16);
+  --line-light: rgba(18, 21, 58, 0.1);
+
+  /* Glass — dark surfaces (white 6% fill, 12% border, per guidelines 06/13) */
+  --glass-fill: rgba(255, 255, 255, 0.06);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-blur: 14px;
+
+  /* Glass — light surfaces (indigo-tinted; glow is never a fill here) */
+  --glass-fill-light: rgba(255, 255, 255, 0.72);
+  --glass-border-light: rgba(18, 21, 58, 0.08);
+
+  --shadow-lift: 0 18px 50px -22px rgba(6, 9, 26, 0.55);
+  --shadow-panel: 0 30px 80px -40px rgba(6, 9, 26, 0.8);
+
+  /* Floating bar: 12px top offset + bar height. Every header pads down from
+     this and the mobile menu docks to it, so it must track the bar exactly. */
+  --nav-h: 64px;
+  color-scheme: dark;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --nav-h: 68px;
+  }
+}
+
+/* ============================================================================
+   BASE
+   ========================================================================== */
+* {
+  border-color: var(--line-soft);
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-void);
+  color: var(--color-text-on-dark);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: rgba(57, 134, 211, 0.32);
+  color: #fff;
+}
+
+/* Visible focus everywhere — WCAG 2.4.7 */
+:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* Skip link */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 200;
+  padding: 0.75rem 1.25rem;
+  background: var(--color-signal);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: var(--text-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+}
+
+/* ============================================================================
+   TYPOGRAPHY VOICES
+   ========================================================================== */
+
+/* Instrument display — Armstrong Extrabold. UPPERCASE, +2% tracking.
+   Never below 24px, never in body copy. */
+.t-display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+
+/* Personality display — Atelier. lowercase only, never uppercase.
+   Font lacks . , ! & ( ) - ' — Armstrong in the stack supplies them. */
+.t-personality {
+  font-family: var(--font-personality);
+  font-weight: 400;
+  text-transform: lowercase;
+  letter-spacing: 0;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+/* Instrument voice — all labels, captions, data, coordinates, timestamps. */
+.t-mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Headings ---------------------------------------------------------------
+   Restrained editorial treatment: Armstrong at its Regular weight, sentence
+   case, modest sizes and slightly negative tracking. Hierarchy comes from
+   space and contrast rather than scale. Uppercase is reserved for the mono
+   instrument voice and the wordmark, where it reads as a label rather than
+   as shouting. */
+.t-h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  font-size: clamp(1.375rem, 1.05rem + 1.1vw, 1.75rem);
+  line-height: 1.24;
+  text-wrap: balance;
+}
+
+.t-h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  font-size: 1.125rem;
+  line-height: 1.34;
+}
+
+/* Hero display — 28px floor, 44px ceiling. Deliberately small: the headline
+   should occupy a band of the composition, never most of the viewport. */
+.t-hero {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  font-size: clamp(1.75rem, 1.15rem + 2.1vw, 2.75rem);
+  line-height: 1.16;
+  text-wrap: balance;
+}
+
+/* For pages where the headline carries the whole composition alone. */
+.t-hero-xl {
+  font-size: clamp(2rem, 1.3rem + 2.6vw, 3.25rem);
+}
+
+/* Atelier accent line — sits just under the heading, never larger than it. */
+.t-hero-personality {
+  font-family: var(--font-personality);
+  font-weight: 400;
+  text-transform: lowercase;
+  font-size: clamp(1.125rem, 0.85rem + 1.1vw, 1.5rem);
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+
+.t-stat {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  font-size: clamp(1.75rem, 1.2rem + 1.9vw, 2.75rem);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.t-prose {
+  max-width: var(--container-prose);
+  line-height: 1.65;
+}
+
+/* The one gradient word — one per headline, official gradient only */
+.t-gradient-word {
+  background: var(--grad-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Mixed emphasis — on Void, Haze replaces the gradient word */
+.t-haze {
+  color: var(--color-haze);
+}
+
+/* ----------------------------------------------------------------------------
+   Light-surface contrast guard.
+   Text tinted Signal or Solar is automatically deepened inside a daylight
+   surface, so components stay tone-agnostic and no caller has to remember.
+   Graphic uses of the same colours (dots, glows, rings, borders) are untouched.
+   -------------------------------------------------------------------------- */
+.surface-light .text-signal,
+.surface-stratus .text-signal,
+.glass-light .text-signal {
+  color: var(--color-signal-ink);
+}
+
+.surface-light .text-solar,
+.surface-stratus .text-solar,
+.glass-light .text-solar {
+  color: var(--color-solar-ink);
+}
+
+.surface-light .border-solar\/60,
+.surface-stratus .border-solar\/60 {
+  border-color: color-mix(in srgb, var(--color-solar-ink) 55%, transparent);
+}
+
+/* ============================================================================
+   THE DOT — the unit of the whole system
+   ========================================================================== */
+.dot {
+  display: inline-block;
+  width: 0.32em;
+  height: 0.32em;
+  border-radius: 999px;
+  background: var(--color-mint);
+  box-shadow: 0 0 12px rgba(146, 197, 180, 0.85);
+  vertical-align: baseline;
+}
+
+/* ============================================================================
+   SURFACES — Void story surfaces alternate with white daylight surfaces
+   ========================================================================== */
+.surface-void {
+  background: var(--color-void);
+  color: var(--color-text-on-dark);
+  position: relative;
+  isolation: isolate;
+}
+
+.surface-deep {
+  background: var(--color-deep-space);
+  color: var(--color-text-on-dark);
+  position: relative;
+  isolation: isolate;
+}
+
+.surface-light {
+  background: #ffffff;
+  color: var(--color-ink);
+  position: relative;
+  isolation: isolate;
+}
+
+.surface-stratus {
+  background: var(--color-stratus);
+  color: var(--color-ink);
+  position: relative;
+  isolation: isolate;
+}
+
+/* Film grain — 3–4% noise on dark surfaces. Kills flat-corporate-blue. */
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Starfield micro-grid — sparse dots. Texture, never wallpaper. */
+.starfield::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    radial-gradient(1px 1px at 12% 22%, rgba(156, 202, 249, 0.5) 50%, transparent 50%),
+    radial-gradient(1px 1px at 68% 12%, rgba(156, 202, 249, 0.35) 50%, transparent 50%),
+    radial-gradient(1.5px 1.5px at 84% 62%, rgba(156, 202, 249, 0.4) 50%, transparent 50%),
+    radial-gradient(1px 1px at 32% 78%, rgba(156, 202, 249, 0.3) 50%, transparent 50%),
+    radial-gradient(1px 1px at 52% 44%, rgba(156, 202, 249, 0.28) 50%, transparent 50%),
+    radial-gradient(1.5px 1.5px at 92% 30%, rgba(156, 202, 249, 0.3) 50%, transparent 50%),
+    radial-gradient(1px 1px at 8% 58%, rgba(156, 202, 249, 0.3) 50%, transparent 50%),
+    radial-gradient(1px 1px at 44% 90%, rgba(156, 202, 249, 0.22) 50%, transparent 50%);
+  background-size: 100% 100%;
+}
+
+/* The single sanctioned radial glow. One per composition, behind objects. */
+.glow-source {
+  position: absolute;
+  border-radius: 999px;
+  background: var(--glow-signal);
+  filter: blur(6px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Dot-grid worldview panel */
+.dot-grid {
+  background-image: radial-gradient(rgba(85, 94, 174, 0.35) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+/* ============================================================================
+   GLASS — refined, never stacked (glass-on-glass is forbidden)
+   ========================================================================== */
+.glass {
+  background: var(--glass-fill);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  border-radius: var(--radius-card);
+}
+
+.glass-light {
+  background: var(--glass-fill-light);
+  border: 1px solid var(--glass-border-light);
+  backdrop-filter: blur(var(--glass-blur)) saturate(120%);
+  border-radius: var(--radius-card);
+}
+
+/* Light reflection along the top edge — depth without a second glow */
+.glass-sheen {
+  position: relative;
+  overflow: hidden;
+}
+.glass-sheen::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.35) 25%,
+    rgba(255, 255, 255, 0.35) 75%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+/* Instrument card — dark cards get hairline Nebula borders */
+.instrument-card {
+  background: rgba(18, 21, 58, 0.42);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  backdrop-filter: blur(10px);
+  transition:
+    border-color var(--dur-micro) var(--ease-gravity),
+    transform var(--dur-micro) var(--ease-gravity),
+    box-shadow var(--dur-micro) var(--ease-gravity);
+}
+.instrument-card:hover {
+  border-color: rgba(57, 134, 211, 0.5);
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lift);
+}
+
+/* Glass node-dot chip */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: var(--radius-chip);
+  background: var(--glass-fill);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(10px);
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--color-text-on-dark);
+  white-space: nowrap;
+}
+.chip-light {
+  background: rgba(18, 21, 58, 0.04);
+  border-color: rgba(18, 21, 58, 0.1);
+  color: var(--color-ink);
+}
+
+/* Measurement frame — 1px hairline + node dots and + markers. Max one per view. */
+.mframe {
+  position: relative;
+  border: 1px solid rgba(85, 94, 174, 0.35);
+  border-radius: var(--radius-card);
+}
+.mframe::before,
+.mframe::after {
+  content: "+";
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  color: rgba(156, 202, 249, 0.75);
+}
+.mframe::before {
+  top: -6px;
+  left: -6px;
+}
+.mframe::after {
+  bottom: -6px;
+  right: -6px;
+}
+
+/* Orbit ring — 1px elliptical path at −16° to −24° */
+.orbit-ring {
+  position: absolute;
+  border: 1px solid rgba(85, 94, 174, 0.3);
+  border-radius: 50%;
+  transform: rotate(-20deg);
+  pointer-events: none;
+}
+
+/* ============================================================================
+   HEADER GLASS — the layered panel used by the site header and page headers.
+
+   Three layers, in this order, and never more:
+     1. Void ground + ambient glow          (behind everything)
+     2. Solid objects — spheres, orbit      (the thing being refracted)
+     3. One frosted panel                   (.glass-panel)
+
+   The panel is the only blurring surface in a header, which keeps the
+   "no glass on glass" rule intact while still reading as layered depth.
+   ========================================================================== */
+
+.glass-panel {
+  position: relative;
+  overflow: hidden;
+  /* Overridable per breakpoint via `[--panel-radius:…]` at the call site.
+     A plain `rounded-*` utility cannot win here: this rule is unlayered and
+     Tailwind's utilities live in @layer utilities, so the layer loses. */
+  border-radius: var(--panel-radius, var(--radius-glass));
+  /* Deliberately thin. The panel should tint what is behind it, not hide it —
+     the readability floor is handled by .glass-scrim, which sits only behind
+     the text column rather than across the whole surface. */
+  background: linear-gradient(
+    142deg,
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(255, 255, 255, 0.035) 46%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  backdrop-filter: blur(26px) saturate(165%) brightness(108%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    /* diffused outer shadow — lifts the panel off the ground */
+    0 34px 90px -32px rgba(0, 0, 0, 0.85),
+    0 8px 28px -18px rgba(0, 0, 0, 0.55),
+    /* lit top edge and a faint returning light along the floor */
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.07),
+    /* inner glow — the glass picking up colour from the field behind it */
+    inset 0 0 60px -30px rgba(156, 202, 249, 0.5);
+}
+
+/* --- Opaque variant --------------------------------------------------------
+   For panels that overlay page content instead of tinting it. `.glass-panel`
+   is deliberately thin so the field shows through, which is right for a header
+   sitting on its own ground but wrong for the services dropdown: it hangs over
+   hero copy, and that copy read straight through the menu.
+
+   Solid fill, no backdrop blur — with nothing showing through there is nothing
+   to blur, and dropping the filter also drops a compositing layer. The rim,
+   shadow and inset highlights are inherited so it still reads as the same
+   material as the bar it drops from.
+
+   Note this rule must stay unlayered and after `.glass-panel`: a Tailwind
+   `bg-*` utility cannot override it, because utilities live in @layer and lose
+   to unlayered rules regardless of source order. */
+.glass-panel-opaque {
+  background: linear-gradient(142deg, #161c42 0%, #0d1231 52%, #121840 100%);
+  backdrop-filter: none;
+}
+
+/* --- Daylight variant ------------------------------------------------------
+   The homepage header runs on a pale ground rather than Void. Same layered
+   construction as .glass-panel, inverted: a white-tinted fill over a light
+   backdrop, ink-tinted hairlines, and a much softer shadow — a dark drop
+   shadow on a pale surface reads as dirt. */
+.surface-daylight {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(120% 90% at 50% 0%, #f4f7fb 0%, #e6ebf3 45%, #dde4ef 100%);
+  color: var(--color-ink);
+}
+
+.glass-panel-daylight {
+  background: linear-gradient(
+    142deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(255, 255, 255, 0.34) 48%,
+    rgba(255, 255, 255, 0.5) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow:
+    0 30px 70px -34px rgba(18, 21, 58, 0.28),
+    0 6px 20px -14px rgba(18, 21, 58, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.5);
+}
+/* Light rim and gloss instead of the dark-surface versions. */
+.glass-panel-daylight::before {
+  background: linear-gradient(
+    142deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(255, 255, 255, 0.45) 30%,
+    rgba(18, 21, 58, 0.06) 62%,
+    rgba(255, 255, 255, 0.6) 100%
+  );
+}
+.glass-panel-daylight::after {
+  background: linear-gradient(
+    120deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.14) 22%,
+    transparent 46%
+  );
+  opacity: 0.8;
+}
+/* The dark scrim would grey out a pale panel; lighten it instead. */
+.glass-panel-daylight .glass-scrim {
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.5) 0%,
+    rgba(255, 255, 255, 0.24) 42%,
+    transparent 78%
+  );
+}
+.glass-panel-daylight .glass-noise {
+  opacity: 0.03;
+  mix-blend-mode: multiply;
+}
+.glass-panel-daylight .glass-sweep {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.5),
+    transparent
+  );
+}
+.glass-panel-daylight .glass-cursor {
+  background: radial-gradient(
+    circle 280px at var(--mx, 20%) var(--my, 0%),
+    rgba(255, 255, 255, 0.55),
+    transparent 70%
+  );
+}
+
+/* Fallback: without backdrop-filter the panel would be a near-invisible
+   rectangle over moving colour, so it falls back to an opaque surface. */
+@supports not (backdrop-filter: blur(1px)) {
+  .glass-panel {
+    background: linear-gradient(142deg, rgba(22, 28, 66, 0.94), rgba(10, 13, 46, 0.96));
+  }
+}
+
+/* Directional rim.
+   The reference's border is bright at the top-left and fades to nothing at the
+   bottom-right — a lit edge, not a uniform stroke. A gradient border needs a
+   masked pseudo-element; `border-image` cannot do rounded corners. */
+.glass-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    142deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.12) 28%,
+    rgba(255, 255, 255, 0.03) 55%,
+    rgba(156, 202, 249, 0.16) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Glossy diagonal overlay — the polished-surface highlight raking from the
+   top-left corner. This is what separates "polished glass" from "blurred box". */
+.glass-panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    120deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.06) 20%,
+    transparent 44%
+  );
+  opacity: 0.7;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* --- Panel sub-layers, rendered by GlassPanel ------------------------------ */
+
+/* Travelling reflection. Long pause, brief pass — a light source moving past
+   the glass, not a shimmer effect. */
+.glass-sweep {
+  position: absolute;
+  top: -60%;
+  left: 0;
+  width: 38%;
+  height: 220%;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.13),
+    transparent
+  );
+  will-change: transform;
+  animation: glass-sweep 14s ease-in-out infinite;
+}
+
+@keyframes glass-sweep {
+  0%,
+  62% {
+    transform: translate3d(-190%, 0, 0) rotate(16deg);
+  }
+  100% {
+    transform: translate3d(420%, 0, 0) rotate(16deg);
+  }
+}
+
+/* Fine grain. Large flat translucent areas band badly on gradients; a few
+   percent of noise breaks that up and reads as surface texture. */
+.glass-noise {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.045;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Readability floor. A soft dark wash anchored to the text side of the panel,
+   so copy keeps its contrast when a bright blob drifts underneath while the
+   rest of the panel stays genuinely transparent. */
+.glass-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  border-radius: inherit;
+  background: linear-gradient(
+    100deg,
+    rgba(6, 9, 26, 0.58) 0%,
+    rgba(6, 9, 26, 0.34) 38%,
+    rgba(6, 9, 26, 0.06) 70%,
+    transparent 100%
+  );
+}
+
+/* Pointer-tracked sheen. --mx/--my are set by GlassPanel on pointer move and
+   default to the top-left, so the panel looks correct before any interaction
+   and on touch devices where the values are never set. */
+.glass-cursor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 400ms var(--ease-gravity);
+  background: radial-gradient(
+    circle 280px at var(--mx, 20%) var(--my, 0%),
+    rgba(156, 202, 249, 0.16),
+    transparent 70%
+  );
+}
+.glass-panel:hover .glass-cursor {
+  opacity: 1;
+}
+
+/* Panel content sits above the decorative layers (z-index 1). The panel's own
+   sub-layers are marked `.glass-layer` and excluded, otherwise this rule would
+   both raise them above the content and clobber their absolute positioning.
+   Content children that position themselves are excluded from the `position`
+   half for the same reason; z-index alone already works on them. */
+.glass-panel > *:not(.glass-layer) {
+  z-index: 2;
+}
+.glass-panel > *:not(.glass-layer):not(.absolute) {
+  position: relative;
+}
+
+/* Nested-glass guard.
+   Chips, glass buttons and instrument cards carry their own backdrop-filter.
+   Inside a panel that would be glass on glass — a second blur pass over an
+   already-frosted surface, which reads as mud and is ruled out by the
+   guidelines. Nested elements keep their fill and border but drop the blur,
+   so they read as etched into the panel rather than floating above it. */
+.glass-panel .chip,
+.glass-panel .glass,
+.glass-panel .btn-glass,
+.glass-panel .instrument-card {
+  backdrop-filter: none;
+}
+.glass-panel .chip,
+.glass-panel .glass {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.glass-panel .instrument-card {
+  background: rgba(10, 13, 46, 0.55);
+}
+
+/* Contrast guard for glass.
+   The panel is transparent by design, so a drifting blob can lift the surface
+   behind the text from rgb(21,28,57) to about rgb(40,58,131). Measured against
+   that brightest case, Haze, text-dim and the darker end of the gradient word
+   all drop below 4.5:1. These panel-scoped tones clear it at the worst point
+   and still read as the same colour family. */
+.glass-panel .t-haze {
+  color: #a2abd2; /* 4.59:1 worst case (was 2.49:1) */
+}
+.glass-panel .text-text-dim {
+  color: #aab2d8; /* 4.98:1 worst case (was 3.44:1) */
+}
+.glass-panel .t-gradient-word {
+  /* Nebula's end of the official gradient bottoms out at 1.78:1 here, so on
+     glass the ramp runs between two light blues instead. */
+  background: linear-gradient(95deg, #bbd9fb 0%, #a8beee 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Site header bar.
+   Deliberately lighter blur and a more opaque fill than .glass-panel: once the
+   page scrolls, this bar floats over the header panel, and two heavy frosted
+   layers stacked would turn to mud. Reading as a near-solid bar keeps the
+   "no glass on glass" rule honest while staying in the same material family. */
+.glass-panel-nav {
+  /* The bar must not clip its own dropdown. `.glass-panel` sets
+     `overflow: hidden` so the travelling sweep stays inside the rounded box,
+     but the nav has no sweep layer — only the rim and gloss pseudo-elements,
+     both `inset: 0` with inherited radius, so nothing escapes without it. */
+  overflow: visible;
+  border-radius: 20px;
+  /* The nav sits over the ambient field permanently, so it keeps a stronger
+     fill than the content panels — link text has to stay legible while blobs
+     drift underneath. */
+  border-color: rgba(255, 255, 255, 0.1);
+  background: linear-gradient(
+    142deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(255, 255, 255, 0.04) 55%,
+    rgba(255, 255, 255, 0.06) 100%
+  ),
+  linear-gradient(0deg, rgba(6, 9, 26, 0.72), rgba(6, 9, 26, 0.72));
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow:
+    0 18px 44px -26px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition:
+    box-shadow var(--dur-reveal) var(--ease-gravity),
+    background var(--dur-reveal) var(--ease-gravity);
+}
+.glass-panel-nav::after {
+  height: 60%;
+}
+/* Daylight nav. Both modifiers are single classes, and `.glass-panel-nav` is
+   declared later in this file, so it would otherwise win the background on
+   source order alone. The compound selector settles it explicitly. */
+.glass-panel-nav.glass-panel-daylight {
+  background: linear-gradient(
+    142deg,
+    rgba(255, 255, 255, 0.66) 0%,
+    rgba(255, 255, 255, 0.42) 55%,
+    rgba(255, 255, 255, 0.56) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.8);
+  box-shadow:
+    0 14px 34px -22px rgba(18, 21, 58, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.glass-panel-nav.is-scrolled {
+  background: linear-gradient(
+    142deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(255, 255, 255, 0.05) 55%,
+    rgba(255, 255, 255, 0.07) 100%
+  ),
+  linear-gradient(0deg, rgba(6, 9, 26, 0.86), rgba(6, 9, 26, 0.86));
+  box-shadow:
+    0 26px 60px -28px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* Ambient scrim behind the bar on About.
+   The bar there carries no panel of its own, so page text scrolled straight
+   through the links. This lays a vertical fade over the content instead — dark
+   enough at the top to separate the navigation, gone by the bottom, so there is
+   no edge, no box and nothing to read as a container.
+
+   Colour is --color-void, the same ground the About sections use, so the top of
+   the fade is indistinguishable from the page behind it. Rendered as the
+   header's first child: the header is already `fixed` at z-50, so the scrim
+   paints above all page content and beneath the links that follow it in the
+   DOM, without needing a z-index of its own. */
+.nav-scrim {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 9.5rem;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(6, 9, 26, 0.95) 0%,
+    rgba(6, 9, 26, 0.8) 35%,
+    rgba(6, 9, 26, 0.4) 65%,
+    rgba(6, 9, 26, 0) 100%
+  );
+}
+
+/* --- Clear nav ------------------------------------------------------------
+   The bar over the About header, which is a full-bleed photograph: the frosted
+   pane cut a visible rectangle across the scene, so everything that makes it a
+   panel is dropped and the links ride on the picture.
+
+   Written at `.glass-panel-nav` specificity and placed after the nav rules
+   deliberately. A bare `.glass-panel-clear` is the same specificity as
+   `.glass-panel-nav` and `.glass-panel-nav.is-scrolled`, both of which are
+   declared further down, so it lost on source order and the glass stayed. */
+.glass-panel-nav.glass-panel-clear {
+  /* Colour changes as the bar crosses sections, so ease them rather than
+     letting the links snap between ink and white. */
+  transition: color var(--dur-reveal) var(--ease-gravity);
+  background: none;
+  backdrop-filter: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+.glass-panel-nav.glass-panel-clear::before,
+.glass-panel-nav.glass-panel-clear::after {
+  opacity: 0;
+}
+
+
+/* The links must sit above the veil. */
+.glass-panel-nav.glass-panel-clear > * {
+  position: relative;
+  z-index: 1;
+}
+
+
+
+
+/* Hover elevation for interactive panels only. */
+.glass-panel-interactive {
+  transition:
+    transform var(--dur-reveal) var(--ease-gravity),
+    box-shadow var(--dur-reveal) var(--ease-gravity);
+}
+.glass-panel-interactive:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    0 44px 110px -34px rgba(0, 0, 0, 0.9),
+    0 10px 32px -18px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -24px 48px -36px rgba(6, 9, 26, 0.9);
+}
+
+/* ============================================================================
+   AMBIENT FIELD — the moving layer behind the glass.
+
+   Everything here animates transform and opacity only. `filter: blur()` is set
+   once and never animated, so each object gets its own compositor layer and
+   the motion costs almost nothing. Durations run 26–64s: at that pace the
+   movement registers as atmosphere rather than as animation.
+   ========================================================================== */
+.ambient-field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Soft colour blobs — the main source of movement and colour shift. */
+.ambient-blob {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(70px);
+  will-change: transform;
+}
+
+/* Solid orbs. Unlike the blobs these keep a defined edge, so where one crosses
+   a panel boundary you read a sharp edge outside and a refracted one behind —
+   the contrast that makes the glass legible as glass. */
+.ambient-orb {
+  position: absolute;
+  border-radius: 999px;
+  will-change: transform;
+  background:
+    radial-gradient(circle at 32% 26%, #26306a 0%, #161d4a 40%, #0a0f2b 74%, #06091a 100%);
+  box-shadow:
+    inset -14px -18px 46px rgba(6, 9, 26, 0.92),
+    inset 14px 16px 42px rgba(156, 202, 249, 0.14),
+    0 0 90px -20px rgba(57, 134, 211, 0.34);
+}
+
+/* A wide raking light beam drifting across the composition. */
+.ambient-beam {
+  position: absolute;
+  will-change: transform;
+  background: linear-gradient(
+    92deg,
+    transparent 0%,
+    rgba(156, 202, 249, 0.1) 42%,
+    rgba(57, 134, 211, 0.12) 56%,
+    transparent 100%
+  );
+  filter: blur(46px);
+}
+
+@keyframes drift-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(6%, -7%, 0) scale(1.12);
+  }
+  66% {
+    transform: translate3d(-5%, 5%, 0) scale(0.94);
+  }
+}
+@keyframes drift-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1.05);
+  }
+  50% {
+    transform: translate3d(-8%, 6%, 0) scale(0.92);
+  }
+}
+@keyframes drift-c {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.96);
+  }
+  40% {
+    transform: translate3d(7%, 6%, 0) scale(1.1);
+  }
+  75% {
+    transform: translate3d(3%, -6%, 0) scale(1);
+  }
+}
+/* Opacity breathes on its own cycle so the blobs never pulse in unison. */
+@keyframes ambient-breathe {
+  0%,
+  100% {
+    opacity: 0.38;
+  }
+  50% {
+    opacity: 0.66;
+  }
+}
+@keyframes beam-sweep {
+  0% {
+    transform: translate3d(-28%, 0, 0) rotate(-14deg);
+  }
+  100% {
+    transform: translate3d(28%, 0, 0) rotate(-14deg);
+  }
+}
+@keyframes orb-float {
+  0%,
+  100% {
+    transform: translate3d(0, -1.6%, 0);
+  }
+  50% {
+    transform: translate3d(0, 1.6%, 0);
+  }
+}
+
+.anim-drift-a {
+  animation: drift-a 46s ease-in-out infinite, ambient-breathe 19s ease-in-out infinite;
+}
+.anim-drift-b {
+  animation: drift-b 58s ease-in-out infinite, ambient-breathe 23s ease-in-out infinite;
+}
+.anim-drift-c {
+  animation: drift-c 39s ease-in-out infinite, ambient-breathe 27s ease-in-out infinite;
+}
+.anim-beam {
+  animation: beam-sweep 64s ease-in-out infinite alternate;
+}
+.anim-orb {
+  animation: orb-float 26s ease-in-out infinite;
+}
+.anim-spin-slow {
+  animation: spin 36s linear infinite;
+}
+
+/* Cheaper blur on small screens, where the field also renders fewer objects. */
+@media (max-width: 640px) {
+  .ambient-blob {
+    filter: blur(48px);
+  }
+  .ambient-beam {
+    filter: blur(32px);
+  }
+}
+
+/* Panel entrance — pure CSS, no hydration dependency.
+   Deliberately transform-only. An `opacity: 0` start frame would leave the
+   panel invisible in any state where the animation never advances (frozen
+   document timeline, animations disabled at the OS level), and motion must
+   never gate content. The fade is supplied by the .reveal elements inside,
+   which carry their own no-JS safety net. */
+@keyframes panel-in {
+  from {
+    transform: translateY(22px) scale(0.985);
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+.anim-panel-in {
+  animation: panel-in 700ms var(--ease-gravity) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The ambient field stays — it just stops moving. Removing it entirely would
+     leave the glass with nothing to refract and flatten the whole composition. */
+  .anim-drift-a,
+  .anim-drift-b,
+  .anim-drift-c,
+  .anim-beam,
+  .anim-orb,
+  .anim-spin-slow,
+  .anim-panel-in,
+  .glass-sweep {
+    animation: none !important;
+  }
+  .ambient-blob {
+    opacity: 0.5;
+  }
+  .glass-sweep {
+    opacity: 0;
+  }
+  .glass-panel-interactive:hover {
+    transform: none;
+  }
+}
+
+/* ============================================================================
+   BUTTONS — pill CTAs with circled arrows; magnetic hover
+   ========================================================================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border-radius: var(--radius-chip);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: var(--text-body-sm);
+  letter-spacing: 0.01em;
+  padding: 0.8rem 1.5rem;
+  cursor: pointer;
+  transition:
+    background var(--dur-micro) var(--ease-gravity),
+    color var(--dur-micro) var(--ease-gravity),
+    border-color var(--dur-micro) var(--ease-gravity),
+    box-shadow var(--dur-micro) var(--ease-gravity);
+  will-change: transform;
+}
+
+/* Fill uses the deepened Signal so white label text clears AA (5.54:1). */
+.btn-primary {
+  background: var(--color-signal-ink);
+  color: #fff;
+  border: 1px solid var(--color-signal-ink);
+}
+.btn-primary:hover {
+  box-shadow: 0 0 0 1px rgba(57, 134, 211, 0.4), 0 12px 34px -14px rgba(57, 134, 211, 0.9);
+}
+
+.btn-glass {
+  background: var(--glass-fill);
+  border: 1px solid var(--glass-border);
+  color: var(--color-text-on-dark);
+  backdrop-filter: blur(10px);
+}
+.btn-glass:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(156, 202, 249, 0.4);
+}
+
+.btn-ink {
+  background: var(--color-ink);
+  color: #fff;
+  border: 1px solid var(--color-ink);
+}
+.btn-ink:hover {
+  background: #1b1f52;
+}
+
+.btn-outline-light {
+  background: transparent;
+  border: 1px solid rgba(18, 21, 58, 0.18);
+  color: var(--color-ink);
+}
+.btn-outline-light:hover {
+  border-color: var(--color-signal);
+  color: var(--color-signal);
+}
+
+/* Circled arrow inside pill CTAs */
+.btn-arrow {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  flex-shrink: 0;
+  transition: transform var(--dur-micro) var(--ease-gravity);
+}
+.btn:hover .btn-arrow {
+  transform: translateX(3px);
+}
+
+/* ============================================================================
+   LINKS
+   ========================================================================== */
+.link-underline {
+  position: relative;
+  display: inline-block;
+}
+.link-underline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform var(--dur-micro) var(--ease-gravity);
+}
+.link-underline:hover::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+/* ============================================================================
+   FORMS
+   ========================================================================== */
+.field-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--color-text-dim);
+  margin-bottom: 0.5rem;
+}
+
+.field-input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.8rem 1rem;
+  color: var(--color-text-on-dark);
+  font-family: var(--font-body);
+  font-size: var(--text-body-sm);
+  transition:
+    border-color var(--dur-micro) var(--ease-gravity),
+    background var(--dur-micro) var(--ease-gravity);
+}
+.field-input::placeholder {
+  color: rgba(139, 147, 184, 0.7);
+}
+.field-input:hover {
+  border-color: rgba(85, 94, 174, 0.5);
+}
+.field-input:focus {
+  outline: none;
+  border-color: var(--color-signal);
+  background: rgba(57, 134, 211, 0.06);
+  box-shadow: 0 0 0 3px rgba(57, 134, 211, 0.15);
+}
+.field-input[aria-invalid="true"] {
+  border-color: #e2657a;
+}
+.field-input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px rgba(226, 101, 122, 0.18);
+}
+
+.field-error {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+  font-size: var(--text-body-sm);
+  color: #f0879a;
+}
+
+select.field-input option {
+  background: var(--color-deep-space);
+  color: var(--color-text-on-dark);
+}
+
+/* ============================================================================
+   MOTION UTILITIES
+   ========================================================================== */
+@keyframes float-idle {
+  0%,
+  100% {
+    transform: translateY(-4px);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+@keyframes glow-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes orbit-travel {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes marquee-x {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Idle float — levitated objects drift ±4px over 6s */
+.anim-float {
+  animation: float-idle 6s var(--ease-gravity) infinite;
+}
+.anim-glow {
+  animation: glow-breathe 6s ease-in-out infinite;
+}
+
+/* Orbital travel — a body riding its own ring.
+   Driven by `offset-path` rather than rotate() + translateX() because the rings
+   are ellipses, not circles: a rigid rotation keeps a body on its ring only at
+   the four extremes and cuts across the ellipse everywhere between. Each body
+   supplies the ellipse it sits on as `--orbit-path`. */
+.anim-orbit {
+  offset-path: var(--orbit-path);
+  /* Bodies are round, so they must not bank into the tangent. */
+  offset-rotate: 0deg;
+  /* Anchor by the body's own centre. Without this, SVG's default
+     `transform-box: view-box` resolves the anchor to the middle of the whole
+     viewBox and throws the body off the ring by that offset. */
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orbit-travel var(--orbit-dur, 26s) linear infinite;
+}
+.anim-marquee {
+  animation: marquee-x 46s linear infinite;
+}
+.anim-marquee-slow {
+  animation: marquee-x 70s linear infinite;
+}
+
+.marquee-mask {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+}
+
+/* ============================================================================
+   SCROLL REVEALS — content-first (guidelines 09/13: opacity-0 reveals retired)
+   Content is visible by default. The hidden state exists ONLY when the inline
+   head script has confirmed JS, so no-JS users never see a blank page.
+   ========================================================================== */
+/* Above-the-fold entrances are pure CSS — no observer, no hydration, no `.js`
+   gate. They play identically with JavaScript disabled and always finish
+   visible, so hero content can never be stranded by a slow hydration. */
+.reveal-load {
+  animation: reveal-in var(--dur-reveal) var(--ease-gravity) var(--reveal-delay, 0ms) both;
+}
+
+/* Below-the-fold reveals wait for the viewport. The hidden state applies only
+   while JS is present and the element has not been observed. Staggered reveals
+   use animations rather than delayed transitions: `fill-mode: both` holds the
+   start frame through the delay and the end frame afterwards, so a stray style
+   recalculation can never strand an element mid-reveal. */
+.js .reveal:not(.is-in) {
+  opacity: 0;
+  transform: translateY(18px);
+  /* Safety net: if the observer never runs — hydration failed, script blocked,
+     IntersectionObserver missing — CSS alone reveals the element after 2s.
+     In the normal case `is-in` arrives long before this and it never applies. */
+  animation: reveal-in var(--dur-reveal) var(--ease-gravity) 2s both;
+}
+.js .reveal.is-in {
+  animation: reveal-in var(--dur-reveal) var(--ease-gravity) var(--reveal-delay, 0ms) both;
+}
+
+/* Mask reveals carry NO hidden state.
+   Clipping to zero height is destructive: if the observer never runs, or the
+   document timeline is frozen, the element renders as an empty band and the
+   content is simply gone. An animation-based safety net cannot rescue that,
+   because it depends on the same stalled timeline. So the resting state is
+   fully visible and the wipe only plays when `is-in` actually arrives. */
+.js .reveal-mask.is-in {
+  animation: reveal-mask-in 700ms var(--ease-gravity) var(--reveal-delay, 0ms) both;
+}
+
+/* Ignition — key words land in Haze, then ignite to white */
+.js .ignite:not(.is-in) {
+  color: var(--color-haze);
+}
+.js .ignite.is-in {
+  animation: ignite-in var(--dur-micro) var(--ease-gravity) var(--reveal-delay, 0ms) both;
+}
+
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes reveal-mask-in {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes ignite-in {
+  from {
+    color: var(--color-haze);
+  }
+  to {
+    color: #ffffff;
+  }
+}
+
+/* ============================================================================
+   REDUCED MOTION — content renders before animation, always
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .anim-float,
+  .anim-glow,
+  .anim-orbit,
+  .anim-marquee,
+  .anim-marquee-slow {
+    animation: none !important;
+  }
+  /* Reveals resolve instantly rather than being skipped — nothing stays hidden */
+  .js .reveal:not(.is-in),
+  .js .reveal-mask:not(.is-in),
+  .js .ignite:not(.is-in) {
+    opacity: 1;
+    transform: none;
+    clip-path: none;
+    color: inherit;
+  }
+  .js .reveal.is-in,
+  .js .reveal-mask.is-in,
+  .js .ignite.is-in {
+    animation-delay: 0ms !important;
+  }
+  /* Load entrances simply don't play — the content is already in place. */
+  .reveal-load {
+    animation: none !important;
+  }
+}
+
+/* ============================================================================
+   PROSE — legal pages & articles
+   ========================================================================== */
+.prose-planet {
+  max-width: var(--container-prose);
+}
+.prose-planet h2 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  font-size: var(--text-h3);
+  line-height: 1.2;
+  margin: 2.75rem 0 0.9rem;
+  color: var(--color-ink);
+}
+.prose-planet h3 {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: var(--text-body-lg);
+  margin: 1.9rem 0 0.6rem;
+  color: var(--color-ink);
+}
+.prose-planet p {
+  margin-bottom: 1.1rem;
+  line-height: 1.7;
+}
+.prose-planet ul,
+.prose-planet ol {
+  margin: 0 0 1.1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.prose-planet ul {
+  list-style: none;
+  margin-left: 0;
+}
+.prose-planet ul li {
+  position: relative;
+  padding-left: 1.4rem;
+}
+/* dot-on-arc bullets */
+.prose-planet ul li::before {
+  content: "";
+  position: absolute;
+  left: 0.15rem;
+  top: 0.68em;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--color-signal);
+}
+.prose-planet ol {
+  list-style: decimal;
+}
+.prose-planet a {
+  color: var(--color-signal-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.prose-planet strong {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+/* Placeholder callout for legal copy awaiting counsel */
+.placeholder-note {
+  border: 1px dashed rgba(57, 134, 211, 0.45);
+  background: rgba(57, 134, 211, 0.05);
+  border-radius: var(--radius-card);
+  padding: 1rem 1.15rem;
+  font-size: var(--text-body-sm);
+  color: #414a7a;
+  margin-bottom: 2rem;
+}
+
+/* ============================================================================
+   SCROLLBAR
+   ========================================================================== */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-void);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(85, 94, 174, 0.4);
+  border-radius: 999px;
+  border: 2px solid var(--color-void);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(85, 94, 174, 0.65);
+}
