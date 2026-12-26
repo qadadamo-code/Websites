@@ -35,9 +35,14 @@ html[lang=ar] .d{font-family:Alexandria,Armstrong,sans-serif}
 .top:before{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:56px 56px;mask:linear-gradient(180deg,#000,transparent 70%);-webkit-mask:linear-gradient(180deg,#000,transparent 70%);pointer-events:none}
 .wrap{position:relative;width:min(1280px,100% - 48px);margin-inline:auto}
 .bar{position:absolute;top:22px;inset-inline-end:0;display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--pill);border:1px solid var(--line);box-shadow:0 6px 20px -12px rgba(20,54,89,.4);z-index:3}
-.bar button{height:34px;min-width:34px;padding:0 12px;border-radius:999px;font-size:13px;display:grid;place-items:center}
-.bar button:hover{background:color-mix(in srgb,var(--mint) 22%,transparent)}
-.bar svg{width:16px;height:16px}
+.bar{align-items:center}
+.bar button{height:36px;min-width:36px;padding:0 14px;border-radius:999px;font:500 13.5px/1 Armstrong,Alexandria,sans-serif;letter-spacing:.02em;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:var(--fg);-webkit-tap-highlight-color:transparent}
+.bar #lang{direction:ltr}
+.bar #lang.ar{font-family:Alexandria,sans-serif;letter-spacing:0}
+.bar #mode{padding:0;width:36px;background:color-mix(in srgb,var(--mint) 18%,transparent)}
+.bar i{width:1px;height:18px;background:var(--line)}
+@media (hover:hover){.bar button:hover{background:color-mix(in srgb,var(--mint) 26%,transparent)}}
+.bar svg{width:16px;height:16px;flex:none}
 .logo{display:flex;justify-content:center;padding-top:30px}
 .logo a{display:inline-flex;align-items:center;gap:10px;direction:ltr}
 .logo svg{width:40px;height:40px}
@@ -73,10 +78,10 @@ h1 b{display:block;font-weight:800}
 .clients{border-top:1px solid var(--line);padding:56px 0 40px;text-align:center}
 .clients h3{font-size:clamp(1.35rem,2.4vw,1.9rem);font-weight:500;margin:12px auto 30px;max-width:26ch;line-height:1.3}
 .eb.s{font-size:12px;letter-spacing:.18em;text-transform:uppercase;font-style:normal}
-.marq{overflow:hidden;mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);-webkit-mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.marq{direction:ltr;overflow:hidden;mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);-webkit-mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
 .track{display:flex;align-items:center;gap:56px;width:max-content;animation:m 50s linear infinite;direction:ltr}
 .marq:hover .track{animation-play-state:paused}
-.track img{height:52px;width:auto;max-width:150px;object-fit:contain;filter:grayscale(1);opacity:.7;transition:.3s}
+.track img{height:52px;width:130px;flex:none;object-fit:contain;filter:grayscale(1);opacity:.7;transition:.3s}
 .track img:hover{filter:none;opacity:1}
 html[data-theme=night] .track img{filter:grayscale(1) invert(1) brightness(1.6);opacity:.55}
 @keyframes m{to{transform:translateX(-50%)}}
@@ -102,7 +107,7 @@ footer a:hover{color:var(--fg)}
 <section class="top">
   <div class="wrap">
     <div class="bar">
-      <button id="lang" type="button">English</button>
+      <button id="lang" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><span id="langt">English</span></button><i></i>
       <button id="mode" type="button" aria-label="ليل / نهار"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path id="mi" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
     </div>
     <div class="logo"><a href="./" aria-label="Planet Creative Marketing">
@@ -116,7 +121,7 @@ footer a:hover{color:var(--fg)}
     </header>
     <main class="cards">
       <a class="card" data-k="explore" href="ar/"><img src="v4gw/c-explore.webp" alt=""><div class="in-c"><h2 class="d" data-ar="استكشف موقعنا" data-en="Explore our site"></h2><div class="more"><div><p data-ar="خدماتنا وأعمالنا وفريقنا، بتصميم جديد كل زيارة." data-en="Our services, work and team, in a new design every visit."></p><span class="go" data-ar="ادخل" data-en="Explore"></span></div></div></div><i class="edge"></i></a>
-      <a class="card" data-k="play" href="play/"><img src="v4gw/c-play.webp" alt=""><div class="in-c"><h2 class="d" data-ar="تصفّحنا كلعبة" data-en="Play our world"></h2><div class="more"><div><p data-ar="قود صاروخ بين الكواكب، وكل كوكب قسم منّا." data-en="Fly a rocket between planets, each one a part of us."></p><span class="go" data-ar="العب" data-en="Play"></span></div></div></div><i class="edge"></i></a>
+      <a class="card" data-k="play" href="https://game.theplanetco.com/"><img src="v4gw/c-play.webp" alt=""><div class="in-c"><h2 class="d" data-ar="تصفّحنا كلعبة" data-en="Play our world"></h2><div class="more"><div><p data-ar="امشِ على كوكب بلانيت الصغير وسلّم البريفات لاستوديوهاتنا." data-en="Walk our tiny planet and deliver briefs to our studios."></p><span class="go" data-ar="العب" data-en="Play"></span></div></div></div><i class="edge"></i></a>
       <a class="card" data-k="web" href="https://web.theplanetco.com/"><img src="v4gw/c-web.webp" alt=""><div class="in-c"><h2 class="d" data-ar="مواقعنا" data-en="Our websites"></h2><div class="more"><div><p data-ar="مواقع بنيناها لعملائنا، وموقعك جاهز بأيام." data-en="Sites we built for clients, and yours in days."></p><span class="go" data-ar="شوف المواقع" data-en="See websites"></span></div></div></div><i class="edge"></i></a>
       <a class="card" data-k="erp" href="https://erp.theplanetco.com/"><img src="v4gw/c-erp.webp" alt=""><div class="in-c"><h2 class="d" data-ar="نظام ERP" data-en="ERP system"></h2><div class="more"><div><p data-ar="نظام تشغيل الشركات اللي بنشتغل عليه كل يوم." data-en="The business operating system we run on every day."></p><span class="go" data-ar="شوف النظام" data-en="See the system"></span></div></div></div><i class="edge"></i></a>
       <a class="card" data-k="3d" href="https://v2.theplanetco.com/"><img src="v4gw/c-3d.webp" alt=""><div class="in-c"><h2 class="d" data-ar="بلانيت 3D" data-en="Planet in 3D"></h2><div class="more"><div><p data-ar="تجربة ثلاثية الأبعاد بتتحرّك معك." data-en="A three-dimensional experience that moves with you."></p><span class="go" data-ar="افتح التجربة" data-en="Open"></span></div></div></div><i class="edge"></i></a>
@@ -149,8 +154,8 @@ var lang=d.lang;
 function apply(){
   d.lang=lang;d.dir=lang==='ar'?'rtl':'ltr';
   $$('[data-ar]').forEach(function(el){el.innerHTML=el.getAttribute('data-'+lang)});
-  $('#lang').textContent=lang==='ar'?'English':'العربية';
-  $('[data-k=explore]').href=lang+'/';$('[data-k=play]').href='play/?lang='+lang;
+  $('#langt').textContent=lang==='ar'?'English':'العربية';$('#lang').classList.toggle('ar',lang!=='ar');
+  $('[data-k=explore]').href=lang+'/';
   document.title=lang==='ar'?'بلانيت كرييتيف ماركتينج':'Planet Creative Marketing';
 }
 function mode(){$('#mi').setAttribute('d',d.dataset.theme==='day'?'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z':'M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z')}
@@ -163,7 +168,7 @@ fetch('https://crm.theplanetco.com/api/public/site-feed').then(function(r){retur
   if(!j||!j.ok)return;
   var cl=(j.clients||[]).filter(function(c){return c&&c.logo&&c.logoUrl&&!/planet/i.test(c.name||'')});
   if(cl.length<4)return;
-  $('#track').innerHTML=cl.concat(cl).map(function(c){return '<img src="'+esc(c.logoUrl)+'" alt="'+esc(c.name)+'" loading="lazy">'}).join('');
+  $('#track').innerHTML=cl.concat(cl).map(function(c){return '<img src="'+esc(c.logoUrl)+'" alt="'+esc(c.name)+'" decoding="async">'}).join('');
   $('#clients').hidden=false;
   $$('#track img').forEach(function(im){im.addEventListener('error',function(){im.remove()})});
 }).catch(function(){});
