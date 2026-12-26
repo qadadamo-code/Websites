@@ -4,16 +4,18 @@ import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import './hub.css';
 
-type Role = 'editor' | 'orders' | 'viewer' | 'data' | 'analyst' | 'custom';
+type Role = 'editor' | 'orders' | 'viewer' | 'data' | 'analyst' | 'store' | 'accountant' | 'custom';
 type M = { id: number; email: string; role: Role; perms: string[] | null; created_at: string; via_agency?: boolean };
-const PERM_LABELS: [string, string, string][] = [['edit', 'تعديل الموقع', 'Edit the site'], ['orders', 'الطلبات والحجوزات', 'Orders and bookings'], ['data', 'جداول البيانات', 'Data tables'], ['analytics', 'التحليلات', 'Analytics']];
+const PERM_LABELS: [string, string, string][] = [['edit', 'تعديل الموقع', 'Edit the site'], ['orders', 'الطلبات والحجوزات', 'Orders and bookings'], ['data', 'جداول البيانات', 'Data tables'], ['analytics', 'التحليلات', 'Analytics'], ['store', 'المنتجات والمخزون', 'Products and stock'], ['finance', 'المبيعات والمصروفات', 'Sales and expenses']];
 export const ROLES: [Role, string, string, string, string][] = [
   ['editor', 'محرّر', 'Editor', 'يعدّل الموقع في المنشئ بالمحادثة أو مباشرة، وتُخصم النجوم من رصيدك.', 'Edits the site in the builder; stars come from your balance.'],
   ['orders', 'الطلبات', 'Orders', 'يرى الطلبات والحجوزات والرسائل فقط، ويعلّمها كمكتملة. لا يعدّل الموقع.', 'Sees orders, bookings and messages only, and marks them done. Cannot edit the site.'],
   ['data', 'البيانات', 'Data', 'يدير جداول البيانات: يضيف ويعدّل ويستورد ويصدّر السجلات والحقول. لا يعدّل الموقع ولا يرى النسخ الاحتياطية.', 'Manages the data tables: adds, edits, imports and exports rows and fields. Cannot edit the site or see backups.'],
   ['analyst', 'التحليلات', 'Analytics', 'يطّلع على التحليلات ومقارنة الفترات ويصدّرها إلى Excel، دون أي تعديل.', 'Sees the analytics and period comparisons and exports them to Excel, with no changes.'],
+  ['store', 'المنتجات والمخزون', 'Products and stock', 'يدير المنتجات وأسعارها وصورها، والمخزون والكوبونات. لا يرى الطلبات ولا المبالغ ولا يعدّل الموقع.', 'Manages products, prices, photos, stock and coupons. Does not see orders or money figures, and cannot edit the site.'],
+  ['accountant', 'المحاسب', 'Accountant', 'يطّلع على المبيعات والأرباح ويسجّل مصروفات المتجر. لا يعدّل المنتجات ولا الموقع.', 'Sees sales and profit and records the store\'s expenses. Cannot change products or the site.'],
   ['viewer', 'مشاهد', 'Viewer', 'يطّلع على الموقع فقط دون أي تعديل.', 'Can only look at the site, no changes.'],
-  ['custom', 'مخصص', 'Custom', 'تختار له بنفسك أي مزيج من الصلاحيات: تعديل الموقع، الطلبات، البيانات، التحليلات. يرى الموقع دائماً.', 'You pick any mix of permissions: editing the site, orders, data, analytics. They can always view the site.'],
+  ['custom', 'مخصص', 'Custom', 'تختار له بنفسك أي مزيج من الصلاحيات: تعديل الموقع، الطلبات، البيانات، التحليلات، المنتجات والمخزون، المبيعات والمصروفات. يرى الموقع دائماً.', 'You pick any mix of permissions: editing the site, orders, data, analytics, products and stock, sales and expenses. They can always view the site.'],
 ];
 
 /** Tick boxes for a custom role's permissions. */

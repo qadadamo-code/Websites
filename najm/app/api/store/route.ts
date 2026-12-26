@@ -6,6 +6,12 @@ import { profitOf, type ProfitOrder } from '@/lib/profit';
 
 export const dynamic = 'force-dynamic';
 
+/** An editor may do everything here; a member with the store or finance permission only their part. */
+async function canStore(s: Awaited<ReturnType<typeof sbServer>>, project: string, perm: 'store' | 'finance'): Promise<boolean> {
+  if ((await s.rpc('najm_member_edits', { p_project: project })).data === true) return true;
+  return (await s.rpc('najm_member_has', { p_project: project, p_perm: perm })).data === true;
+}
+
 /** GET ?project=: the products and prices the published page declares, so the owner can fill stock in one step. */
 export async function GET(req: Request) {
   const id = new URL(req.url).searchParams.get('project') || '';
@@ -15,7 +21,7 @@ export async function GET(req: Request) {
   if (!auth.user) return Response.json({ error: 'AUTH' }, { status: 401 });
   const { data: p } = await s.from('najm_projects').select('id,owner,html').eq('id', id).maybeSingle();
   if (!p) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
-  if (p.owner !== auth.user.id && (await s.rpc('najm_member_edits', { p_project: p.id })).data !== true) return Response.json({ error: 'EDITORS_ONLY' }, { status: 403 });
+  if (p.owner !== auth.user.id && !(await canStore(s, p.id, 'store'))) return Response.json({ error: 'EDITORS_ONLY' }, { status: 403 });
   const names = new Map<string, { name: string; price: number }>();
   // keep the name as written on the page when we can find it, otherwise the normalized key
   const text = String(p.html || '');
@@ -39,7 +45,8 @@ export async function POST(req: Request) {
   if (!(await allowStrict('catalog:' + auth.user.id, 600, 120))) return Response.json({ error: 'RATE' }, { status: 429 });
   const { data: p } = await s.from('najm_projects').select('id,owner,html').eq('id', id).maybeSingle();
   if (!p) return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
-  if (p.owner !== auth.user.id && (await s.rpc('najm_member_edits', { p_project: p.id })).data !== true) return Response.json({ error: 'EDITORS_ONLY' }, { status: 403 });
+  // the profit figures are for the accountant role too; product changes for the products-and-stock role (schema v107)
+  if (p.owner !== auth.user.id && !(await canStore(s, p.id, body?.action === 'profit' ? 'finance' : 'store'))) return Response.json({ error: 'EDITORS_ONLY' }, { status: 403 });
   if (body?.action === 'import') {
     const seed = dropTranslations(seedFromPage(String(p.html || '')), pageLang(String(p.html || '')));
     const { data: have, error: he } = await s.from('najm_products').select('key').eq('project_id', p.id);
