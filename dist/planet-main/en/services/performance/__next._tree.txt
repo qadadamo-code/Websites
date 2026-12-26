@@ -1,0 +1,5 @@
+:HL["/_next/static/chunks/21v2qbjkpgord.css","style"]
+:HL["/_next/static/media/armstrong_extrabold-s.p.1i2ds591jk0m-.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/_next/static/media/armstrong_regular-s.p.0gqw6xu6fq8by.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/media/thumbs/fly29/02.webp","image"]
+0:{"tree":{"name":"","param":null,"prefetchHints":0,"slots":{"children":{"name":"(site)","param":null,"prefetchHints":0,"slots":{"children":{"name":"lang","param":{"type":"d","key":"en","siblings":null},"prefetchHints":16,"slots":{"children":{"name":"services","param":null,"prefetchHints":0,"slots":{"children":{"name":"slug","param":{"type":"d","key":"performance","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}}}},"staleTime":300,"buildId":"d_yI6kKO3LnDR-Q3iAktF"}

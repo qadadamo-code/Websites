@@ -25,11 +25,12 @@ $SITES  = [
 // Overrides from sites.php next to this file (so the server list can be changed without a code change).
 if (is_file(__DIR__ . '/sites.php')) { $SITES = require __DIR__ . '/sites.php'; }
 
-// Planet's main site theplanetco.com = the static themed site in dist/planet-site (switched 2026-12-26 at Mohammed's request).
+// Planet's main site theplanetco.com = v4 (the v2 site with 45 rotating themes) in dist/planet-main
+// (switched 2026-12-26 at Mohammed's request; before that dist/planet-site = v3, still in the repo).
 // Added after the sites.php override on purpose, so a server-side list can't drop it.
 $MAIN_ROOT = $HOME . '/theplanetco.com';
 $MAIN_BK   = $HOME . '/planet-main-backup-20261226';
-$SITES['planet-site'] = $MAIN_ROOT;
+$SITES['planet-main'] = $MAIN_ROOT;
 
 $STATE_DIR = __DIR__ . '/state';
 @mkdir($STATE_DIR, 0700, true);
@@ -149,6 +150,19 @@ if ($idx !== false && is_file($webDeployer)) {
         logline('web deployer updated');
     }
 }
+// One-off backup of the v3 static site before v4 is copied over it. If it fails, the main domain is left alone.
+$V3_BK = $HOME . '/planet-main-backup-v3';
+if (!is_file("$V3_BK/done")) {
+    $v3ok = function_exists('exec') && (is_dir($V3_BK) || @mkdir($V3_BK, 0700, true));
+    if ($v3ok) {
+        @exec('tar czf ' . escapeshellarg("$V3_BK/docroot-v3.tgz") . ' -C ' . escapeshellarg($HOME)
+            . ' --exclude=web-nextjs --exclude=_next --exclude=node_modules theplanetco.com 2>&1', $out, $rc);
+        $v3ok = $rc === 0;
+        if (is_file("$MAIN_ROOT/.htaccess")) @copy("$MAIN_ROOT/.htaccess", "$V3_BK/htaccess.v3");
+    }
+    if ($v3ok) { file_put_contents("$V3_BK/done", date('c')); logline("planet-main: v3 backup ready in $V3_BK"); }
+    else { logline('planet-main: v3 backup FAILED, v4 switch skipped'); unset($SITES['planet-main']); }
+}
 $ok = true;
 foreach ($SITES as $folder => $webroot) {
     $prefix = $root . 'dist/' . trim($folder, '/') . '/';
@@ -174,9 +188,9 @@ $zip->close();
 @unlink($tmp);
 
 // Static site on the main domain: Passenger (Next.js) off, code folder and dotfiles closed, old paths sent home.
-if (isset($SITES['planet-site']) && is_file("$MAIN_ROOT/index.html")) {
+if (isset($SITES['planet-main']) && is_file("$MAIN_ROOT/index.html")) {
     $ht = <<<'HT'
-# theplanetco.com: static themed site (old Next.js .htaccess saved in ~/planet-main-backup-20261226/htaccess.orig)
+# theplanetco.com: static v4 themed site (v3 saved in ~/planet-main-backup-v3; old Next.js .htaccess saved in ~/planet-main-backup-20261226/htaccess.orig)
 Options -Indexes
 DirectoryIndex index.html
 RewriteEngine On
@@ -185,7 +199,6 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 RewriteRule ^web-nextjs(/|$) - [F,L]
 RewriteRule (^|/)\.(?!well-known/) - [F,L]
 RewriteRule \.(tgz|gz|zip|sql|env|log|sh|bak)$ - [F,L,NC]
-RewriteRule ^en/?$ /?lang=en [R=302,L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ / [R=302,L]
