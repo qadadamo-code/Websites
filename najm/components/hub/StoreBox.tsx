@@ -154,10 +154,12 @@ export function StoreBox({ projectId, only }: { projectId: string; only?: View[]
     setDelAsk(null); await sb().from('najm_stock').delete().eq('project_id', projectId).eq('key', key); load();
   }
   async function fulfill(o: Order, status: string, tracking = o.tracking || '', carrier = o.carrier || '') {
-    const { error } = await sb().rpc('najm_order_fulfill', { p_ref: o.ref, p_status: status, p_tracking: tracking, p_carrier: carrier });
+    const { data, error } = await sb().rpc('najm_order_fulfill', { p_ref: o.ref, p_status: status, p_tracking: tracking, p_carrier: carrier });
     if (error) return say('', t('لم يتغيّر الطلب.', 'Order not updated.'));
+    // reopening a cancelled order takes its stock again; it is refused when the pieces are gone (schema v109)
+    if ((data as { error?: string } | null)?.error === 'stock') return say('', t('لا يكفي المخزون لإعادة فتح هذا الطلب. زِد الكمية في تبويب «المخزون» ثم حاول مرة أخرى.', 'Not enough stock to reopen this order. Add stock in the Stock tab and try again.'));
     setOrders((l) => l.map((x) => (x.ref === o.ref ? { ...x, fulfillment: status, tracking: tracking || null, carrier: carrier || null } : x)));
-    if (status === 'cancelled') load();
+    if (status === 'cancelled' || o.fulfillment === 'cancelled') load();
   }
   async function decideReturn(r: Ret, status: 'approved' | 'rejected' | 'refunded', amount: string, restock: boolean, note: string) {
     const { data, error } = await sb().rpc('najm_return_decide', { p_id: r.id, p_status: status, p_amount: amount === '' ? null : Number(amount), p_restock: restock, p_note: note });
