@@ -30,6 +30,8 @@ export type HeroProps = {
   clips: Clip[];
   logos: ClientLogo[];
   system?: SystemProduct;
+  steps?: string[];
+  services?: string[];
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -512,6 +514,204 @@ function Systems({ p }: { p: HeroProps }) {
 
 /* ----------------------------------------------------------------------------- root */
 
+
+/* ----------------------------------------------------------------------------- motion-graphics heroes
+   After the reference reels: glowing UI windows wired together, keyword chips in captions,
+   numbered steps that tick, a 3D mascot with floating cards, and a game-style HUD. */
+
+function Caption({ lang, words }: { lang: Lang; words: string[] }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setI((x) => (x + 1) % Math.max(1, words.length)), 2200);
+    return () => clearInterval(id);
+  }, [words.length]);
+  return (
+    <div data-h="fade" className="mg-caption opacity-0">
+      <span>{lang === "ar" ? "بنبني" : "We build"}</span>
+      <span key={i} className="kw-chip mg-pop">{words[i]}</span>
+      <span>{lang === "ar" ? "بعقلية البزنس" : "with a business mind"}</span>
+    </div>
+  );
+}
+
+function Win({ title, tone = 1, className = "", children }: { title: string; tone?: number; className?: string; children: React.ReactNode }) {
+  return (
+    <div data-h="win" className={`mg-win opacity-0 ${className}`} style={{ ["--c" as string]: `var(--c${tone})` }}>
+      <div className="mg-win-bar" dir="ltr">
+        <i /> <i /> <i />
+        <span>{title}</span>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function HeroUI({ p }: { p: HeroProps }) {
+  const w = p.webs[0];
+  const svc = (p.services ?? []).slice(0, 5);
+  const ar = p.lang === "ar";
+  return (
+    <section className="hx hx-ui relative flex min-h-[100svh] items-center overflow-hidden pb-24 pt-32" data-k="ui">
+      <div className="grid-bg pointer-events-none absolute inset-0 opacity-40" aria-hidden />
+      <div className="pointer-events-none absolute -start-40 top-10 h-[640px] w-[640px] rounded-full opacity-50 blur-[140px]" style={{ background: "var(--glow)" }} aria-hidden />
+      <div className="wrap relative z-10 grid w-full items-center gap-14 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <Copy p={p} rot={false} />
+          <Caption lang={p.lang} words={p.words} />
+        </div>
+        <div className="mg-scene relative lg:col-span-7" dir="ltr">
+          <svg className="mg-wires pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+            <path d="M30 34 C 50 34, 50 70, 70 70" />
+            <path d="M30 34 C 40 60, 30 80, 22 86" />
+            <path d="M70 70 C 82 60, 88 40, 84 20" />
+          </svg>
+          <Win title={w?.url?.replace(/^https?:\/\//, "") ?? "theplanetco.com"} tone={1} className="mg-w-site">
+            <div className="relative aspect-[16/10] overflow-hidden">
+              {w && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={w.long || w.shot} alt={w.name} className="hx-scrollshot absolute inset-x-0 top-0 w-full" />
+              )}
+            </div>
+            <span className="mg-badge" dir={ar ? "rtl" : "ltr"}>✓ {ar ? "أونلاين" : "Live"}</span>
+          </Win>
+          <Win title="planet.brief.ts" tone={2} className="mg-w-code">
+            <pre className="mg-code">
+              <b>const</b> brand = planet.<em>brief</em>({"{"}
+              {"\n"}  goal: <s>&quot;growth&quot;</s>,
+              {"\n"}  market: <s>&quot;EG · GCC · EU&quot;</s>,
+              {"\n"}  team: <s>&quot;in-house&quot;</s>
+              {"\n"}{"})"}
+              <span className="mg-cursor" />
+            </pre>
+          </Win>
+          <Win title={ar ? "الأداء" : "performance"} tone={3} className="mg-w-chart">
+            <div className="mg-bars">
+              {[34, 48, 41, 63, 58, 77, 92].map((h, i) => (
+                <i key={i} style={{ ["--h" as string]: `${h}%`, ["--d" as string]: `${i * 0.08}s` }} />
+              ))}
+            </div>
+          </Win>
+          <div className="mg-chips">
+            {svc.map((x, i) => (
+              <span key={i} data-h="chip" className="mg-chip opacity-0" style={{ ["--c" as string]: `var(--c${(i % 4) + 1})` }} dir={ar ? "rtl" : "ltr"}>
+                {x}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+      <Stats stats={p.stats} />
+    </section>
+  );
+}
+
+function HeroSteps({ p }: { p: HeroProps }) {
+  const steps = (p.steps ?? []).slice(0, 5);
+  const ar = p.lang === "ar";
+  return (
+    <section className="hx hx-steps relative flex min-h-[100svh] items-center overflow-hidden pb-24 pt-32" data-k="steps">
+      <div className="mg-lilac pointer-events-none absolute inset-0" aria-hidden />
+      <div className="wrap relative z-10 grid w-full items-center gap-14 lg:grid-cols-12">
+        <div className="lg:col-span-6">
+          <Copy p={p} rot={false} />
+          <Caption lang={p.lang} words={p.words} />
+        </div>
+        <div className="lg:col-span-6">
+          <div data-h="win" className="mg-sheet opacity-0">
+            <div className="mg-sheet-top">
+              <span className="mg-tag">● {ar ? "خطة الشغل" : "The plan"}</span>
+              <span className="mg-dots">{steps.map((_, i) => <i key={i} style={{ ["--i" as string]: i }} />)}</span>
+            </div>
+            <ol className="mg-steps">
+              {steps.map((t, i) => (
+                <li key={i} style={{ ["--i" as string]: i }}>
+                  <span className="mg-num" dir="ltr">{pad(i + 1)}</span>
+                  <span className="mg-step-t">{t}</span>
+                  <span className="mg-tick">✓</span>
+                </li>
+              ))}
+            </ol>
+            <div className="mg-sheet-foot">
+              <span className="kw-chip">{ar ? "خطة واحدة" : "One plan"}</span>
+              <span>{ar ? "فريق واحد، ونتيجة تقدر تقيسها." : "one team, results you can measure."}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <Stats stats={p.stats} />
+    </section>
+  );
+}
+
+function HeroMascot({ p }: { p: HeroProps }) {
+  const ar = p.lang === "ar";
+  const posts = p.posts.slice(0, 2);
+  return (
+    <section className="hx hx-mascot relative flex min-h-[100svh] items-center overflow-hidden pb-24 pt-32" data-k="mascot">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[60%] opacity-70 blur-[120px]" style={{ background: "radial-gradient(closest-side, var(--glow), transparent)" }} aria-hidden />
+      <div className="wrap relative z-10 grid w-full items-center gap-10 lg:grid-cols-12">
+        <div className="lg:col-span-6">
+          <Copy p={p} rot={false} />
+          <Caption lang={p.lang} words={p.words} />
+        </div>
+        <div className="mg-stage relative lg:col-span-6" dir="ltr">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img data-h="ring" src={`${BP}/v4/mascot/m1.webp`} alt="" className="mg-bot opacity-0" />
+          {p.webs[0] && (
+            <div data-h="float" className="mg-float mg-f1 opacity-0" style={{ ["--c" as string]: "var(--c1)" }}>
+              <div className="mg-win-bar"><i /> <i /> <i /></div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.webs[0].shot} alt={p.webs[0].name} className="aspect-[16/10] w-full object-cover object-top" />
+            </div>
+          )}
+          {posts.map((src, i) => (
+            <div key={i} data-h="float" className={`mg-float mg-f${i + 2} opacity-0`} style={{ ["--c" as string]: `var(--c${i + 2})` }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={src} alt="" className="aspect-square w-full object-cover" />
+            </div>
+          ))}
+          <span data-h="chip" className="mg-chip mg-say opacity-0" dir={ar ? "rtl" : "ltr"} style={{ ["--c" as string]: "var(--c1)" }}>
+            {ar ? "أهلاً، أنا بلانيتو" : "Hi, I am Planeto"}
+          </span>
+        </div>
+      </div>
+      <Stats stats={p.stats} />
+    </section>
+  );
+}
+
+function HeroHud({ p }: { p: HeroProps }) {
+  const ar = p.lang === "ar";
+  const svc = (p.services ?? []).slice(0, 6);
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (!svc.length) return;
+    const id = setInterval(() => setI((x) => (x + 1) % svc.length), 2600);
+    return () => clearInterval(id);
+  }, [svc.length]);
+  return (
+    <section className="hx hx-hud relative flex min-h-[100svh] overflow-hidden pt-28" data-k="hud">
+      <Media className="absolute inset-0" />
+      <div className="mg-hud-top wrap absolute inset-x-0 top-28 z-10" dir="ltr">
+        <div data-h="win" className="mg-prompt opacity-0">
+          <span className="mg-prompt-k">● {ar ? "خدمة" : "SERVICE"} {pad(i + 1)}/{pad(svc.length || 1)}</span>
+          <span key={i} className="mg-prompt-t mg-type" dir={ar ? "rtl" : "ltr"}>{svc[i]}</span>
+          <span className="mg-seg">{svc.map((_, k) => <i key={k} className={k <= i ? "on" : ""} />)}</span>
+        </div>
+      </div>
+      <div className="wrap relative z-10 flex w-full flex-col justify-end pb-14 md:pb-32">
+        <Copy p={p} />
+      </div>
+      <div data-h="win" className="mg-gauge opacity-0" dir="ltr" aria-hidden>
+        <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" /><circle cx="50" cy="50" r="42" className="on" /></svg>
+        <b>{p.stats[0]?.[0]}</b>
+        <span dir={ar ? "rtl" : "ltr"}>{p.stats[0]?.[1]}</span>
+      </div>
+      <Stats stats={p.stats} />
+    </section>
+  );
+}
+
 export function SkinHero(p: HeroProps) {
   const root = useRef<HTMLDivElement>(null);
 
@@ -548,6 +748,9 @@ export function SkinHero(p: HeroProps) {
       if (sec.querySelector("[data-h='frame']")) tl.fromTo("[data-h='frame']", { y: 80, opacity: 0, scale: 0.94 }, { y: 0, opacity: 1, scale: 1, duration: 1.6 }, "-=1.3");
       if (sec.querySelector("[data-h='float']")) tl.fromTo("[data-h='float']", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 1.2, stagger: 0.12 }, "-=1");
       if (sec.querySelector("[data-h='tile']")) tl.fromTo("[data-h='tile']", { y: 50, opacity: 0, scale: 0.96 }, { y: 0, opacity: 1, scale: 1, duration: 1.2, stagger: 0.06 }, 0.1);
+      if (sec.querySelector("[data-h='win']")) tl.fromTo("[data-h='win']", { y: 50, opacity: 0, scale: 0.92 }, { y: 0, opacity: 1, scale: 1, duration: 1.1, stagger: 0.18 }, "-=1.2");
+      if (sec.querySelector("[data-h='chip']")) tl.fromTo("[data-h='chip']", { y: 16, opacity: 0, scale: 0.8 }, { y: 0, opacity: 1, scale: 1, duration: 0.7, stagger: 0.08, ease: "back.out(2)" }, "-=0.6");
+      if (sec.querySelector(".mg-wires path")) tl.fromTo(".mg-wires path", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1.4, stagger: 0.15 }, "-=1");
       if (sec.querySelector("[data-h='ring']")) tl.fromTo("[data-h='ring']", { scale: 0.7, opacity: 0 }, { scale: 1, opacity: 1, duration: 2.2 }, 0);
 
       const content = sec.querySelector("[data-h='content']");
@@ -599,6 +802,10 @@ export function SkinHero(p: HeroProps) {
       <Marquee p={p} />
       <Zoom p={p} />
       <Systems p={p} />
+      <HeroUI p={p} />
+      <HeroSteps p={p} />
+      <HeroMascot p={p} />
+      <HeroHud p={p} />
     </div>
   );
 }

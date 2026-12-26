@@ -141,12 +141,12 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
 }
 
 /** Split a heading into word masks for the "words" reveal. Server-safe. */
-export function Words({ text, className }: { text: string; className?: string }) {
+export function Words({ text, className, kw = false }: { text: string; className?: string; kw?: boolean }) {
   const words = text.split(/\s+/).filter(Boolean);
   return (
     <span className={className} data-reveal="words">
       {words.map((w, i) => (
-        <span key={i} className="w" style={{ display: "inline-block", overflow: "hidden", verticalAlign: "top", paddingBottom: "0.1em", marginBottom: "-0.1em" }}>
+        <span key={i} className={kw && i === words.length - 1 ? "w kw" : "w"} style={{ display: "inline-block", overflow: "hidden", verticalAlign: "top", paddingBottom: "0.1em", marginBottom: "-0.1em" }}>
           <span style={{ display: "inline-block" }}>{w}</span>
           {i < words.length - 1 ? " " : ""}
         </span>

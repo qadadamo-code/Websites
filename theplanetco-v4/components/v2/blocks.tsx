@@ -13,7 +13,7 @@ export function SectionHead({ eyebrow, title, lead, action, center = false }: { 
           {eyebrow}
         </p>
         <h2 className="display d-lg mt-6">
-          <Words text={title} />
+          <Words text={title} kw />
         </h2>
         {lead && (
           <p className="lead mt-6 max-w-2xl" data-reveal="up" data-delay="0.15">
@@ -216,7 +216,7 @@ export function CtaBand({ lang, title, lead }: { lang: Lang; title: string; lead
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-[60vmin] w-[60vmin] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-70 blur-[100px]" style={{ background: "var(--glow)" }} aria-hidden />
       <div className="wrap relative text-center">
         <h2 className="display d-xxl mx-auto max-w-[14ch]">
-          <Words text={title} />
+          <Words text={title} kw />
         </h2>
         <p className="lead mx-auto mt-8 max-w-xl" data-reveal="up">
           {lead}
@@ -248,7 +248,7 @@ export function PageHero({ eyebrow, title, lead, children }: { eyebrow: string; 
           {eyebrow}
         </p>
         <h1 className="display d-xl mt-6 max-w-[18ch]">
-          <Words text={title} />
+          <Words text={title} kw />
         </h1>
         {lead && (
           <p className="lead mt-8 max-w-2xl" data-reveal="up" data-delay="0.2">

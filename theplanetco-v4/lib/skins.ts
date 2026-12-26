@@ -2,7 +2,8 @@
    typography, background effect, buttons, corners, loader and motion; content never changes.
    Picked before paint by the boot script in app/(site)/[lang]/layout.tsx. */
 
-export type HeroKind = "stack" | "film" | "wall" | "browser" | "mockup" | "type" | "reel" | "orbit" | "bento" | "marquee" | "zoom" | "systems";
+export type HeroKind = "stack" | "film" | "wall" | "browser" | "mockup" | "type" | "reel" | "orbit" | "bento" | "marquee" | "zoom" | "systems" | "ui" | "steps" | "mascot" | "hud";
+export type MgKind = "neon" | "editorial" | "mascot" | "hud";
 export type Pal = { bg: string; bg2: string; bg3: string; fg: string; fg2: string; muted: string; mint: string; ink: string; glow: string; glow2: string; dark: boolean };
 
 export type Skin = {
@@ -24,6 +25,7 @@ export type Skin = {
   loader: "curtain" | "count" | "draw" | "split" | "none";
   motion: "expo" | "soft" | "snap";
   case?: "upper" | "none";
+  mg?: MgKind; // motion-graphics family (UI cards, keyword chips, diagrams), after the reference reels
 };
 
 const N = (bg: string, bg2: string, bg3: string, mint = "#92c5b4", glow = "rgba(146,197,180,.18)", glow2 = "rgba(57,134,211,.16)", fg = "#eef2f6", fg2 = "#c3cad6", muted = "#8a94a7"): Pal => ({ bg, bg2, bg3, fg, fg2, muted, mint, ink: mint, glow, glow2, dark: true });
@@ -37,6 +39,7 @@ const ember = N("#0d0806", "#17100c", "#211812", "#a9d4c4", "rgba(255,138,76,.16
 const crimson = N("#0a0608", "#140b0e", "#1d1014", "#92c5b4", "rgba(220,38,38,.18)", "rgba(146,197,180,.12)", "#f5eef0", "#d8c8cc", "#9a878c");
 const deep = N("#03100d", "#071a16", "#0c241f", "#9fe0c8", "rgba(146,197,180,.28)", "rgba(20,54,89,.35)", "#eaf6f1", "#c2dcd3", "#7fa397");
 const slate = N("#0e1116", "#161a21", "#1e232c", "#92c5b4", "rgba(146,197,180,.15)", "rgba(120,140,170,.14)", "#eef1f5", "#c9cfd8", "#8a93a1");
+const indigo = N("#0b0a1d", "#121030", "#1a1742", "#3ee6c4", "rgba(139,123,255,.22)", "rgba(62,230,196,.14)", "#f1f0fb", "#cbc8e6", "#8e8aae");
 const violet = N("#0a0912", "#12101e", "#1a172b", "#92c5b4", "rgba(146,197,180,.18)", "rgba(124,92,255,.18)", "#f1f0f7", "#cdcadf", "#8f8aa6");
 // Day palettes
 const paper = D("#f4f5f0", "#eceee7", "#e2e6de");
@@ -45,6 +48,7 @@ const mintd = D("#e8f3ee", "#dcebe4", "#cfe2d9", "#1f6b55", "#2f8f73", "#0b1f19"
 const white = D("#ffffff", "#f4f6f8", "#e9edf1", "#143659", "#92c5b4", "#0b1220", "#2a3445", "#677286");
 const sand = D("#efe9df", "#e6ddcf", "#dbcfbd", "#5a4a2f", "#92c5b4", "#221c12", "#43392a", "#7d7060");
 const ice = D("#eef3f8", "#e3eaf2", "#d6e0eb", "#143659", "#5aa58c", "#0a1a2c", "#25384e", "#62758a");
+const lilac = D("#f4f1fc", "#ece7fa", "#e1d9f6", "#5b3fd6", "#92c5b4", "#14112a", "#353052", "#6e6990", "rgba(139,123,255,.25)", "rgba(91,63,214,.1)");
 const stone = D("#ecebe7", "#e2e0da", "#d6d3cb", "#2c7a63", "#92c5b4", "#141414", "#333330", "#6f6d66");
 
 const S = (id: string, ar: string, en: string, hero: HeroKind, o: Partial<Skin>): Skin => ({
@@ -90,13 +94,19 @@ export const SKINS: Skin[] = [
   S("sculpt", "المجسّم", "Sculpt", "film", { img: 5, vid: 5, hl: "split", night: navy, fl: "Syne", fa: "Reem Kufi", fx: "aurora", btn: "soft", loader: "curtain", motion: "soft" }),
   S("tower", "البرج", "Tower", "film", { img: 10, vid: 10, hl: "bl", night: coal, fl: "Outfit", fa: "Almarai", fx: "lines", btn: "square", r: 0.5, loader: "split" }),
   S("ticker", "التيكر", "Ticker", "marquee", { night: crimson, fl: "Anton", fa: "Lalezar", fx: "noise", btn: "square", r: 0.3, loader: "count", case: "upper", motion: "snap" }),
-  S("tiles", "البلاط", "Tiles", "bento", { img: 19, mode: "day", day: ice, night: navy, fl: "Sora", fa: "Cairo", fx: "grid", loader: "split" }),
   S("stories", "الستوريز", "Stories", "reel", { mode: "day", day: cream, night: ember, fl: "Bricolage Grotesque", fa: "Changa", fx: "none", btn: "soft", r: 1.3, loader: "draw", motion: "soft" }),
   S("mosaic", "الفسيفساء", "Mosaic", "wall", { mode: "day", day: white, fl: "Inter Tight", fa: "Readex Pro", fx: "none", loader: "curtain" }),
-  S("paper", "الورق", "Paper", "stack", { mode: "day", day: cream, fl: "Syne", fa: "Rubik", fx: "lines", btn: "soft", r: 1.2, loader: "split", motion: "soft" }),
   S("night-web", "الويب ليلاً", "Night Web", "browser", { night: violet, fl: "Space Grotesk", fa: "Noto Kufi Arabic", fx: "grid", loader: "count" }),
   S("planet", "الكوكب", "Planet", "orbit", { img: 5, vid: 5, mode: "day", day: paper, night: deep, fl: "Armstrong", fa: "Alexandria", fx: "dots", loader: "draw" }),
-  S("headline", "العنوان", "Headline", "type", { img: 0, vid: 0, mode: "day", day: stone, night: coal, fl: "Bebas Neue", fa: "Lalezar", fx: "none", btn: "square", r: 0.4, loader: "split", case: "upper" }),
+  // Motion-graphics families, after the reels Mohammed sent (2026-12-26): neon UI cards, numbered editorial steps, 3D mascot, game HUD.
+  S("command", "غرفة التحكم", "Command", "ui", { mg: "neon", night: indigo, fx: "grid", loader: "count", motion: "snap" }),
+  S("pipeline", "المخطط", "Pipeline", "ui", { mg: "neon", night: navy, fx: "dots", loader: "draw" }),
+  S("lesson", "الدرس", "Lesson", "steps", { mg: "editorial", mode: "day", day: lilac, night: indigo, fx: "none", btn: "soft", r: 1.3, loader: "split", motion: "soft" }),
+  S("checklist", "القائمة", "Checklist", "steps", { mg: "editorial", mode: "day", day: white, night: slate, fx: "dots", btn: "soft", r: 1.2, loader: "count" }),
+  S("planeto", "بلانيتو", "Planeto", "mascot", { mg: "mascot", night: indigo, fx: "aurora", loader: "draw", motion: "soft" }),
+  S("buddy", "الرفيق", "Buddy", "mascot", { mg: "mascot", mode: "day", day: lilac, night: navy, fx: "none", btn: "soft", r: 1.3, loader: "curtain", motion: "soft" }),
+  S("race", "السباق", "Race", "hud", { mg: "hud", img: 1, vid: 1, night: coal, fx: "noise", btn: "square", r: 0.5, loader: "count", motion: "snap" }),
+  S("arcade", "الأركيد", "Arcade", "hud", { mg: "hud", img: 9, vid: 9, night: violet, fx: "grid", btn: "square", r: 0.6, loader: "split", motion: "snap" }),
 ];
 
 export const FONT_URL: Record<string, string> = {

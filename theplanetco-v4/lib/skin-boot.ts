@@ -1,5 +1,7 @@
 import { FONT_URL, SKINS, type Pal } from "./skins";
 
+/* Brand rule (Mohammed, 2026-12-26): every theme keeps the brand fonts (Armstrong / Alexandria) from
+   site.css; each theme keeps its own colours. */
 /* Builds the inline <head> script that picks this visit's theme before first paint.
    - ?skin=<id> forces a theme, ?mode=day|night forces a mode.
    - Otherwise a random theme, never one of the last 12 this browser saw.
@@ -32,6 +34,7 @@ const DATA = SKINS.map((s) => ({
   o: s.loader,
   n: s.motion,
   c: s.case || "none",
+  g: s.mg || "",
   N: vars(s.night),
   D: vars(s.day),
   ar: s.ar,
@@ -49,15 +52,11 @@ h=h.filter(function(x){return x!==s.i});h.unshift(s.i);try{localStorage.setItem(
 var md=q.get('mode');md=md==='day'||md==='light'?'day':md==='night'||md==='dark'?'night':null;
 try{md=md||sessionStorage.getItem('planet-theme')}catch(e){}
 d.dataset.theme=md==='day'||md==='night'?md:s.d;
-d.dataset.skin=s.i;d.dataset.hero=s.h;d.dataset.hl=s.l;d.dataset.fx=s.x;d.dataset.btn=s.b;d.dataset.loader=s.o;d.dataset.motion=s.n;d.dataset.case=s.c;
+d.dataset.skin=s.i;d.dataset.hero=s.h;d.dataset.hl=s.l;d.dataset.fx=s.x;d.dataset.btn=s.b;d.dataset.loader=s.o;d.dataset.motion=s.n;d.dataset.case=s.c;if(s.g)d.dataset.mg=s.g;
 var pad=function(n){return(n<10?'0':'')+n};
 var css='html[data-skin][data-theme="night"]{'+s.N+'}html[data-skin][data-theme="day"]{'+s.D+'}html[data-skin]{--r:'+s.r+';';
 if(s.m!=null)css+='--hero-img:url('+B+'/v4/img/m'+pad(s.m)+'.webp);--hero-img-m:url('+B+'/v4/img/m'+pad(s.m)+'-m.webp);';
 css+='}';
-var fam=[];
-if(L.indexOf(s.f)<0){fam.push(F[s.f]);css+='html[data-skin][lang="en"]{--font-display:"'+s.f+'",var(--font-armstrong),sans-serif}';}
-if(L.indexOf(s.a)<0){fam.push(F[s.a]);css+='html[data-skin][lang="ar"]{--font-display:"'+s.a+'",var(--font-alexandria),sans-serif}';}
 var st=document.createElement('style');st.id='skin-vars';st.textContent=css;document.head.appendChild(st);
-if(fam.length){var ln=document.createElement('link');ln.rel='stylesheet';ln.href='https://fonts.googleapis.com/css2?family='+fam.filter(Boolean).join('&family=')+'&display=swap';document.head.appendChild(ln);}
 window.__skin={id:s.i,hero:s.h,img:s.m,vid:s.v,motion:s.n,ar:s.ar,en:s.en,n:S.indexOf(s)+1,total:S.length,all:S.map(function(x){return{id:x.i,ar:x.ar,en:x.en,hero:x.h}})};
 })();`.replace(/\n/g, "");
