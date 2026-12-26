@@ -127,7 +127,7 @@ sa:{T:{prob:4.16,work:10.5,price:19.28,cta:29.07,end:34.2},
  prH:'موقعك <em>كامل</em>',prK:'سعر الموقع',v:'999',u:'ريال سعودي',
  inc:['الاستضافة والدومين لسنة كاملة','لوحة تحكم','تعديلات على الموقع','تسليم خلال 5 أيام'],
  cta:'خل مشروعك <em>يوصل</em> لعملائه'},
-eg:{T:{prob:3.4,work:9.1,price:16.36,cta:24.37,end:29.2},
+eg:{T:{prob:3.25,work:9.45,price:17.1,cta:25.2,end:30.1},
  hook:'عميلك بيدوّر عليك على جوجل... <b>ومش لاقيك</b>',
  q:'محل هدوم في مدينة نصر',nk:'نتايج البحث عن محلك',nn:'مفيش موقع',
  pill:'مشكلة بتواجه أصحاب المحلات',
@@ -136,7 +136,7 @@ eg:{T:{prob:3.4,work:9.1,price:16.36,cta:24.37,end:29.2},
  intro:'بنعملك موقع <em>احترافي</em> باسم مشروعك',
  galT:'من شغلنا',galB:'مطاعم ومعارض وشركات في مصر والسعودية',
  work:[['zaza','Zaza','مطعم مصري راقٍ','مصر'],['alshawwa','الشوَّا','مشويات','مصر'],['aldali','الدالي للمفروشات','معرض أثاث','السعودية'],['tayseer','التيسير','مطعم','مصر'],['komys','كوميز','معرض أثاث','مصر'],['gamal-elraay','جمال الراعي','أثاث راقٍ','مصر']],
- prH:'موقعك <em>كامل</em>',prK:'سعر الموقع',v:'1200',u:'جنيه مصري',
+ prH:'موقعك <em>كامل</em>',prK:'سعر الموقع',v:'12000',u:'جنيه مصري',
  inc:['الاستضافة والدومين لمدة سنة','لوحة تحكم','تعديلات على الموقع','تسليم خلال 5 أيام'],
  cta:'خلّي مشروعك <em>يتشاف</em>'}};
 const c=new URLSearchParams(location.search).get('c')||'om';const D=C[c];const T=D.T;
@@ -148,7 +148,7 @@ function words(el,html){ // split into word spans, keeping em/b
  el.innerHTML=out;return [...el.querySelectorAll('.w')];}
 const W={hk:words($('hk'),D.hook),p1:words($('p1'),D.p1),p2:words($('p2'),D.p2),introT:words($('introT'),D.intro),prH:words($('prH'),D.prH),ctaH:words($('ctaH'),D.cta)};
 $('ppt').textContent=D.pill;$('nk').textContent=D.nk;$('nn').innerHTML='<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c5221f" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/></svg>'+D.nn;
-$('galT').textContent=D.galT;$('galB').textContent=D.galB;$('prK').textContent=D.prK;$('prV').textContent=D.v;$('prU').textContent=D.u;
+$('galT').textContent=D.galT;$('galB').textContent=D.galB;$('prK').textContent=D.prK;$('prV').textContent=(+D.v).toLocaleString('en-US');$('prU').textContent=D.u;if(D.v.length>4){$('prV').style.fontSize='150px';$('prU').style.whiteSpace='nowrap';}
 $('inc').innerHTML=D.inc.map(s=>`<div>${s}</div>`).join('');
 $('brs').innerHTML=D.work.map(w=>`<div class="browser" style="top:470px;opacity:0"><div class="bar"><i></i><i></i><i></i><u>web.theplanetco.com/${w[0]}</u></div><img src="a/${w[0]=='aldali'?'aldali2':w[0]}.jpg"></div>`).join('');
 $('dots').innerHTML=D.work.map(()=>'<i></i>').join('');
@@ -188,7 +188,7 @@ async function render(t){
  // price
  $('tPrice').style.opacity=seg(t,T.price,T.cta,.3);wordsAt(W.prH,t,T.price+.1,.12);
  const ck=ease((t-T.price-.3)/.6);$('card').style.opacity=ck;$('card').style.transform=`translateY(${(1-ck)*80}px)`;
- const pv=ease((t-T.price-.7)/1.0);$('prV').textContent=Math.round(pv*(+D.v));
+ const pv=ease((t-T.price-.7)/1.0);$('prV').textContent=Math.round(pv*(+D.v)).toLocaleString('en-US');
  const i0=T.price+2.6,ist=(T.cta-.8-i0)/INC.length;INC.forEach((d,i)=>{const k=ease((t-i0-i*ist)/.45);d.style.opacity=k;d.style.transform=`translateX(${(1-k)*-60}px)`;});
  // cta
  $('tCta').style.opacity=ease((t-T.cta)/.4);const lk=ease((t-T.cta)/.7);$('ctaLogo').style.transform=`scale(${.85+.15*lk})`;
