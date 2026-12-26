@@ -119,6 +119,18 @@ export function Header({ lang }: { lang: Lang }) {
   useEffect(() => setOpen(false), [pathname]);
 
   useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  useEffect(() => {
     const el = menuRef.current;
     if (!el) return;
     if (open) {
@@ -181,11 +193,22 @@ export function Header({ lang }: { lang: Lang }) {
         </div>
       </header>
 
-      <div ref={menuRef} className="fixed inset-0 z-[110] hidden flex-col justify-between bg-[var(--bg-2)] px-6 pb-10 pt-28" style={{ clipPath: "circle(0% at 100% 0%)" }}>
+      <div ref={menuRef} className="fixed inset-0 z-[95] hidden flex-col justify-between gap-8 overflow-y-auto overscroll-contain bg-[var(--bg-2)] px-6 pb-10 pt-28" style={{ clipPath: "circle(0% at 100% 0%)" }}>
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          aria-label={d.close}
+          className="absolute end-6 top-6 grid h-11 w-11 place-items-center rounded-full border border-[var(--line-2)] text-[var(--fg)]"
+        >
+          <span className="relative block h-3 w-4">
+            <span className="absolute left-0 top-[5px] h-[1.5px] w-4 rotate-45 bg-current" />
+            <span className="absolute left-0 top-[5px] h-[1.5px] w-4 -rotate-45 bg-current" />
+          </span>
+        </button>
         <nav className="flex flex-col gap-1">
           {[{ href: "/", label: lang === "ar" ? "الرئيسية" : "Home" }, ...links, { href: "/quote", label: d.quote }].map((l) => (
             <span key={l.href} className="block overflow-hidden">
-              <Link data-m href={href(lang, l.href)} className="display block py-1 text-[2.6rem]">
+              <Link data-m href={href(lang, l.href)} onClick={() => setOpen(false)} className="display block py-1 text-[clamp(1.7rem,5.6svh,2.6rem)]">
                 {l.label}
               </Link>
             </span>
