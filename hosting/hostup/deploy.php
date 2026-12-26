@@ -15,7 +15,7 @@ $BRANCH = 'claude/project-thread-plh9mw';
 $HOME   = getenv('HOME') ?: dirname(__DIR__);
 $SITES  = [
     // dist folder => web root
-    'tablia' => $HOME . '/tabliacatering.rest',
+    // 'tablia' => tabliacatering.rest is switched off (see $DISABLED below).
     'alashi-se' => $HOME . '/alashi.se',
     'barcode' => $HOME . '/barcodecafe.rest',
     'gmsakerhet-com' => $HOME . '/gmsakerhet.com',
@@ -30,6 +30,14 @@ if (is_file(__DIR__ . '/sites.php')) { $SITES = require __DIR__ . '/sites.php'; 
 $MAIN_ROOT = $HOME . '/theplanetco.com';
 $MAIN_BK   = $HOME . '/planet-main-backup-20261226';
 $SITES['planet-site'] = $MAIN_ROOT;
+
+// Domains switched off: the site files are moved out of the web root (kept, not deleted) and the
+// domain serves an empty page. tabliacatering.rest off since 2026-12-26 at Mohammed's request.
+// To bring one back: delete its line here, move the files back from the backup folder, re-add it to $SITES.
+$DISABLED = [
+    $HOME . '/tabliacatering.rest' => $HOME . '/disabled-sites/tabliacatering.rest-20261226',
+];
+foreach ($DISABLED as $off => $bk) { foreach ($SITES as $f => $r) { if (rtrim($r, '/') === rtrim($off, '/')) unset($SITES[$f]); } }
 
 $STATE_DIR = __DIR__ . '/state';
 @mkdir($STATE_DIR, 0700, true);
@@ -86,6 +94,28 @@ function download_to($url, $dest) {
 
 $lock = fopen($STATE_DIR . '/.lock', 'c');
 if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) exit;
+
+// Enforce switched-off domains on every run (cheap, and before the "nothing new" exit).
+foreach ($DISABLED as $off => $bk) {
+    if (!is_dir($off)) continue;
+    $marker = "$off/.planet-disabled";
+    if (!is_file($marker)) {
+        if (!is_dir($bk) && !@mkdir($bk, 0700, true)) { logline("disable $off: cannot create $bk"); continue; }
+        $moved = true;
+        foreach (scandir($off) as $e) {
+            if ($e === '.' || $e === '..' || $e === '.well-known') continue;
+            if (!@rename("$off/$e", "$bk/$e")) { $moved = false; logline("disable $off: could not move $e"); }
+        }
+        if (!$moved) continue;
+        logline("disabled $off (files moved to $bk)");
+    }
+    $ht = "RewriteEngine On\nRewriteCond %{REQUEST_URI} !^/\\.well-known/\nRewriteCond %{REQUEST_URI} !^/index\\.html$\nRewriteRule ^ /index.html [L]\n"
+        . "DirectoryIndex index.html\nOptions -Indexes\n<IfModule mod_headers.c>\nHeader set X-Robots-Tag \"noindex, nofollow\"\nHeader set Cache-Control \"no-store\"\n</IfModule>\n";
+    $page = "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"robots\" content=\"noindex,nofollow\"><title></title></head><body></body></html>\n";
+    if (@file_get_contents("$off/.htaccess") !== $ht) @file_put_contents("$off/.htaccess", $ht);
+    if (@file_get_contents("$off/index.html") !== $page) @file_put_contents("$off/index.html", $page);
+    if (!is_file($marker)) @file_put_contents($marker, date('c'));
+}
 
 $meta = fetch("https://api.github.com/repos/$REPO/commits/" . rawurlencode($BRANCH));
 $sha = $meta ? (json_decode($meta, true)['sha'] ?? '') : '';
