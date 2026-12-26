@@ -42,7 +42,7 @@ export function ProductsBox({ projectId, say }: { projectId: string; say: (ok: s
     const r = await fetch('/api/store', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: projectId, ...body }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = ERR[j.error as string]; say('', e ? t(e[0], e[1]) : t('لم يُحفظ.', 'Not saved.')); return null; }
-    return j as { ok: true; added?: number; unsure?: string[]; saved?: number; bad?: number[] };
+    return j as { ok: true; added?: number; unsure?: string[]; saved?: number; bad?: number[]; from?: string | null };
   }
   async function save(p: Product, patch: Partial<Product>) {
     const next = { ...p, ...patch };
