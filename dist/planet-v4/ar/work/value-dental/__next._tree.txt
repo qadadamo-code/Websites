@@ -1,0 +1,8 @@
+:HL["/planet-v4/_next/static/chunks/21v2qbjkpgord.css","style"]
+:HL["/planet-v4/_next/static/media/armstrong_extrabold-s.p.1i2ds591jk0m-.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/planet-v4/_next/static/media/armstrong_regular-s.p.0gqw6xu6fq8by.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/planet-v4/media/thumbs/value/01.webp","image"]
+:HL["/planet-v4/media/thumbs/value/02.webp","image"]
+:HL["/planet-v4/media/thumbs/value/03.webp","image"]
+:HL["/planet-v4/media/thumbs/value/04.webp","image"]
+0:{"tree":{"name":"","param":null,"prefetchHints":0,"slots":{"children":{"name":"(site)","param":null,"prefetchHints":0,"slots":{"children":{"name":"lang","param":{"type":"d","key":"ar","siblings":null},"prefetchHints":16,"slots":{"children":{"name":"work","param":null,"prefetchHints":0,"slots":{"children":{"name":"slug","param":{"type":"d","key":"value-dental","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}}}},"staleTime":300,"buildId":"Cn-XOnw3Dt4vyk5OrB0BI"}
