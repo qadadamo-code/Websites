@@ -3,7 +3,13 @@ import { later } from '@/lib/events';
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const slug = (await params).slug.toLowerCase();
   const { pin, op, collection, id, data } = await req.json().catch(() => ({}));
-  const { data: r, error } = await sbAnon().rpc('najm_db', { p_slug: slug, p_pin: String(pin || ''), p_op: op, p_collection: collection || 'x', p_id: id ?? null, p_data: data ?? null });
+  const args = { p_slug: slug, p_pin: String(pin || ''), p_op: op, p_collection: collection || 'x', p_id: id ?? null, p_data: data ?? null };
+  const sb = sbAnon();
+  const secret = process.env.NAJM_CRON_SECRET || '';
+  // najm_db_s is the same function behind the server secret (supabase/security_2026_12_26.sql), so the PIN can only be
+  // tried through this route. Until that file is run the wrapper does not exist and the old function answers.
+  let { data: r, error } = secret ? await sb.rpc('najm_db_s', { p_secret: secret, ...args }) : await sb.rpc('najm_db', args);
+  if (secret && error && (error.code === 'PGRST202' || /could not find the function/i.test(error.message || ''))) ({ data: r, error } = await sb.rpc('najm_db', args));
   if (error) {
     // a row that breaks the table's rules (set by the owner in Data > Fields and rules)
     const inv = /NAJM_INVALID:([^:]+):(\w+)/.exec(error.message);

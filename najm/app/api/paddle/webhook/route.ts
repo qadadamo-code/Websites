@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { adminMail, mailReady } from '@/lib/mail';
 import { sbAnon } from '@/lib/supabase/server';
-import { planForPrice } from '@/lib/paddle';
+import { PADDLE_ENV, planForPrice } from '@/lib/paddle';
 import { effectivePlans } from '@/lib/planOverride';
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +23,14 @@ export async function POST(req: Request) {
   let ev: any; try { ev = JSON.parse(raw); } catch { return new Response('bad json', { status: 400 }); }
   const type: string = ev.event_type || '';
   const d = ev.data || {};
+  // Sandbox checkouts are paid with Paddle's public test cards. While this deployment runs in sandbox mode they grant
+  // nothing, except for the user ids listed in PADDLE_SANDBOX_UIDS (comma-separated; empty or unset = none).
+  // Answered with 200 so Paddle does not retry.
+  if (PADDLE_ENV === 'sandbox') {
+    const testers = (process.env.PADDLE_SANDBOX_UIDS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+    const who = typeof d.custom_data?.uid === 'string' ? d.custom_data.uid.trim().toLowerCase() : '';
+    if (!who || !testers.includes(who)) return Response.json({ ok: true, ignored: 'sandbox' });
+  }
   const handled = ['transaction.completed', 'subscription.created', 'subscription.updated', 'subscription.canceled', 'subscription.past_due', 'subscription.paused', 'subscription.resumed', 'subscription.activated'];
   if (!handled.includes(type)) return Response.json({ ok: true, ignored: type });
 
