@@ -193,11 +193,93 @@ function csvRows(text: string): string[][] {
   row.push(cell); if (row.some((x) => x.trim())) rows.push(row);
   return rows;
 }
+type Sheet = { products: { key: string; product: ProductInput }[]; bad: number[]; error?: 'HEADER' | 'EMPTY'; has?: { images: boolean; collections: boolean }; from?: 'shopify' | 'woocommerce' };
+const httpsOnly = (l: string[]) => Array.from(new Set(l.map((x) => x.trim()).filter((x) => /^https:\/\/\S+$/i.test(x) && x.length <= 500)));
+/** One product made from an export's rows: the first variant's price is the product's price, and every variant
+ *  becomes an option ("أحمر / M") that carries its own price only when it differs. */
+function exported(name: string, v: { label: string; price: number; cmp: number; sku: string; cost: string }[], o: { images: string[]; category: string; collections: string[]; active: boolean }) {
+  const priced = v.filter((x) => x.price > 0);
+  if (!priced.length) return cleanProduct({ name, price: 0 });
+  const base = priced[0];
+  const named = priced.filter((x) => x.label);
+  const imgs = httpsOnly(o.images);
+  return cleanProduct({
+    name, price: base.price, compare_at: base.cmp > base.price ? base.cmp : null, sku: priced.length === 1 ? base.sku : null,
+    cost: base.cost, image: imgs[0] || '', images: imgs.slice(0, 8), category: o.category, collections: o.collections, active: o.active,
+    options: named.length > 1 || (named.length === 1 && priced.length === 1) ? named.map((x) => (x.price !== base.price ? { label: x.label, price: x.price } : { label: x.label })) : [],
+  });
+}
+/** Shopify's product export: one row per variant (and per extra photo), grouped by Handle. */
+function fromShopify(rows: string[][]): Sheet {
+  const h = rows[0].map((x) => normName(x)); const at = (r: string[], n: string) => { const i = h.indexOf(n); return i < 0 ? '' : (r[i] ?? '').trim(); };
+  const by = new Map<string, { line: number; name: string; type: string; cat: string; tags: string; status: string; published: string; images: string[]; v: { label: string; price: number; cmp: number; sku: string; cost: string }[] }>();
+  const bad: number[] = [];
+  rows.slice(1, 3001).forEach((r, n) => {
+    const handle = at(r, 'handle');
+    if (!handle) { bad.push(n + 2); return; }
+    let g = by.get(handle);
+    if (!g) { g = { line: n + 2, name: '', type: '', cat: '', tags: '', status: '', published: '', images: [], v: [] }; by.set(handle, g); }
+    g.name ||= at(r, 'title'); g.type ||= at(r, 'type'); g.cat ||= at(r, 'product category'); g.tags ||= at(r, 'tags'); g.status ||= at(r, 'status'); g.published ||= at(r, 'published');
+    for (const k of ['image src', 'variant image']) { const u = at(r, k); if (u && !g.images.includes(u)) g.images.push(u); }
+    const price = toNum(at(r, 'variant price'));
+    if (price > 0) {
+      const label = ['option1 value', 'option2 value', 'option3 value'].map((k) => at(r, k)).filter((x) => x && normName(x) !== 'default title').join(' / ');
+      g.v.push({ label, price, cmp: toNum(at(r, 'variant compare at price')), sku: at(r, 'variant sku'), cost: at(r, 'cost per item') });
+    }
+  });
+  const out = new Map<string, { key: string; product: ProductInput }>();
+  for (const g of by.values()) {
+    const status = normName(g.status);
+    const c = exported(g.name, g.v, { images: g.images, category: g.type || g.cat.split('>').pop()?.trim() || '', collections: g.tags.split(','),
+      active: status ? status === 'active' : normName(g.published) !== 'false' });
+    if (c.ok) out.set(c.key, { key: c.key, product: c.product }); else bad.push(g.line);
+  }
+  return { products: Array.from(out.values()), bad: bad.sort((a, b) => a - b), has: { images: true, collections: h.includes('tags') }, from: 'shopify' };
+}
+/** WooCommerce's product export: simple and variable products, with their variations on rows of their own. */
+function fromWoo(rows: string[][]): Sheet {
+  const h = rows[0].map((x) => normName(x)); const at = (r: string[], n: string) => { const i = h.indexOf(n); return i < 0 ? '' : (r[i] ?? '').trim(); };
+  const attrs = h.map((x, i) => (/^attribute \d+ value\(s\)$/.test(x) ? i : -1)).filter((i) => i >= 0);
+  type P = { line: number; id: string; sku: string; name: string; regular: number; sale: number; cost: string; cat: string; tags: string; images: string[]; active: boolean; v: { label: string; price: number; cmp: number; sku: string; cost: string }[] };
+  const list: P[] = []; const byRef = new Map<string, P>(); const bad: number[] = [];
+  const kids: { line: number; parent: string; label: string; price: number; cmp: number; sku: string }[] = [];
+  rows.slice(1, 3001).forEach((r, n) => {
+    const type = normName(at(r, 'type'));
+    const regular = toNum(at(r, 'regular price')), sale = toNum(at(r, 'sale price'));
+    if (type.includes('variation')) {
+      const label = attrs.map((i) => (r[i] ?? '').trim()).filter(Boolean).join(' / ');
+      kids.push({ line: n + 2, parent: at(r, 'parent'), label, price: sale > 0 ? sale : regular, cmp: sale > 0 ? regular : 0, sku: at(r, 'sku') });
+      return;
+    }
+    const p: P = { line: n + 2, id: at(r, 'id'), sku: at(r, 'sku'), name: at(r, 'name'), regular, sale, cost: '', cat: at(r, 'categories').split(',')[0]?.split('>').pop()?.trim() || '', tags: at(r, 'tags'),
+      images: at(r, 'images').split(','), active: at(r, 'published') !== '0' && at(r, 'published') !== '-1', v: [] };
+    list.push(p);
+    if (p.id) byRef.set('id:' + p.id, p);
+    if (p.sku) byRef.set(normName(p.sku), p);
+  });
+  for (const k of kids) {
+    const ref = k.parent.toLowerCase().startsWith('id:') ? 'id:' + k.parent.slice(3).trim() : normName(k.parent);
+    const p = byRef.get(ref);
+    if (p && k.price > 0) p.v.push({ label: k.label, price: k.price, cmp: k.cmp, sku: k.sku, cost: '' }); else bad.push(k.line);
+  }
+  const out = new Map<string, { key: string; product: ProductInput }>();
+  for (const p of list) {
+    const v = p.v.length ? p.v : [{ label: '', price: p.sale > 0 ? p.sale : p.regular, cmp: p.sale > 0 ? p.regular : 0, sku: p.sku, cost: '' }];
+    const c = exported(p.name, v, { images: p.images, category: p.cat, collections: p.tags.split(','), active: p.active });
+    if (c.ok) out.set(c.key, { key: c.key, product: c.product }); else bad.push(p.line);
+  }
+  return { products: Array.from(out.values()), bad: bad.sort((a, b) => a - b), has: { images: h.includes('images'), collections: h.includes('tags') }, from: 'woocommerce' };
+}
+
 /** A product sheet saved as CSV: a header row (name, price, sku, category, image, options; Arabic headers work too),
- *  then one product per row. Options are written "M | L | XL=270". Rows that cannot be read are reported by number. */
-export function parseProductsCsv(text: string): { products: { key: string; product: ProductInput }[]; bad: number[]; error?: 'HEADER' | 'EMPTY'; has?: { images: boolean; collections: boolean } } {
-  const rows = csvRows(String(text || '').slice(0, 400000));
+ *  then one product per row. Options are written "M | L | XL=270". Rows that cannot be read are reported by number.
+ *  A product export from Shopify or WooCommerce is read as it comes, variants and photos included. */
+export function parseProductsCsv(text: string): Sheet {
+  const rows = csvRows(String(text || '').slice(0, 2000000));
   if (rows.length < 2) return { products: [], bad: [], error: 'EMPTY' };
+  const head = rows[0].map((x) => normName(x));
+  if (head.includes('handle') && head.includes('variant price')) return fromShopify(rows);
+  if (head.includes('regular price') && head.includes('type') && head.includes('name')) return fromWoo(rows);
   const cols = rows[0].map((h) => HEAD[normName(h)]);
   if (!cols.includes('name') || !cols.includes('price')) return { products: [], bad: [], error: 'HEADER' };
   const out = new Map<string, { key: string; product: ProductInput }>(); const bad: number[] = [];

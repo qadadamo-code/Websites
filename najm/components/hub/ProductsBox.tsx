@@ -60,10 +60,11 @@ export function ProductsBox({ projectId, say }: { projectId: string; say: (ok: s
   }
   async function sheet(f: File | undefined) {
     if (!f) return;
-    if (f.size > 400000) return say('', t('الملف أكبر من المسموح (400 ك.ب).', 'The file is too large (400 KB max).'));
+    if (f.size > 2000000) return say('', t('الملف أكبر من المسموح (2 م.ب).', 'The file is too large (2 MB max).'));
     const j = await call({ action: 'sheet', csv: await f.text() });
     if (!j) return;
-    say(t(`حُفظ ${j.saved} منتج من الملف.`, `${j.saved} products saved from the file.`) + (j.bad?.length ? ' ' + t('صفوف لم تُقرأ: ', 'Rows not read: ') + j.bad.join('، ') : ''));
+    const src = j.from === 'shopify' ? t(' (ملف تصدير Shopify)', ' (Shopify export)') : j.from === 'woocommerce' ? t(' (ملف تصدير WooCommerce)', ' (WooCommerce export)') : '';
+    say(t(`حُفظ ${j.saved} منتج من الملف${src}.`, `${j.saved} products saved from the file${src}.`) + (j.from ? ' ' + t('اكتب الكميات في تبويب «المخزون».', 'Set quantities in the Stock tab.') : '') + (j.bad?.length ? ' ' + t('صفوف لم تُقرأ: ', 'Rows not read: ') + j.bad.join('، ') : ''));
     load();
   }
   async function del(p: Product) {
@@ -82,6 +83,7 @@ export function ProductsBox({ projectId, say }: { projectId: string; say: (ok: s
       </div>
       <p className="muted sm">{t('سعر المنتج هنا هو السعر الذي يُحصَّل عند الطلب، ويظهر على زر الطلب في الموقع. إذا كان السعر مكتوباً كنص في مكان آخر من الصفحة ولم يتغيّر، اطلب من نجم تحديثه.', 'The price here is the price charged at checkout and shown on the order button. If the price is also written as plain text elsewhere on the page and did not change, ask Najm to update it.')}</p>
       <p className="muted sm">{t('ملف CSV: الصف الأول عناوين (الاسم، السعر، التكلفة، الرمز، التصنيف، الصورة، الخيارات)، ثم منتج في كل صف. الاسم الموجود يُحدَّث والجديد يُضاف.', 'CSV file: first row is headers (name, price, cost, sku, category, image, options), then one product per row. Known names are updated, new ones added.')}</p>
+      <p className="muted sm">{t('تنقل متجرك من Shopify أو WooCommerce؟ ارفع ملف تصدير المنتجات كما هو، فيقرأ نجم الأسماء والأسعار والخيارات والصور والتصنيفات.', 'Moving from Shopify or WooCommerce? Upload the product export as it is; Najm reads names, prices, variants, photos and categories.')}</p>
       <p className="muted sm">{t('الخيارات (مقاس، لون): اكتبها مفصولة بفاصلة، ولخيار بسعر مختلف اكتب «XL=270».', 'Options (size, colour): separate with commas; for an option with its own price write "XL=270".')}</p>
       <p className="muted sm">{t('الصور: حتى 8 روابط تبدأ بـ https تفصل بينها بـ |، والأولى هي الصورة الرئيسية. المجموعات (مثل «عروض الشتاء»): اكتبها مفصولة بفاصلة، والمنتج يدخل أكثر من مجموعة. يعرضها الموقع عند بنائه أو تعديله التالي.', 'Photos: up to 8 links starting with https, separated by |; the first is the main photo. Collections (such as "Winter offers"): separate with commas; a product can be in several. The site shows them from its next build or edit.')}</p>
       {feed && rows && rows.length > 0 && (
