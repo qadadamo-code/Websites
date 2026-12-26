@@ -384,3 +384,4 @@ audio.ibx-media { width: 240px; }
 .hx-field>span i{font-style:normal;opacity:.8}
 .hx-field>p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .c-saved{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:12px;border-top:1px solid var(--line,rgba(0,0,0,.08))}
+.pb-imgs{display:inline-flex;align-items:center;gap:6px}.pb-imgs img{width:28px;height:28px;object-fit:cover;border-radius:6px;border:1px solid var(--line);flex:none}.pb-imgs small{font-size:11px}

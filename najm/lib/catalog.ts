@@ -5,13 +5,36 @@ import { normName, pagePrices, type PayItem } from '@/lib/paymob';
 // keeps the older rule (every price is checked against the published page).
 
 export type CatOption = { label: string; price?: number | null };
-export type CatRow = { key: string; active: boolean; name?: string; price?: number; compare_at?: number | null; image?: string | null; category?: string | null; sku?: string | null; options?: CatOption[] };
-export type ProductInput = { name: string; price: number; sku: string | null; compare_at: number | null; image: string | null; category: string | null; options: CatOption[]; active: boolean; cost: number | null };
+export type CatRow = { key: string; active: boolean; name?: string; price?: number; compare_at?: number | null; image?: string | null; images?: string[]; collections?: string[]; category?: string | null; sku?: string | null; options?: CatOption[] };
+export type ProductInput = { name: string; price: number; sku: string | null; compare_at: number | null; image: string | null; images: string[]; collections: string[]; category: string | null; options: CatOption[]; active: boolean; cost: number | null };
 
 const money = (v: unknown) => { const n = Math.round(Number(v) * 100) / 100; return Number.isFinite(n) && n > 0 && n <= 500000 ? n : null; };
 /** What the product costs the owner: empty means unknown, zero is allowed. */
 const costOf = (v: unknown) => { if (v == null || v === '') return null; const n = Math.round(Number(v) * 100) / 100; return Number.isFinite(n) && n >= 0 && n <= 500000 ? n : null; };
 const text = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[\n|,،]+/) : []);
+
+/** Extra photos of a product (schema v106): https links only, no repeats, at most 8. Null when a link is not https. */
+export function cleanImages(raw: unknown): string[] | null {
+  const out: string[] = [];
+  for (const r of listOf(raw)) {
+    const u = String(r ?? '').trim();
+    if (!u) continue;
+    if (!/^https:\/\/\S+$/i.test(u) || u.length > 500) return null;
+    if (!out.includes(u)) out.push(u);
+  }
+  return out.slice(0, 8);
+}
+/** Collections a product belongs to (schema v106), e.g. "عروض الشتاء": names of up to 40 letters, no repeats, at most 10. */
+export function cleanCollections(raw: unknown): string[] {
+  const seen = new Set<string>(); const out: string[] = [];
+  for (const r of listOf(raw)) {
+    const label = text(r, 40); const k = normName(label);
+    if (!k || seen.has(k)) continue;
+    seen.add(k); out.push(label);
+  }
+  return out.slice(0, 10);
+}
 
 /** What the public catalogue function returns, read defensively. */
 export function readCatalog(raw: unknown): CatRow[] {
@@ -26,6 +49,7 @@ export function readCatalog(raw: unknown): CatRow[] {
     const price = money(o.price);
     if (price == null) continue;
     out.push({ key, active: true, name: text(o.name, 120) || key, price, compare_at: money(o.compare_at), image: typeof o.image === 'string' ? o.image : null,
+      images: cleanImages(o.images) || [], collections: cleanCollections(o.collections),
       category: typeof o.category === 'string' ? o.category : null, sku: typeof o.sku === 'string' ? o.sku : null, options: cleanOptions(o.options) });
   }
   return out;
@@ -54,7 +78,10 @@ export function cleanProduct(raw: unknown): { ok: true; product: ProductInput; k
   if (price == null) return { ok: false, error: 'PRICE' };
   const image = text(o.image, 500);
   if (image && !/^https:\/\//i.test(image)) return { ok: false, error: 'IMAGE' };
-  return { ok: true, key, product: { name, price, sku: text(o.sku, 60) || null, compare_at: money(o.compare_at), image: image || null, category: text(o.category, 80) || null, options: cleanOptions(o.options), active: o.active !== false, cost: costOf(o.cost) } };
+  const images = cleanImages(o.images);
+  if (images == null) return { ok: false, error: 'IMAGE' };
+  return { ok: true, key, product: { name, price, sku: text(o.sku, 60) || null, compare_at: money(o.compare_at), image: image || images[0] || null, images, collections: cleanCollections(o.collections),
+    category: text(o.category, 80) || null, options: cleanOptions(o.options), active: o.active !== false, cost: costOf(o.cost) } };
 }
 
 /** The price the catalogue holds for a line: the chosen option's own price when it has one, otherwise the product's. */
@@ -149,6 +176,7 @@ const HEAD: Record<string, keyof ProductInput> = {
   name: 'name', 'الاسم': 'name', 'المنتج': 'name', 'اسم المنتج': 'name', product: 'name', title: 'name',
   price: 'price', 'السعر': 'price', sku: 'sku', 'الرمز': 'sku', 'الكود': 'sku',
   category: 'category', 'التصنيف': 'category', 'القسم': 'category', image: 'image', 'الصورة': 'image',
+  images: 'images', 'الصور': 'images', 'صور إضافية': 'images', collections: 'collections', 'المجموعات': 'collections', 'المجموعة': 'collections', collection: 'collections',
   options: 'options', 'الخيارات': 'options', compare_at: 'compare_at', 'السعر قبل الخصم': 'compare_at', cost: 'cost', 'التكلفة': 'cost', 'تكلفة': 'cost', 'سعر الشراء': 'cost',
 };
 function csvRows(text: string): string[][] {
@@ -167,7 +195,7 @@ function csvRows(text: string): string[][] {
 }
 /** A product sheet saved as CSV: a header row (name, price, sku, category, image, options; Arabic headers work too),
  *  then one product per row. Options are written "M | L | XL=270". Rows that cannot be read are reported by number. */
-export function parseProductsCsv(text: string): { products: { key: string; product: ProductInput }[]; bad: number[]; error?: 'HEADER' | 'EMPTY' } {
+export function parseProductsCsv(text: string): { products: { key: string; product: ProductInput }[]; bad: number[]; error?: 'HEADER' | 'EMPTY'; has?: { images: boolean; collections: boolean } } {
   const rows = csvRows(String(text || '').slice(0, 400000));
   if (rows.length < 2) return { products: [], bad: [], error: 'EMPTY' };
   const cols = rows[0].map((h) => HEAD[normName(h)]);
@@ -176,12 +204,15 @@ export function parseProductsCsv(text: string): { products: { key: string; produ
   rows.slice(1, 501).forEach((r, n) => {
     const o: Record<string, unknown> = {};
     cols.forEach((k, i) => { if (k) o[k] = (r[i] ?? '').trim(); });
+    if (typeof o.images === 'string') o.images = o.images.split('|');
+    if (typeof o.collections === 'string') o.collections = o.collections.split('|');
     if (typeof o.options === 'string') o.options = o.options.split('|').map((x) => x.trim()).filter(Boolean).map((x) => { const m = x.match(/^(.*?)\s*=\s*([0-9٠-٩.]+)$/); return m ? { label: m[1], price: toNum(m[2]) } : { label: x }; });
     o.price = toNum(o.price); if (o.compare_at) o.compare_at = toNum(o.compare_at); if (o.cost != null && o.cost !== '') o.cost = toNum(o.cost);
     const c = cleanProduct(o);
     if (c.ok) out.set(c.key, { key: c.key, product: c.product }); else bad.push(n + 2);
   });
-  return { products: Array.from(out.values()), bad };
+  // a sheet without photo or collection columns leaves the products' saved photos and collections as they are
+  return { products: Array.from(out.values()), bad, has: { images: cols.includes('images'), collections: cols.includes('collections') } };
 }
 const toNum = (v: unknown) => Number(String(v ?? '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[^0-9.]/g, ''));
 
