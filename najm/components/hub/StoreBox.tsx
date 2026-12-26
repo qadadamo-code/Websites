@@ -1,11 +1,13 @@
 'use client';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ShoppingBag, Printer, Plus, Trash2, Save, Truck, Ticket, Boxes, BarChart3, Settings2, Download, Undo2, FileDown, Star } from 'lucide-react';
+import { ShoppingBag, Printer, Plus, Trash2, Save, Truck, Ticket, Boxes, BarChart3, Settings2, Download, Undo2, FileDown, Star, Wallet } from 'lucide-react';
 import { useUI } from '@/components/providers';
 import { sb } from '@/lib/supabase/client';
 import { toXlsx, downloadBlob } from '@/lib/xlsx';
 import { ProductsBox } from './ProductsBox';
 import { ReviewsBox } from './ReviewsBox';
+import { ExpensesBox } from './ExpensesBox';
+import { expensesSince } from '@/lib/expenses';
 import type { Profit } from '@/lib/profit';
 import { invoiceHtml } from '@/lib/invoice';
 import { csvCell } from '@/lib/csv';
@@ -31,9 +33,12 @@ const blankStore: Store = { cod: false, tax_rate: 0, tax_included: true, min_ord
 const norm = (t: string) => t.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/ـ/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 const fmt = (n: number) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 
-export function StoreBox({ projectId }: { projectId: string }) {
+type View = 'orders' | 'returns' | 'report' | 'expenses' | 'coupons' | 'products' | 'reviews' | 'stock' | 'digital' | 'settings';
+/** `only`: the tabs a member with the products-and-stock or the accountant role may open (schema v107); the owner and editors get all. */
+export function StoreBox({ projectId, only }: { projectId: string; only?: View[] }) {
   const { t, lang, day } = useUI();
-  const [view, setView] = useState<'orders' | 'returns' | 'report' | 'coupons' | 'products' | 'reviews' | 'stock' | 'digital' | 'settings'>('orders');
+  const [view, setView] = useState<View>(only?.[0] || 'orders');
+  const [expTotal, setExpTotal] = useState<number | null>(null);
   const [rets, setRets] = useState<Ret[]>([]);
   const [digi, setDigi] = useState<Digital[]>([]);
   const [newD, setNewD] = useState({ name: '', url: '', note: '' });
@@ -77,6 +82,10 @@ export function StoreBox({ projectId }: { projectId: string }) {
     setProf(null);
     fetch('/api/store', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ project: projectId, action: 'profit', days }) })
       .then((r) => (r.ok ? r.json() : null)).then((j) => setProf(j?.profit || null)).catch(() => setProf(null));
+    // the store's recorded expenses in the same period, for profit after expenses (schema v107)
+    const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+    setExpTotal(null);
+    sb().from('najm_store_expenses').select('spent_on,amount').eq('project_id', projectId).gte('spent_on', since).limit(5000).then(({ data, error }) => setExpTotal(error ? null : expensesSince((data as { spent_on: string; amount: number }[]) || [], since)));
     sb().from('najm_wishes').select('item,adds,removes').eq('project_id', projectId).order('adds', { ascending: false }).limit(10).then(({ data, error }) => setWish(error ? null : ((data as { item: string; adds: number; removes: number }[]) || [])));
   }, [view, days, projectId]);
 
@@ -164,7 +173,8 @@ export function StoreBox({ projectId }: { projectId: string }) {
   }
 
   if (ready === false) return <div className="card db"><h3><ShoppingBag size={18} /> {t('المتجر', 'Store')}</h3><p className="muted">{t('المتجر غير مفعّل بعد على هذا الخادم.', 'The store is not switched on yet.')}</p></div>;
-  const V: [typeof view, string, string, ReactNode][] = [['orders', 'الطلبات', 'Orders', <Truck key="o" size={14} />], ['report', 'المبيعات', 'Sales', <BarChart3 key="r" size={14} />], ['coupons', 'الكوبونات', 'Coupons', <Ticket key="c" size={14} />], ['returns', 'المرتجعات', 'Returns', <Undo2 key="rt" size={14} />], ['products', 'المنتجات', 'Products', <ShoppingBag key="p" size={14} />], ['reviews', 'التقييمات', 'Reviews', <Star key="rv" size={14} />], ['stock', 'المخزون', 'Stock', <Boxes key="s" size={14} />], ['digital', 'منتجات رقمية', 'Digital', <FileDown key="dg" size={14} />], ['settings', 'الإعدادات', 'Settings', <Settings2 key="g" size={14} />]];
+  const ALL: [View, string, string, ReactNode][] = [['orders', 'الطلبات', 'Orders', <Truck key="o" size={14} />], ['report', 'المبيعات', 'Sales', <BarChart3 key="r" size={14} />], ['expenses', 'المصروفات', 'Expenses', <Wallet key="e" size={14} />], ['coupons', 'الكوبونات', 'Coupons', <Ticket key="c" size={14} />], ['returns', 'المرتجعات', 'Returns', <Undo2 key="rt" size={14} />], ['products', 'المنتجات', 'Products', <ShoppingBag key="p" size={14} />], ['reviews', 'التقييمات', 'Reviews', <Star key="rv" size={14} />], ['stock', 'المخزون', 'Stock', <Boxes key="s" size={14} />], ['digital', 'منتجات رقمية', 'Digital', <FileDown key="dg" size={14} />], ['settings', 'الإعدادات', 'Settings', <Settings2 key="g" size={14} />]];
+  const V = only ? ALL.filter(([k]) => only.includes(k)) : ALL;
   return (
     <div className="card db st">
       <div className="db-top">
@@ -244,6 +254,14 @@ export function StoreBox({ projectId }: { projectId: string }) {
               </div>
               <div><b>{t('الأعلى ربحاً', 'Most profitable')}</b>{prof.rows.slice(0, 8).map((x) => <div key={x.name} className="st-li"><span>{x.name}</span><span>{x.qty} · <span dir="ltr">{fmt(x.profit)}</span></span></div>)}</div></div>
             ) : <p className="muted sm">{t('لمعرفة الربح: اكتب تكلفة كل منتج في تبويب «المنتجات».', 'To see profit: enter each product\'s cost in the Products tab.')}</p>)}
+            {expTotal != null && expTotal > 0 && (
+              <div className="st-cols"><div>
+                <b>{t('بعد المصروفات', 'After expenses')}</b>
+                <div className="st-li"><span>{t('مصروفات المتجر في الفترة', 'Store expenses in the period')}</span><span dir="ltr">{fmt(expTotal)}</span></div>
+                {prof && prof.known_sales > 0 && <div className="st-li"><span><b>{t('صافي الربح', 'Net profit')}</b></span><span dir="ltr"><b>{fmt(Math.round((prof.profit - expTotal) * 100) / 100)}</b></span></div>}
+                <p className="muted sm">{prof && prof.known_sales > 0 ? t('الربح من المنتجات مطروحاً منه المصروفات المسجّلة في تبويب «المصروفات».', 'Profit on products minus the expenses recorded in the Expenses tab.') : t('اكتب تكلفة المنتجات ليظهر صافي الربح.', 'Enter product costs to see net profit.')}</p>
+              </div></div>
+            )}
             <p className="muted sm">{t(`بطاقة: ${rep.card} · عند الاستلام: ${rep.cod} · خصومات: ${fmt(rep.discounts)} · توصيل: ${fmt(rep.shipping)} · ضريبة: ${fmt(rep.tax)}`, `Card: ${rep.card} · COD: ${rep.cod} · Discounts: ${fmt(rep.discounts)} · Delivery: ${fmt(rep.shipping)} · Tax: ${fmt(rep.tax)}`)}</p>
           </>}
         </div>
@@ -275,6 +293,7 @@ export function StoreBox({ projectId }: { projectId: string }) {
       )}
 
       {view === 'products' && <ProductsBox projectId={projectId} say={say} />}
+      {view === 'expenses' && <ExpensesBox projectId={projectId} currency={store.currency || 'EGP'} />}
       {view === 'reviews' && <ReviewsBox projectId={projectId} say={say} />}
 
       {view === 'stock' && (

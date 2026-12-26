@@ -56,7 +56,7 @@ export default function Dashboard() {
   const shown = (projects || []).filter((p) => (!folder || p.folder === folder) && hit(p));
   const sharedShown = shared.filter(hit);
   const memberHref = (pid: string) => memberHome(pid, roles[pid], permsMap[pid]);
-  const roleText = (pid: string) => (roles[pid] === 'orders' ? t('الطلبات', 'Orders') : roles[pid] === 'viewer' ? t('مشاهد', 'Viewer') : roles[pid] === 'data' ? t('البيانات', 'Data') : roles[pid] === 'analyst' ? t('التحليلات', 'Analytics') : roles[pid] === 'custom' ? t('صلاحيات مخصصة', 'Custom permissions') : t('محرّر', 'Editor'));
+  const roleText = (pid: string) => (roles[pid] === 'orders' ? t('الطلبات', 'Orders') : roles[pid] === 'viewer' ? t('مشاهد', 'Viewer') : roles[pid] === 'data' ? t('البيانات', 'Data') : roles[pid] === 'analyst' ? t('التحليلات', 'Analytics') : roles[pid] === 'store' ? t('المنتجات والمخزون', 'Products and stock') : roles[pid] === 'accountant' ? t('المحاسب', 'Accountant') : roles[pid] === 'custom' ? t('صلاحيات مخصصة', 'Custom permissions') : t('محرّر', 'Editor'));
   async function duplicate(p: P) {
     if (busy) return; setBusy(p.id); setMsg('');
     const s = sb();
