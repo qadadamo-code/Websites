@@ -57,6 +57,33 @@ function is_live_data($rel) {
     return (bool) preg_match('#(^|/)(storage|uploads)/#', $rel);
 }
 
+// Stream the repo zip straight to disk: it is over 1.5 GB now, too big to hold in PHP memory.
+function download_to($url, $dest) {
+    if (function_exists('curl_init')) {
+        $fh = fopen($dest, 'wb');
+        if (!$fh) return false;
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_FILE => $fh, CURLOPT_FOLLOWLOCATION => true, CURLOPT_TIMEOUT => 1200, CURLOPT_CONNECTTIMEOUT => 30,
+            CURLOPT_HTTPHEADER => ['User-Agent: planet-deploy'],
+        ]);
+        $ok = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+        curl_close($ch);
+        fclose($fh);
+        if (!$ok || $code !== 200) { logline("download error: http $code $err"); return false; }
+        return true;
+    }
+    $ctx = stream_context_create(['http' => ['header' => "User-Agent: planet-deploy\r\n", 'timeout' => 1200]]);
+    $in = @fopen($url, 'rb', false, $ctx);
+    $out = @fopen($dest, 'wb');
+    if (!$in || !$out) return false;
+    $n = stream_copy_to_stream($in, $out);
+    fclose($in); fclose($out);
+    return $n > 0;
+}
+
 $lock = fopen($STATE_DIR . '/.lock', 'c');
 if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) exit;
 
@@ -69,10 +96,8 @@ $sitesKey  = md5(json_encode($SITES));
 $current   = @trim(@file_get_contents($stateFile));
 if ($current === "$sha $sitesKey" && !in_array('--force', $argv ?? [], true)) exit;
 
-$zipData = fetch("https://codeload.github.com/$REPO/zip/$sha");
-if (!$zipData) { logline("download failed for $sha"); exit(1); }
 $tmp = tempnam(sys_get_temp_dir(), 'pd');
-file_put_contents($tmp, $zipData);
+if (!download_to("https://codeload.github.com/$REPO/zip/$sha", $tmp)) { logline("download failed for $sha"); @unlink($tmp); exit(1); }
 $zip = new ZipArchive();
 if ($zip->open($tmp) !== true) { logline('bad zip'); @unlink($tmp); exit(1); }
 
@@ -110,6 +135,18 @@ if (!is_file("$MAIN_BK/done")) {
     } else {
         logline('planet-main: backup FAILED, switch skipped');
         unset($SITES['planet-site']);
+    }
+}
+// web.theplanetco.com runs its own copy of dist/api/deploy.php, which can only update itself after a
+// successful download. Keep that file current from here so a broken copy can't block it for good.
+$webDeployer = $HOME . '/web.theplanetco.com/api/deploy.php';
+$idx = $zip->locateName($root . 'dist/api/deploy.php');
+if ($idx !== false && is_file($webDeployer)) {
+    $new = $zip->getFromIndex($idx);
+    if ($new && $new !== @file_get_contents($webDeployer)) {
+        file_put_contents($webDeployer . '.tmp', $new);
+        rename($webDeployer . '.tmp', $webDeployer);
+        logline('web deployer updated');
     }
 }
 $ok = true;
