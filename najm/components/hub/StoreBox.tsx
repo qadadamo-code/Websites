@@ -19,12 +19,14 @@ import './hub.css';
 
 type Zone = { name: string; fee: number | string; free_over?: number | string | null };
 type Carrier = { name: string; url: string };
-type Store = { cod: boolean; tax_rate: number; tax_included: boolean; min_order: number; zones: Zone[]; low_stock: number; currency: string; carriers: Carrier[]; returns_days: number; cart_reminder: boolean };
+type Store = { cod: boolean; tax_rate: number; tax_included: boolean; min_order: number; zones: Zone[]; low_stock: number; currency: string; carriers: Carrier[]; returns_days: number; cart_reminder: boolean; branches?: string[] };
 type Ret = { id: number; ref: string; items: { name: string; qty: number; price: number }[]; reason: string; status: string; amount: number | null; restocked: boolean; note: string | null; created_at: string };
 type Digital = { key: string; name: string; url: string; note: string | null };
 const CURS = ['EGP', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'QAR', 'MAD', 'TRY', 'CAD', 'AUD'];
 type Coupon = { id?: number; code: string; kind: 'percent' | 'fixed' | 'shipping'; value: number; min_total: number; max_uses: number | null; used?: number; once_per_phone: boolean; ends_at: string | null; enabled: boolean };
-type Stock = { key: string; name: string; qty: number; track: boolean; sku?: string | null };
+type Stock = { key: string; name: string; qty: number; track: boolean; sku?: string | null; branch_qty?: Record<string, number> };
+/** Branch names as typed: trimmed, no repeats, at most 10 (schema v108). */
+const cleanBranches = (l: unknown): string[] => Array.from(new Set((Array.isArray(l) ? l : String(l ?? '').split(/[,،\n]/)).map((x) => String(x).replace(/\s+/g, ' ').trim().slice(0, 60)).filter(Boolean))).slice(0, 10);
 type Order = { ref: string; status: string; total: number; currency?: string; method?: string | null; items: { name: string; qty: number; price: number; variant?: string }[]; customer: { name?: string; phone?: string; address?: string; notes?: string }; created_at: string; fulfillment: string; tracking: string | null; carrier: string | null; zone: string | null; coupon: string | null; discount: number; shipping: number };
 type Report = { orders: number; revenue: number; discounts: number; shipping: number; tax: number; cod: number; card: number; open: number; by_day: { day: string; orders: number; revenue: number }[]; top: { name: string; qty: number; revenue: number }[]; coupons: { code: string; uses: number; discount: number }[]; low: { name: string; qty: number }[] };
 
@@ -57,13 +59,14 @@ export function StoreBox({ projectId, only }: { projectId: string; only?: View[]
   const [newS, setNewS] = useState({ name: '', qty: '' });
   const [delAsk, setDelAsk] = useState<string | null>(null);
   const say = (m: string, e = '') => { setMsg(m); setErr(e); };
+  const branchList = cleanBranches(store.branches);
 
   const load = useCallback(async () => {
     const c = sb();
     const [st, cp, sk, od, rt, dg] = await Promise.all([
       c.from('najm_store').select('*').eq('project_id', projectId).maybeSingle(),
       c.from('najm_site_coupons').select('id,code,kind,value,min_total,max_uses,used,once_per_phone,ends_at,enabled').eq('project_id', projectId).order('id'),
-      c.from('najm_stock').select('key,name,qty,track,sku').eq('project_id', projectId).order('name'),
+      c.from('najm_stock').select('key,name,qty,track,sku,branch_qty').eq('project_id', projectId).order('name'),
       c.from('najm_pay_orders').select('ref,status,total,currency,method,items,customer,created_at,fulfillment,tracking,carrier,zone,coupon,discount,shipping').eq('project_id', projectId).in('status', ['paid', 'cod']).order('id', { ascending: false }).limit(100),
       c.from('najm_returns').select('id,ref,items,reason,status,amount,restocked,note,created_at').eq('project_id', projectId).order('id', { ascending: false }).limit(100),
       c.from('najm_digital').select('key,name,url,note').eq('project_id', projectId).order('name'),
@@ -92,7 +95,7 @@ export function StoreBox({ projectId, only }: { projectId: string; only?: View[]
   async function saveStore() {
     const zones = store.zones.map((z) => ({ name: String(z.name).trim(), fee: Number(z.fee) || 0, free_over: z.free_over === '' || z.free_over == null ? null : Number(z.free_over) })).filter((z) => z.name);
     const carriers = (store.carriers || []).map((c) => ({ name: String(c.name).trim().slice(0, 40), url: String(c.url).trim().slice(0, 300) })).filter((c) => c.name && /^https:\/\/[^\s<>"]+\{n\}/.test(c.url));
-    const more = hasMore ? { currency: store.currency, carriers, returns_days: Math.max(0, Math.min(90, Math.floor(Number(store.returns_days) || 0))), cart_reminder: store.cart_reminder } : {};
+    const more = hasMore ? { currency: store.currency, carriers, returns_days: Math.max(0, Math.min(90, Math.floor(Number(store.returns_days) || 0))), cart_reminder: store.cart_reminder, branches: cleanBranches(store.branches) } : {};
     const { error } = await sb().from('najm_store').upsert({ project_id: projectId, cod: store.cod, tax_rate: Number(store.tax_rate) || 0, tax_included: store.tax_included, min_order: Number(store.min_order) || 0, zones, low_stock: Number(store.low_stock) || 0, ...more, updated_at: new Date().toISOString() });
     if (error) say('', t('لم يُحفظ: راجع الأرقام (الضريبة حتى 30%).', 'Not saved: check the numbers (tax up to 30%).')); else say(t('حُفظت إعدادات المتجر.', 'Store settings saved.'));
   }
@@ -108,6 +111,15 @@ export function StoreBox({ projectId, only }: { projectId: string; only?: View[]
   async function delCoupon(id: number) {
     if (delAsk !== 'c' + id) { setDelAsk('c' + id); return; }
     setDelAsk(null); await sb().from('najm_site_coupons').delete().eq('id', id); load();
+  }
+  // one branch's quantity; the total is their sum, kept by the database (schema v108)
+  async function setBranchQty(s: Stock, branch: string, qty: number) {
+    const next = { ...(s.branch_qty || {}) };
+    if (!Object.keys(next).length && s.qty > 0 && branch !== branchList[0]) next[branchList[0]] = s.qty; // stock before branches stays in the first one
+    next[branch] = Math.max(0, Math.floor(qty) || 0);
+    const { data, error } = await sb().from('najm_stock').update({ branch_qty: next, updated_at: new Date().toISOString() }).eq('project_id', projectId).eq('key', s.key).select('qty,branch_qty').maybeSingle();
+    if (error || !data) { say('', t('لم يُحفظ.', 'Not saved.')); return; }
+    setStock((l) => l.map((x) => (x.key === s.key ? { ...x, qty: data.qty, branch_qty: data.branch_qty } : x)));
   }
   async function setQty(s: Stock, qty: number, track = s.track) {
     await sb().from('najm_stock').update({ qty: Math.max(0, Math.floor(qty)), track, updated_at: new Date().toISOString() }).eq('project_id', projectId).eq('key', s.key);
@@ -305,14 +317,16 @@ export function StoreBox({ projectId, only }: { projectId: string; only?: View[]
             <button className="btn btn-ghost sm" onClick={addStock} aria-label={t('أضف إلى المخزون', 'Add to stock')} title={t('أضف إلى المخزون', 'Add to stock')}><Plus size={14} /></button>
           </div>
           <p className="muted sm">{t('للمقاسات والألوان: أضف سطراً لكل خيار باسم «المنتج / الخيار» كما يختاره العميل، مثل «تيشيرت / أحمر / L».', 'For sizes and colours: add one row per option named "Product / Option" as the customer picks it, e.g. "T-shirt / Red / L".')}</p>
+          {branchList.length > 0 && <p className="muted sm">{t('لكل فرع كميته، والمجموع هو ما يبيعه الموقع. الطلب المدفوع يُخصم من الفرع الأكثر رصيداً أولاً، والمرتجع يعود إليه؛ انقل الكميات بين الفروع بتعديل الأرقام.', 'Each branch has its own quantity; the total is what the site sells. A paid order comes out of the branch with the most stock first and a return goes back to it; move stock between branches by editing the numbers.')}</p>}
           <p className="muted sm">{t('المنتج المتتبَّع ينقص تلقائياً مع كل طلب مدفوع أو عند الاستلام، ويُرفض الطلب إذا نفد، ويعود المخزون عند إلغاء الطلب.', 'Tracked products go down with each paid or COD order, orders are refused when sold out, and cancelling returns the stock.')}</p>
           {stock.length === 0 ? <p className="muted db-empty">{t('لا منتجات في المخزون بعد.', 'No stock yet.')}</p> : (
-            <div className="db-tb"><table><thead><tr><th>{t('المنتج', 'Product')}</th><th>{t('تتبّع', 'Track')}</th><th>{t('الكمية', 'Qty')}</th><th /></tr></thead><tbody>
+            <div className="db-tb"><table><thead><tr><th>{t('المنتج', 'Product')}</th><th>{t('تتبّع', 'Track')}</th>{branchList.map((b) => <th key={b}>{b}</th>)}<th>{branchList.length ? t('المجموع', 'Total') : t('الكمية', 'Qty')}</th><th /></tr></thead><tbody>
               {stock.map((s) => (
                 <tr key={s.key} className={s.track && s.qty <= store.low_stock ? 'on' : ''}>
                   <td>{s.name}</td>
                   <td><input type="checkbox" checked={s.track} onChange={(e) => setQty(s, s.qty, e.target.checked)} /></td>
-                  <td><input className="input st-qty" type="number" min={0} defaultValue={s.qty} onBlur={(e) => Number(e.target.value) !== s.qty && setQty(s, Number(e.target.value))} /></td>
+                  {branchList.map((b) => { const cur = s.branch_qty && Object.keys(s.branch_qty).length ? Number(s.branch_qty[b] ?? 0) : b === branchList[0] ? s.qty : 0; return <td key={b + ':' + s.qty}><input className="input st-qty" type="number" min={0} defaultValue={cur} aria-label={b} onBlur={(e) => Number(e.target.value) !== cur && setBranchQty(s, b, Number(e.target.value))} /></td>; })}
+                  <td>{branchList.length ? <b>{s.qty}</b> : <input className="input st-qty" type="number" min={0} defaultValue={s.qty} onBlur={(e) => Number(e.target.value) !== s.qty && setQty(s, Number(e.target.value))} />}</td>
                   <td><button className="btn btn-ghost sm db-del" onClick={() => delStock(s.key)}><Trash2 size={13} />{delAsk === 's' + s.key ? t('مجدداً', 'Again') : ''}</button></td>
                 </tr>
               ))}
@@ -342,6 +356,7 @@ export function StoreBox({ projectId, only }: { projectId: string; only?: View[]
               <label>{t('أقل قيمة للطلب', 'Minimum order')}<input className="input" type="number" min={0} value={store.min_order} onChange={(e) => setStore({ ...store, min_order: Number(e.target.value) })} /></label>
               <label>{t('تنبيه المخزون عند', 'Low-stock alert at')}<input className="input" type="number" min={0} value={store.low_stock} onChange={(e) => setStore({ ...store, low_stock: Number(e.target.value) })} /></label>
             </div>
+            <label>{t('الفروع أو المخازن (افصل بفاصلة، حتى 10)', 'Branches or warehouses (comma separated, up to 10)')}<input className="input" dir="auto" placeholder={t('مثل: مدينة نصر، المعادي', 'e.g. Nasr City, Maadi')} defaultValue={(store.branches || []).join('، ')} onBlur={(e) => setStore({ ...store, branches: cleanBranches(e.target.value) })} /></label>
             <label className="st-ck"><input type="checkbox" checked={store.tax_included} onChange={(e) => setStore({ ...store, tax_included: e.target.checked })} />{t('الأسعار في الصفحة شاملة الضريبة', 'Page prices include tax')}</label>
           </div>
           {hasMore && <>
