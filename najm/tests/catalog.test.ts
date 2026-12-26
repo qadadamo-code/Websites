@@ -78,3 +78,24 @@ assert.equal(parseProductsCsv('name;price\nCap;90\n').products[0].product.price,
 assert.equal(parseProductsCsv('a,b\n1,2').error, 'HEADER'); assert.equal(parseProductsCsv('').error, 'EMPTY');
 assert.equal(parseProductsCsv('name,price,image\nx,5,javascript:alert(1)').bad.length, 1);
 console.log('catalog: ok (checkout authority, served prices, seed, input)');
+
+// v106: extra photos and collections
+{
+  const r = cleanProduct({ name: 'فستان', price: 900, images: 'https://a.example/1.jpg | https://a.example/2.jpg|https://a.example/1.jpg', collections: 'عروض الشتاء، جديد, عروض الشتاء' });
+  assert.ok(r.ok);
+  if (r.ok) {
+    assert.deepEqual(r.product.images, ['https://a.example/1.jpg', 'https://a.example/2.jpg'], 'photos keep their order and drop repeats');
+    assert.equal(r.product.image, 'https://a.example/1.jpg', 'the first photo becomes the main photo when none is given');
+    assert.deepEqual(r.product.collections, ['عروض الشتاء', 'جديد'], 'collections drop repeats');
+  }
+  assert.deepEqual(cleanProduct({ name: 'x', price: 5, images: ['https://ok.example/a.png', 'http://not-secure.example/b.png'] }), { ok: false, error: 'IMAGE' }, 'a photo link that is not https is refused');
+  const many = cleanProduct({ name: 'x', price: 5, images: Array.from({ length: 12 }, (_, i) => `https://p.example/${i}.jpg`) });
+  assert.ok(many.ok && many.product.images.length === 8, 'at most 8 photos');
+  const cat = readCatalog([{ key: 'فستان', name: 'فستان', price: 900, active: true, images: ['https://a.example/1.jpg', 'javascript:alert(1)'], collections: ['جديد'] }]);
+  assert.deepEqual(cat[0].images, [], 'a bad link in the stored list empties the photo list rather than passing it to the page');
+  assert.deepEqual(cat[0].collections, ['جديد']);
+  const sheet2 = parseProductsCsv('الاسم,السعر,الصور,المجموعات\nفستان,900,https://a.example/1.jpg|https://a.example/2.jpg,جديد|عروض\n');
+  assert.equal(sheet2.has?.images, true); assert.deepEqual(sheet2.products[0].product.collections, ['جديد', 'عروض']);
+  assert.equal(parseProductsCsv('الاسم,السعر\nكاب,100\n').has?.images, false, 'a sheet without a photo column leaves saved photos alone');
+}
+console.log('catalog photos and collections ok');

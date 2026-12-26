@@ -296,7 +296,15 @@
   try { var catEl = document.getElementById('najm-catalog'); if (catEl) { catRows = JSON.parse(catEl.textContent || '[]'); if (!Array.isArray(catRows)) catRows = []; } } catch (e) { catRows = []; }
   catRows.forEach(function (r) { if (r && r.key) catBy[r.key] = r; });
   najm.catalog = {
-    list: function () { return catRows.map(function (r) { return { name: r.name, price: r.price, compareAt: r.compare_at || null, image: r.image || null, category: r.category || null, sku: r.sku || null, options: (r.options || []).slice() }; }); },
+    list: function (collection) {
+      var c = nkey(collection);
+      return catRows.filter(function (r) { return !c || (r.collections || []).some(function (x) { return nkey(x) === c; }); }).map(function (r) {
+        var imgs = (r.images || []).slice(); if (r.image && imgs.indexOf(r.image) < 0) imgs.unshift(r.image);
+        return { name: r.name, price: r.price, compareAt: r.compare_at || null, image: r.image || imgs[0] || null, images: imgs, collections: (r.collections || []).slice(), category: r.category || null, sku: r.sku || null, options: (r.options || []).slice() };
+      });
+    },
+    // the owner's collections (e.g. "عروض الشتاء") in the order they first appear, for filter chips or sections
+    collections: function () { var seen = {}, out = []; catRows.forEach(function (r) { (r.collections || []).forEach(function (x) { var k = nkey(x); if (k && !seen[k]) { seen[k] = 1; out.push(x); } }); }); return out; },
     price: function (name, option) {
       var r = catBy[nkey(name)]; if (!r) return null;
       var v = nkey(option), o = v ? (r.options || []).filter(function (x) { return nkey(x.label) === v && x.price != null; })[0] : null;

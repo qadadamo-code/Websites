@@ -8,7 +8,11 @@ import { sb } from '@/lib/supabase/client';
 // site shows on its order button and the price the checkout charges.
 
 type Opt = { label: string; price?: number | null };
-type Product = { id: string; name: string; price: number; sku: string | null; category: string | null; image: string | null; compare_at: number | null; options: Opt[]; active: boolean; cost: number | null };
+type Product = { id: string; name: string; price: number; sku: string | null; category: string | null; image: string | null; images: string[] | null; collections: string[] | null; compare_at: number | null; options: Opt[]; active: boolean; cost: number | null };
+// photos (schema v106): the main photo first, then the extra ones; one link per entry, separated by |
+const imgList = (p: Product) => { const l = (p.images || []).slice(); if (p.image && !l.includes(p.image)) l.unshift(p.image); return l; };
+const imgText = (p: Product) => imgList(p).join(' | ');
+const colText = (p: Product) => (p.collections || []).join('، ');
 const optText = (o: Opt[]) => (o || []).map((x) => (x.price != null ? `${x.label}=${x.price}` : x.label)).join('، ');
 const optParse = (t: string): Opt[] => t.split(/[,،\n]/).map((x) => x.trim()).filter(Boolean).map((x) => { const m = x.match(/^(.*?)\s*=\s*([0-9.]+)$/); return m ? { label: m[1].trim(), price: Number(m[2]) } : { label: x }; });
 
@@ -19,7 +23,7 @@ export function ProductsBox({ projectId, say }: { projectId: string; say: (ok: s
   const [nw, setNw] = useState({ name: '', price: '' });
   const [delAsk, setDelAsk] = useState<string | null>(null);
   const load = useCallback(async () => {
-    const { data, error } = await sb().from('najm_products').select('id,name,price,sku,category,image,compare_at,options,active,cost').eq('project_id', projectId).order('sort').order('name');
+    const { data, error } = await sb().from('najm_products').select('id,name,price,sku,category,image,images,collections,compare_at,options,active,cost').eq('project_id', projectId).order('sort').order('name');
     if (error) { setOff(true); setRows([]); return; }
     setRows((data as Product[]) || []);
   }, [projectId]);
@@ -75,14 +79,17 @@ export function ProductsBox({ projectId, say }: { projectId: string; say: (ok: s
       <p className="muted sm">{t('سعر المنتج هنا هو السعر الذي يُحصَّل عند الطلب، ويظهر على زر الطلب في الموقع. إذا كان السعر مكتوباً كنص في مكان آخر من الصفحة ولم يتغيّر، اطلب من نجم تحديثه.', 'The price here is the price charged at checkout and shown on the order button. If the price is also written as plain text elsewhere on the page and did not change, ask Najm to update it.')}</p>
       <p className="muted sm">{t('ملف CSV: الصف الأول عناوين (الاسم، السعر، التكلفة، الرمز، التصنيف، الصورة، الخيارات)، ثم منتج في كل صف. الاسم الموجود يُحدَّث والجديد يُضاف.', 'CSV file: first row is headers (name, price, cost, sku, category, image, options), then one product per row. Known names are updated, new ones added.')}</p>
       <p className="muted sm">{t('الخيارات (مقاس، لون): اكتبها مفصولة بفاصلة، ولخيار بسعر مختلف اكتب «XL=270».', 'Options (size, colour): separate with commas; for an option with its own price write "XL=270".')}</p>
+      <p className="muted sm">{t('الصور: حتى 8 روابط تبدأ بـ https تفصل بينها بـ |، والأولى هي الصورة الرئيسية. المجموعات (مثل «عروض الشتاء»): اكتبها مفصولة بفاصلة، والمنتج يدخل أكثر من مجموعة. يعرضها الموقع عند بنائه أو تعديله التالي.', 'Photos: up to 8 links starting with https, separated by |; the first is the main photo. Collections (such as "Winter offers"): separate with commas; a product can be in several. The site shows them from its next build or edit.')}</p>
       {rows === null ? null : rows.length === 0 ? <p className="muted db-empty">{t('لا منتجات بعد. المتجر يعمل بأسعار الصفحة كما هي.', 'No products yet. The store uses the page prices as they are.')}</p> : (
-        <div className="db-tb"><table><thead><tr><th>{t('المنتج', 'Product')}</th><th>{t('السعر', 'Price')}</th><th title={t('ما يكلفك المنتج. لا يراه الزائر، ويُحسب منه الربح في تقرير المبيعات.', 'What the product costs you. Visitors never see it; the sales report uses it for profit.')}>{t('التكلفة', 'Cost')}</th><th>{t('الخيارات', 'Options')}</th><th>{t('التصنيف', 'Category')}</th><th>{t('الرمز', 'SKU')}</th><th>{t('معروض', 'On sale')}</th><th /></tr></thead><tbody>
+        <div className="db-tb"><table><thead><tr><th>{t('المنتج', 'Product')}</th><th>{t('السعر', 'Price')}</th><th title={t('ما يكلفك المنتج. لا يراه الزائر، ويُحسب منه الربح في تقرير المبيعات.', 'What the product costs you. Visitors never see it; the sales report uses it for profit.')}>{t('التكلفة', 'Cost')}</th><th>{t('الخيارات', 'Options')}</th><th>{t('الصور', 'Photos')}</th><th>{t('المجموعات', 'Collections')}</th><th>{t('التصنيف', 'Category')}</th><th>{t('الرمز', 'SKU')}</th><th>{t('معروض', 'On sale')}</th><th /></tr></thead><tbody>
           {rows.map((p) => (
             <tr key={p.id}>
               <td><input className="input st-in" dir="auto" defaultValue={p.name} onBlur={(e) => e.target.value.trim() !== p.name && save(p, { name: e.target.value })} /></td>
               <td><input className="input st-qty" type="number" min={0} step="0.01" defaultValue={p.price} onBlur={(e) => Number(e.target.value) !== Number(p.price) && save(p, { price: Number(e.target.value) })} /></td>
               <td><input className="input st-qty" type="number" min={0} step="0.01" defaultValue={p.cost ?? ''} onBlur={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== (p.cost == null ? null : Number(p.cost))) save(p, { cost: v }); }} /></td>
               <td><input className="input st-in" dir="auto" defaultValue={optText(p.options)} onBlur={(e) => e.target.value !== optText(p.options) && save(p, { options: optParse(e.target.value) })} /></td>
+              <td><span className="pb-imgs">{imgList(p)[0] ? <img src={imgList(p)[0]} alt="" width={28} height={28} loading="lazy" /> : null}<input className="input st-in" dir="ltr" placeholder="https://…" defaultValue={imgText(p)} onBlur={(e) => { const v = e.target.value.trim(); if (v === imgText(p)) return; const l = v.split('|').map((x) => x.trim()).filter(Boolean); save(p, { image: l[0] || null, images: l }); }} />{imgList(p).length > 1 ? <small className="muted">{imgList(p).length}</small> : null}</span></td>
+              <td><input className="input st-in" dir="auto" defaultValue={colText(p)} onBlur={(e) => e.target.value.trim() !== colText(p) && save(p, { collections: e.target.value.split(/[,،]/).map((x) => x.trim()).filter(Boolean) })} /></td>
               <td><input className="input st-in" dir="auto" defaultValue={p.category || ''} onBlur={(e) => e.target.value.trim() !== (p.category || '') && save(p, { category: e.target.value })} /></td>
               <td><input className="input st-qty" dir="ltr" defaultValue={p.sku || ''} onBlur={(e) => e.target.value.trim() !== (p.sku || '') && save(p, { sku: e.target.value })} /></td>
               <td><input type="checkbox" checked={p.active} onChange={(e) => save(p, { active: e.target.checked })} /></td>

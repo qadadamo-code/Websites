@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     if (parsed.error) return Response.json({ error: 'SHEET_' + parsed.error }, { status: 400 });
     if (parsed.products.length) {
       const now = new Date().toISOString();
-      const { error } = await s.from('najm_products').upsert(parsed.products.map((x) => { const { active: _keep, cost, ...rest } = x.product; void _keep; return { ...rest, ...(cost == null ? {} : { cost }), key: x.key, project_id: p.id, updated_at: now }; }), { onConflict: 'project_id,key' });
+      const { error } = await s.from('najm_products').upsert(parsed.products.map((x) => { const { active: _keep, cost, images, collections, ...rest } = x.product; void _keep; return { ...rest, ...(cost == null ? {} : { cost }), ...(parsed.has?.images ? { images } : {}), ...(parsed.has?.collections ? { collections } : {}), key: x.key, project_id: p.id, updated_at: now }; }), { onConflict: 'project_id,key' });
       if (error) return Response.json({ error: 'SAVE' }, { status: 500 });
     }
     return Response.json({ ok: true, saved: parsed.products.length, bad: parsed.bad.slice(0, 30) });
