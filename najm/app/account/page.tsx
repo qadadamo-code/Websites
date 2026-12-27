@@ -48,22 +48,25 @@ function AccountInner() {
   const [note, setNote] = useState(''); const [saving, setSaving] = useState(false);
   const [refs, setRefs] = useState<{ joined: number; earned: number } | null>(null);
   const [pw, setPw] = useState('');
+  const [pmSub, setPmSub] = useState<{ state: string | null; next_billing: string | null } | null>(null);
 
   async function load() {
     const s = sb();
     const { data: u } = await s.auth.getUser();
     if (!u.user) { router.replace('/login?next=/account'); return; }
     setEmail(u.user.email || '');
-    const [a, b, c, d, r] = await Promise.all([
+    const [a, b, c, d, r, ps] = await Promise.all([
       s.from('najm_profiles').select('*').eq('id', u.user.id).single(),
       s.from('najm_credit_log').select('*').eq('user_id', u.user.id).order('created_at', { ascending: false }).limit(200),
       s.from('najm_payments').select('id,plan,amount_egp,method,status,created_at').eq('user_id', u.user.id).order('created_at', { ascending: false }),
       s.from('najm_projects').select('published').eq('owner', u.user.id),
       s.rpc('najm_my_referrals'),
+      s.from('najm_paymob_subs').select('state,next_billing').eq('user_id', u.user.id).maybeSingle(),
     ]);
+    setPmSub(ps.error ? null : (ps.data as typeof pmSub));
     const prof = a.data as Prof; setP(prof);
     setForm({ name: prof?.full_name || '', phone: prof?.phone || '', company: prof?.company || '', avatar: prof?.avatar_url || '' });
-    setLogs((b.data as Log[]) || []); setPays((c.data as Pay[]) || []);
+    setLogs((b.data as Log[]) || []); setPays(((c.data as Pay[]) || []).filter((x) => x.method !== 'paymob' || x.status === 'approved'));
     setProjects(d.data?.length || 0); setPublished((d.data || []).filter((x) => x.published).length);
     const rr = Array.isArray(r.data) ? r.data[0] : r.data; setRefs(r.error ? null : { joined: Number(rr?.joined || 0), earned: Number(rr?.earned || 0) });
   }
@@ -94,6 +97,9 @@ function AccountInner() {
   const plan = PLANS.find((x) => x.id === p.plan) || PLANS[0];
   const active = p.plan !== 'free' && p.plan_expires_at && new Date(p.plan_expires_at) > new Date();
   const daysLeft = active ? Math.ceil((new Date(p.plan_expires_at!).getTime() - Date.now()) / 86400000) : 0;
+  // a monthly Paymob subscription that still renews by itself
+  const pmOn = !!pmSub && !['canceled', 'cancelled', 'suspended'].includes(String(pmSub.state || 'active'));
+  const confirmStop = () => window.confirm(t('إيقاف التجديد التلقائي؟ تبقى باقتك فعّالة حتى نهاية مدتها الحالية، ولن تُخصم دفعة جديدة.', 'Stop automatic renewal? Your plan stays active until the end of its current period, and no new charge is made.'));
   const spent30 = logs.filter((l) => l.delta < 0 && Date.now() - new Date(l.created_at).getTime() < 30 * 86400000).reduce((a, l) => a - l.delta, 0);
   const builds = logs.filter((l) => /^(build|edit)/.test(l.reason)).length;
   const refLink = p.ref_code ? `https://najm.theplanetco.com/?ref=${p.ref_code}` : '';
@@ -156,10 +162,10 @@ function AccountInner() {
           <>
             <div className="card acc-card acc-sub">
               <div><span className="eyebrow">{t('باقتك الحالية', 'Current plan')}</span><h2>{t(plan.ar, plan.en)}</h2>
-                <p className="muted">{active ? t(`فعّالة حتى ${new Date(p.plan_expires_at!).toLocaleDateString('en-GB')} (متبقٍ ${daysLeft} يوماً)${p.paddle_status === 'active' ? '، تجديد تلقائي' : p.paddle_status === 'canceled' ? '، أُلغي التجديد' : ''}`, `Active until ${new Date(p.plan_expires_at!).toLocaleDateString('en-GB')} (${daysLeft} days left)`) : t('أنت على الباقة المجانية. رقِّ باقتك لتحصل على نجوم أكثر، وربط نطاقك، وإزالة شارة نجم.', 'You are on the free plan. Upgrade for more stars, your domain, and no badge.')}</p>
+                <p className="muted">{active ? t(`فعّالة حتى ${new Date(p.plan_expires_at!).toLocaleDateString('en-GB')} (متبقٍ ${daysLeft} يوماً)${p.paddle_status === 'active' || pmOn ? '، تجديد تلقائي' : p.paddle_status === 'canceled' || pmSub?.state === 'canceled' ? '، أُلغي التجديد' : ''}`, `Active until ${new Date(p.plan_expires_at!).toLocaleDateString('en-GB')} (${daysLeft} days left)`) : t('أنت على الباقة المجانية. رقِّ باقتك لتحصل على نجوم أكثر، وربط نطاقك، وإزالة شارة نجم.', 'You are on the free plan. Upgrade for more stars, your domain, and no badge.')}</p>
                 {active && <div className="acc-bar"><i style={{ width: Math.max(4, Math.min(100, (daysLeft / 30) * 100)) + '%' }} /></div>}
               </div>
-              <div className="acc-sub-act"><Link href="/billing" className="btn btn-mint">{active ? t('تجديد أو ترقية', 'Renew or upgrade') : t('ترقية الباقة', 'Upgrade')}</Link><Link href="/billing?mode=pack" className="btn btn-ghost">{t('شحن النجوم', 'Top up')}</Link>{p.paddle_customer_id && <button className="btn btn-ghost" onClick={async () => { const r = await fetch('/api/paddle/portal', { method: 'POST' }); const j = await r.json().catch(() => ({})); if (j.url) window.open(j.url, '_blank', 'noopener'); else alert(t('تعذّر فتح صفحة الاشتراك، حاول لاحقاً.', 'Could not open the subscription page.')); }}>{t('إدارة الاشتراك والبطاقة', 'Manage subscription & card')}</button>}</div>
+              <div className="acc-sub-act"><Link href="/billing" className="btn btn-mint">{active ? t('تجديد أو ترقية', 'Renew or upgrade') : t('ترقية الباقة', 'Upgrade')}</Link><Link href="/billing?mode=pack" className="btn btn-ghost">{t('شحن النجوم', 'Top up')}</Link>{p.paddle_customer_id && <button className="btn btn-ghost" onClick={async () => { const r = await fetch('/api/paddle/portal', { method: 'POST' }); const j = await r.json().catch(() => ({})); if (j.url) window.open(j.url, '_blank', 'noopener'); else alert(t('تعذّر فتح صفحة الاشتراك، حاول لاحقاً.', 'Could not open the subscription page.')); }}>{t('إدارة الاشتراك والبطاقة', 'Manage subscription & card')}</button>}{pmOn && <button className="btn btn-ghost" onClick={async () => { if (!confirmStop()) return; const r = await fetch('/api/billing/paymob/cancel', { method: 'POST' }); if (r.ok) { setPmSub((x) => (x ? { ...x, state: 'canceled' } : x)); } else alert(t('تعذّر إيقاف التجديد الآن. حاول لاحقاً أو راسل الدعم.', 'Could not stop the renewal now. Try later or contact support.')); }}>{t('إيقاف التجديد التلقائي', 'Stop automatic renewal')}</button>}</div>
             </div>
             <Coupon onDone={() => location.reload()} />
             <div className="card acc-card">

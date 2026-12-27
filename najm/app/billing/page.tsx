@@ -18,6 +18,7 @@ import { Star } from '@/components/Logo';
 import DepotOrderButton from '@/components/ui/depot-order-button';
 import { WaterCard, CARD_CSS } from '@/components/ui/liquid-glass-checkout';
 import { PADDLE_ENV, PADDLE_TOKEN, PADDLE_PRICES, PADDLE_USD, paddleReady, payAmount } from '@/lib/paddle';
+import { PAYMOB_BILLING_ON, subPlanFor, validItems } from '@/lib/paymobPlans';
 
 declare global { interface Window { Paddle?: any } }
 let paddleLoad: Promise<any> | null = null;
@@ -41,11 +42,13 @@ const Check = () => <svg width="13" height="13" viewBox="0 0 12 12" aria-hidden=
 const METHOD_ICON: Record<string, React.ReactNode> = {
   instapay: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>,
   vodafone: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M11 18h2" /></svg>,
+  paymob: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19M6 15h4M15 15h3" /></svg>,
   card: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19M6 15h4" /></svg>,
   bank: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 21h18" /></svg>,
 };
 
 const METHODS = [
+  { id: 'paymob', ar: 'بطاقة أو محفظة بالجنيه', en: 'Card or wallet in EGP', hint: '' },
   { id: 'card', ar: 'بطاقة أو PayPal', en: 'Card or PayPal', hint: '' },
   { id: 'instapay', ar: 'إنستاباي', en: 'InstaPay', hint: process.env.NEXT_PUBLIC_PAY_INSTAPAY || '' },
   { id: 'vodafone', ar: 'فودافون كاش', en: 'Vodafone Cash', hint: process.env.NEXT_PUBLIC_PAY_VODAFONE || '' },
@@ -90,6 +93,7 @@ export default function P() { return <Suspense><Billing /></Suspense>; }
 
 const MAIN0 = BASE.filter((x) => x.price > 0);
 const METHOD_NOTE: Record<string, [string, string]> = {
+  paymob: ['فيزا وماستركارد وميزة والمحافظ، تفعيل فوري', 'Visa, Mastercard, Meeza and wallets, instant activation'],
   card: ['تفعيل فوري، ويتجدد تلقائياً', 'Instant activation, renews automatically'],
   instapay: ['تحويل ثم رفع الإيصال', 'Transfer, then upload the receipt'],
   vodafone: ['تحويل ثم رفع الإيصال', 'Transfer, then upload the receipt'],
@@ -108,7 +112,9 @@ function Billing() {
   // plan: a main plan id, or 'none' when buying only the add-on. wa: add-on switch.
   const [plan, setPlan] = useState(MAIN0.some((x) => x.id === q) ? q : q === 'wa' ? 'none' : 'start');
   const [wa, setWa] = useState(q === 'wa' || sp.get('wa') === '1');
-  const [method, setMethod] = useState(paddleReady() && PADDLE_ENV !== 'sandbox' ? 'card' : 'instapay');
+  const [method, setMethod] = useState(PAYMOB_BILLING_ON ? 'paymob' : paddleReady() && PADDLE_ENV !== 'sandbox' ? 'card' : 'instapay');
+  // the method that takes a discount code or an annual plan instead of the USD card
+  const egpMethod = PAYMOB_BILLING_ON ? 'paymob' : 'instapay';
   const [me, setMe] = useState<{ id: string; email?: string } | null>(null);
   const [admin, setAdmin] = useState(false); // sandbox checkout is visible to admins only, so real customers never hit test mode
   const [ref, setRef] = useState(''); const [file, setFile] = useState<File | null>(null);
@@ -128,7 +134,8 @@ function Billing() {
     setMe({ id: u.user.id, email: u.user.email || undefined });
     sb().from('najm_profiles').select('is_admin,plan,plan_expires_at').eq('id', u.user.id).maybeSingle().then(({ data }) => { setAdmin(!!data?.is_admin); setPaid(!!data && data.plan !== 'free' && !!data.plan_expires_at && new Date(data.plan_expires_at) > new Date()); });
     const { data } = await sb().from('najm_payments').select('id,plan,amount_egp,method,status,created_at').eq('user_id', u.user.id).order('created_at', { ascending: false });
-    setHistory(data || []);
+    // a Paymob checkout that was never paid is not a payment
+    setHistory((data || []).filter((r) => r.method !== 'paymob' || r.status === 'approved'));
   }
   useEffect(() => { loadHistory(); }, []); // eslint-disable-line
 
@@ -146,9 +153,15 @@ function Billing() {
   const items = (isDomain ? [domainItem] : isPack ? [packItem] : [main, wa ? WA : null].filter(Boolean)) as typeof DEFAULT_ALL;
   // card checkout (Paddle) covers monthly plans only; packs, annual and discount codes go through transfer
   const cardOk = !isDomain && !isPack && !year && !disc && items.length > 0 && items.every((x) => paddleReady(x.id)) && (PADDLE_ENV !== 'sandbox' || admin);
-  const methods = METHODS.filter((x) => x.id !== 'card' || cardOk);
+  // Paymob (EGP) takes a main plan, the add-on, both, or a star pack; a domain stays on transfer
+  const pmItems = items.map((x) => (x.id === 'pack' ? { plan: 'pack', stars: pk.stars } : { plan: x.id, months: x.id === 'wa' ? 1 : months }));
+  const paymobOk = PAYMOB_BILLING_ON && !isDomain && !!validItems(pmItems);
+  const methods = METHODS.filter((x) => (x.id !== 'card' || cardOk) && (x.id !== 'paymob' || paymobOk));
   const m = methods.find((x) => x.id === method) || methods[0];
   const isCard = m.id === 'card';
+  const isPaymob = m.id === 'paymob';
+  const instant = isCard || isPaymob;
+  const renews = isPaymob && subPlanFor(pmItems, disc?.code) !== null;
   const usd = isCard && items.every((x) => PADDLE_USD[x.id]);
   const off = (n: number) => (disc && !isCard && !isDomain ? Math.round(n * (1 - disc.percent / 100)) : n);
   const priceOf = (x: { id: string; price: number }) => (usd ? PADDLE_USD[x.id] : off(x.price));
@@ -161,7 +174,7 @@ function Billing() {
     setCmsg(''); const c = code.trim().toUpperCase(); if (!c) return;
     const { data, error } = await sb().rpc('najm_coupon_check', { p_code: c });
     if (error || !data) { setDisc(null); const m2 = error?.message || ''; setCmsg(m2.includes('EXPIRED') ? t('انتهت صلاحية هذا الكود.', 'This code has expired.') : m2.includes('USED_UP') ? t('استُنفدت استخدامات هذا الكود.', 'This code is used up.') : m2.includes('ALREADY') ? t('استخدمت هذا الكود من قبل.', 'You already used this code.') : t('الكود غير صحيح.', 'Invalid code.')); return; }
-    setDisc({ code: c, percent: Number(data) }); if (method === 'card') setMethod('instapay');
+    setDisc({ code: c, percent: Number(data) }); if (method === 'card') setMethod(egpMethod);
   }
   const nameOf = (id: string) => { if (id === 'pack') return t('حزمة نجوم', 'Star pack'); if (id === 'domain') return t('نطاق خاص', 'Domain'); const x = PLANS.find((y) => y.id === id); return x ? t(x.ar, x.en) : id; };
 
@@ -181,6 +194,21 @@ function Billing() {
           settings: { displayMode: 'overlay', theme: 'light', locale: lang === 'ar' ? 'ar' : 'en', allowLogout: false } });
       }).catch(() => { setBusy(false); setErr(t('تعذّر فتح صفحة الدفع. حاول مرة أخرى.', 'Could not open checkout. Try again.')); done(false); });
     });
+  }
+  // Paymob: the server prices the order and opens Paymob's hosted page; Najm is told the result by Paymob itself.
+  async function payPaymob(): Promise<boolean> {
+    setBusy(true);
+    try {
+      const r = await fetch('/api/billing/paymob', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: pmItems, coupon: disc?.code || null }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.url) {
+        setErr(j.error === 'PRICE_CHANGED' ? t('تغيّر سعر هذا الطلب للتو. حدّث الصفحة لترى السعر الحالي.', 'The price just changed. Reload the page to see the current price.')
+          : ['INVALID', 'EXPIRED', 'USED_UP', 'ALREADY'].includes(j.error) ? t('كود الخصم لم يعد صالحاً. أزله وحاول مرة أخرى.', 'The discount code is no longer valid. Remove it and try again.')
+          : t('تعذّر فتح صفحة الدفع. حاول مرة أخرى بعد قليل.', 'Could not open checkout. Try again shortly.'));
+        setBusy(false); return false;
+      }
+      nextUrl.current = j.url; setBusy(false); return true;
+    } catch { setErr(t('تعذّر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.', 'Connection failed. Check your internet and try again.')); setBusy(false); return false; }
   }
   // Resolves true only after the receipt is stored and the payment rows are saved.
   async function submit(file: File): Promise<boolean> {
@@ -202,6 +230,7 @@ function Billing() {
   function pay(): false | Promise<boolean> {
     setErr(''); if (!me || !items.length || !eff.ready || sent) return false;
     if (isCard) return payCard();
+    if (isPaymob) return payPaymob();
     if (!file) { setErr(t('ارفع صورة الإيصال أولاً.', 'Upload the receipt first.')); document.getElementById('ck-receipt')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return false; }
     return submit(file);
   }
@@ -209,11 +238,11 @@ function Billing() {
 
   const payBtn = (
     <DepotOrderButton className="ck-pay-dp" mark="NAJM" stay disabled={!me || !items.length || !eff.ready}
-      label={isCard ? t('ادفع الآن', 'Pay now') : t('أرسل الإيصال', 'Submit receipt')}
-      doneLabel={isCard ? t('تم الدفع', 'Paid') : t('وصل الإيصال', 'Receipt sent')}
-      runningLabel={isCard ? t('جارٍ فتح صفحة الدفع', 'Opening checkout') : t('جارٍ إرسال الإيصال', 'Sending the receipt')}
-      doneMessage={isCard ? t('تم الدفع. ننقلك إلى صفحة التأكيد.', 'Payment complete. Taking you to the confirmation.') : t('وصل الإيصال. ننقلك إلى صفحة التأكيد.', 'Receipt received. Taking you to the confirmation.')}
-      onOrder={pay} onDone={() => { setSent(true); window.setTimeout(() => { if (nextUrl.current) router.push(nextUrl.current); }, 650); }} />
+      label={instant ? t('ادفع الآن', 'Pay now') : t('أرسل الإيصال', 'Submit receipt')}
+      doneLabel={isPaymob ? t('صفحة الدفع جاهزة', 'Checkout ready') : isCard ? t('تم الدفع', 'Paid') : t('وصل الإيصال', 'Receipt sent')}
+      runningLabel={instant ? t('جارٍ فتح صفحة الدفع', 'Opening checkout') : t('جارٍ إرسال الإيصال', 'Sending the receipt')}
+      doneMessage={isPaymob ? t('ننقلك إلى صفحة الدفع الآمنة.', 'Taking you to the secure checkout.') : isCard ? t('تم الدفع. ننقلك إلى صفحة التأكيد.', 'Payment complete. Taking you to the confirmation.') : t('وصل الإيصال. ننقلك إلى صفحة التأكيد.', 'Receipt received. Taking you to the confirmation.')}
+      onOrder={pay} onDone={() => { setSent(true); window.setTimeout(() => { const u = nextUrl.current; if (!u) return; if (/^https:\/\//.test(u)) window.location.assign(u); else router.push(u); }, 650); }} />
   );
   const periodTxt = isDomain ? t('سنة واحدة', 'One year') : isPack ? t('مرة واحدة', 'One-off') : year ? t('سنوي', 'Yearly') : t('شهري', 'Monthly');
   const orderCard = (
@@ -269,7 +298,7 @@ function Billing() {
               {!isPack && !isDomain && (<>
               <section className="ck-sec">
                 <div className="ck-h"><span className="ck-n">1</span><h2>{t('الباقة', 'Plan')}</h2>
-                  <div className="ck-seg sm" role="tablist"><button type="button" className={!year ? 'on' : ''} onClick={() => setYear(false)}>{t('شهري', 'Monthly')}</button><button type="button" className={year ? 'on' : ''} onClick={() => { setYear(true); if (method === 'card') setMethod('instapay'); }}>{t('سنوي', 'Yearly')} <em>{t('شهران مجاناً', '2 months free')}</em></button></div>
+                  <div className="ck-seg sm" role="tablist"><button type="button" className={!year ? 'on' : ''} onClick={() => setYear(false)}>{t('شهري', 'Monthly')}</button><button type="button" className={year ? 'on' : ''} onClick={() => { setYear(true); if (method === 'card') setMethod(egpMethod); }}>{t('سنوي', 'Yearly')} <em>{t('شهران مجاناً', '2 months free')}</em></button></div>
                 </div>
                 <div className="ck-list" role="radiogroup" aria-label={t('الباقة', 'Plan')}>
                   {MAIN.map((x) => {
@@ -332,7 +361,14 @@ function Billing() {
                 </div>
 
                 <div className="ck-detail">
-                  {isCard ? (
+                  {isPaymob ? (
+                    <ul className="ck-notes">
+                      <li><Check />{t('فيزا وماستركارد وميزة، والمحافظ الإلكترونية للدفع مرة واحدة', 'Visa, Mastercard, Meeza, and mobile wallets for one-off payments')}</li>
+                      <li><Check />{t('تُفعَّل فور نجاح الدفع، دون رفع إيصال أو انتظار مراجعة', 'Activated the moment payment succeeds, no receipt or review')}</li>
+                      <li><Check />{renews ? t('يتجدد كل 30 يوماً من بطاقتك، وتلغي التجديد من حسابك في أي وقت', 'Renews every 30 days from your card; stop it from your account anytime') : t('دفعة واحدة دون تجديد تلقائي', 'A one-off payment, no automatic renewal')}</li>
+                      <li><Check />{t('الدفع بالجنيه عبر Paymob، ولا تمر بيانات بطاقتك على خوادم نجم', 'Paid in EGP through Paymob; your card never touches Najm servers')}</li>
+                    </ul>
+                  ) : isCard ? (
                     <ul className="ck-notes">
                       <li><Check />{t('فيزا وماستركارد وPayPal وApple Pay وGoogle Pay', 'Visa, Mastercard, PayPal, Apple Pay, Google Pay')}</li>
                       <li><Check />{t('تُفعَّل الباقة فور نجاح الدفع، دون انتظار مراجعة', 'Activated the moment payment succeeds, no review')}</li>
@@ -389,7 +425,7 @@ function Billing() {
               {payBtn}
               <p className="ck-safe">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="10" width="16" height="11" rx="2.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
-                {isCard ? t('دفع آمن عبر Paddle. تُفعَّل الباقة فور نجاح الدفع.', 'Secure payment by Paddle. Activated as soon as payment succeeds.') : t('نراجع التحويل ونفعّل طلبك خلال ساعة في أوقات العمل، ويصلك إشعار في حسابك.', 'We verify the transfer and activate within an hour in working hours, with a notice in your account.')}
+                {isPaymob ? t('دفع آمن عبر Paymob. يُفعَّل طلبك فور نجاح الدفع.', 'Secure payment by Paymob. Activated as soon as payment succeeds.') : isCard ? t('دفع آمن عبر Paddle. تُفعَّل الباقة فور نجاح الدفع.', 'Secure payment by Paddle. Activated as soon as payment succeeds.') : t('نراجع التحويل ونفعّل طلبك خلال ساعة في أوقات العمل، ويصلك إشعار في حسابك.', 'We verify the transfer and activate within an hour in working hours, with a notice in your account.')}
               </p>
               <p className="ck-legal">{t('بإتمام الدفع توافق على', 'By paying you agree to the')} <Link href="/terms">{t('شروط الاستخدام', 'Terms of use')}</Link> {t('و', 'and')} <Link href="/refund">{t('سياسة الاسترداد', 'Refund policy')}</Link>. {isDomain ? t('يُعاد المبلغ كاملاً إن تعذّر تسجيل النطاق. بعد تسجيله باسمك لا يُسترد ثمنه.', 'Refunded in full if the domain cannot be registered. Once registered in your name it is not refundable.') : t('يمكنك استرداد المبلغ خلال 14 يوماً.', 'Refunds are available within 14 days.')}</p>
             </aside>

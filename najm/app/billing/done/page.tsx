@@ -18,7 +18,10 @@ function Done() {
   const { PLANS, WA_ADDON } = usePlans();
   const id = sp.get('plan') || 'start';
   const p = id === 'wa' ? { ar: WA_ADDON.ar, en: WA_ADDON.en, price: WA_ADDON.price } : id === 'pack' ? { ar: 'حزمة النجوم', en: 'Star pack', price: 0 } : id === 'domain' ? { ar: 'النطاق الخاص', en: 'Domain', price: 0 } : PLANS.find((x) => x.id === id) || PLANS[1];
-  const card = sp.get('paid') === 'card';
+  const paymob = sp.get('paid') === 'paymob';
+  const card = sp.get('paid') === 'card' || paymob;
+  // Paymob sends the customer back here with its own result; a declined card shows as such (the rows stay unpaid)
+  const declined = paymob && sp.get('success') === 'false';
   const both = sp.get('wa') === '1' && id !== 'wa';
   const nameAr = (id === 'wa' || id === 'pack' || id === 'domain' ? '' : 'باقة ') + p.ar + (both ? ' مع ' + WA_ADDON.ar : ''); const nameEn = p.en + (both ? ' + ' + WA_ADDON.en : '');
   const ids = (sp.get('ids') || '').split(',').filter((x) => UUID.test(x)).slice(0, 4);
@@ -39,7 +42,7 @@ function Done() {
           if (data) { setRows(data as Row[]); setAt(new Date()); if (data.length && data.every((r) => r.status !== 'pending')) stop.current = true; }
         }
       } catch { /* keep the last known state and try again */ }
-      if (!stop.current) timer = setTimeout(load, 5000);
+      if (!stop.current && !declined) timer = setTimeout(load, 5000);
     };
     load();
     const onVis = () => { if (!document.hidden && !stop.current) { clearTimeout(timer); load(); } };
@@ -51,13 +54,13 @@ function Done() {
   const state: State = !found ? 'pending' : rows!.some((r) => r.status === 'rejected') ? 'rejected' : rows!.every((r) => r.status === 'approved') ? 'approved' : 'pending';
   const total = found ? rows!.reduce((a, r) => a + r.amount_egp, 0) : p.price + (both ? WA_ADDON.price : 0);
   // card: step 2 = "activation" (the row appears when Paddle confirms); manual: step 2 = review
-  const cardActive = card && found;
+  const cardActive = card && found && (!paymob || rows!.every((r) => r.status === 'approved'));
 
   type Step = { title: string; note: string; st: 'done' | 'now' | 'wait' | 'fail' };
   const steps: Step[] = card ? [
-    { title: t('نجح الدفع', 'Payment succeeded'), note: t('أكّد Paddle العملية.', 'Paddle confirmed the charge.'), st: 'done' },
+    { title: t('نجح الدفع', 'Payment succeeded'), note: paymob ? t('أكّد Paymob العملية.', 'Paymob confirmed the charge.') : t('أكّد Paddle العملية.', 'Paddle confirmed the charge.'), st: 'done' },
     { title: t('تفعيل الباقة وإضافة النجوم', 'Activating plan and stars'), note: cardActive ? t('فُعّلت الباقة وأُضيف رصيدك.', 'Plan active and balance added.') : t('جارٍ التفعيل الآن، يستغرق ثوانيَ.', 'Activating now, takes a few seconds.'), st: cardActive ? 'done' : 'now' },
-    { title: t('التجديد التلقائي', 'Automatic renewal'), note: t('يتجدد كل 30 يوماً، وتلغيه من حسابك في أي وقت.', 'Renews every 30 days; cancel from your account anytime.'), st: cardActive ? 'done' : 'wait' },
+    { title: t('التجديد التلقائي', 'Automatic renewal'), note: paymob ? t('الباقة الشهرية وحدها تتجدد كل 30 يوماً من بطاقتك، وتلغي التجديد من حسابك في أي وقت.', 'A monthly plan on its own renews every 30 days from your card; stop it from your account anytime.') : t('يتجدد كل 30 يوماً، وتلغيه من حسابك في أي وقت.', 'Renews every 30 days; cancel from your account anytime.'), st: cardActive ? 'done' : 'wait' },
   ] : [
     { title: t('استلمنا إيصالك', 'Receipt received'), note: t('وصلنا الإيصال وسُجّل طلبك.', 'We have your receipt and your order is logged.'), st: 'done' },
     { title: t('مراجعة التحويل', 'Transfer review'), note: state === 'approved' ? t('تأكدنا من وصول المبلغ.', 'We confirmed the amount arrived.') : state === 'rejected' ? t('لم نجد التحويل في حسابنا.', 'We could not find the transfer.') : t('يراجع فريق بلانت التحويل الآن. عادةً خلال ساعة في أوقات العمل.', 'The Planet team is reviewing it now, usually within an hour in working hours.'), st: state === 'approved' ? 'done' : state === 'rejected' ? 'fail' : 'now' },
@@ -65,9 +68,9 @@ function Done() {
     { title: t('تفعيل الباقة', 'Plan activation'), note: state === 'approved' ? t('فُعّلت باقتك وأُضيف رصيدك.', 'Your plan is active and your balance is added.') : t('تُفعَّل فور انتهاء المراجعة، ويصلك إشعار في حسابك وعلى بريدك.', 'Activated right after the review, with a notice in your account and by email.'), st: state === 'approved' ? 'done' : 'wait' },
   ];
   const ok = card ? cardActive : state === 'approved';
-  const bad = !card && state === 'rejected';
-  const title = bad ? t('تعذّر تأكيد التحويل', 'We could not confirm the transfer') : ok && id === 'domain' ? t('تأكد دفع النطاق', 'Domain payment confirmed') : ok ? t('تم تفعيل اشتراكك', 'Your subscription is active') : card ? t('تم الدفع، جارٍ التفعيل', 'Paid, activating now') : t('استلمنا إيصالك', 'We got your receipt');
-  const sub = bad ? t('لم يُفعَّل الاشتراك. أرسل إيصالاً أوضح أو رقم العملية، أو تواصل معنا.', 'The plan was not activated. Send a clearer receipt or the transaction number, or contact us.')
+  const bad = declined || (!card && state === 'rejected');
+  const title = declined ? t('لم يكتمل الدفع', 'The payment did not go through') : bad ? t('تعذّر تأكيد التحويل', 'We could not confirm the transfer') : ok && id === 'domain' ? t('تأكد دفع النطاق', 'Domain payment confirmed') : ok ? t('تم تفعيل اشتراكك', 'Your subscription is active') : card ? t('تم الدفع، جارٍ التفعيل', 'Paid, activating now') : t('استلمنا إيصالك', 'We got your receipt');
+  const sub = declined ? t('لم يُخصم أي مبلغ. يمكنك المحاولة مرة أخرى ببطاقة أخرى أو بطريقة دفع مختلفة.', 'Nothing was charged. You can try again with another card or another method.') : bad ? t('لم يُفعَّل الاشتراك. أرسل إيصالاً أوضح أو رقم العملية، أو تواصل معنا.', 'The plan was not activated. Send a clearer receipt or the transaction number, or contact us.')
     : ok && id === 'domain' ? t('نسجّل نطاقك الآن ونربطه بموقعك. يصلك إشعار داخل المنصة عند اكتماله.', 'We are registering your domain and connecting it. You will get an in-app notice when done.')
     : ok ? t(`${nameAr} مفعّلة الآن، ورصيدك الجديد في حسابك.`, `${nameEn} is active and your new balance is in your account.`)
     : t(`${nameAr}، ${card ? '' : total.toLocaleString('en-US') + ' جنيه. '}هذه الصفحة تتحدّث تلقائياً، ولا حاجة لإعادة تحميلها.`, `${nameEn}${card ? '' : ', ' + total.toLocaleString('en-US') + ' EGP'}. This page updates on its own; no need to reload.`);
