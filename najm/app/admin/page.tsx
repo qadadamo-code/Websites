@@ -125,7 +125,8 @@ export default function Admin() {
     setDoms((l3.data as Dom[]) || []);
     setAlog((l1.data as ALog[]) || []); setCanned((l2.data as Canned[]) || []);
     setCoupons((h.data as Coupon[]) || []); setUses((i.data as CUse[]) || []); setAnns((j.data as Ann[]) || []); setLinks((k.data as LinkT[]) || []);
-    setPays(a.data || []); setUsers((b.data as Prof[]) || []); setHelp(c.data || []); setProjs((d.data as Proj[]) || []); setLogs((e.data as Log[]) || []);
+    // an unpaid Paymob checkout is not a payment to review; paid ones arrive already approved
+    setPays((a.data || []).filter((x: { method?: string; status?: string }) => x.method !== 'paymob' || x.status === 'approved')); setUsers((b.data as Prof[]) || []); setHelp(c.data || []); setProjs((d.data as Proj[]) || []); setLogs((e.data as Log[]) || []);
     setEmails(Object.fromEntries(((f.data as { id: string; email: string }[]) || []).map((x) => [x.id, x.email])));
     setSup(g.error ? null : (g.data as Sup[])); setLoaded(true);
   }
