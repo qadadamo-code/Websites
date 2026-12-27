@@ -12,6 +12,7 @@ import { sb } from '@/lib/supabase/client';
 import { WORKS, WORK_URL } from '@/lib/showcase';
 import { PERSONAS, KINDS, SURPRISE } from '@/lib/personas';
 import Splash from '@/components/Splash';
+import { IntroVideo } from '@/components/IntroVideo';
 import { CategoryPicker, lookLine, type Look } from '@/components/CategoryPicker';
 import type { Category } from '@/lib/categories';
 
@@ -149,6 +150,8 @@ export default function Home() {
             <p className="stage-meta a4"><span><Check size={14} />{t('انشر تصميمك الأول مجاناً 7 أيام', 'Publish your first design free for 7 days')}</span><span><Check size={14} />{t('بلا بطاقة دفع', 'No card required')}</span><span><Check size={14} />{t('العربية والإنجليزية', 'Arabic and English')}</span></p>
           </div>
         </section>
+
+        <IntroVideo />
 
         {/* PERSONAS */}
         <section className="blk" id="who">
