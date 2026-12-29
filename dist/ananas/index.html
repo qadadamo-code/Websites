@@ -126,7 +126,7 @@ html[dir="rtl"] .flip{transform:scaleX(-1)}
 .hero .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,10,38,.55),rgba(7,10,38,.05) 30%,rgba(7,10,38,.15) 60%,rgba(7,10,38,.88)),linear-gradient(90deg,rgba(7,10,38,.35),transparent 50%);pointer-events:none}
 html[dir="rtl"] .hero .shade{background:linear-gradient(180deg,rgba(7,10,38,.55),rgba(7,10,38,.05) 30%,rgba(7,10,38,.15) 60%,rgba(7,10,38,.88)),linear-gradient(270deg,rgba(7,10,38,.35),transparent 50%)}
 .hero .lay{position:absolute;inset-inline:0;bottom:clamp(90px,14vh,150px);transition:opacity .6s,transform .8s var(--ease)}
-.hero .lay h1{font-size:clamp(2.6rem,7vw,6.4rem);max-width:13ch;text-shadow:0 10px 40px rgba(0,0,0,.35)}
+.hero .lay h1{font-size:clamp(2.2rem,5.4vw,5rem);max-width:15ch;line-height:1.18;text-shadow:0 10px 40px rgba(0,0,0,.35)}
 .hero .lay h1 .w{display:inline-block;opacity:0;transform:translateY(.5em);transition:opacity .9s var(--ease),transform 1.1s var(--ease)}
 .hero .lay.in h1 .w{opacity:1;transform:none}
 .hero .lay p{max-width:50ch;color:rgba(247,241,230,.86);margin-top:18px;font-size:clamp(1rem,1.2vw,1.12rem)}
@@ -656,7 +656,7 @@ html[dir="rtl"] .toast{padding:12px 12px 12px 18px}
   <nav class="nav">
     <a href="#smart" data-i="navSmart">الستارة الذكية</a>
     <a href="#advisor" data-i="navAdv">مستشار الستائر</a><a href="#myroom" data-i="navMy">ستارتك في بيتك</a>
-    <a href="#looks" data-i="navLooks">مجموعاتنا</a>
+    <a href="#looks" data-i="navLooks">من أعمالنا</a>
     <a href="#store" data-i="navStore">المتجر</a>
     <a href="#measure" data-i="navMeasure">احسب القماش</a>
     <a href="#showroom" data-i="navShow">المعرض</a>
@@ -670,7 +670,7 @@ html[dir="rtl"] .toast{padding:12px 12px 12px 18px}
 </div></header>
 <nav class="mnav" id="mnav">
   <button class="ic x" id="menuX" aria-label="Close"><svg><use href="#i-x"/></svg></button>
-  <a href="#smart" data-i="navSmart">الستارة الذكية</a><a href="#advisor" data-i="navAdv">مستشار الستائر</a><a href="#myroom" data-i="navMy">ستارتك في بيتك</a><a href="#looks" data-i="navLooks">مجموعاتنا</a><a href="#store" data-i="navStore">المتجر</a><a href="#measure" data-i="navMeasure">احسب القماش</a><a href="#showroom" data-i="navShow">المعرض</a>
+  <a href="#smart" data-i="navSmart">الستارة الذكية</a><a href="#advisor" data-i="navAdv">مستشار الستائر</a><a href="#myroom" data-i="navMy">ستارتك في بيتك</a><a href="#looks" data-i="navLooks">من أعمالنا</a><a href="#store" data-i="navStore">المتجر</a><a href="#measure" data-i="navMeasure">احسب القماش</a><a href="#showroom" data-i="navShow">المعرض</a>
 </nav>
 
 <main id="home">
@@ -680,9 +680,9 @@ html[dir="rtl"] .toast{padding:12px 12px 12px 18px}
     <canvas id="film"></canvas>
     <div class="shade"></div>
     <div class="lay lay1 in"><div class="wrap">
-      <div class="kick"><i></i><span data-i="heroKick">أناناس للستائر والديكور · المعرض مفتوح في مدينتي</span></div>
-      <h1 id="h1" data-i="heroH1">ستائرُ تُكمِل <mark>تفاصيل</mark> بيتك</h1>
-      <p data-i="heroP">نقيس نوافذك في بيتك، ونفصّل الستارة في ورشتنا، ثم نركّبها حتى تنسدل كما ينبغي. مرّر لأسفل وشاهد الستارة تُفتح.</p>
+      <div class="kick"><i></i><span data-i="heroKick">أناناس للستائر والديكور · مدينتي</span></div>
+      <h1 id="h1" data-i="heroH1">ذوقُ امرأةٍ <mark>تنثر</mark> الفرح، ومتطلباتُ رجلٍ ينشد التميّز</h1>
+      <p data-i="heroP">نعاين نوافذك في بيتك، ونفصّل الستارة في مصنعنا، ثم نركّبها لتنساب انسيابًا كاملًا من أعلاها إلى أسفلها. مرّر لأسفل وشاهد الستارة تُفتح.</p>
     </div></div>
     <div class="lay lay2"><div class="wrap">
       <h1 style="font-size:clamp(2.3rem,5.6vw,5rem)" data-i="heroH2">افتح بيتك على <mark>ضوءٍ</mark> جديد</h1>
@@ -690,7 +690,7 @@ html[dir="rtl"] .toast{padding:12px 12px 12px 18px}
       <div class="ctas"><a href="#advisor" class="btn btn-gold"><svg><use href="#i-spark"/></svg><span data-i="ctaAdv">اكتشف ستارتك المناسبة</span></a><a href="#store" class="btn btn-ghost" data-i="ctaShop">تسوّق الآن</a></div>
     </div></div>
     <div class="fc fc1 glass"><span class="ico"><svg><use href="#i-ruler"/></svg></span><div><b data-i="fc1">معاينة وقياس في بيتك</b><small data-i="fc1s">فنّي أناناس يأتيك بعيّنات الأقمشة</small></div></div>
-    <div class="fc fc2 glass"><span class="ico"><svg><use href="#i-clock"/></svg></span><div style="flex:1"><b data-i="fc2">من القياس إلى التركيب</b><small data-i="fc2s">تجديد ستائر البيت خلال 3 أيام</small><div class="pb"><i id="fcbar"></i></div></div></div>
+    <div class="fc fc2 glass"><span class="ico"><svg><use href="#i-clock"/></svg></span><div style="flex:1"><b data-i="fc2">من المعاينة إلى التركيب</b><small data-i="fc2s">تجديد ستائر البيت خلال 3 أيام</small><div class="pb"><i id="fcbar"></i></div></div></div>
     <div class="fc fc3 glass"><span class="ico"><svg><use href="#i-remote"/></svg></span><div><b data-i="fc3">ستائر بموتور وريموت</b><small data-i="fc3s">مجرى سقف صامت يُفتح بلمسة</small></div></div>
     <div class="cue"><div class="ring"><svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="25" stroke="rgba(247,241,230,.2)"/><circle id="ringC" cx="27" cy="27" r="25" stroke="#E9AE2B" stroke-dasharray="157" stroke-dashoffset="157"/></svg><b id="ringT">0%</b></div><span data-i="cue">مرّر لفتح الستارة</span></div>
   </div>
@@ -760,7 +760,7 @@ html[dir="rtl"] .toast{padding:12px 12px 12px 18px}
 </div></section>
 
 <section class="looks" id="looks"><div class="pin">
-  <div class="wrap lh"><div><span class="kicker" data-i="lkKick">مجموعات أناناس</span><h2 style="margin-top:12px" data-i="lkH">لكل غرفة <mark>ستارتها</mark></h2></div><a href="https://www.instagram.com/ananas_tex/" target="_blank" rel="noopener" class="btn btn-line"><svg><use href="#i-ig"/></svg><span data-i="lkIg">المزيد على إنستجرام</span></a></div>
+  <div class="wrap lh"><div><span class="kicker" data-i="lkKick">من أعمال أناناس</span><h2 style="margin-top:12px" data-i="lkH">لكل غرفة <mark>ستارتها</mark></h2></div><a href="https://www.instagram.com/ananas_tex/" target="_blank" rel="noopener" class="btn btn-line"><svg><use href="#i-ig"/></svg><span data-i="lkIg">المزيد على إنستجرام</span></a></div>
   <div class="track" id="track"></div>
   <div class="wrap"><div class="prog"><i id="lkProg"></i></div></div>
 </div></section>
@@ -800,12 +800,12 @@ html[dir="rtl"] .toast{padding:12px 12px 12px 18px}
 </div></section>
 
 <section class="sec" id="process"><div class="wrap">
-  <span class="kicker" data-i="prKick">من القياس إلى التركيب</span>
+  <span class="kicker" data-i="prKick">من المعاينة إلى التركيب</span>
   <h2 style="margin-top:12px;max-width:18ch" class="reveal" data-i="prH">أربع خطوات، <mark>ونتولّاها</mark> كلَّها</h2>
   <div class="proc" id="proc">
     <div class="line"><i id="procLine"></i></div>
-    <div class="step"><span class="dot">01</span><div class="ph"><img src="assets/st-measure.jpg" alt="" loading="lazy"></div><h3 data-i="c1h">معاينة وقياس في بيتك</h3><p data-i="c1p">يزورك فنّي أناناس بعيّنات الأقمشة، ويقيس كل نافذة بدقة، ويقترح المجرى والقماش المناسب لكل غرفة.</p></div>
-    <div class="step"><span class="dot">02</span><div class="ph"><img src="assets/st-sew.jpg" alt="" loading="lazy"></div><h3 data-i="c2h">تفصيل في ورشتنا</h3><p data-i="c2p">تُقَصّ الأقمشة وتُخاط على مقاسات نافذتك، مع البطانة والثنيات التي اخترتها.</p></div>
+    <div class="step"><span class="dot">01</span><div class="ph"><img src="assets/st-measure.jpg" alt="" loading="lazy"></div><h3 data-i="c1h">معاينة وقياس في بيتك</h3><p data-i="c1p">يزورك فنّي أناناس بعيّنات الأقمشة، ويعاين كل نافذة ويأخذ مقاساتها بدقة، ويقترح المجرى والقماش المناسب لكل غرفة.</p></div>
+    <div class="step"><span class="dot">02</span><div class="ph"><img src="assets/st-sew.jpg" alt="" loading="lazy"></div><h3 data-i="c2h">تفصيل في مصنعنا</h3><p data-i="c2p">تُقَصّ الأقمشة وتُخاط في مصنعنا على مقاسات نافذتك، مع البطانة والثنيات التي اخترتها.</p></div>
     <div class="step"><span class="dot">03</span><div class="ph"><img src="assets/st-pleat.jpg" alt="" loading="lazy"></div><h3 data-i="c3h">تنفيذ التفاصيل يدويًا</h3><p data-i="c3p">توزيع الثنيات وطول الستارة والتشطيب هي ما يصنع الفرق، لذلك نراجع كل قطعة قبل خروجها.</p></div>
     <div class="step"><span class="dot">04</span><div class="ph"><img src="assets/st-install.jpg" alt="" loading="lazy"></div><h3 data-i="c4h">تركيب نظيف ومضبوط</h3><p data-i="c4p">نركّب المجاري والستائر ونضبط انسدالها، ونترك المكان نظيفًا كما وجدناه.</p></div>
   </div>
@@ -814,10 +814,10 @@ html[dir="rtl"] .toast{padding:12px 12px 12px 18px}
 <section class="sec" id="atelier" style="padding-top:0"><div class="wrap atl">
   <div class="collage reveal"><img class="a" src="assets/dt-atelier.jpg" alt="" loading="lazy"><img class="c" src="assets/dt-macro.jpg" alt="" loading="lazy"><img class="b" src="assets/dt-swatch.jpg" alt="" loading="lazy"></div>
   <div>
-    <span class="kicker" data-i="atKick">الورشة</span>
+    <span class="kicker" data-i="atKick">مصنع أناناس</span>
     <h2 style="margin-top:12px;font-size:clamp(2rem,3.6vw,3.2rem)" class="reveal" data-i="atH">صنعةٌ تظهر <mark>عن قرب</mark></h2>
     <ul>
-      <li class="reveal"><svg><use href="#i-check"/></svg><div><b data-i="at1">ثنيات موزّعة بالمسطرة</b><span data-i="at1s">نوزّع الثنيات على عرض المجرى بالتساوي، فتنسدل الستارة مستقيمة من أعلاها إلى الأرض.</span></div></li>
+      <li class="reveal"><svg><use href="#i-check"/></svg><div><b data-i="at1">ثنيات موزّعة بالمسطرة</b><span data-i="at1s">نوزّع الثنيات على عرض المجرى بالتساوي، فتنساب الستارة انسيابًا كاملًا من أعلاها إلى أسفلها.</span></div></li>
       <li class="reveal d1"><svg><use href="#i-check"/></svg><div><b data-i="at2">حواشٍ مثقلة وبطانات مختارة</b><span data-i="at2s">بطانة معتمة أو حرارية بحسب الغرفة، وحاشية مثقلة تحفظ شكل الستارة.</span></div></li>
       <li class="reveal d2"><svg><use href="#i-check"/></svg><div><b data-i="at3">مكتبة أقمشة في المعرض</b><span data-i="at3s">قطيفة وكتان وشيفون وجاكار وبلاك آوت، تلمسها وتقارنها في ضوء النهار قبل أن تختار.</span></div></li>
     </ul>
@@ -893,7 +893,7 @@ const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelecto
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const T={
 ar:{introTag:'ستائر وديكور داخلي · مدينتي',navStore:'المتجر',navBefore:'قبل وبعد',navCraft:'خدماتنا',navSpaces:'أعمالنا',navShow:'المعرض',
-heroKick:'أناناس للستائر والديكور',heroH1a:'ستائرُ تُكمِل',heroH1b:'<em>تفاصيل</em> بيتك',heroP:'نختار معك القماش، ونأخذ المقاسات في بيتك، ثم نفصّل الستارة ونركّبها. وإن كنت تعرف ما تريد، فاطلب الستائر الجاهزة والأقمشة بالمتر من متجرنا الإلكتروني.',ctaShop:'تسوّق الآن',ctaBook:'احجز معاينة مجانية',
+heroKick:'أناناس للستائر والديكور',heroH1a:'ستائرُ تُكمِل',heroH1b:'<em>تفاصيل</em> بيتك',heroP:'نختار معك القماش، ونعاين نوافذك في بيتك، ثم نفصّل الستارة ونركّبها. وإن كنت تعرف ما تريد، فاطلب الستائر الجاهزة والأقمشة بالمتر من متجرنا الإلكتروني.',ctaShop:'تسوّق الآن',ctaBook:'احجز معاينة مجانية',
 s1:'معاينة',s2:'تفصيل',s3:'تنفيذ',s4:'تركيب',
 ticker:['ستائر تُفصَّل على المقاس','أقمشة بالمتر','مجاري سقف وموتورات','قطيفة · كتان · شيفون · جاكار','تجديد ستائر البيت في 3 أيام','معرضنا في مدينتي'],
 baKick:'اسحب الستارة',baH:'نافذةٌ واحدة، <em>وغرفةٌ أخرى</em>',baP:'اسحب المقبض الذهبي على الصورة لترى كيف تتحوّل الغرفة نفسها حين تكتسي نافذتها: طبقة شيفون تُليّن الضوء، وقطيفة كحلية تمنح العمق والخصوصية.',
@@ -903,8 +903,8 @@ cat_ready:'ستائر جاهزة',cat_fabric:'أقمشة بالمتر',cat_acc:'
 note_ready:'ستائر جاهزة بمقاسات قياسية، مخيطة ومشطّبة وجاهزة للتعليق. تحتاج مقاسًا خاصًا؟ اطلب معاينة مجانية.',note_fabric:'نقصّ القماش على الطول الذي تختاره، بعرض قياسي 280 سم يكفي لمعظم النوافذ بلا وصلات.',note_acc:'كل ما تحتاجه لتعليق ستارتك وتنسيقها، من المجاري والمواسير إلى الشرّابات والحلقات.',
 pcs:'قطع',
 sf1:'توصيل داخل مدينتي مجانًا',sf1s:'وإلى القاهرة والجيزة خلال 48 ساعة',sf2:'قصّ القماش على مقاسك',sf2s:'بالمتر ونصف المتر، بعرض 280 سم',sf3:'الدفع عند الاستلام',sf3s:'أو إنستاباي وفودافون كاش',
-crKick:'من القياس إلى التركيب',crH:'أربع خطوات، <em>ونتولّاها كلَّها</em>',crP:'نتابع ستارتك من أول زيارة حتى آخر مسمار، فلا تحتاج إلى التنسيق بين بائع وخيّاط وفنّي تركيب.',
-c1h:'معاينة وقياس في بيتك',c1p:'يزورك فنّي أناناس بعيّنات الأقمشة، ويقيس كل نافذة بدقة، ويقترح نوع المجرى والقماش المناسب لكل غرفة.',c2h:'تفصيل في ورشتنا',c2p:'تُقَصّ الأقمشة وتُخاط في ورشتنا على مقاسات نافذتك، مع البطانة والثنيات التي اخترتها.',c3h:'تنفيذ التفاصيل يدويًا',c3p:'توزيع الثنيات وطول الستارة والتشطيب هي ما يصنع الفرق؛ لذلك نراجع كل قطعة قبل خروجها من الورشة.',c4h:'تركيب نظيف ومضبوط',c4p:'نركّب المجاري والستائر ونضبط انسدالها، ونترك المكان نظيفًا كما وجدناه. التجديد كله خلال ثلاثة أيام.',
+crKick:'من المعاينة إلى التركيب',crH:'أربع خطوات، <em>ونتولّاها كلَّها</em>',crP:'نتابع ستارتك من أول زيارة حتى آخر مسمار، فلا تحتاج إلى التنسيق بين بائع وخيّاط وفنّي تركيب.',
+c1h:'معاينة وقياس في بيتك',c1p:'يزورك فنّي أناناس بعيّنات الأقمشة، ويعاين كل نافذة ويأخذ مقاساتها بدقة، ويقترح نوع المجرى والقماش المناسب لكل غرفة.',c2h:'تفصيل في مصنعنا',c2p:'تُقَصّ الأقمشة وتُخاط في مصنعنا على مقاسات نافذتك، مع البطانة والثنيات التي اخترتها.',c3h:'تنفيذ التفاصيل يدويًا',c3p:'توزيع الثنيات وطول الستارة والتشطيب هي ما يصنع الفرق؛ لذلك نراجع كل قطعة قبل خروجها من المصنع.',c4h:'تركيب نظيف ومضبوط',c4p:'نركّب المجاري والستائر ونضبط انسدالها، ونترك المكان نظيفًا كما وجدناه. التجديد كله خلال ثلاثة أيام.',
 spKick:'مساحات ألبسناها',spH:'لكل غرفة <em>ستارتها</em>',spIg:'المزيد على إنستجرام',sp1s:'صالونات وفلل',sp1h:'جاكار ذهبي بكرانيش مزدوجة',sp2s:'غرف النوم',sp2h:'كتان رملي فوق شيفون ناعم',spQ:'الستارة الجميلة تُعرف من أول نظرة؛ أما التفاصيل الصغيرة فهي التي تصنع الفرق في النهاية.',spCta:'زُر المعرض',
 shOpen:'المعرض مفتوح يوميًا',shH:'زورونا في مدينتي',shAddr:'مدينتي، كرافت زون، بلوك 10، القاهرة الجديدة',shHours:'يوميًا من 11 صباحًا حتى 10 مساءً',shMap:'افتح الموقع على الخريطة ←',
 phName:'الاسم',phPhone:'رقم الهاتف',phArea:'المنطقة / الحي',phAddr:'العنوان بالتفصيل',phNotes:'ملاحظات (اختياري)',bk1:'معاينة في البيت',bk2:'زيارة المعرض',bkBtn:'احجز عبر واتساب',
@@ -929,8 +929,8 @@ cat_ready:'Ready curtains',cat_fabric:'Fabric by the metre',cat_acc:'Curtain acc
 note_ready:'Ready-made curtains in standard sizes, sewn, finished and ready to hang. Need a custom size? Book a free visit.',note_fabric:'We cut fabric to the length you choose, in a standard 280 cm width that covers most windows without seams.',note_acc:'Everything you need to hang and style your curtains, from tracks and rods to tassels and rings.',
 pcs:'items',
 sf1:'Free delivery in Madinaty',sf1s:'Cairo & Giza within 48 hours',sf2:'Fabric cut to your length',sf2s:'By the metre and half metre, 280 cm wide',sf3:'Cash on delivery',sf3s:'or InstaPay and Vodafone Cash',
-crKick:'From measuring to installing',crH:'Four steps, <em>all handled by us</em>',crP:'We follow your curtains from the first visit to the last screw, so you never have to coordinate a seller, a tailor and a fitter.',
-c1h:'Home visit & measuring',c1p:'An Ananas technician visits with fabric samples, measures every window precisely and suggests the right track and fabric for each room.',c2h:'Tailored in our workshop',c2p:'Fabrics are cut and sewn in our workshop to your window sizes, with the lining and pleats you chose.',c3h:'Finished by hand',c3p:'Pleat spacing, drop length and finishing make the difference, so every piece is checked before it leaves the workshop.',c4h:'Clean, precise installation',c4p:'We fit the tracks and curtains, adjust the drape and leave your home as clean as we found it. The whole refresh takes three days.',
+crKick:'From inspection to installation',crH:'Four steps, <em>all handled by us</em>',crP:'We follow your curtains from the first visit to the last screw, so you never have to coordinate a seller, a tailor and a fitter.',
+c1h:'Home visit & measuring',c1p:'An Ananas technician visits with fabric samples, measures every window precisely and suggests the right track and fabric for each room.',c2h:'Tailored in our factory',c2p:'Fabrics are cut and sewn in our factory to your window sizes, with the lining and pleats you chose.',c3h:'Finished by hand',c3p:'Pleat spacing, drop length and finishing make the difference, so every piece is checked before it leaves the factory.',c4h:'Clean, precise installation',c4p:'We fit the tracks and curtains, adjust the drape and leave your home as clean as we found it. The whole refresh takes three days.',
 spKick:'Spaces we dressed',spH:'Every room, <em>its own curtain</em>',spIg:'More on Instagram',sp1s:'Salons & villas',sp1h:'Gold jacquard with double swag pelmets',sp2s:'Bedrooms',sp2h:'Sand linen over soft voile',spQ:'A beautiful curtain is noticed at first glance; the small details are what make the difference in the end.',spCta:'Visit the showroom',
 shOpen:'Showroom open daily',shH:'Visit us in Madinaty',shAddr:'Madinaty, Craft Zone, Block 10, New Cairo',shHours:'Daily, 11 am to 10 pm',shMap:'Open in Google Maps →',
 phName:'Name',phPhone:'Phone number',phArea:'Area / district',phAddr:'Full address',phNotes:'Notes (optional)',bk1:'Home measuring visit',bk2:'Showroom visit',bkBtn:'Book on WhatsApp',
@@ -948,18 +948,18 @@ waOrder:'New order from the Ananas store',waBook:'Booking request from the Anana
 
 Object.assign(T.ar,{
 navMy:'ستارتك في بيتك',mrKick:'ستارتك في بيتك',mrH:'ارفع صورة غرفتك، <mark>وشاهد</mark> ستارتك قبل تفصيلها',mrP:'صوّر الصالون أو غرفة النوم أو المكتب كما هو، وأجب عن أسئلة قصيرة عن الطبقات ونوع الستارة والمواسير والقماش واللون، ونُريك الستارة داخل غرفتك أنت.',
-navSmart:'الستارة الذكية',navAdv:'مستشار الستائر',navLooks:'مجموعاتنا',navMeasure:'احسب القماش',
-heroKick:'أناناس للستائر والديكور · المعرض مفتوح في مدينتي',heroH1:'ستائرُ تُكمِل <mark>تفاصيل</mark> بيتك',heroP:'نقيس نوافذك في بيتك، ونفصّل الستارة في ورشتنا، ثم نركّبها حتى تنسدل كما ينبغي. مرّر لأسفل وشاهد الستارة تُفتح.',
+navSmart:'الستارة الذكية',navAdv:'مستشار الستائر',navLooks:'من أعمالنا',navMeasure:'احسب القماش',
+heroKick:'أناناس للستائر والديكور · مدينتي',heroH1:'ذوقُ امرأةٍ <mark>تنثر</mark> الفرح، ومتطلباتُ رجلٍ ينشد التميّز',heroP:'نعاين نوافذك في بيتك، ونفصّل الستارة في مصنعنا، ثم نركّبها لتنساب انسيابًا كاملًا من أعلاها إلى أسفلها. مرّر لأسفل وشاهد الستارة تُفتح.',
 heroH2:'افتح بيتك على <mark>ضوءٍ</mark> جديد',heroP2:'ستائر تُفصَّل على المقاس، وستائر بموتور تُفتح بلمسة، ومتجر إلكتروني للستائر الجاهزة والأقمشة بالمتر.',ctaAdv:'اكتشف ستارتك المناسبة',
-fc1:'معاينة وقياس في بيتك',fc1s:'فنّي أناناس يأتيك بعيّنات الأقمشة',fc2:'من القياس إلى التركيب',fc2s:'تجديد ستائر البيت خلال 3 أيام',fc3:'ستائر بموتور وريموت',fc3s:'مجرى سقف صامت يُفتح بلمسة',cue:'مرّر لفتح الستارة',
-stKick:'قصة أناناس',story:'في أناناس لا نبيع قماشًا فحسب؛ نقرأ [الضوء] في غرفتك، ونختار [القماش] الذي يليق بها، ونفصّله على [المقاس] بدقة، ثم نركّبه حتى تنسدل الستارة كما ينبغي، فتكتمل [تفاصيل] بيتك.',
+fc1:'معاينة وقياس في بيتك',fc1s:'فنّي أناناس يأتيك بعيّنات الأقمشة',fc2:'من المعاينة إلى التركيب',fc2s:'تجديد ستائر البيت خلال 3 أيام',fc3:'ستائر بموتور وريموت',fc3s:'مجرى سقف صامت يُفتح بلمسة',cue:'مرّر لفتح الستارة',
+stKick:'قصة أناناس',story:'في أناناس لا نبيع قماشًا فحسب؛ نقرأ [الضوء] في غرفتك، ونختار [القماش] الذي يليق بها، ونفصّله على [المقاس] بدقة في مصنعنا، ثم نركّبه لتنساب الستارة انسيابًا كاملًا من أعلاها إلى أسفلها، فتكتمل [تفاصيل] بيتك.',
 stat1:'خطوات نتولّاها كلَّها: معاينة، تفصيل، تنفيذ، تركيب',stat2:'لتجديد ستائر البيت من أول زيارة',stat3:'عرض أقمشتنا، لستائر بلا وصلات',days:'أيام',cm:'سم',
 smKick:'الستارة الذكية',smH:'ستارتك <mark>تفهم</mark> يومك',smP:'مع مجرى السقف بالموتور تتحكّم في الضوء بلمسة واحدة: صباحٌ مفتوح على الحديقة، وظهرٌ يمرّ فيه الضوء ناعمًا من خلف الشيفون، وليلٌ هادئ خلف القطيفة المعتمة. جرّب بنفسك على الغرفة.',
 appRoom:'غرفة النوم الرئيسية',live:'متصل',opening:'نسبة الفتح',sc1:'صباح',sc2:'شيفون',sc3:'ليل',m1:'الضوء',m2:'الخصوصية',m3:'العزل',
 st0:'مفتوحة بالكامل · ضوء الصباح',st1:'الشيفون مسدل · ضوء ناعم وخصوصية',st2:'القطيفة مسدلة · إعتام وهدوء تام',
 sk1:'موتور صامت',sk2:'ريموت مرفق',sk3:'طبقتان: شيفون وقطيفة',sk4:'تركيب خفي في السقف',addMotor:'أضف مجرى الموتور إلى السلة',
 adKick:'مستشار أناناس',adH:'ثلاثة أسئلة، <mark>وستارتك</mark> جاهزة',adP:'أخبرنا عن الغرفة والضوء والذوق، ونقترح عليك تركيبة الأقمشة والإكسسوارات المناسبة مع السعر، ويمكنك إضافتها إلى السلة أو حجز معاينة لتنفيذها على مقاسك.',
-q1:'أيّ غرفةٍ نُلبسها الستارة؟',q2:'كيف تحبّ الضوء فيها؟',q3:'أيّ ذوقٍ يشبهك؟',
+q1:'أيّ غرفة تحبّ أن تجدّد ستائرها؟',q2:'كيف تحبّ الضوء فيها؟',q3:'أيّ ذوقٍ يشبهك؟',
 r_bed:'غرفة النوم',r_salon:'الصالون',r_living:'المعيشة',r_dining:'السفرة',r_majlis:'المجلس',
 l_soft:'ضوء ناعم',l_softs:'يدخل الضوء وتبقى الخصوصية',l_dark:'إعتام كامل',l_darks:'نوم هادئ وعزل للحرارة',l_both:'الاثنان معًا',l_boths:'طبقتان تتحكّم بهما طوال اليوم',
 y_calm:'هادئ وطبيعي',y_calms:'كتان وألوان رملية دافئة',y_grand:'فخم وكلاسيكي',y_grands:'قطيفة وجاكار ونحاس',y_modern:'عصري وبسيط',y_moderns:'خطوط نظيفة ومجرى خفي',
@@ -967,23 +967,23 @@ th1:'نقرأ اتجاه الضوء في الغرفة',th2:'نطابق القم�
 resTag:'تركيبة أناناس المقترحة',resFor:'لـ',why1_soft:'الشيفون يمرّر الضوء ويحجب الرؤية من الخارج.',why1_dark:'بطانة معتمة تحجب الضوء وتعزل الحرارة.',why1_both:'طبقتان: شيفون للنهار، وقماش ثقيل للمساء.',
 why2_calm:'ألوان رملية هادئة تمنح الغرفة دفئًا طبيعيًا.',why2_grand:'قطيفة ولمسات نحاسية تضيف فخامة كلاسيكية.',why2_modern:'مجرى سقف خفي يجعل النافذة تبدو أطول وأنظف.',why3:'نفصّلها على مقاس نافذتك بعد معاينة مجانية في بيتك.',
 addAll:'أضف التركيبة إلى السلة',bookIt:'احجز معاينة لتنفيذها',again:'ابدأ من جديد',from:'من',
-lkKick:'مجموعات أناناس',lkH:'لكل غرفة <mark>ستارتها</mark>',lkIg:'المزيد على إنستجرام',lkShop:'تسوّق القماش',
+lkKick:'من أعمال أناناس',lkH:'لكل غرفة <mark>ستارتها</mark>',lkIg:'المزيد على إنستجرام',lkShop:'تسوّق القماش',
 lk1:'قطيفة الأمسيات',lk1p:'قطيفة كحلية على ماسورة نحاسية لصالون رسمي',lk2:'كتان الفيلا',lk2p:'ثنيات موجية بارتفاع مزدوج فوق طبقة شيفون',lk3:'شيفون السفرة',lk3p:'ضوء ذهبي ناعم يملأ المكان طوال النهار',lk4:'جاكار المجلس',lk4p:'جاكار كريمي ذهبي برباط شرّابة',lk5:'غرفة نوم هادئة',lk5p:'شيفون عاجي مسدل يليّن ضوء الظهيرة',
 shKick:'المتجر الإلكتروني',shopH:'اطلب من البيت، <mark>ويصلك</mark> إلى الباب',
 msKick:'حاسبة القماش',msH:'كم مترًا <mark>تحتاج</mark> نافذتك؟',msP:'أدخل مقاس النافذة واختر نوع الثنية والقماش، وسنحسب لك عدد الأمتار والتكلفة التقريبية فورًا.',
 mW:'عرض النافذة',mH:'الارتفاع من المجرى للأرض',mHead:'نوع الثنية',mFab:'القماش',h_wave:'موجية',h_pinch:'قرصية',h_flat:'فتحات معدنية',oM:'الأمتار المطلوبة',oF:'عرض الستارة الكلي',oP:'التكلفة التقريبية',addMeters:'أضف الأمتار إلى السلة',ctaBook:'احجز معاينة مجانية',mNote:'الحساب تقريبي للقماش فقط. يحدّد الفنّي المقاس النهائي في المعاينة.',
-prKick:'من القياس إلى التركيب',prH:'أربع خطوات، <mark>ونتولّاها</mark> كلَّها',
-c1p:'يزورك فنّي أناناس بعيّنات الأقمشة، ويقيس كل نافذة بدقة، ويقترح المجرى والقماش المناسب لكل غرفة.',c2p:'تُقَصّ الأقمشة وتُخاط على مقاسات نافذتك، مع البطانة والثنيات التي اخترتها.',c3p:'توزيع الثنيات وطول الستارة والتشطيب هي ما يصنع الفرق، لذلك نراجع كل قطعة قبل خروجها.',c4p:'نركّب المجاري والستائر ونضبط انسدالها، ونترك المكان نظيفًا كما وجدناه.',
-atKick:'الورشة',atH:'صنعةٌ تظهر <mark>عن قرب</mark>',at1:'ثنيات موزّعة بالمسطرة',at1s:'نوزّع الثنيات على عرض المجرى بالتساوي، فتنسدل الستارة مستقيمة من أعلاها إلى الأرض.',at2:'حواشٍ مثقلة وبطانات مختارة',at2s:'بطانة معتمة أو حرارية بحسب الغرفة، وحاشية مثقلة تحفظ شكل الستارة.',at3:'مكتبة أقمشة في المعرض',at3s:'قطيفة وكتان وشيفون وجاكار وبلاك آوت، تلمسها وتقارنها في ضوء النهار قبل أن تختار.',
+prKick:'من المعاينة إلى التركيب',prH:'أربع خطوات، <mark>ونتولّاها</mark> كلَّها',
+c1p:'يزورك فنّي أناناس بعيّنات الأقمشة، ويعاين كل نافذة ويأخذ مقاساتها بدقة، ويقترح المجرى والقماش المناسب لكل غرفة.',c2p:'تُقَصّ الأقمشة وتُخاط في مصنعنا على مقاسات نافذتك، مع البطانة والثنيات التي اخترتها.',c3p:'توزيع الثنيات وطول الستارة والتشطيب هي ما يصنع الفرق، لذلك نراجع كل قطعة قبل خروجها.',c4p:'نركّب المجاري والستائر ونضبط انسدالها، ونترك المكان نظيفًا كما وجدناه.',
+atKick:'مصنع أناناس',atH:'صنعةٌ تظهر <mark>عن قرب</mark>',at1:'ثنيات موزّعة بالمسطرة',at1s:'نوزّع الثنيات على عرض المجرى بالتساوي، فتنساب الستارة انسيابًا كاملًا من أعلاها إلى أسفلها.',at2:'حواشٍ مثقلة وبطانات مختارة',at2s:'بطانة معتمة أو حرارية بحسب الغرفة، وحاشية مثقلة تحفظ شكل الستارة.',at3:'مكتبة أقمشة في المعرض',at3s:'قطيفة وكتان وشيفون وجاكار وبلاك آوت، تلمسها وتقارنها في ضوء النهار قبل أن تختار.',
 openNow:'المعرض مفتوح الآن',closedNow:'المعرض يفتح يوميًا 11 صباحًا',ftExp:'اكتشف',ftServ:'خطوات العمل',
 ticker:['ستائر تُفصَّل على المقاس','ستائر بموتور وريموت','أقمشة بالمتر','قطيفة · كتان · شيفون · جاكار','تجديد ستائر البيت في 3 أيام','معرضنا مفتوح في مدينتي']
 });
 Object.assign(T.en,{
 navMy:'In your room',mrKick:'Your curtain, at home',mrH:'Upload your room, <mark>see</mark> your curtain before it is made',mrP:'Snap your salon, bedroom or office as it is, answer a few quick questions about layers, style, rods, fabric and colour, and see the curtain inside your own room.',
-navSmart:'Smart curtain',navAdv:'Curtain advisor',navLooks:'Collections',navMeasure:'Fabric calculator',
-heroKick:'Ananas Curtains & Décor · Showroom open in Madinaty',heroH1:'Curtains that finish <mark>every detail</mark> of home',heroP:'We measure your windows at home, tailor the curtains in our workshop, then install them until they fall just right. Scroll down and watch the curtain open.',
+navSmart:'Smart curtain',navAdv:'Curtain advisor',navLooks:'Our work',navMeasure:'Fabric calculator',
+heroKick:'Ananas Curtains & Décor · Showroom open in Madinaty',heroH1:'A woman\'s taste that <mark>spreads</mark> joy, a man\'s standard that seeks distinction',heroP:'We inspect your windows at home, tailor the curtains in our factory, then install them so they flow fully from top to bottom. Scroll down and watch the curtain open.',
 heroH2:'Open your home to <mark>new light</mark>',heroP2:'Made-to-measure curtains, motorised curtains that open at a touch, and an online store for ready curtains and fabric by the metre.',ctaAdv:'Find your curtain',
-fc1:'Home visit & measuring',fc1s:'An Ananas technician brings fabric samples',fc2:'From measuring to installing',fc2s:'New curtains for the whole home in 3 days',fc3:'Motorised curtains',fc3s:'A silent ceiling track that opens at a touch',cue:'Scroll to open the curtain',
+fc1:'Home visit & measuring',fc1s:'An Ananas technician brings fabric samples',fc2:'From inspection to installation',fc2s:'New curtains for the whole home in 3 days',fc3:'Motorised curtains',fc3s:'A silent ceiling track that opens at a touch',cue:'Scroll to open the curtain',
 stKick:'The Ananas story',story:'At Ananas we don\'t just sell fabric. We read the [light] in your room, choose the [fabric] that suits it, tailor it to the exact [size], then install it until it falls just right, so every [detail] of home is complete.',
 stat1:'steps, all handled by us: measure, tailor, finish, install',stat2:'to refresh the curtains of your home from the first visit',stat3:'fabric width, for curtains without seams',days:'days',cm:'cm',
 smKick:'Smart curtain',smH:'A curtain that <mark>knows</mark> your day',smP:'With a motorised ceiling track you control the light at a touch: an open morning on the garden, soft midday light through the voile, and a quiet night behind blackout velvet. Try it on the room.',
@@ -999,14 +999,14 @@ th1:'Reading the light in the room',th2:'Matching fabric to taste',th3:'Choosing
 resTag:'Suggested Ananas set',resFor:'for the',why1_soft:'Voile lets light in and keeps the view out.',why1_dark:'Blackout lining blocks light and keeps the heat out.',why1_both:'Two layers: voile by day, a heavy fabric by night.',
 why2_calm:'Quiet sand tones give the room a natural warmth.',why2_grand:'Velvet and brass touches add classic grandeur.',why2_modern:'A hidden ceiling track makes the window look taller and cleaner.',why3:'Tailored to your window after a free home visit.',
 addAll:'Add the set to bag',bookIt:'Book a visit to make it',again:'Start again',from:'from',
-lkKick:'Ananas collections',lkH:'Every room, <mark>its own curtain</mark>',lkIg:'More on Instagram',lkShop:'Shop the fabric',
+lkKick:'Ananas work',lkH:'Every room, <mark>its own curtain</mark>',lkIg:'More on Instagram',lkShop:'Shop the fabric',
 lk1:'Evening velvet',lk1p:'Navy velvet on a brass rod for a formal salon',lk2:'Villa linen',lk2p:'Double-height wave pleats over a voile layer',lk3:'Dining voile',lk3p:'Soft golden light all day long',lk4:'Majlis jacquard',lk4p:'Cream and gold jacquard with a tassel tieback',lk5:'Quiet bedroom',lk5p:'Drawn ivory voile softening midday light',
 shKick:'Online store',shopH:'Order from home, <mark>delivered</mark> to your door',
 msKick:'Fabric calculator',msH:'How many metres does your <mark>window need</mark>?',msP:'Enter your window size, choose the heading and the fabric, and we calculate the metres and an estimated cost instantly.',
 mW:'Window width',mH:'Height, track to floor',mHead:'Heading',mFab:'Fabric',h_wave:'Wave',h_pinch:'Pinch pleat',h_flat:'Eyelet',oM:'Metres needed',oF:'Total curtain width',oP:'Estimated cost',addMeters:'Add the metres to bag',ctaBook:'Book a free visit',mNote:'An estimate for the fabric only. The technician confirms final sizes during the visit.',
-prKick:'From measuring to installing',prH:'Four steps, <mark>all handled</mark> by us',
+prKick:'From inspection to installation',prH:'Four steps, <mark>all handled</mark> by us',
 c1p:'An Ananas technician visits with fabric samples, measures every window precisely and suggests the right track and fabric for each room.',c2p:'Fabrics are cut and sewn to your window sizes, with the lining and pleats you chose.',c3p:'Pleat spacing, drop length and finishing make the difference, so every piece is checked before it leaves.',c4p:'We fit the tracks and curtains, adjust the drape and leave your home as clean as we found it.',
-atKick:'The workshop',atH:'Craft that shows <mark>up close</mark>',at1:'Pleats spaced by the ruler',at1s:'Pleats are spread evenly across the track, so the curtain falls straight from top to floor.',at2:'Weighted hems, chosen linings',at2s:'Blackout or thermal lining for each room, and a weighted hem that keeps the shape.',at3:'A fabric library in the showroom',at3s:'Velvet, linen, voile, jacquard and blackout to touch and compare in daylight before you choose.',
+atKick:'The Ananas factory',atH:'Craft that shows <mark>up close</mark>',at1:'Pleats spaced by the ruler',at1s:'Pleats are spread evenly across the track, so the curtain flows fully from top to bottom.',at2:'Weighted hems, chosen linings',at2s:'Blackout or thermal lining for each room, and a weighted hem that keeps the shape.',at3:'A fabric library in the showroom',at3s:'Velvet, linen, voile, jacquard and blackout to touch and compare in daylight before you choose.',
 openNow:'Showroom open now',closedNow:'Showroom opens daily at 11 am',ftExp:'Explore',ftServ:'How we work',
 ticker:['Made-to-measure curtains','Motorised curtains','Fabric by the metre','Velvet · Linen · Voile · Jacquard','New curtains in 3 days','Showroom open in Madinaty']
 });
