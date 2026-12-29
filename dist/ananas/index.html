@@ -272,6 +272,72 @@ html[dir="rtl"] .q{animation-name:qInR}
 .again{color:var(--fg2);font-size:.85rem;text-decoration:underline;margin-top:14px}
 @media (max-width:900px){.adv{grid-template-columns:1fr}.adv .side{position:static}.res{grid-template-columns:1fr}.res .im{aspect-ratio:16/10}.qbox{min-height:0}}
 
+/* ---------- MY ROOM (AI preview) ---------- */
+.myroom .mh{display:flex;justify-content:space-between;align-items:end;gap:30px;flex-wrap:wrap;margin-bottom:clamp(26px,4vw,44px)}
+.myroom .mh .lead{max-width:52ch}
+.mr{display:grid;grid-template-columns:1.15fr .85fr;gap:clamp(18px,3vw,34px);align-items:stretch}
+.mr-stage{position:relative;border-radius:28px;overflow:hidden;background:var(--navy-dd);min-height:520px;border:1px solid var(--line);box-shadow:0 40px 80px -45px rgba(10,13,48,.6);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mr-stage>img,.mr-cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+.mr-stage .blur{object-fit:cover;filter:blur(28px) brightness(.5) saturate(1.1);transform:scale(1.2)}
+.mr-stage .bgdemo{object-fit:cover;filter:brightness(.42) saturate(.9)}
+.mr-drop{position:absolute;inset:18px;border:1.5px dashed rgba(233,174,43,.55);border-radius:22px;display:grid;place-items:center;text-align:center;color:#fff;padding:24px;cursor:pointer;transition:background .3s,border-color .3s}
+.mr-drop:hover,.mr-drop.over{background:rgba(233,174,43,.08);border-color:var(--gold)}
+.mr-drop .ic{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;margin:0 auto 18px;background:rgba(233,174,43,.15);color:var(--gold);animation:pulse 2.4s ease-in-out infinite}
+.mr-drop .ic svg{width:32px;height:32px}
+@keyframes pulse{50%{box-shadow:0 0 0 14px rgba(233,174,43,0)}0%{box-shadow:0 0 0 0 rgba(233,174,43,.35)}}
+.mr-drop b{display:block;font-size:clamp(1.15rem,1.8vw,1.45rem);margin-bottom:8px}
+.mr-drop small{color:rgba(255,255,255,.7);font-size:.88rem;line-height:1.7;display:block;max-width:36ch;margin:0 auto}
+.mr-drop .btn{margin-top:18px}
+.mr-scan{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.mr-scan::before{content:"";position:absolute;left:0;right:0;height:38%;top:-38%;background:linear-gradient(180deg,transparent,rgba(233,174,43,.28) 70%,rgba(246,217,140,.9) 100%);animation:scan 2.6s cubic-bezier(.6,0,.4,1) infinite}
+.mr-scan::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(233,174,43,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(233,174,43,.12) 1px,transparent 1px);background-size:44px 44px;animation:gridf 2.6s ease-in-out infinite}
+@keyframes scan{to{top:100%}}
+@keyframes gridf{50%{opacity:.35}}
+.mr-chip{position:absolute;top:16px;inset-inline-start:16px;z-index:3;padding:8px 14px;border-radius:999px;font-size:.82rem;font-weight:600;color:#fff;display:flex;gap:8px;align-items:center}
+.mr-chip i{width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 4px rgba(233,174,43,.25)}
+.mr-chg{position:absolute;bottom:16px;inset-inline-start:16px;z-index:3;padding:8px 14px;border-radius:999px;font-size:.82rem;color:#fff}
+.mr-cmp{position:absolute;inset:0;direction:ltr}
+.mr-cmp .bf{clip-path:inset(0 calc(100% - var(--x,50%)) 0 0)}
+.mr-cmp .ln{position:absolute;top:0;bottom:0;left:var(--x,50%);width:2px;background:var(--gold);transform:translateX(-1px);pointer-events:none}
+.mr-cmp .ln b{position:absolute;top:50%;left:50%;width:44px;height:44px;border-radius:50%;transform:translate(-50%,-50%);background:var(--gold);color:var(--navy-dd);display:grid;place-items:center;font-family:var(--fl);font-size:.8rem;box-shadow:0 10px 24px rgba(0,0,0,.35)}
+.mr-cmp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.mr-cmp .tg{position:absolute;bottom:16px;padding:6px 12px;border-radius:999px;font-size:.76rem;color:#fff;background:rgba(10,13,48,.6);pointer-events:none}
+.mr-cmp .tg.l{left:16px}.mr-cmp .tg.r{right:16px;background:var(--gold);color:var(--navy-dd);font-weight:700}
+.mr-panel{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:clamp(20px,2.6vw,32px);display:flex;flex-direction:column;min-height:520px;box-shadow:0 30px 70px -50px rgba(10,13,48,.5)}
+.mr-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.mr-top .stepno{font-family:var(--fl);font-size:.82rem;color:var(--fg2)}
+.mr-back{font-size:.85rem;color:var(--fg2);display:flex;gap:6px;align-items:center}
+.mr-back:hover{color:var(--hl)}
+.mr-bar{height:4px;border-radius:4px;background:var(--line);overflow:hidden;margin-bottom:22px}
+.mr-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold-d),var(--gold));border-radius:4px;transition:width .6s var(--ease)}
+.mr-q{animation:qIn .6s var(--ease)}
+html[dir="rtl"] .mr-q{animation-name:qInR}
+.mr-q h3{font-size:clamp(1.3rem,2vw,1.7rem);margin:4px 0 6px}
+.mr-q p.sub{color:var(--fg2);font-size:.9rem;margin-bottom:18px;line-height:1.7}
+.mr-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.mr-o{border:1px solid var(--line);border-radius:16px;padding:14px;text-align:start;background:var(--bg);display:grid;gap:4px;transition:transform .35s var(--ease),border-color .25s,box-shadow .25s,background .25s}
+.mr-o:hover{transform:translateY(-3px);border-color:var(--gold);box-shadow:0 14px 28px -20px rgba(185,132,16,.6)}
+.mr-o.on{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--bg))}
+.mr-o b{font-size:.95rem;font-weight:600}
+.mr-o small{font-size:.78rem;color:var(--fg2);line-height:1.55}
+.mr-o svg{width:24px;height:24px;color:var(--hl);margin-bottom:4px}
+.mr-sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.mr-sw .mr-o{justify-items:center;text-align:center;padding:12px 8px}
+.mr-sw .mr-o i{width:44px;height:44px;border-radius:50%;border:1px solid rgba(0,0,0,.12);box-shadow:inset 0 -6px 12px rgba(0,0,0,.12)}
+.mr-other{margin-top:12px;display:none}
+.mr-other.on{display:block}
+.mr-other input{width:100%;height:50px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:0 16px;font:inherit}
+.mr-sum{list-style:none;display:grid;gap:8px;margin:6px 0 18px}
+.mr-sum li{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;font-size:.88rem}
+.mr-sum li span{color:var(--fg2)}
+.mr-sum li b{font-weight:600;text-align:end}
+.mr-acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto;padding-top:14px}
+.mr-acts .btn{height:50px;padding:0 22px;font-size:.92rem}
+.mr-note{display:flex;gap:10px;align-items:flex-start;color:var(--fg2);font-size:.8rem;line-height:1.6;margin-top:16px}
+.mr-note svg{width:16px;height:16px;flex:none;margin-top:3px;color:var(--hl)}
+.mr-err{padding:14px 16px;border-radius:14px;background:color-mix(in srgb,#C0392B 10%,var(--bg));border:1px solid color-mix(in srgb,#C0392B 35%,transparent);font-size:.9rem;line-height:1.7;margin-bottom:14px}
+@media (max-width:900px){.mr{grid-template-columns:1fr}.mr-stage{min-height:0;aspect-ratio:4/3.2}.mr-panel{min-height:0}.mr-drop{inset:12px}.mr-drop small{display:none}}
+
 /* ---------- LOOKS (horizontal pinned) ---------- */
 .looks{background:var(--bg2)}
 .looks .pin{position:sticky;top:0;height:100svh;overflow:hidden;display:flex;flex-direction:column;justify-content:center;padding-top:70px}
@@ -589,7 +655,7 @@ html[dir="rtl"] .toast{padding:12px 12px 12px 18px}
   <a href="#home" class="logo" aria-label="Ananas"><svg viewBox="0 0 2340 1260"><use href="#lg-gold" fill="#E9AE2B"/><use href="#lg-navy" fill="var(--logo-ink)"/></svg></a>
   <nav class="nav">
     <a href="#smart" data-i="navSmart">الستارة الذكية</a>
-    <a href="#advisor" data-i="navAdv">مستشار الستائر</a>
+    <a href="#advisor" data-i="navAdv">مستشار الستائر</a><a href="#myroom" data-i="navMy">ستارتك في بيتك</a>
     <a href="#looks" data-i="navLooks">مجموعاتنا</a>
     <a href="#store" data-i="navStore">المتجر</a>
     <a href="#measure" data-i="navMeasure">احسب القماش</a>
@@ -604,7 +670,7 @@ html[dir="rtl"] .toast{padding:12px 12px 12px 18px}
 </div></header>
 <nav class="mnav" id="mnav">
   <button class="ic x" id="menuX" aria-label="Close"><svg><use href="#i-x"/></svg></button>
-  <a href="#smart" data-i="navSmart">الستارة الذكية</a><a href="#advisor" data-i="navAdv">مستشار الستائر</a><a href="#looks" data-i="navLooks">مجموعاتنا</a><a href="#store" data-i="navStore">المتجر</a><a href="#measure" data-i="navMeasure">احسب القماش</a><a href="#showroom" data-i="navShow">المعرض</a>
+  <a href="#smart" data-i="navSmart">الستارة الذكية</a><a href="#advisor" data-i="navAdv">مستشار الستائر</a><a href="#myroom" data-i="navMy">ستارتك في بيتك</a><a href="#looks" data-i="navLooks">مجموعاتنا</a><a href="#store" data-i="navStore">المتجر</a><a href="#measure" data-i="navMeasure">احسب القماش</a><a href="#showroom" data-i="navShow">المعرض</a>
 </nav>
 
 <main id="home">
@@ -678,6 +744,19 @@ html[dir="rtl"] .toast{padding:12px 12px 12px 18px}
     <span class="stepno" id="stepNo">01 / 03</span>
   </div>
   <div class="qbox reveal" id="qbox"></div>
+</div></section>
+
+<section class="sec myroom" id="myroom"><div class="wrap">
+  <div class="mh">
+    <div><span class="kicker" data-i="mrKick">ستارتك في بيتك</span>
+    <h2 style="margin-top:12px" class="reveal" data-i="mrH">ارفع صورة غرفتك، <mark>وشاهد</mark> ستارتك قبل تفصيلها</h2></div>
+    <p class="lead reveal d1" data-i="mrP">صوّر الصالون أو غرفة النوم أو المكتب كما هو، وأجب عن أسئلة قصيرة عن الطبقات ونوع الستارة والمواسير والقماش واللون، ونُريك الستارة داخل غرفتك أنت.</p>
+  </div>
+  <div class="mr reveal" id="mr">
+    <div class="mr-stage" id="mrStage"></div>
+    <div class="mr-panel" id="mrPanel"></div>
+  </div>
+  <input type="file" id="mrFile" accept="image/*" hidden>
 </div></section>
 
 <section class="looks" id="looks"><div class="pin">
@@ -786,7 +865,7 @@ html[dir="rtl"] .toast{padding:12px 12px 12px 18px}
       <li><a href="#store" data-cat="acc" data-i="cat_acc">إكسسوارات الستائر</a></li>
       <li><a href="#" class="opencart" data-i="ftCart">سلة المشتريات</a></li></ul></div>
     <div><h4 data-i="ftExp">اكتشف</h4><ul>
-      <li><a href="#smart" data-i="navSmart">الستارة الذكية</a></li><li><a href="#advisor" data-i="navAdv">مستشار الستائر</a></li><li><a href="#measure" data-i="navMeasure">احسب القماش</a></li><li><a href="#process" data-i="ftServ">خطوات العمل</a></li></ul></div>
+      <li><a href="#smart" data-i="navSmart">الستارة الذكية</a></li><li><a href="#advisor" data-i="navAdv">مستشار الستائر</a><a href="#myroom" data-i="navMy">ستارتك في بيتك</a></li><li><a href="#measure" data-i="navMeasure">احسب القماش</a></li><li><a href="#process" data-i="ftServ">خطوات العمل</a></li></ul></div>
     <div><h4 data-i="ftNews">عروض أناناس أولًا بأول</h4>
       <p style="margin-bottom:12px" data-i="ftNewsP">اترك رقمك ليصلك جديد الأقمشة والعروض الموسمية على واتساب.</p>
       <form class="news" id="newsForm"><input type="tel" dir="ltr" required data-ph="phPhone" placeholder="رقم الهاتف"><button data-i="ftJoin">اشترك</button></form>
@@ -868,6 +947,7 @@ waOrder:'New order from the Ananas store',waBook:'Booking request from the Anana
 };
 
 Object.assign(T.ar,{
+navMy:'ستارتك في بيتك',mrKick:'ستارتك في بيتك',mrH:'ارفع صورة غرفتك، <mark>وشاهد</mark> ستارتك قبل تفصيلها',mrP:'صوّر الصالون أو غرفة النوم أو المكتب كما هو، وأجب عن أسئلة قصيرة عن الطبقات ونوع الستارة والمواسير والقماش واللون، ونُريك الستارة داخل غرفتك أنت.',
 navSmart:'الستارة الذكية',navAdv:'مستشار الستائر',navLooks:'مجموعاتنا',navMeasure:'احسب القماش',
 heroKick:'أناناس للستائر والديكور · المعرض مفتوح في مدينتي',heroH1:'ستائرُ تُكمِل <mark>تفاصيل</mark> بيتك',heroP:'نقيس نوافذك في بيتك، ونفصّل الستارة في ورشتنا، ثم نركّبها حتى تنسدل كما ينبغي. مرّر لأسفل وشاهد الستارة تُفتح.',
 heroH2:'افتح بيتك على <mark>ضوءٍ</mark> جديد',heroP2:'ستائر تُفصَّل على المقاس، وستائر بموتور تُفتح بلمسة، ومتجر إلكتروني للستائر الجاهزة والأقمشة بالمتر.',ctaAdv:'اكتشف ستارتك المناسبة',
@@ -899,6 +979,7 @@ openNow:'المعرض مفتوح الآن',closedNow:'المعرض يفتح يو
 ticker:['ستائر تُفصَّل على المقاس','ستائر بموتور وريموت','أقمشة بالمتر','قطيفة · كتان · شيفون · جاكار','تجديد ستائر البيت في 3 أيام','معرضنا مفتوح في مدينتي']
 });
 Object.assign(T.en,{
+navMy:'In your room',mrKick:'Your curtain, at home',mrH:'Upload your room, <mark>see</mark> your curtain before it is made',mrP:'Snap your salon, bedroom or office as it is, answer a few quick questions about layers, style, rods, fabric and colour, and see the curtain inside your own room.',
 navSmart:'Smart curtain',navAdv:'Curtain advisor',navLooks:'Collections',navMeasure:'Fabric calculator',
 heroKick:'Ananas Curtains & Décor · Showroom open in Madinaty',heroH1:'Curtains that finish <mark>every detail</mark> of home',heroP:'We measure your windows at home, tailor the curtains in our workshop, then install them until they fall just right. Scroll down and watch the curtain open.',
 heroH2:'Open your home to <mark>new light</mark>',heroP2:'Made-to-measure curtains, motorised curtains that open at a touch, and an online store for ready curtains and fabric by the metre.',ctaAdv:'Find your curtain',
@@ -954,6 +1035,140 @@ const sizeLabel=(s)=>s.includes('|')?s.split('|')[L==='ar'?0:1]:s+(L==='ar'?' س
 const byId=id=>P.find(x=>x.id===id);
 const isMob=()=>matchMedia('(max-width:900px)').matches;
 
+/* ---------- MY ROOM: upload + questions + AI preview ---------- */
+const MRT={ar:{
+ step:'الخطوة',of:'من',back:'رجوع',up:'ارفع صورة غرفتك',upS:'صورة واضحة للنافذة والحائط من مكان وقوفك. الصورة تُستخدم للمعاينة فقط ولا نحتفظ بها.',upB:'اختر صورة',upCam:'أو صوّرها الآن من الموبايل',
+ chg:'تغيير الصورة',ready:'صورتك جاهزة',
+ qroom:'ما هذه الغرفة؟',sroom:'نختار الأسئلة والأنواع المناسبة لكل غرفة.',other:'اكتب اسم المكان (مثل: مدخل، شرفة، غرفة ملابس)',next:'التالي',
+ qlayers:'كم طبقة تريد؟',slayers:'الطبقتان تجمعان الشيفون للنهار والقماش الثقيل للخصوصية والإظلام.',
+ qstyle:'ما نوع الستارة؟',sstyle:'كل نوع يعطي شكلًا مختلفًا للنافذة.',
+ qhardware:'أيّ مواسير أو مجرى؟',shardware:'المجرى المخفي في السقف يعطي أنظف شكل، والمواسير تضيف لمسة زخرفية.',
+ qmount:'كيف تُركّب؟',smount:'داخل فتحة النافذة أو فوقها على الحائط.',
+ qfabric:'ما القماش؟',sfabric:'من خامات معرض أناناس.',
+ qcolour:'ما اللون؟',scolour:'اختر اللون الأقرب لذوقك، ونطابقه في المعرض.',
+ qpattern:'نقشة لغرفة الأطفال؟',spattern:'نقشة هادئة تناسب العمر.',
+ qlength:'ما طول الستارة؟',slength:'الطول يغيّر إحساس ارتفاع السقف.',
+ qreview:'ستارتك جاهزة للمعاينة',sreview:'راجع اختياراتك ثم اضغط «اعرض ستارتي».',go:'اعرض ستارتي في غرفتي',
+ th:['نقرأ الغرفة والإضاءة','نحدّد النافذة ومقاسها','نجهّز القماش واللون','نعلّق الستارة على المجرى','نضيف علامة أناناس'],thH:'نصمّم ستارتك الآن',thS:'تستغرق المعاينة عادة 20 إلى 60 ثانية.',
+ resH:'هذه ستارتك في غرفتك',resS:'اسحب الخط على الصورة للمقارنة بين قبل وبعد. المعاينة تخيّلية، والمقاس واللون النهائيان يُحدَّدان في المعاينة المنزلية.',
+ order:'اطلب هذه الستارة',book:'احجز معاينة مجانية',edit:'عدّل الاختيارات',newp:'صورة أخرى',
+ before:'قبل',after:'بعد',left:'المعاينات المتبقية اليوم:',
+ eNot:'المعاينة الذكية قيد التفعيل الآن. أرسل لنا صورة غرفتك واختياراتك على واتساب ونرسل لك التصوّر.',eLimit:'وصلت للحد اليومي للمعاينات من جهازك. جرّب غدًا أو تواصل معنا على واتساب.',eAll:'المعاينات مشغولة جدًا اليوم. أرسل صورتك على واتساب ونرسل لك التصوّر.',eAi:'تعذّر تجهيز المعاينة هذه المرة. حاول مرة أخرى، ويُفضّل صورة أوضح للنافذة.',eImg:'تعذّرت قراءة الصورة. جرّب صورة JPG أو PNG.',eNet:'انقطع الاتصال. حاول مرة أخرى.',retry:'حاول مرة أخرى',sendWa:'أرسل على واتساب',
+ waMsg:'مرحبًا أناناس، صمّمت ستارتي في معاينة الموقع وأريد تنفيذها:',privacy:'صورتك لا تُحفظ على خوادمنا، والنتيجة تحمل علامة أناناس المائية.',
+ lRoom:'الغرفة',lLayers:'الطبقات',lStyle:'النوع',lHardware:'المجرى',lMount:'التركيب',lFabric:'القماش',lColour:'اللون',lPattern:'النقشة',lLength:'الطول'
+},en:{
+ step:'Step',of:'of',back:'Back',up:'Upload a photo of your room',upS:'A clear photo of the window and wall from where you stand. It is used for the preview only and is not kept.',upB:'Choose a photo',upCam:'or take one now on your phone',
+ chg:'Change photo',ready:'Your photo is ready',
+ qroom:'Which room is this?',sroom:'We tailor the questions and styles to each room.',other:'Name the space (e.g. entrance, balcony, dressing room)',next:'Next',
+ qlayers:'How many layers?',slayers:'Two layers pair a day sheer with a heavier fabric for privacy and dimming.',
+ qstyle:'Which curtain style?',sstyle:'Each style gives the window a different look.',
+ qhardware:'Which rod or track?',shardware:'A hidden ceiling track is the cleanest look; rods add a decorative touch.',
+ qmount:'How is it mounted?',smount:'Inside the window recess or above it on the wall.',
+ qfabric:'Which fabric?',sfabric:'From the Ananas showroom range.',
+ qcolour:'Which colour?',scolour:'Pick the closest to your taste; we match it in the showroom.',
+ qpattern:'A pattern for the kids?',spattern:'A calm print that suits their age.',
+ qlength:'How long?',slength:'Length changes how tall the ceiling feels.',
+ qreview:'Ready to preview',sreview:'Check your choices, then press “Show my curtain”.',go:'Show my curtain in my room',
+ th:['Reading the room and light','Finding the window and its size','Preparing the fabric and colour','Hanging it on the track','Adding the Ananas mark'],thH:'Designing your curtain',thS:'A preview usually takes 20 to 60 seconds.',
+ resH:'Your curtain, in your room',resS:'Drag across the photo to compare before and after. This is a visual preview; final size and colour are set at the home visit.',
+ order:'Order this curtain',book:'Book a free visit',edit:'Change choices',newp:'Another photo',
+ before:'Before',after:'After',left:'Previews left today:',
+ eNot:'The smart preview is being switched on. Send us your room photo and choices on WhatsApp and we will send you the design.',eLimit:'You reached today’s preview limit on this device. Try tomorrow or message us on WhatsApp.',eAll:'Previews are very busy today. Send your photo on WhatsApp and we will send the design.',eAi:'We could not prepare the preview this time. Please try again, ideally with a clearer photo of the window.',eImg:'We could not read this image. Try a JPG or PNG.',eNet:'Connection lost. Please try again.',retry:'Try again',sendWa:'Send on WhatsApp',
+ waMsg:'Hello Ananas, I designed my curtain in the website preview and would like to order it:',privacy:'Your photo is not stored on our servers, and the result carries the Ananas watermark.',
+ lRoom:'Room',lLayers:'Layers',lStyle:'Style',lHardware:'Track',lMount:'Mounting',lFabric:'Fabric',lColour:'Colour',lPattern:'Pattern',lLength:'Length'
+}};
+const mt=k=>MRT[L][k];
+const MRO={
+ room:[['salon','صالون','Salon','لاستقبال الضيوف','Formal reception'],['living','غرفة معيشة','Living room','جلسة العائلة اليومية','Everyday family room'],['bedroom','غرفة نوم','Bedroom','خصوصية وإظلام','Privacy and dimming'],['kids','غرفة أطفال','Kids room','ألوان هادئة ونوم أفضل','Calm colours, better sleep'],['kitchen','مطبخ','Kitchen','خامات عملية سهلة التنظيف','Practical, easy-care'],['office','مكتب','Office','ضوء مريح للعمل','Comfortable work light'],['dining','غرفة سفرة','Dining room','أناقة حول المائدة','Elegance around the table'],['majlis','مجلس','Majlis','فخامة الجلسة العربية','Arabic sitting room'],['other','مكان آخر','Somewhere else','مدخل، شرفة، غرفة ملابس','Entrance, balcony, dressing room']],
+ layers:[['single','طبقة واحدة','One layer','ستارة أساسية فقط','Main curtain only'],['double','طبقتان','Two layers','شيفون + قماش ثقيل','Sheer + heavier fabric'],['sheer','شيفون فقط','Sheer only','ضوء ناعم وخفّة','Soft light, airy']],
+ style:[['wave','ويف','Wave fold','تموجات ناعمة متساوية','Soft even ripples'],['pinch','كسرات فرنسية','Pinch pleat','الكلاسيكي الراقي','Classic and refined'],['eyelet','حلقات معدنية','Eyelet','حلقات على الماسورة','Rings on the rod'],['roman','روماني','Roman blind','طيّات أفقية مسطحة','Flat horizontal folds'],['roller','رول','Roller blind','بسيط ونظيف','Simple and clean'],['zebra','زيبرا','Zebra blind','شرائح ليل ونهار','Day and night stripes'],['blinds','شرائح خشب','Wood blinds','دافئ وعملي','Warm and practical'],['cafe','نصف نافذة','Café curtain','للمطبخ وخصوصية الأسفل','Kitchen, lower privacy']],
+ hardware:[['ceiling','مجرى سقف مخفي','Hidden ceiling track','أنظف شكل','The cleanest look'],['motor','مجرى بموتور','Motorised track','يُفتح بالريموت','Opens by remote'],['brass','ماسورة نحاسي','Brass rod','لمسة ذهبية','A golden touch'],['black','ماسورة أسود','Black metal rod','عصري ونحيف','Modern and slim'],['wood','ماسورة خشب','Wooden rod','دافئ وطبيعي','Warm and natural'],['double','ماسورة مزدوجة','Double rod','لطبقتين','For two layers']],
+ mount:[['outside','فوق النافذة','Above the window','أعرض من الإطار','Wider than the frame'],['inside','داخل الفتحة','Inside the recess','مدمج ونظيف','Built-in and neat']],
+ fabric:[['linen','كتان','Linen','ملمس طبيعي','Natural texture'],['velvet','قطيفة','Velvet','فخامة ولمعة','Rich with a sheen'],['jacquard','جاكار','Jacquard','نقشة منسوجة','Woven pattern'],['blackout','بلاك آوت','Blackout','إظلام كامل','Full dimming'],['cotton','قطن','Cotton','بسيط وناعم','Simple and soft'],['sheer','شيفون','Sheer voile','شفاف وخفيف','Light and translucent']],
+ colour:[['white','أبيض','White','#F8F8F4'],['cream','كريمي','Cream','#EFE4CC'],['oat','بيج شوفاني','Oatmeal','#D9C8AA'],['grey','رمادي فاتح','Light grey','#C9C9C6'],['charcoal','فحمي','Charcoal','#4A4B50'],['navy','كحلي','Navy','#1D2470'],['sage','أخضر مريمية','Sage','#A9B59A'],['gold','شمبانيا','Champagne','#D8BE86'],['terra','تيراكوتا','Terracotta','#C0714F'],['pink','وردي هادئ','Dusty pink','#D9AFA8'],['sky','أزرق سماوي','Sky blue','#AFC8DE'],['mustard','خردلي','Mustard','#C99A2E']],
+ pattern:[['plain','سادة','Plain','',''],['stars','نجوم صغيرة','Little stars','',''],['clouds','غيوم','Clouds','',''],['stripes','خطوط ناعمة','Soft stripes','','']],
+ length:[['floor','حتى الأرض','To the floor','الأكثر شيوعًا','The most popular'],['puddle','منسدلة على الأرض','Pooling','فخامة كلاسيكية','Classic luxury'],['sill','حتى حافة النافذة','To the sill','عملي للمطبخ','Practical']]
+};
+const MRSTY={salon:['wave','pinch','eyelet','roman'],majlis:['pinch','wave','eyelet','roman'],dining:['pinch','wave','eyelet','roman'],living:['wave','pinch','eyelet','roman','roller','zebra'],bedroom:['wave','pinch','eyelet','roman','roller'],kids:['eyelet','wave','roman','roller'],kitchen:['roman','cafe','roller','zebra','blinds','eyelet'],office:['roller','zebra','blinds','roman','wave'],other:['wave','pinch','eyelet','roman','roller','zebra','blinds']};
+const MRBLIND=['roman','roller','zebra','blinds','cafe'];
+const MR={img:null,a:{},i:0,res:null,err:null,busy:false,left:null};
+function mrSteps(){
+  const a=MR.a,s=['upload','room'];if(!a.room)return s.concat(['layers','style','hardware','fabric','colour','length','review']);
+  s.push('layers','style');const bl=MRBLIND.includes(a.style);
+  s.push(bl?'mount':'hardware');
+  if(!(bl&&['roller','zebra','blinds'].includes(a.style))&&a.layers!=='sheer')s.push('fabric');
+  s.push('colour');if(a.room==='kids'&&!bl)s.push('pattern');if(!bl)s.push('length');s.push('review');return s;
+}
+function mrOpts(k){
+  let o=MRO[k];const a=MR.a;
+  if(k==='style')o=o.filter(x=>(MRSTY[a.room]||MRSTY.other).includes(x[0]));
+  if(k==='layers'&&['kitchen','office'].includes(a.room))o=o.filter(x=>x[0]!=='sheer');
+  if(k==='fabric'&&a.room==='kitchen')o=o.filter(x=>x[0]!=='velvet');
+  if(k==='fabric'&&a.style==='cafe')o=o.filter(x=>['linen','cotton','sheer'].includes(x[0]));
+  if(k==='hardware'&&a.layers!=='double')o=o.filter(x=>x[0]!=='double');
+  return o;
+}
+const mrLab=(k,v)=>{const o=(MRO[k]||[]).find(x=>x[0]===v);return o?o[L==='ar'?1:2]:(k==='room'&&v==='other'&&MR.a.other?MR.a.other:'')};
+function mrStage(){
+  const st=$('#mrStage');
+  if(MR.res){st.innerHTML=`<img class="blur" src="${MR.img}" alt=""><div class="mr-cmp" id="mrCmp" style="--x:50%"><img src="${MR.res}" alt="" draggable="false"><img class="bf" src="${MR.img}" alt="" draggable="false"><div class="ln"><b>⟷</b></div><span class="tg l">${mt('before')}</span><span class="tg r">${mt('after')}</span><input type="range" min="0" max="100" value="50" aria-label="${mt('before')} / ${mt('after')}"></div>`;
+    const c=$('#mrCmp'),r=c.querySelector('input');r.oninput=()=>c.style.setProperty('--x',r.value+'%');
+    let v=50,d=1,n=0;const tm=setInterval(()=>{v+=d*1.2;if(v>78||v<22){d*=-1;n++}c.style.setProperty('--x',v+'%');r.value=v;if(n>2&&Math.abs(v-50)<1.3){clearInterval(tm)}},16);r.addEventListener('pointerdown',()=>clearInterval(tm),{once:true});return}
+  if(!MR.img){st.innerHTML=`<img class="bgdemo" src="assets/ms-f2.jpg" alt=""><label class="mr-drop" id="mrDrop" for="mrFile"><div><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6H7l1.6-2h6.8L17 6h1.5A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg></span><b>${mt('up')}</b><small>${mt('upS')}</small><span class="btn btn-gold">${mt('upB')}</span></div></label>`;
+    const dz=$('#mrDrop');['dragenter','dragover'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.add('over')}));['dragleave','drop'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.remove('over')}));dz.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];if(f)mrLoad(f)});return}
+  st.innerHTML=`<img class="blur" src="${MR.img}" alt=""><img src="${MR.img}" alt="" draggable="false">${MR.busy?'<div class="mr-scan"></div>':''}<span class="mr-chip glass"><i></i>${MR.busy?mt('thH'):mt('ready')}</span>${MR.busy?'':`<label class="mr-chg glass" for="mrFile" style="cursor:pointer">${mt('chg')}</label>`}`;
+}
+function mrLoad(f){
+  if(!f||!/^image\//.test(f.type)){MR.err='eImg';mrRender();return}
+  const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{const M=1536,s=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+    MR.img=c.toDataURL('image/jpeg',.88);MR.res=null;MR.err=null;if(MR.i===0)MR.i=1;mrRender()};
+  im.onerror=()=>{URL.revokeObjectURL(u);MR.err='eImg';mrRender()};im.src=u;
+}
+$('#mrFile').addEventListener('change',e=>{mrLoad(e.target.files[0]);e.target.value=''});
+function mrRender(){
+  mrStage();const P=$('#mrPanel'),S=mrSteps();MR.i=Math.min(MR.i,S.length-1);const k=S[MR.i],tot=S.length-1;
+  const top=`<div class="mr-top">${MR.i>0&&!MR.busy?`<button class="mr-back" id="mrBack">${L==='ar'?'→':'←'} ${mt('back')}</button>`:'<span></span>'}<span class="stepno">${mt('step')} ${String(Math.min(MR.i+1,tot+1)).padStart(2,'0')} ${mt('of')} ${String(tot+1).padStart(2,'0')}</span></div><div class="mr-bar"><i style="width:${(MR.res?1:(MR.i)/tot)*100}%"></i></div>`;
+  const err=MR.err?`<div class="mr-err">${mt(MR.err)}</div>`:'';
+  const note=`<div class="mr-note"><svg><use href="#i-lock"/></svg><span>${mt('privacy')}</span></div>`;
+  if(MR.busy){P.innerHTML=top+`<div class="mr-q"><h3>${mt('thH')}</h3><p class="sub">${mt('thS')}</p><div class="thinking" id="mrTh">${mt('th').map(x=>`<div><span class="ck"><svg><use href="#i-check"/></svg></span>${x}</div>`).join('')}</div></div>`;return}
+  if(MR.res){P.innerHTML=top+`<div class="mr-q"><h3>${mt('resH')}</h3><p class="sub">${mt('resS')}</p>${mrSum()}${MR.left!=null?`<p class="sub" style="margin:-6px 0 0;font-size:.8rem">${mt('left')} ${MR.left}</p>`:''}<div class="mr-acts"><button class="btn btn-gold" id="mrOrder"><svg><use href="#i-wa"/></svg><span>${mt('order')}</span></button><a class="btn btn-line" href="#showroom">${mt('book')}</a></div><div class="mr-acts" style="padding-top:10px"><button class="again" id="mrEdit">${mt('edit')}</button><label class="again" for="mrFile" style="cursor:pointer">${mt('newp')}</label></div></div>`+note;
+    $('#mrOrder').onclick=mrWa;$('#mrEdit').onclick=()=>{MR.res=null;MR.i=2;mrRender()};mrBack();return}
+  if(k==='upload'){P.innerHTML=top+`<div class="mr-q"><h3>${mt('up')}</h3><p class="sub">${mt('upS')}</p>${err}<div class="mr-opts" style="grid-template-columns:1fr"><label class="mr-o" for="mrFile" style="cursor:pointer"><svg><use href="#i-plus"/></svg><b>${mt('upB')}</b><small>${mt('upCam')}</small></label></div></div>`+note;return}
+  if(k==='review'){P.innerHTML=top+`<div class="mr-q"><h3>${mt('qreview')}</h3><p class="sub">${mt('sreview')}</p>${err}${mrSum()}${MR.err==='eNot'||MR.err==='eAll'||MR.err==='eLimit'?`<div class="mr-acts"><button class="btn btn-gold" id="mrWaE"><svg><use href="#i-wa"/></svg><span>${mt('sendWa')}</span></button></div>`:`<div class="mr-acts"><button class="btn btn-gold" id="mrGo"><svg><use href="#i-spark"/></svg><span>${MR.err?mt('retry'):mt('go')}</span></button></div>`}</div>`+note;
+    const g=$('#mrGo');if(g)g.onclick=mrGen;const w=$('#mrWaE');if(w)w.onclick=mrWa;mrBack();return}
+  const sw=k==='colour',opts=mrOpts(k);
+  P.innerHTML=top+`<div class="mr-q"><h3>${mt('q'+k)}</h3><p class="sub">${mt('s'+k)}</p><div class="${sw?'mr-sw':'mr-opts'}">${opts.map(o=>sw?`<button class="mr-o ${MR.a[k]===o[0]?'on':''}" data-v="${o[0]}"><i style="background:${o[3]}"></i><b>${o[L==='ar'?1:2]}</b></button>`:`<button class="mr-o ${MR.a[k]===o[0]?'on':''}" data-v="${o[0]}"><b>${o[L==='ar'?1:2]}</b>${o[3]?`<small>${o[L==='ar'?3:4]}</small>`:''}</button>`).join('')}</div>${k==='room'?`<div class="mr-other ${MR.a.room==='other'?'on':''}"><input id="mrOther" dir="auto" maxlength="40" placeholder="${mt('other')}" value="${(MR.a.other||'').replace(/"/g,'&quot;')}"><div class="mr-acts"><button class="btn btn-gold" id="mrOtherGo">${mt('next')}</button></div></div>`:''}</div>`;
+  $$('#mrPanel .mr-o').forEach(b=>b.onclick=()=>{const v=b.dataset.v;MR.a[k]=v;MR.err=null;
+    if(k==='style'&&!MRBLIND.includes(v)&&MR.a.layers==='double'&&!MR.a.hardware)MR.a.hardware='ceiling';
+    if(k==='room'&&v==='other'){mrRender();$('#mrOther').focus();return}
+    if(k==='room'&&MR.a.style&&!(MRSTY[v]||MRSTY.other).includes(MR.a.style))delete MR.a.style;
+    MR.i++;mrRender()});
+  const og=$('#mrOtherGo');if(og)og.onclick=()=>{MR.a.other=$('#mrOther').value.trim();MR.i++;mrRender()};
+  mrBack();
+}
+function mrBack(){const b=$('#mrBack');if(b)b.onclick=()=>{MR.res=null;MR.err=null;MR.i=Math.max(0,MR.i-1);mrRender()}}
+function mrSum(){const S=mrSteps().filter(k=>!['upload','review'].includes(k));return `<ul class="mr-sum">${S.filter(k=>MR.a[k]).map(k=>`<li><span>${mt('l'+k[0].toUpperCase()+k.slice(1))}</span><b>${mrLab(k,MR.a[k])}</b></li>`).join('')}</ul>`}
+function mrSumTxt(){return mrSteps().filter(k=>!['upload','review'].includes(k)&&MR.a[k]).map(k=>'- '+mt('l'+k[0].toUpperCase()+k.slice(1))+': '+mrLab(k,MR.a[k])).join('\n')}
+function mrWa(){window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(mt('waMsg')+'\n'+mrSumTxt()),'_blank')}
+async function mrGen(){
+  if(!MR.img){MR.i=0;mrRender();return}
+  MR.busy=true;MR.err=null;mrRender();
+  let n=0;const tick=setInterval(()=>{const d=$$('#mrTh div');if(d[n])d[n].classList.add('on');n=Math.min(n+1,d.length-1)},5000);setTimeout(()=>{const d=$('#mrTh div');if(d)d.classList.add('on')},300);
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),170000);
+  const a=Object.assign({},MR.a);
+  if(MRBLIND.includes(a.style)&&!a.fabric)a.fabric='cotton';
+  try{const r=await fetch('api/visualize.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:MR.img,answers:a,lang:L}),signal:ac.signal});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.image){MR.res=j.image;MR.left=j.left??null}
+    else MR.err={not_ready:'eNot',limit_ip:'eLimit',limit_all:'eAll',image:'eImg',too_big:'eImg'}[j.error]||'eAi';
+  }catch(e){MR.err='eNet'}
+  clearInterval(tick);clearTimeout(to);MR.busy=false;
+  if(MR.res){$$('#mrTh div').forEach(d=>d.classList.add('on'));await new Promise(r=>setTimeout(r,500))}
+  mrRender();
+}
+$('#mrStage').addEventListener('contextmenu',e=>{if(MR.res)e.preventDefault()});
+
 /* ---------- language ---------- */
 function splitWords(el){ // wrap words of h1 for stagger, keep <mark>
   const html=el.innerHTML;let i=0;
@@ -967,7 +1182,7 @@ function applyLang(){
   document.title=L==='ar'?'أناناس للستائر والديكور | Ananas Curtains & Décor':'Ananas Curtains & Décor | أناناس للستائر والديكور';
   const tk=T[L].ticker;$('#ticker').innerHTML=[...tk,...tk,...tk,...tk].map(x=>'<span>'+x+'</span>').join('');
   splitWords($('#h1'));
-  buildStory();renderCats();renderGrid();renderCart();renderLooks();renderQ();buildPicks();calc();setSmart(sv,true);openState();
+  buildStory();renderCats();renderGrid();renderCart();renderLooks();renderQ();mrRender();buildPicks();calc();setSmart(sv,true);openState();
 }
 $('#langBtn').onclick=()=>{L=L==='ar'?'en':'ar';localStorage.setItem('an_lang',L);applyLang();onScroll()};
 const setTheme=m=>{document.documentElement.dataset.theme=m;$('#themeBtn use').setAttribute('href',m==='night'?'#i-sun':'#i-moon');localStorage.setItem('an_theme',m)};
