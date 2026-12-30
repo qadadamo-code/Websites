@@ -1291,3 +1291,70 @@ body.nj-on .ask{opacity:0;pointer-events:none}
 .nj-btn{font:600 12px/1 Alexandria,Plex,system-ui,sans-serif}
 .nj-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.nj-on .sites-btn{opacity:0;pointer-events:none}
+
+/* ===== channel guide v2: every client, tap for the client file ===== */
+.g-wall{max-height:none;overflow:visible;grid-template-columns:repeat(auto-fill,minmax(158px,1fr))}
+.g-tv{font:inherit;color:inherit;border:0;cursor:pointer;text-align:center;-webkit-tap-highlight-color:transparent;justify-content:flex-start;min-height:178px}
+.g-tv:focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
+.g-tv .g-n{font:600 13px/1.3 Alexandria,'IBM Plex Sans Arabic',sans-serif;color:#eaf4f0}
+.g-tv .g-ind{font:400 11px/1.3 'IBM Plex Sans Arabic',sans-serif;color:#8fb3a6}
+.g-tv .g-meta{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.g-tv .g-meta em{font:600 9.5px var(--mono);font-style:normal;color:var(--mint);background:rgba(146,197,180,.1);border:1px solid rgba(146,197,180,.25);padding:1px 6px;border-radius:3px}
+.g-tv::after{content:'';position:absolute;inset:0;border:1px solid transparent;transition:border-color .2s}
+@media (hover:hover){.g-tv:hover::after{border-color:rgba(146,197,180,.5)}}
+@media (max-width:560px){.g-wall{grid-template-columns:repeat(2,1fr);max-height:none}.g-tv{min-height:160px}}
+.ch-tags .ch-file{background:none;border:0;padding:0}
+.ch-tags .ch-file button{font:600 12px Alexandria,'IBM Plex Sans Arabic',sans-serif;color:#0b1a2a;background:var(--mint);border:0;border-radius:4px;padding:5px 12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.remote{max-height:176px;overflow-y:auto;scroll-behavior:smooth;padding-inline-end:4px;scrollbar-width:thin;scrollbar-color:rgba(146,197,180,.4) transparent}
+.remote button{position:relative}
+.remote button small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.remote .rm-news{position:absolute;top:2px;inset-inline-end:4px;font:700 7px var(--mono);font-style:normal;color:#ff6b78}
+
+/* client file */
+body.cf-open{overflow:hidden}
+.cf{position:fixed;inset:0;z-index:96;background:rgba(3,8,14,.82);backdrop-filter:blur(8px);display:grid;place-items:center;padding:20px;overflow-y:auto}
+.cf[hidden]{display:none}
+.cf-card{position:relative;width:min(760px,100%);max-height:calc(100dvh - 40px);overflow-y:auto;background:linear-gradient(180deg,#0f2236,#0a1828);border:1px solid rgba(146,197,180,.28);border-radius:14px;padding:26px;color:#dceae5;font-family:'IBM Plex Sans Arabic',Alexandria,sans-serif;box-shadow:0 30px 80px rgba(0,0,0,.5);animation:cfIn .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes cfIn{from{opacity:0;transform:translateY(16px) scale(.98)}}
+.cf-x{position:absolute;top:14px;inset-inline-end:14px;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font-size:15px;cursor:pointer}
+.cf-head{display:flex;gap:18px;align-items:center;padding-inline-end:40px}
+.cf-logo{flex:none;width:96px;height:96px;border-radius:12px;background:#fff;display:grid;place-items:center;padding:10px}
+.cf-logo.mask{background:#132a40}
+.cf-logo img{max-width:100%;max-height:100%;object-fit:contain}
+.cf-file{font:600 10px var(--mono);letter-spacing:.14em;color:#8fb3a6}
+.cf-file i{font-style:normal;color:#8fb3a6}.cf-file i.on{color:#ff6b78}
+.cf-head h3{margin:4px 0 8px;font:700 clamp(22px,3vw,30px)/1.2 Alexandria,'IBM Plex Sans Arabic',sans-serif;color:#fff}
+.cf-head p{margin:0;display:flex;flex-wrap:wrap;gap:6px}
+.cf-chip{font-size:12px;padding:3px 10px;border-radius:999px;background:rgba(146,197,180,.12);border:1px solid rgba(146,197,180,.3);color:#cfe7de}
+.cf-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:1px;margin:22px 0;background:rgba(146,197,180,.15);border:1px solid rgba(146,197,180,.15);border-radius:10px;overflow:hidden}
+.cf-st{background:#0c1d30;padding:12px 14px;position:relative}
+.cf-st b{display:block;font:700 20px var(--mono);color:#fff;direction:ltr;text-align:start}
+.cf-st small{font-size:11.5px;color:#8fb3a6}
+.cf-st em{position:absolute;top:10px;inset-inline-end:10px;font:700 10.5px var(--mono);font-style:normal;color:#7fe0b6;direction:ltr}
+.cf-st em.dn{color:#ff8a93}
+.cf-lbl{display:block;font:600 10.5px var(--mono);letter-spacing:.12em;color:var(--mint);margin:4px 0 10px}
+.cf-top{display:flex;gap:14px;align-items:flex-start;background:rgba(255,255,255,.04);border-radius:10px;padding:12px;margin-bottom:20px}
+.cf-top img{width:84px;height:84px;object-fit:cover;border-radius:8px;flex:none}
+.cf-top p{margin:0 0 6px;font-size:13.5px;line-height:1.6;color:#e5efeb}
+.cf-top small{color:#8fb3a6;font-size:12px}.cf-top a{color:var(--mint);font-size:12px}
+.cf-works{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-bottom:22px}
+.cf-works button{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:8px;overflow:hidden;background:#132a40;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cf-works img{width:100%;height:100%;object-fit:cover;transition:transform .35s}
+@media (hover:hover){.cf-works button:hover img{transform:scale(1.06)}}
+.cf-works b{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:22px;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.cf-works small{position:absolute;bottom:4px;inset-inline-start:6px;font:600 9.5px var(--mono);color:#fff;background:rgba(0,0,0,.55);padding:1px 5px;border-radius:3px}
+.cf-empty{color:#a9c4ba;line-height:1.7;margin:0 0 20px}
+.cf-cta{display:inline-flex}
+[data-theme=day] .cf-card{background:linear-gradient(180deg,#fdfcf8,#f1efe7);color:#143659;border-color:rgba(20,54,89,.18)}
+[data-theme=day] .cf-head h3,[data-theme=day] .cf-st b,[data-theme=day] .cf-top p{color:#143659}
+[data-theme=day] .cf-st{background:#fff}[data-theme=day] .cf-x{color:#143659;border-color:rgba(20,54,89,.2)}
+[data-theme=day] .cf-chip{color:#143659;background:rgba(146,197,180,.25)}
+@media (max-width:560px){.cf{padding:0;place-items:end stretch}.cf-card{border-radius:16px 16px 0 0;padding:20px 16px;max-height:92dvh}.cf-logo{width:72px;height:72px}.cf-stats{grid-template-columns:repeat(2,1fr)}.cf-works{grid-template-columns:repeat(3,1fr)}}
+@media (prefers-reduced-motion:reduce){.cf-card{animation:none}}
+#tvVid.logo{object-fit:contain;background:#f4f1ea;padding:14% 22%;box-sizing:border-box}
+#remote button.live.on{background:linear-gradient(180deg,var(--mint),#6aa894)}
+#remote button.live.on small{color:var(--ink)}
+.remote .rm-news{top:3px;inset-inline-start:5px;inset-inline-end:auto}
+.cf-stats{display:flex;flex-wrap:wrap}
+.cf-st{flex:1 1 130px}
+.cf-st b{font-size:clamp(15px,1.8vw,20px);white-space:nowrap}
