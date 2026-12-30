@@ -53,5 +53,5 @@ create policy najm_uploads_ins on storage.objects for insert to authenticated
   with check (
     bucket_id = 'najm-uploads'
     and (storage.foldername(name))[1] = (auth.uid())::text
-    and lower(name) !~ '\.(svgz?|html?|xhtml|xml|xsl|js|mjs|php[0-9]?|phtml|exe|bat|cmd|sh|msi|apk|jar|scr|com|vbs|ps1|dll|dmg|app|lnk|hta|swf)(\.[a-z0-9]{1,8})?$'
+    and lower(name) !~ '\.(svgz?|html?|xhtml|xml|xsl|js|mjs|php[0-9]?|phtml|exe|bat|cmd|sh|msi|apk|jar|scr|com|vbs|ps1|dll|dmg|app|lnk|hta|swf)$'
   );
