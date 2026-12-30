@@ -1436,7 +1436,14 @@ const TEAMIMG = new Set(["emp-001", "emp-002", "emp-003", "emp-011", "emp-013", 
     guideAll = all;
     $('#guideCount').textContent = all.length + ' CH';
     $('#guideRows').innerHTML = `<div class="g-wall">${all.map((c, i) => `<button type="button" class="g-tv${c.cur ? ' cur' : ''}" data-i="${i}" style="--i:${i % 24}"><span class="g-ch">CH ${String(i + 1).padStart(2, '0')}</span><img class="${c.mask ? 'mask' : ''}" src="${c.src}" alt="${esc(c.n)}" loading="lazy" referrerpolicy="no-referrer"><b class="g-n">${esc(c.n)}</b>${c.ind ? `<small class="g-ind">${esc(c.ind)}</small>` : ''}<span class="g-meta">${c.w ? `<em>${c.w} ${T('عمل', 'works')}</em>` : ''}${c.x ? `<em>${T('نتائج', 'results')}</em>` : ''}</span>${c.cur ? '<i>ON AIR</i>' : ''}</button>`).join('')}</div>`;
-    $('#guideRows').onclick = e => { const b = e.target.closest('.g-tv'); if (b) { sfx('click'); openFile(all[+b.dataset.i]); } };
+    if (all.length > 12) {
+      const w = $('#guideRows .g-wall'); w.classList.add('clip');
+      $('#guideRows').insertAdjacentHTML('beforeend', `<button type="button" class="g-more" data-ar="مشاهدة المزيد (${all.length - 12})" data-en="See more (${all.length - 12})">${T('مشاهدة المزيد', 'See more')} (${all.length - 12})</button>`);
+    }
+    $('#guideRows').onclick = e => {
+      const m = e.target.closest('.g-more');
+      if (m) { sfx('click'); const w = $('#guideRows .g-wall'); const open = w.classList.toggle('clip'); m.textContent = open ? T('مشاهدة المزيد', 'See more') + ' (' + (all.length - 12) + ')' : T('عرض أقل', 'Show less'); if (open) $('#guideRows').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      const b = e.target.closest('.g-tv'); if (b) { sfx('click'); openFile(all[+b.dataset.i]); } };
     const team = (data.team || []).filter(t => t.name);
     $('#crewGrid').innerHTML = team.map((t, i) => {
       const ttl = lang === 'ar' ? (TITLES[t.title] || t.title) : (TITLES_EN[t.title] || t.title);
