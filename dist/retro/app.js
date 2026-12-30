@@ -623,7 +623,7 @@ const HOSTS = {
 };
 const TURNS = { 'ar-0': [0, 9.62, 19.47, 23.63], 'ar-5': [0, 8.73, 18.43, 22.74], 'en-0': [0, 9.62, 20.52, 24.94], 'en-5': [0, 7.29, 16.1, 19.14] };
 const TVID = { 3: 'a/v/ai0.mp4', 7: 'a/v/w07.mp4' };
-const ERA_L = { now: ['صوت اليوم', 'Today'], '50s': ['إذاعة الخمسينات', '1950s radio'], '70s': ['كاسيت السبعينات', '1970s cassette'], '80s': ['ستيريو الثمانينات', '1980s stereo'] };
+const ERA_L = { now: ['صوت اليوم', 'Today'], '50s': ['إذاعة الخمسينات', '1950s radio'], '70s': ['كاسيت السبعينات', '1970s cassette'], '80s': ['ستيريو الثمانينات', '1980s stereo'], future: ['بثّ المستقبل', 'Future broadcast'] };
 const TB = {};
 function tbuf(n) {
   if (TB[n]) return TB[n]; const c = ac(); if (!c) return Promise.reject();
@@ -646,6 +646,7 @@ function eraChain(c, era, out) {
   if (era === '50s') chain = [f('highpass', 260, .7), f('lowpass', 3600, .9), f('peaking', 1700, 1, 5)];
   else if (era === '70s') chain = [f('highpass', 70), f('lowshelf', 220, 0, 3), f('lowpass', 7500, .6), f('peaking', 3000, 1, -1.5)];
   else if (era === '80s') chain = [f('highpass', 60), f('peaking', 3200, .9, 2.5), f('highshelf', 9000, 0, 2), f('lowpass', 13000)];
+  else if (era === 'future') chain = [f('highpass', 45), f('lowshelf', 120, 0, 2), f('peaking', 4200, .8, 2.5), f('highshelf', 11000, 0, 3)];
   else chain = [f('highpass', 55), f('peaking', 3500, .8, 2), f('highshelf', 10000, 0, 1.5)];
   let n = head; chain.forEach(x => { n.connect(x); n = x; }); n.connect(cmp); cmp.connect(out);
   const noise = { '50s': ['crackle', .5, 'bandpass', 2500], '70s': ['hiss', .006, 'highpass', 5000], '80s': ['hiss', .0025, 'highpass', 7000] }[era];
@@ -753,7 +754,7 @@ $('#bbStop').addEventListener('click', () => { play(false); tpStop(); sfx('clunk
 $('#kEject').addEventListener('click', () => { if (tape < 0) { doorOpen(true).then(() => wait(500)).then(() => doorOpen(false)); return; } if (!busy) { busy = true; ejectTape(false).then(() => busy = false); } });
 $('#kFf').addEventListener('click', () => windTape(1));
 $('#tsPlay').addEventListener('click', () => play(TP.st !== 'play'));
-$('#tsEra').addEventListener('click', () => { const E = ['now', '50s', '70s', '80s'], n = E[(E.indexOf(eraNow()) + 1) % 4]; const b = document.querySelector(`#ctl button[data-k="era"][data-v="${n}"]`); if (b) b.click(); });
+$('#tsEra').addEventListener('click', () => { const E = ['50s', '70s', '80s', 'now', 'future'], n = E[(E.indexOf(eraNow()) + 1) % E.length]; const b = document.querySelector(`#ctl button[data-k="era"][data-v="${n}"]`); if (b) b.click(); });
 $('#tsRew').addEventListener('click', () => windTape(-1));
 $('#tsFf').addEventListener('click', () => windTape(1));
 $('#tsStop').addEventListener('click', () => $('#bbStop').click());
@@ -886,27 +887,39 @@ function loadR(n) { if (RB[n] !== undefined) return RB[n]; const c = ac(); if (!
   return RB[n] = fetch('a/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).catch(() => null); }
 function radPlay(buf, v, loop) { const c = ac(); if (!c || !buf) return null; const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.loop = loop; g.gain.setValueAtTime(.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(v, c.currentTime + .6); s.connect(g); g.connect(OUT()); s.start(); return { s, g }; }
 function radFade(x, t = .35) { if (!x || !AC) return; try { x.g.gain.cancelScheduledValues(AC.currentTime); x.g.gain.setValueAtTime(Math.max(.0001, x.g.gain.value), AC.currentTime); x.g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + t); x.s.stop(AC.currentTime + t + .05); } catch (e) {} }
-function radStop() { radFade(RAD.bed); radFade(RAD.vo); RAD.bed = RAD.vo = null; RAD.key = ''; $('#station').classList.remove('playing'); }
+function radStop() { radFade(RAD.bed); radFade(RAD.vo); radFade(RAD.fx); RAD.bed = RAD.vo = RAD.fx = null; RAD.key = ''; $('#station').classList.remove('playing'); }
 let voT;
+/* every station is a programme: a tuning sweep, the station sting, then several voices in turn over its music */
+const PROG = { 883: ['call', 'القاهرة', 'Cairo'], 919: ['song', 'الإسكندرية', 'Alexandria'], 951: ['ad', 'دبي', 'Dubai'], 987: ['song', 'الرياض', 'Riyadh'], 1023: ['trailer', 'بيروت', 'Beirut'], 1059: ['news', 'عمّان', 'Amman'],
+  895: ['story', 'مسقط', 'Muscat'], 937: ['interview', 'الدوحة', 'Doha'], 973: ['podcast', 'الكويت', 'Kuwait'], 1011: ['concert', 'جدة', 'Jeddah'], 1045: ['markets', 'المنامة', 'Manama'] };
+const PROG_L = { call: ['اتصال على الهواء', 'Call-in'], song: ['أغنية', 'Song'], ad: ['فاصل إعلاني', 'Ad break'], trailer: ['إعلان فيلم', 'Trailer'], news: ['أخبار مع مراسل', 'News + reporter'],
+  story: ['حكاية', 'Story'], interview: ['حوار', 'Interview'], podcast: ['بودكاست', 'Podcast'], concert: ['حفلة على الهواء', 'Live concert'], markets: ['نشرة الأسواق', 'Market report'] };
 function voice(on) { clearTimeout(voT); radStop(); if (!soundOn || !cVisFm || !on || on.secret) return;
   const k = fKey(on.f), myKey = band + k + lang; RAD.key = myKey;
-  const bedN = on.res ? 'tp/bed-news' : 'rd/bed-' + k, voN = on.res ? (RAD.liveSaid ? '' : 'rd/' + lang + '-live') : 'rd/' + lang + '-' + k;
+  const bedN = on.res ? 'tp/bed-news' : 'rd/bed-' + k;
+  const segs = on.res ? (RAD.liveSaid ? [] : ['rd/' + lang + '-live']) : ['rd/' + lang + '-' + k, ...(PROG[k] ? ['rd/' + lang + '-' + k + '-a', 'rd/' + lang + '-' + k + '-b'] : [])];
+  const fx = band === 'am' ? 'rd/fx-sw' : 'rd/fx-tune';
+  loadR(fx).then(fb => { if (RAD.key !== myKey || !soundOn || !cVisFm || !fb) return; RAD.fx = radPlay(fb, band === 'am' ? .32 : .4, false); });
   voT = setTimeout(() => {
-    Promise.all([loadR(bedN), voN ? loadR(voN) : null]).then(([bb, vb]) => {
+    radFade(RAD.fx, .5);
+    Promise.all([loadR(bedN), loadR('rd/fx-ident'), ...segs.map(loadR)]).then(([bb, ib, ...vbs]) => {
       if (RAD.key !== myKey || !soundOn || !cVisFm) return;
-      RAD.bed = radPlay(bb, vb ? .22 : .42, true); $('#station').classList.add('playing');
-      if (vb) { if (on.res) RAD.liveSaid = true; RAD.vo = radPlay(vb, .95, false);
-        if (RAD.vo) RAD.vo.s.onended = () => { if (RAD.key === myKey && RAD.bed && AC) RAD.bed.g.gain.linearRampToValueAtTime(.42, AC.currentTime + 1.2); if (fmScanOn) fmScanNext(2600); }; }
-      else if (fmScanOn) fmScanNext(7000);
+      const vs = vbs.filter(Boolean); if (ib) radPlay(ib, .5, false);
+      RAD.bed = radPlay(bb, vs.length ? .22 : .42, true); $('#station').classList.add('playing');
+      if (on.res && vs.length) RAD.liveSaid = true;
+      let i = 0; const next = () => { if (RAD.key !== myKey) return;
+        if (i >= vs.length) { if (RAD.bed && AC) RAD.bed.g.gain.linearRampToValueAtTime(.42, AC.currentTime + 1.2); RAD.vo = null; if (fmScanOn) fmScanNext(vs.length ? 2600 : 7000); return; }
+        RAD.vo = radPlay(vs[i++], .95, false); if (RAD.vo) RAD.vo.s.onended = () => setTimeout(next, 450); else next(); };
+      setTimeout(next, ib ? 900 : 0);
     });
-  }, 650);
+  }, band === 'am' ? 1500 : 1100);
 }
 let cVisFm = false; new IntersectionObserver(([e]) => { cVisFm = e.isIntersecting; if (!cVisFm) { radStop(); clearTimeout(fmScanT); } else if (lastSt && soundOn) voice(lastSt); }, { threshold: .25 }).observe($('#fm'));
 /* move between stations: previous / next / scan with static in between */
 let fmScanOn = false, fmScanT;
 function hop(dir) { const list = STATIONS.filter(s => !s.secret).map(s => s.f).sort((a, b) => a - b); if (!list.length) return;
   let i = list.findIndex(f => f > freq + .05); if (dir < 0) { i = -1; for (let j = list.length - 1; j >= 0; j--) if (list[j] < freq - .05) { i = j; break; } if (i < 0) i = list.length - 1; } else if (i < 0) i = 0;
-  radStop(); sfx('tshh'); ac(); tuneTo(list[i]); }
+  radStop(); ac(); tuneTo(list[i]); }
 function fmScanNext(ms) { clearTimeout(fmScanT); fmScanT = setTimeout(() => { if (fmScanOn && cVisFm) hop(1); }, ms); }
 function setScan(v) { fmScanOn = v; $('#fmScan').classList.toggle('on', v); $('#fmScan').setAttribute('aria-pressed', v); if (v) { if (!lastSt) hop(1); else if (!RAD.vo) fmScanNext(5000); } else clearTimeout(fmScanT); }
 $('#fmPrev').addEventListener('click', () => { setScan(false); hop(-1); });
@@ -916,7 +929,8 @@ function renderShow(on) { const box = $('#stShow'), st = $('#station');
   if (!on || on.secret && !SHOW[on.f]) { box.hidden = true; st.style.removeProperty('--st'); return; }
   let sh = SHOW[on.f]; if (on.res) { const i = RESULTS.indexOf(on); sh = { c: LIVE_C[i % LIVE_C.length], ar: ['نشرة النتائج الحية', 'مذيعة الأخبار', 'أخبار عاجلة'], en: ['Live Results Bulletin', 'News anchor', 'Breaking news'] }; }
   if (!sh) { box.hidden = true; return; } box.hidden = false; st.style.setProperty('--st', sh.c);
-  $('#shName').textContent = sh[lang][0]; $('#shHost').textContent = sh[lang][1]; $('#shStyle').textContent = sh[lang][2]; }
+  const L = lang === 'ar' ? 0 : 1, pg = !on.res && PROG[fKey(on.f)];
+  $('#shName').textContent = sh[lang][0]; $('#shHost').textContent = sh[lang][1]; $('#shStyle').textContent = pg ? [sh[lang][2], PROG_L[pg[0]][L], (L ? 'from ' : 'من ') + pg[1 + L]].join(' · ') : sh[lang][2]; }
 $$('#bandSw button').forEach(b => b.addEventListener('click', () => {
   if (b.dataset.b === band) return; band = b.dataset.b; STATIONS = band === 'fm' ? PROBLEMS : band === 'am' ? METHOD : RESULTS; sfx('tune'); radStop(); RAD.liveSaid = false;
   $$('#bandSw button').forEach(x => x.classList.toggle('on', x === b)); $('#fm').dataset.band = band; $('#tuner .band').textContent = band.toUpperCase();
@@ -1775,6 +1789,41 @@ secret = k => { const had = got.has(k); _secret(k); if (!had) { track('secret_fo
   const mic = $('#askMic'); if (mic) { const nm = mic.cloneNode(true); mic.replaceWith(nm); nm.hidden = false; nm.classList.add('nj-call'); nm.addEventListener('click', call); }
   const nb = $('#najmBtn'); if (nb) nb.addEventListener('click', call);
   label();
+})();
+
+/* ================= header music mixer: one track per era, level, play / pause, dips under voices ================= */
+(() => {
+  const TR = { '50s': [['سوينغ الفرقة الكبيرة', 'Big band swing'], ['روك آند رول', 'Rock and roll']], '70s': [['ديسكو فانك', 'Disco funk'], ['سول دافئ', 'Warm soul']],
+    '80s': [['سينث بوب', 'Synth-pop'], ['إلكترو فانك', 'Electro funk']], now: [['لو فاي هاوس', 'Lo-fi house'], ['فيوتشر باس', 'Future bass']], future: [['مقصورة فضائية', 'Starship cockpit'], ['سايبر إلكترونيكا', 'Cyber electronica']] };
+  const ERA_N = { '50s': ['الخمسينات', 'The 1950s'], '70s': ['السبعينات', 'The 1970s'], '80s': ['الثمانينات', 'The 1980s'], now: ['اليوم', 'Today'], future: ['المستقبل', 'The future'] };
+  const panel = $('#mxPanel'), btn = $('#tMusic'); if (!panel || !btn) return;
+  const MX = { on: ls.get('mx', true), vol: +ls.get('mxVol', 40), era: '', i: 0, cur: null, tok: 0, duck: 1 };
+  const L = () => lang === 'ar' ? 0 : 1, era = () => TR[eraNow()] ? eraNow() : 'now', lvl = () => MX.vol / 100 * .5 * MX.duck;
+  function paint() { const e = era(), t = TR[e][MX.i] || TR[e][0];
+    btn.classList.toggle('on', MX.on && soundOn); panel.classList.toggle('playing', !!MX.cur);
+    $('#mxName').textContent = t[L()]; $('#mxEra').textContent = ERA_N[e][L()]; $('#mxVol').value = MX.vol; $('#mxVolO').textContent = MX.vol;
+    $('#mxList').innerHTML = Object.keys(TR).map(k => `<div class="mx-grp${k === e ? ' cur' : ''}"><small>${escH(ERA_N[k][L()])}</small>${TR[k].map((x, j) => `<button data-e="${k}" data-i="${j}" class="${k === e && j === MX.i ? 'on' : ''}">${escH(x[L()])}</button>`).join('')}</div>`).join(''); }
+  function stop() { radFade(MX.cur, 1); MX.cur = null; MX.tok++; paint(); }
+  function start() { const e = era(), tok = ++MX.tok; MX.era = e; if (!MX.on || !soundOn || document.hidden) { radFade(MX.cur, 1); MX.cur = null; paint(); return; }
+    loadR('mx/' + e + '-' + (MX.i + 1)).then(b => { if (tok !== MX.tok || !b) return; radFade(MX.cur, 1.4); MX.cur = radPlay(b, Math.max(.0002, lvl()), true); paint(); }); paint(); }
+  function setEra(e) { const b = $(`#ctl [data-k="era"][data-v="${e}"]`); if (b) b.click(); else root.dataset.era = e; }
+  btn.addEventListener('click', e => { e.stopPropagation(); ac(); const o = panel.hidden; panel.hidden = !o; btn.setAttribute('aria-expanded', o); sfx('switch');
+    if (o && !MX.cur && MX.on) { if (!soundOn) tSound.click(); start(); } paint(); });
+  $('#mxX').addEventListener('click', () => { panel.hidden = true; btn.setAttribute('aria-expanded', false); sfx('click'); });
+  document.addEventListener('click', e => { if (!panel.hidden && e.target.isConnected && !e.target.closest('#mxPanel,#tMusic')) { panel.hidden = true; btn.setAttribute('aria-expanded', false); } });
+  $('#mxPlay').addEventListener('click', () => { ac(); MX.on = !MX.cur; ls.set('mx', MX.on); if (MX.on) { if (!soundOn) tSound.click(); start(); } else stop(); sfx('click'); });
+  const step = d => { const e = era(); MX.i = (MX.i + d + TR[e].length) % TR[e].length; MX.on = true; ls.set('mx', true); sfx('detent'); start(); };
+  $('#mxPrev').addEventListener('click', () => step(-1)); $('#mxNext').addEventListener('click', () => step(1));
+  $('#mxVol').addEventListener('input', e => { MX.vol = +e.target.value; ls.set('mxVol', MX.vol); $('#mxVolO').textContent = MX.vol; if (MX.cur && AC) MX.cur.g.gain.setTargetAtTime(Math.max(.0002, lvl()), AC.currentTime, .08); if (MX.vol === 0) stop(); else if (!MX.cur && MX.on) start(); });
+  $('#mxList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; MX.i = +b.dataset.i; MX.on = true; ls.set('mx', true); if (b.dataset.e !== era()) { MX.era = ''; setEra(b.dataset.e); } else start(); sfx('detent'); });
+  new MutationObserver(() => { if (era() !== MX.era) { if (MX.era) MX.i = 0; if (MX.cur || MX.on) start(); else paint(); } }).observe(root, { attributes: true, attributeFilter: ['data-era', 'lang'] });
+  tSound.addEventListener('click', () => setTimeout(() => soundOn ? (MX.on && start()) : stop(), 60));
+  document.addEventListener('visibilitychange', () => document.hidden ? (radFade(MX.cur, .3), MX.cur = null) : (MX.on && soundOn && start()));
+  addEventListener('pointerdown', () => { if (MX.on && soundOn && !MX.cur) setTimeout(start, 120); }, { once: true, capture: true });
+  /* dip under any voice: radio, TV presenter, client video sound, tapes */
+  setInterval(() => { const talk = RAD.bed || TVA.bed || (!tvVid.muted && tvVisible) || document.querySelector('.deck.playing, #deck.playing, .tape-show.playing');
+    const d = talk ? .18 : 1; if (d !== MX.duck) { MX.duck = d; if (MX.cur && AC) MX.cur.g.gain.setTargetAtTime(Math.max(.0002, lvl()), AC.currentTime, .4); } }, 400);
+  paint();
 })();
 
 })();
