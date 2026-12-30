@@ -55,6 +55,8 @@ function sfx(k, n = 0) {
     case 'zap': noise(.22, .07); tone(90, .12, 'sawtooth', .03); break;
     case 'clunk': tone(70, .14, 'square', .07); noise(.06, .05); break;
     case 'tick': tone(1500, .015, 'triangle', .025); break;
+    case 'detent': for (let i = 0; i < 3; i++) { tone(1900 - i * 200, .012, 'square', .035, i * .05); noise(.02, .04); } tone(90, .08, 'square', .05, .14); break;
+    case 'tshh': noise(1, .045); tone(15600, 1, 'sine', .004); break;
     case 'chime': [784, 988, 1175, 1568].forEach((f, i) => tone(f, .14, 'square', .03, i * .07)); break;
     case 'konami': [523, 659, 784, 1046, 784, 1046].forEach((f, i) => tone(f, .09, 'square', .035, i * .06)); break;
     case 'switch': tone(2400, .012, 'square', .05); noise(.03, .06); break;
@@ -177,7 +179,7 @@ function buildDesk() {
     objs.appendChild(b);
   }
   /* TV screen */
-  const sc = document.createElement('div'); sc.className = 'tvscreen'; sc.id = 'tvScreen';
+  const sc = document.createElement('div'); sc.className = 'tvscreen'; sc.id = 'heroTv';
   sc.style.clipPath = 'polygon(' + L.screen.map(p => p[0] + '% ' + p[1] + '%').join(',') + ')';
   const xs = L.screen.map(p => p[0]), ys = L.screen.map(p => p[1]);
   sc.innerHTML = `<div class="tvin" style="left:${Math.min(...xs)}%;top:${Math.min(...ys)}%;width:${Math.max(...xs) - Math.min(...xs)}%;height:${Math.max(...ys) - Math.min(...ys)}%"><video muted playsinline loop preload="none"></video><canvas></canvas><b class="osd"></b></div>`;
@@ -237,14 +239,14 @@ function rings(el, color) {
 let tvOn = false, tvCh = 0, tvNoiseRAF = 0;
 const TV_CH = ['a/v/ai0.mp4', 'a/v/ai1.mp4', 'a/v/ai2.mp4', 'a/v/ai3.mp4', 'a/v/w02.mp4', 'a/v/w05.mp4'];
 function tvStatic(ms) {
-  const cv = $('#tvScreen canvas'), x = cv.getContext('2d'); cv.width = 160; cv.height = 100; cv.style.opacity = 1;
+  const cv = $('#heroTv canvas'), x = cv.getContext('2d'); cv.width = 160; cv.height = 100; cv.style.opacity = 1;
   const end = performance.now() + ms; cancelAnimationFrame(tvNoiseRAF);
   const f = now => { const d = x.createImageData(160, 100); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0);
     if (now < end) tvNoiseRAF = requestAnimationFrame(f); else cv.style.opacity = 0; };
   tvNoiseRAF = requestAnimationFrame(f);
 }
 function tvClick(el) {
-  const sc = $('#tvScreen'), v = sc.querySelector('video'), osd = sc.querySelector('.osd');
+  const sc = $('#heroTv'), v = sc.querySelector('video'), osd = sc.querySelector('.osd');
   if (!tvOn) { tvOn = true; sc.classList.add('on'); sfx('tvOn'); } else { tvCh = (tvCh + 1) % (TV_CH.length + 1); sfx('zap'); }
   anim(el, 'kick', 400);
   if (tvCh === TV_CH.length) { tvOn = false; tvCh = 0; sc.classList.remove('on'); v.pause(); sfx('tvOff'); osd.textContent = ''; info(el, 'tv', T('أُطفئ التلفاز. انقر لتشغيله من جديد.', 'TV off. Click to switch it on again.')); return; }
@@ -365,7 +367,7 @@ function drawNoise() {
   if (performance.now() < noiseUntil) requestAnimationFrame(drawNoise); else tvScreen.classList.remove('zap');
 }
 function zap(ms = 380) { noiseUntil = performance.now() + ms; tvScreen.classList.add('zap'); drawNoise(); sfx('zap'); }
-let osdT;
+let osdT, swapT;
 function setChannel(n, quiet) {
   const N = CH.length;
   if (n === -1) { /* channel zero: test card */
@@ -373,8 +375,8 @@ function setChannel(n, quiet) {
     renderChannel(-1); secret('test'); return;
   }
   ch = ((n % N) + N) % N; $('#testcard').hidden = true;
-  if (!quiet) zap();
-  setTimeout(() => { tvVid.src = CH[ch].v; tvVid.play().catch(() => {}); }, quiet ? 0 : 200);
+  if (!quiet) { zap(1000); sfx('tshh'); tvVid.pause(); }
+  clearTimeout(swapT); swapT = setTimeout(() => { tvVid.src = CH[ch].v; tvVid.play().catch(() => {}); }, quiet ? 0 : 900);
   osd.textContent = 'CH ' + String(ch + 1).padStart(2, '0'); osd.classList.add('show'); clearTimeout(osdT); osdT = setTimeout(() => osd.classList.remove('show'), 2200);
   seen.add(ch); ls.set('chs', [...seen]); $('#fCh').textContent = seen.size;
   renderChannel(ch); renderRemote();
@@ -387,16 +389,19 @@ function renderChannel(n, noAnim) {
 }
 function renderRemote() {
   $('#remote').innerHTML = CH.map((c, i) => `<li><button class="${i === ch ? 'on' : ''}" data-i="${i}">${String(i + 1).padStart(2, '0')}<small>${c[lang][0].split(' ')[0]}</small></button></li>`).join('');
-  $$('#remote button').forEach(b => b.addEventListener('click', () => { sfx('click'); setChannel(+b.dataset.i); }));
+  $$('#remote button').forEach(b => b.addEventListener('click', () => { sfx('click'); lastTouch = Date.now(); setChannel(+b.dataset.i); }));
 }
-let knobRot = 0, knobClicks = 0, knobT;
-$('#knobCh').addEventListener('click', e => { knobRot += 45; e.currentTarget.style.transform = `rotate(${knobRot}deg)`; sfx('clunk');
+let knobRot = 0, knobClicks = 0, knobT, lastTouch = 0;
+$('#knobCh').addEventListener('click', e => { knobRot += 45; e.currentTarget.style.transform = `rotate(${knobRot}deg)`; sfx('detent'); lastTouch = Date.now();
   /* three fast turns past the last channel lands on channel zero */
   knobClicks++; clearTimeout(knobT); knobT = setTimeout(() => knobClicks = 0, 900);
   if (knobClicks >= 5) { knobClicks = 0; setChannel(-1); return; }
   setChannel(ch + 1); });
-$('#knobPrev').addEventListener('click', e => { knobRot -= 45; e.currentTarget.style.transform = `rotate(${knobRot}deg)`; sfx('clunk'); setChannel(ch <= 0 ? -1 : ch - 1); });
+$('#knobPrev').addEventListener('click', e => { knobRot -= 45; e.currentTarget.style.transform = `rotate(${knobRot}deg)`; sfx('detent'); lastTouch = Date.now(); setChannel(ch <= 0 ? -1 : ch - 1); });
 let tvVisible = false;
+/* the dial turns by itself every few seconds: detent clicks, one second of static, next channel */
+setInterval(() => { if (!tvVisible || document.hidden || Date.now() - lastTouch < 15000 || ch < 0) return;
+  knobRot += 45; $('#knobCh').style.transform = `rotate(${knobRot}deg)`; sfx('detent'); setChannel(ch + 1); }, 9000);
 new IntersectionObserver(([en]) => { tvVisible = en.isIntersecting; if (tvVisible) { if (!tvVid.src) setChannel(0, true); else if (ch >= 0) tvVid.play().catch(() => {}); } else tvVid.pause(); }, { threshold: .25 }).observe($('#tvset'));
 $('#fCh').textContent = seen.size;
 
