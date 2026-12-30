@@ -20,7 +20,7 @@
 <link rel="icon" href="a/planet-mark-light.webp">
 <link rel="preload" href="a/studio.webp" as="image" media="(min-width: 761px)">
 <link rel="preload" href="a/studio-m.webp" as="image" media="(max-width: 760px)">
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
 
@@ -61,6 +61,7 @@
   <div class="hdr-tools mixer">
     <div class="faders" role="toolbar">
       <button class="fader on" id="tSound" aria-label="Sound"><i class="slot"><em></em></i><small data-ar="صوت" data-en="SND"></small></button>
+      <button class="fader" id="tMusic" aria-label="Music" aria-expanded="false" aria-controls="mxPanel"><i class="slot"><em></em></i><small data-ar="موسيقى" data-en="MUS"></small></button>
       <button class="fader" id="tVhs" aria-label="VHS"><i class="slot"><em></em></i><small>VHS</small></button>
       <button class="fader" id="tScan" aria-label="AI scan"><i class="slot"><em></em></i><small data-ar="مسح" data-en="SCAN"></small></button>
     </div>
@@ -73,6 +74,19 @@
   </div>
   </div>
 </header>
+<div class="mx-panel" id="mxPanel" hidden role="dialog" aria-label="Music mixer">
+  <div class="mx-head"><b data-ar="ميكسر الموسيقى" data-en="Music mixer"></b><button class="mx-x" id="mxX" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+  <div class="mx-now"><span class="mx-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><div><strong id="mxName"></strong><small id="mxEra"></small></div></div>
+  <div class="mx-row">
+    <button id="mxPrev" aria-label="Previous"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M7 5v14M19 5L9 12l10 7z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
+    <button id="mxPlay" class="mx-play" aria-label="Play / pause"><svg class="i-play" viewBox="0 0 24 24" width="22" height="22"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg><svg class="i-pause" viewBox="0 0 24 24" width="22" height="22"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg></button>
+    <button id="mxNext" aria-label="Next"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M17 5v14M5 5l10 7-10 7z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
+  </div>
+  <label class="mx-vol"><span data-ar="مستوى الموسيقى" data-en="Music level"></span><input type="range" id="mxVol" min="0" max="100" step="1"><output id="mxVolO"></output></label>
+  <div class="mx-list" id="mxList"></div>
+  <p class="mx-note" data-ar="الموسيقى تتبع الحقبة التي تختارها، وتنخفض وحدها حين يتكلم المذيع." data-en="The music follows the era you pick, and dips by itself when a presenter talks."></p>
+</div>
+
 
 
 <!-- ============ control room (visitor settings) ============ -->
@@ -85,6 +99,7 @@
       <button data-k="era" data-v="50s"><i class="sw sw-50"></i><span>1950s</span></button>
       <button data-k="era" data-v="70s"><i class="sw sw-70"></i><span>1970s</span></button>
       <button data-k="era" data-v="80s"><i class="sw sw-80"></i><span>1980s</span></button>
+      <button data-k="era" data-v="future"><i class="sw sw-fut"></i><span data-ar="المستقبل" data-en="Future"></span></button>
     </div></div>
   <div class="ctl-row"><span class="ctl-l" data-ar="الصوت" data-en="Sound"></span>
     <div class="ctl-line"><button class="ctl-tog" id="ctlSound"><i></i></button><input type="range" id="ctlVol" min="0" max="100" aria-label="Volume"></div></div>
@@ -446,6 +461,6 @@
 <div class="saver" id="saver" hidden><img src="a/planet-lockup-light.webp" alt="" id="saverLogo"></div>
 <div class="modal" id="modal" hidden><div class="m-tv"><video id="mVid" muted playsinline loop></video><img id="mImg" alt=""><div class="crt-fx"></div></div><p id="mCap"></p><button id="mX" aria-label="close">✕</button></div>
 
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>
