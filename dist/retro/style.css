@@ -1558,3 +1558,23 @@ html[lang=ar][data-era="2000s"] .sec h2,html[lang=ar][data-era="2000s"] .hero h1
 /* the modern scene has a wall of feeds where the program screen sits: give the headline a dark screen to sit on */
 .hero[data-scene="now"] .progmon{background:radial-gradient(80% 80% at 50% 50%,rgba(8,16,28,.82),rgba(8,16,28,.62));border-radius:10px;box-shadow:0 0 0 1px rgba(146,197,180,.25)}
 .hero[data-scene="future"] .progmon{background:rgba(3,8,16,.55)}
+/* the era headers stay dark in day mode too, so their text keeps the night colours */
+html[data-era]:not([data-era="now"])[data-theme=day] .hdr.bar .brand{color:#fff}
+html[data-era]:not([data-era="now"])[data-theme=day] .hdr.bar .brand-mark{filter:none}
+html[data-era]:not([data-era="now"])[data-theme=day] .hdr.bar .brand-txt small{color:rgba(255,255,255,.72)}
+html[data-era]:not([data-era="now"])[data-theme=day] .fader{color:rgba(255,255,255,.78)}
+html[data-era]:not([data-era="now"])[data-theme=day] .fader .slot{background:rgba(0,0,0,.4)}
+html[data-era]:not([data-era="now"])[data-theme=day] .fader.on small{color:#fff}
+[data-era="2000s"][data-theme=day]{--ink:#0c1a30}
+.key.cta{color:#0b1a2a!important}
+/* day mode: the closing section and the radio body stay dark, so their text stays light */
+[data-theme=day] .end .end-card h2{color:#fff!important;filter:none!important}
+[data-theme=day] .end .lead{color:#c3d1d8}
+[data-theme=day] .end .btn:not(.mint),[data-theme=day] .end .chip{--c:#eef5f2;color:#eef5f2}
+[data-theme=day] .fm-ctl .chip{--c:#e8f1ee;--pat:rgba(255,255,255,.08);color:#e8f1ee}
+[data-era="future"][data-theme=day] .sec:not(.end) h2 em{background:linear-gradient(90deg,#08788a,#5b34c4,#a3247f)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
+[data-era="future"][data-theme=day] .sec:not(.end) h2{filter:none}
+[data-era="2000s"][data-theme=day] .end .end-card h2,[data-era="80s"][data-theme=day] .end .end-card h2{background:linear-gradient(180deg,#fff 0%,#dbe9fb 45%,#9fc0e6 52%,#f2f7ff 100%)!important;-webkit-background-clip:text!important;background-clip:text!important}
+/* the hero is always a dark studio, so its headline keeps light ink in day mode */
+[data-theme=day] .hero{--fg:#eef6f8}
+.hero[data-scene] .progmon.on video{opacity:.24}
