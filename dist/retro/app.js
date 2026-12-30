@@ -284,7 +284,7 @@ function tvDial(el) { let d = el.querySelector('.tv-dial'); if (!d) { d = docume
 function tvClick(el) {
   const sc = $('#heroTv'), v = sc.querySelector('video'), osd = sc.querySelector('.osd');
   if (!tvOn) { tvOn = true; sc.classList.add('on'); sfx('tvOn'); } else { tvCh = (tvCh + 1) % (TV_CH.length + 1); sfx('zap'); }
-  anim(el, 'kick', 400); tvDial(el);
+  anim(el, 'kick', 400);
   if (tvCh === TV_CH.length) { tvOn = false; tvCh = 0; sc.classList.remove('on'); v.pause(); sfx('tvOff'); osd.textContent = ''; info(el, 'tv', T('أُطفئ التلفاز. انقر لتشغيله من جديد.', 'TV off. Click to switch it on again.')); return; }
   tvStatic(380); v.src = TV_CH[tvCh]; v.play().catch(() => {});
   osd.textContent = 'CH ' + String(tvCh + 1).padStart(2, '0');
@@ -317,17 +317,47 @@ function breakBulb(el) {
 }
 /* other objects */
 let noteI = 0, polN = 0, polImgs = [];
+/* hero devices do their real job: radios play stations, decks and tapes play shows, VHS plays our films, cameras take a shot */
+const HP = { cur: [], el: null, kind: '', st: 0, tape: 0, tok: 0 };
+const HP_ST = [883, 919, 951, 987, 1023, 1059, 895, 937, 973, 1011, 1045];
+function hpChip(txt, el) { let c = $('#hpChip'); if (!c) { c = document.createElement('div'); c.id = 'hpChip'; c.className = 'hp-chip'; c.innerHTML = '<i class="hp-eq"><b></b><b></b><b></b></i><span></span><button type="button" aria-label="Stop">✕</button>'; hero.appendChild(c);
+    c.querySelector('button').addEventListener('click', e => { e.stopPropagation(); if (c.dataset.mx && window.mixOff) window.mixOff(); hpStop(); sfx('click'); }); }
+  delete c.dataset.mx;
+  c.querySelector('span').textContent = txt; c.hidden = false; c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); }
+function hpStop() { HP.tok++; HP.cur.forEach(p => radFade(p, .5)); HP.cur = []; if (HP.el) HP.el.classList.remove('hp-on', 'rolling', 'playing', 'beat'); $$('.reeling', objs).forEach(r => r.classList.remove('reeling')); HP.el = null; HP.kind = ''; window.__hpOn = false; const c = $('#hpChip'); if (c) c.hidden = true; }
+function hpSeq(names, gap, tok, done) { const next = i => { if (tok !== HP.tok || i >= names.length) { if (tok === HP.tok && done) done(); return; }
+    loadR(names[i]).then(b => { if (tok !== HP.tok) return; if (!b) return next(i + 1); const p = radPlay(b, .95, false); if (!p) return; HP.cur.push(p); p.s.onended = () => setTimeout(() => next(i + 1), gap); }); }; next(0); }
+function hpStart(el, kind) { hpStop(); try { radStop(); } catch (e) {} if (!soundOn) tSound.click(); ac(); HP.el = el; HP.kind = kind; window.__hpOn = true; el.classList.add('hp-on'); return ++HP.tok; }
+function hpRadio(el) { const tok = hpStart(el, 'radio'), n = HP_ST[HP.st++ % HP_ST.length], pr = PROG[n] || ['', '', ''];
+  el.classList.add('playing'); rings(el);
+  hpChip(`FM ${(n / 10).toFixed(1)} · ${T(pr[1], pr[2])}${PROG_L[pr[0]] ? ' · ' + T(PROG_L[pr[0]][0], PROG_L[pr[0]][1]) : ''}`, el);
+  fxLoad(FXV.fm).then(f => { if (tok !== HP.tok) return; const fp = f && radPlay(f, .5, false, Math.random() * 2); if (fp) HP.cur.push(fp);
+    loadR('rd/bed-' + n).then(b => { if (tok !== HP.tok || !b) return; HP.cur.push(radPlay(b, .3, true)); });
+    setTimeout(() => hpSeq(['rd/' + lang + '-' + n, 'rd/' + lang + '-' + n + '-a', 'rd/' + lang + '-' + n + '-b'], 500, tok, () => { if (HP.el === el) hpRadio(el); }), 1200); }); }
+function hpDeck(el) { const tok = hpStart(el, 'deck'), e = L && L.era ? L.era : 'now';
+  el.classList.add('rolling'); spinReels(el, 600000); sfx('tape');
+  hpChip(T('على الشريط: ', 'On tape: ') + T({ '50s': 'برنامج الخمسينات', '70s': 'برنامج السبعينات', '80s': 'برنامج الثمانينات', '2000s': 'برنامج الألفينات', now: 'برنامج اليوم', future: 'برنامج المستقبل' }[e] || '', { '50s': 'The 1950s show', '70s': 'The 1970s show', '80s': 'The 1980s show', '2000s': 'The 2000s show', now: 'Today’s show', future: 'The future show' }[e] || ''), el);
+  setTimeout(() => hpSeq(['tp/era-' + e], 0, tok, () => { if (HP.el === el) { hpStop(); sfx('clunk'); } }), 700); }
+function hpTape(el) { const i = HP.tape++ % 8, tok = hpStart(el, 'tapes'); anim(el, 'shuffle', 900); sfx('clunk'); setTimeout(() => sfx('tape'), 250);
+  hpChip(T('الشريط ', 'Tape ') + (i + 1) + ' · ' + SHORT[lang][i], el);
+  setTimeout(() => hpSeq(['tp/' + lang + '-' + i], 0, tok, () => { if (HP.el === el) hpStop(); }), 900); }
+let hpV = 0;
+function hpVhs(el) { hpStop(); anim(el, 'eject', 1500); sfx('rewind'); const ids = [...CV]; const id = ids[hpV++ % ids.length];
+  document.body.classList.add('vhs'); setTimeout(() => openModal('L', { video: 'a/cv/' + id + '.mp4', cover: 'a/cv/' + id + '.jpg' }, T('من أرشيف أعمالنا', 'From our work archive')), 700);
+  const off = () => { if ($('#modal').hidden) { document.body.classList.remove('vhs'); $('#tVhs').classList.remove('on'); } else setTimeout(off, 600); }; setTimeout(off, 1500); }
+function hpShot(el) { const f = document.createElement('div'); f.className = 'hp-flash'; hero.appendChild(f); setTimeout(() => f.remove(), 700); ACT.pol(el); bub.hidden = true; }
 const ACT = {
   tv: tvClick, lamp: lampClick,
   onair: el => { lampOn = !lampOn; sfx('switch'); paintLight(); info(el, 'onair', lampOn ? T('أضواء الاستوديو تعمل. نحن على الهواء.', 'Studio lights on. We are on air.') : T('أُطفئت الأضواء. الشاشات وحدها تعمل.', 'Lights off. Only the monitors glow.')); },
-  mixer: el => { if (window.mixOpen) window.mixOpen(); el.classList.add('mixing'); sfx('detent'); setTimeout(() => sfx('detent'), 160); setTimeout(() => sfx('chime'), 360); for (let i = 0; i < 4; i++) setTimeout(() => rings(el, '#7dffcf'), i * 260); info(el, 'mixer'); setTimeout(() => el.classList.remove('mixing'), 1600); },
-  deck: el => { el.classList.add('rolling'); spinReels(el, 4200); sfx('tape'); info(el, 'deck'); setTimeout(() => el.classList.remove('rolling'), 2600); },
-  tapes: el => { anim(el, 'shuffle', 900); sfx('clunk'); setTimeout(() => sfx('tape'), 250); info(el, 'tapes'); },
+  mixer: el => { el.classList.add('mixing'); sfx('detent'); setTimeout(() => sfx('detent'), 160); for (let i = 0; i < 3; i++) setTimeout(() => rings(el, '#7dffcf'), i * 260); setTimeout(() => el.classList.remove('mixing'), 1600);
+    if (!window.mixTap) return; hpStop(); const t = window.mixTap(); hpChip(T('على الهواء: ', 'On air: ') + t, el); const c = $('#hpChip'); c.dataset.mx = '1'; },
+  deck: el => { if (HP.el === el) { hpStop(); sfx('clunk'); return; } hpDeck(el); },
+  tapes: el => hpTape(el),
   mic: el => { el.classList.add('live'); rings(el, '#ff5a6e'); setTimeout(() => rings(el, '#ff5a6e'), 350); sfx('mic'); if (window.najmCall) window.najmCall(); else info(el, 'mic'); setTimeout(() => el.classList.remove('live'), 2400); },
-  radio: el => { el.classList.add('playing'); spinReels(el, 3200); sfx('radio'); for (let i = 0; i < 6; i++) setTimeout(() => rings(el), 300 + i * 420); info(el, 'radio'); setTimeout(() => el.classList.remove('playing'), 3200); },
-  vhs: el => { anim(el, 'eject', 1500); sfx('rewind'); const on = document.body.classList.toggle('vhs'); $('#tVhs').classList.toggle('on', on); info(el, 'vhs', on ? T('وضع VHS يعمل. انقر مجددًا لإيقافه.', 'VHS mode on. Click again to stop it.') : T('عدنا إلى الصورة النقية.', 'Back to a clean picture.')); },
-  reel: el => { if (el.classList.contains('has-reels')) spinReels(el, 4000); else anim(el, 'spin', 2200); sfx('projector'); info(el, 'reel'); },
-  walkman: el => { el.classList.add('beat'); sfx('beat'); for (let i = 0; i < 5; i++) setTimeout(() => { const n = document.createElement('i'); n.className = 'note-f'; n.textContent = i % 2 ? '♪' : '♫'; n.style.left = 30 + Math.random() * 50 + '%'; const fb = fxBox(el); fb.appendChild(n); setTimeout(() => fb.remove(), 1800); }, i * 330); info(el, 'walkman'); setTimeout(() => el.classList.remove('beat'), 2700); },
+  radio: el => hpRadio(el),
+  vhs: el => hpVhs(el),
+  reel: el => { if (el.classList.contains('has-reels')) { spinReels(el, 2500); sfx('projector'); setTimeout(() => { const c = $('#cinema'); if (c) c.scrollIntoView({ behavior: 'smooth' }); }, 900); } else hpShot(el); },
+  walkman: el => { if (HP.el === el) { hpStop(); return; } hpDeck(el); },
   phone: el => { anim(el, 'holo', 900); sfx('chime'); secret('phone'); phoneOpen(); },
   notes: el => { const t = (lang === 'ar' ? NOTES_AR : NOTES_EN)[noteI++ % NOTES_AR.length]; const fb = fxBox(el), p = document.createElement('i'); p.className = 'peel'; fb.appendChild(p); setTimeout(() => fb.remove(), 1200); sfx('paper'); info(el, 'notes', '« ' + t + ' »'); },
   pantone: el => { anim(el, 'fan', 900); sfx('click'); lightIdx = (lightIdx + 1) % LIGHTS.length; lampOn = true; $('.o-lamp').classList.remove('off'); $('.o-lamp').style.setProperty('--lc', 'rgb(' + LIGHTS[lightIdx][0] + ')'); paintLight(); info(el, 'pantone'); },
@@ -388,7 +418,8 @@ function makeDrag(el, onTap) {
   let d = null, holdT, lastTouch = 0;
   const begin = (x, y, touch) => { const r = el.getBoundingClientRect(), sr = stage.getBoundingClientRect();
     d = { x, y, l: (r.left - sr.left) / sr.width, t: (r.top - sr.top) / sr.height, sw: sr.width, sh: sr.height, on: false, moved: false, touch, t0: Date.now() }; };
-  const lift = () => { if (!d || d.on) return; d.on = true; el.classList.add('dragging'); sfx('click'); if (navigator.vibrate) navigator.vibrate(12); };
+  const fixed = el.dataset.k === 'mic'; /* the mic stays on its stand: its boom arm is part of the photo */
+  const lift = () => { if (!d || d.on || fixed) return; d.on = true; el.classList.add('dragging'); sfx('click'); if (navigator.vibrate) navigator.vibrate(12); };
   const move = (x, y) => { const dx = x - d.x, dy = y - d.y;
     el.style.left = (d.l + dx / d.sw) * 100 + '%'; el.style.top = (d.t + dy / d.sh) * 100 + '%'; el.style.setProperty('--tilt', Math.max(-8, Math.min(8, dx / 30)) + 'deg'); el.dispatchEvent(new Event('objmove')); };
   const finish = tap => { clearTimeout(holdT); if (!d) return; const w = d; d = null; el.classList.remove('dragging'); el.style.setProperty('--tilt', '0deg');
@@ -404,7 +435,7 @@ function makeDrag(el, onTap) {
   el.addEventListener('touchcancel', () => finish(false));
   /* mouse / pen */
   el.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || Date.now() - lastTouch < 800 || e.button > 0) return; begin(e.clientX, e.clientY, false); d.id = e.pointerId; });
-  el.addEventListener('pointermove', e => { if (!d || d.touch || e.pointerId !== d.id) return;
+  el.addEventListener('pointermove', e => { if (!d || d.touch || fixed || e.pointerId !== d.id) return;
     if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return; lift(); d.moved = true; try { el.setPointerCapture(d.id); } catch (er) {} }
     move(e.clientX, e.clientY); });
   el.addEventListener('pointerup', e => { if (d && !d.touch) finish(true); });
@@ -1981,7 +2012,7 @@ secret = k => { const had = got.has(k); _secret(k); if (!had) { track('secret_fo
   document.addEventListener('visibilitychange', () => document.hidden ? (radFade(MX.cur, .3), MX.cur = null) : (MX.on && soundOn && start()));
   addEventListener('pointerdown', () => { if (MX.on && soundOn && !MX.cur) setTimeout(start, 120); }, { once: true, capture: true });
   /* dip under any voice: radio, TV presenter, client video sound, tapes */
-  setInterval(() => { const talk = RAD.bed || TVA.bed || (!tvVid.muted && tvVisible) || document.querySelector('.deck.playing, #deck.playing, .tape-show.playing');
+  setInterval(() => { const talk = RAD.bed || TVA.bed || window.__hpOn || (!tvVid.muted && tvVisible) || document.querySelector('.deck.playing, #deck.playing, .tape-show.playing');
     const d = talk ? .18 : 1; if (d !== MX.duck) { MX.duck = d; if (MX.cur && AC) MX.cur.g.gain.setTargetAtTime(Math.max(.0002, lvl()), AC.currentTime, .4); } }, 400);
   /* the console: three faders you swipe, a clear music off button and a mute-all button */
   const desk = $('#mxDesk'), MUTE = { music: 0, fx: 0, master: 0 };
@@ -2018,6 +2049,8 @@ secret = k => { const had = got.has(k); _secret(k); if (!had) { track('secret_fo
     b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
     b.addEventListener('touchmove', e => { if (d && d.on) e.preventDefault(); }, { passive: false }); });
   document.addEventListener('click', e => { if (Date.now() - swiped < 400 && e.target.closest && e.target.closest('#tMusic,#tSound')) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  window.mixTap = () => { const e = era(); if (MX.cur) MX.i = (MX.i + 1) % TR[e].length; MX.on = true; ls.set('mx', true); if (!MX.vol) MX.vol = 40; if (!soundOn) tSound.click(); start(); return TR[e][MX.i][L()]; };
+  window.mixOff = () => { MX.on = false; ls.set('mx', false); stop(); };
   window.mixOpen = () => { if (panel.hidden) { panel.hidden = false; btn.setAttribute('aria-expanded', true); } sfx('switch'); paint(); };
   paint();
 })();
