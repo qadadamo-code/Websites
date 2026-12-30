@@ -12,7 +12,7 @@
 <link rel="icon" href="a/planet-mark-light.webp">
 <link rel="preload" href="a/desk.webp" as="image" media="(min-width: 761px)">
 <link rel="preload" href="a/desk-m.webp" as="image" media="(max-width: 760px)">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
@@ -246,6 +246,33 @@
     </div>
   </div>
   <div class="shelf" id="shelf"></div>
+
+  <!-- make your tape: the order builder -->
+  <div class="mk" id="mkTape">
+    <div class="mk-head">
+      <p class="eyebrow">REC · SIDE A + B</p>
+      <h3 data-ar="سجّل <em>شريطك</em> الخاص" data-en="Record <em>your own</em> tape"></h3>
+      <p data-ar="اختر الخدمات التي تحتاجها كأنها أغانٍ على شريط، واكتب اسم مشروعك على الملصق، ثم أرسل الشريط إلينا جاهزًا." data-en="Pick the services you need like songs on a tape, write your project on the label, and send us the tape ready to play."></p>
+    </div>
+    <div class="mk-grid">
+      <div class="mk-tape" id="mkCas">
+        <img src="a/cassette.webp" alt="" draggable="false">
+        <i class="hub h1"></i><i class="hub h2"></i>
+        <label class="mk-label"><input id="mkName" maxlength="28" dir="auto" autocomplete="off" data-ph-ar="اسم مشروعك" data-ph-en="Your project name"><small id="mkSide">SIDE A · 0 TRACKS</small></label>
+        <b class="mk-rec" aria-hidden="true">● REC</b>
+      </div>
+      <div class="mk-side">
+        <p class="mk-l" data-ar="الوجه A · المسارات" data-en="Side A · tracks"></p>
+        <div class="mk-chips" id="mkChips"></div>
+        <ol class="mk-list" id="mkList"></ol>
+        <p class="mk-l" data-ar="الوجه B · الميزانية الشهرية التقريبية" data-en="Side B · rough monthly budget"></p>
+        <div class="mk-seg" id="mkBudget"></div>
+        <p class="mk-l" data-ar="متى تريد البدء؟" data-en="When do you want to start?"></p>
+        <div class="mk-seg" id="mkWhen"></div>
+        <button class="btn mint" id="mkSend" disabled><span data-ar="سجّل الشريط وأرسله" data-en="Record and send the tape"></span></button>
+      </div>
+    </div>
+  </div>
 </section>
 
 <!-- ============ PLANET FM ============ -->
@@ -297,6 +324,21 @@
       <a class="btn mint big" href="https://wa.me/201203101104" target="_blank" rel="noopener">WhatsApp · <span dir="ltr">01203101104</span></a>
       <a class="btn ghost" href="mailto:info@theplanetco.com">info@theplanetco.com</a>
     </div>
+    <div class="book" id="book">
+      <div class="rdial" id="rDial" aria-label="Rotary dial">
+        <svg viewBox="0 0 220 220" class="dial-base" aria-hidden="true"><circle cx="110" cy="110" r="106" fill="#0d1b2c" stroke="#92C5B4" stroke-opacity=".35"/><g id="dialNums" font-family="monospace" font-size="11" fill="#cfe5dd" text-anchor="middle"></g><path d="M196 150 l14 10" stroke="#92C5B4" stroke-width="5" stroke-linecap="round"/></svg>
+        <div class="dial-wheel" id="dialWheel"></div>
+        <div class="dial-hub"><b>P</b><small id="dialPick">--:--</small></div>
+      </div>
+      <div class="book-side">
+        <p class="eyebrow">CALL · PLANET</p>
+        <h3 data-ar="احجز مكالمة <em>بالقرص</em>" data-en="Book a call <em>on the dial</em>"></h3>
+        <p class="book-l" data-ar="1. اختر اليوم" data-en="1. Pick the day"></p>
+        <div class="mk-seg" id="bookDay"></div>
+        <p class="book-l" data-ar="2. أدِر القرص إلى الساعة المناسبة" data-en="2. Turn the dial to your hour"></p>
+        <a class="btn mint" id="bookGo" target="_blank" rel="noopener" aria-disabled="true"><span data-ar="اطلب المكالمة عبر واتساب" data-en="Request the call on WhatsApp"></span></a>
+      </div>
+    </div>
     <div class="socials">
       <a href="https://instagram.com/planet4cm" target="_blank" rel="noopener">Instagram</a>
       <a href="https://facebook.com/planet4cm" target="_blank" rel="noopener">Facebook</a>
@@ -321,6 +363,14 @@
   <a class="f-continue" href="#top">CONTINUE? <b>YES</b> ↑</a>
 </footer>
 
+<!-- Planet sites switcher -->
+<button class="sites-btn" id="sitesBtn" aria-controls="sites" aria-label="Planet sites"><i class="sb-led"></i><b data-ar="مواقع بلانيت" data-en="Planet sites"></b><small>05 CH</small></button>
+<div class="sites" id="sites" hidden>
+  <div class="sites-head"><p class="eyebrow">PLANET NETWORK · 5 CHANNELS</p><h3 data-ar="انتقل بين <em>عوالم بلانيت</em>" data-en="Switch between <em>Planet worlds</em>"></h3><button class="sites-x" id="sitesX" aria-label="close">✕</button></div>
+  <div class="sites-row" id="sitesRow"></div>
+</div>
+<div class="sites-zap" id="sitesZap" aria-hidden="true"></div>
+
 <!-- assistant -->
 <button class="ask" id="askBtn" aria-label="Ask Planet"><span class="ask-tv"><i></i></span><b data-ar="اسأل بلانيت" data-en="Ask Planet"></b></button>
 <div class="ask-panel" id="askPanel" hidden>
@@ -335,6 +385,6 @@
 <div class="saver" id="saver" hidden><img src="a/planet-lockup-light.webp" alt="" id="saverLogo"></div>
 <div class="modal" id="modal" hidden><div class="m-tv"><video id="mVid" muted playsinline loop></video><img id="mImg" alt=""><div class="crt-fx"></div></div><p id="mCap"></p><button id="mX" aria-label="close">✕</button></div>
 
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
