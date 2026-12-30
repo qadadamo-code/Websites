@@ -481,3 +481,42 @@ main,.ftr{position:relative;z-index:1}
   .hero__tree{width:44vw;left:-4%}
 }
 @media (max-width:680px){.hero::after{background:linear-gradient(180deg,rgba(245,240,229,.9) 0%,rgba(245,240,229,.85) 55%,rgba(245,240,229,0) 72%)}}
+
+/* Android phones (360-412px, short screens, big system fonts) — 2026-12-30 */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (max-width:680px){
+  body{font-size:15px;line-height:1.85}
+  .lead,.intro__text p,.hero__lead{font-size:15px;line-height:1.9}
+  .h2{font-size:clamp(24px,7.2vw,32px)}
+  .hero__title{font-size:clamp(58px,18vw,84px)}
+  .hero__motto{font-size:15.5px}
+  .intro .h2{font-size:clamp(23px,6.6vw,28px)}
+  .intro__dua{font-size:15.5px!important}
+  .intro__credits b{font-size:16px}
+  .eyebrow{font-size:12.5px;padding:4px 12px}
+  .elder{grid-template-columns:96px 1fr;gap:12px}
+  .elder__body h4{font-size:15px}
+  .elder__title{font-size:11px}
+  .elder__kunya{font-size:12px}
+  .elder__kids span{font-size:12px;padding:1px 7px}
+  .martyrs__col li{font-size:13.5px}
+  .tl__date{font-size:22px}
+  .tl__card h3,.mitem h3,.book__info h3,.hyp__card h3{font-size:17px}
+  .tl__card p,.hyp__card p,.book__info p,.roots__card p{font-size:14px}
+  .stat b{font-size:34px}
+
+  /* map: no title floating over the map; one slim card at the bottom, beside the music button */
+  .mapsec__panel>.eyebrow{display:none}
+  .mapsec__panel>.h2{top:70px;inset-inline-start:12px;font-size:17px;padding:3px 10px}
+  .mapsec__steps{inset-inline:12px 66px;bottom:12px;height:auto;min-height:0;padding:10px 14px 10px}
+  .mstep{position:relative;inset:auto;display:none;transform:none}
+  .mstep.is-on{display:grid}
+  .mstep h3{font-size:15px}
+  .mstep p{font-size:12.5px;line-height:1.6}
+  .mapsec__progress{inset-inline:24px 78px;bottom:12px;height:2px}
+}
+@media (max-width:380px){
+  .hero__title{font-size:56px}
+  .elder{grid-template-columns:84px 1fr}
+  .cities__list{grid-template-columns:1fr 1fr}
+}
