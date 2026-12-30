@@ -17,7 +17,7 @@ function applyLang() {
   $$('[data-ar]').forEach(el => { el.innerHTML = el.dataset[lang]; });
   $('#langBtn').textContent = lang === 'ar' ? 'EN' : 'ع';
   document.title = T('Planet ON AIR · بلانيت كرييتيف ماركتينج', 'Planet ON AIR · Planet Creative Marketing');
-  renderChannel(ch, true); renderRemote(); renderShelf(); renderTape(); renderStation(true); renderPresets(); buildTicker(); paintSecrets(); renderAsk(); renderCine(); if (mkRender) mkRender(); if (bookRender) bookRender(); if (sitesRender) sitesRender(); if (feedRender) feedRender(); if (offerPaint) offerPaint();
+  renderChannel(ch, true); renderRemote(); renderShelf(); renderTape(); renderStation(true); renderPresets(); buildTicker(); paintSecrets(); renderAsk(); renderCine(); if (mkRender) mkRender(); if (bookRender) bookRender(); if (sitesRender) sitesRender(); if (feedRender) feedRender(); if (liveRender) liveRender(); if (offerPaint) offerPaint();
 }
 $('#langBtn').addEventListener('click', e => { anim(e.currentTarget, 'flipx', 500); lang = lang === 'ar' ? 'en' : 'ar'; ls.set('lang', lang); sfx('click'); applyLang(); });
 
@@ -358,6 +358,16 @@ function buildTicker() {
   $('#ticker').innerHTML = html + html;
 }
 
+/* ================= Planet CRM live feed: one fetch for TV, wall, cinema, radio, guide ================= */
+const FEED_URL = 'https://crm.theplanetco.com/api/public/site-feed';
+let feedP = null;
+const planetFeed = () => feedP || (feedP = fetch(FEED_URL, { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject()).catch(() => fetch('a/feed-snap.json').then(r => r.json())).catch(() => null));
+const escH = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeU = u => /^https:\/\//.test(u || '') ? escH(u) : '';
+const nf = n => n == null ? '' : Math.round(n).toLocaleString('en-US');
+const agoT = d => { const n = Math.round((Date.now() - new Date(d + 'T12:00:00')) / 864e5); return n <= 0 ? T('اليوم', 'today') : n === 1 ? T('أمس', 'yesterday') : n === 2 ? T('قبل يومين', '2 days ago') : n <= 10 ? T(`قبل ${n} أيام`, `${n} days ago`) : T(`قبل ${n} يومًا`, `${n} days ago`); };
+const ckey = x => String(x || '').toLowerCase().replace(/^(al|el)[- ]?/, '').replace(/[^a-z]/g, '').slice(0, 5);
+
 /* ================= ON AIR: channels ================= */
 const CH = [
   { v: 'a/v/ai0.mp4', ar: ['إنتاج بالذكاء الاصطناعي', 'فيديوهات وصور إعلانية بالذكاء الاصطناعي بجودة سينمائية، أسرع وأقل تكلفة من التصوير التقليدي، دون التنازل عن الإتقان.', ['فيديو بالذكاء الاصطناعي', 'صور المنتجات', 'الرسوم المتحركة', 'التعليق الصوتي']], en: ['AI production', 'Cinema-grade ad films and visuals made with AI: faster and leaner than a classic shoot, with no shortcut on craft.', ['AI video', 'Product visuals', 'Motion graphics', 'Voice-over']] },
@@ -389,8 +399,8 @@ function setChannel(n, quiet) {
   }
   ch = ((n % N) + N) % N; $('#testcard').hidden = true;
   if (!quiet) { zap(1000); sfx('tshh'); tvVid.pause(); }
-  clearTimeout(swapT); swapT = setTimeout(() => { tvVid.src = CH[ch].v; tvVid.play().catch(() => {}); }, quiet ? 0 : 900);
-  osd.textContent = 'CH ' + String(ch + 1).padStart(2, '0'); osd.classList.add('show'); clearTimeout(osdT); osdT = setTimeout(() => osd.classList.remove('show'), 2200);
+  clearTimeout(swapT); swapT = setTimeout(() => { tvVid.poster = CH[ch].poster || ''; tvVid.src = CH[ch].v; tvVid.play().catch(() => {}); }, quiet ? 0 : 900);
+  osd.textContent = 'CH ' + String(ch + 1).padStart(2, '0') + (CH[ch].live ? ' · LIVE' : ''); osd.classList.add('show'); clearTimeout(osdT); osdT = setTimeout(() => osd.classList.remove('show'), 2200);
   seen.add(ch); ls.set('chs', [...seen]); $('#fCh').textContent = seen.size;
   renderChannel(ch); renderRemote();
 }
@@ -401,7 +411,7 @@ function renderChannel(n, noAnim) {
   if (!noAnim) { g.classList.remove('swap'); void g.offsetWidth; g.classList.add('swap'); }
 }
 function renderRemote() {
-  $('#remote').innerHTML = CH.map((c, i) => `<li><button class="${i === ch ? 'on' : ''}" data-i="${i}">${String(i + 1).padStart(2, '0')}<small>${c[lang][0].split(' ')[0]}</small></button></li>`).join('');
+  $('#remote').innerHTML = CH.map((c, i) => `<li><button class="${i === ch ? 'on' : ''}${c.live ? ' live' : ''}" data-i="${i}">${String(i + 1).padStart(2, '0')}<small>${escH(c.live ? c[lang][0] : c[lang][0].split(' ')[0])}</small></button></li>`).join('');
   $$('#remote button').forEach(b => b.addEventListener('click', () => { sfx('click'); lastTouch = Date.now(); setChannel(+b.dataset.i); }));
 }
 let knobRot = 0, knobClicks = 0, knobT, lastTouch = 0;
@@ -435,9 +445,9 @@ WALL.forEach((r, i) => {
   d.dataset.i = i; wallS.appendChild(d);
   const hot = document.createElement('button'); hot.className = 'hot'; hot.style.cssText = d.style.cssText; hot.setAttribute('aria-label', en);
   $('#wallbox').appendChild(hot);
-  hot.addEventListener('mouseenter', () => { d.classList.add('hov'); cap.textContent = (lang === 'ar' ? ar : en); cap.classList.add('show'); sfx('tick'); });
+  hot.addEventListener('mouseenter', () => { const m = WM[i]; d.classList.add('hov'); cap.textContent = (lang === 'ar' ? m[2] : m[3]); cap.classList.add('show'); sfx('tick'); });
   hot.addEventListener('mouseleave', () => cap.classList.remove('show'));
-  hot.addEventListener('click', () => openModal(k, f, lang === 'ar' ? ar : en));
+  hot.addEventListener('click', () => { const m = WM[i]; openModal(m[0], m[1], lang === 'ar' ? m[2] : m[3]); });
 });
 new IntersectionObserver(([en]) => { $$('#wallScreens video').forEach(v => en.isIntersecting ? (v.preload = 'auto', v.play().catch(() => {})) : v.pause()); }, { threshold: .15 }).observe($('#wallbox'));
 /* stats count-up */
@@ -446,7 +456,8 @@ new IntersectionObserver((es, o) => es.forEach(e => { if (!e.isIntersecting) ret
 /* modal */
 function openModal(k, f, c) {
   const m = $('#modal'), v = $('#mVid'), im = $('#mImg'); m.hidden = false; sfx('zap');
-  if (k === 'v') { v.hidden = false; im.hidden = true; v.src = `a/v/${f}.mp4`; v.play().catch(() => {}); } else { v.hidden = true; im.hidden = false; im.src = `a/w/${f}.webp`; v.pause(); }
+  if (k === 'L') { if (f.video) { v.hidden = false; im.hidden = true; v.src = f.video; v.muted = !soundOn; v.play().catch(() => {}); } else { v.pause(); v.removeAttribute('src'); v.hidden = true; im.hidden = false; im.src = f.cover; } }
+  else if (k === 'v') { v.hidden = false; im.hidden = true; v.src = `a/v/${f}.mp4`; v.play().catch(() => {}); } else { v.hidden = true; im.hidden = false; im.src = `a/w/${f}.webp`; v.pause(); }
   $('#mCap').textContent = c;
 }
 function closeModal() { $('#modal').hidden = true; $('#mVid').pause(); }
@@ -464,7 +475,7 @@ const TAPES = [
   { h: 260, c: '#c9b8ff', d: '45', ar: ['تصوير المنتجات والأطعمة', 'تصوير احترافي لمنتجاتك وقائمة طعامك بإضاءة الاستوديو.', ['المنتجات', 'الأطعمة', 'نمط الحياة', 'التعديل والتنقيح']], en: ['Product & food photography', 'Professional studio-lit shoots of your products and menu.', ['Product shots', 'Food shots', 'Lifestyle shots', 'Retouching']] },
 ];
 let customTicker = null, offerPaint = null;
-let tape = -1, mkRender = null, bookRender = null, sitesRender = null, feedRender = null;
+let liveRender = null, tape = -1, mkRender = null, bookRender = null, sitesRender = null, feedRender = null;
 const SHORT = { ar: ['الاستراتيجية', 'منصات التواصل', 'الهوية', 'فيديو ذكي', 'الإعلانات الممولة', 'المواقع والمتاجر', 'التطبيقات والأنظمة', 'التصوير'], en: ['Strategy', 'Social media', 'Branding', 'AI video', 'Paid ads', 'Web & stores', 'Apps & systems', 'Photography'] };
 function renderShelf() {
   $('#shelf').innerHTML = TAPES.map((t, i) => `<div class="cas ${i === tape ? 'used' : ''}" data-i="${i}" style="--h:${t.h}deg;--c:${t.c}" tabindex="0" role="button" aria-label="${t[lang][0]}">
@@ -627,6 +638,7 @@ const METHOD = [
   { f: 101.1, ar: ['4 · نُطلق البث', 'نطلق الحملة ونتابعها يومًا بيوم على كل منصة.'], en: ['4 · We go on air', 'We launch the campaign and run it day by day on every platform.'] },
   { f: 104.5, ar: ['5 · نقيس ونحسّن', 'تقارير بالأرقام، ونعدّل ما يلزم حتى تظهر النتائج.'], en: ['5 · We measure & improve', 'Reports with real numbers; we adjust what needs adjusting until results show.'] },
 ];
+const RESULTS = [];
 let band = 'fm', STATIONS = PROBLEMS;
 const MIN = 87.5, MAX = 108, UNIT = 120; /* px per MHz */
 let freq = 87.9, vis = freq, vel = 0, tgt = freq, dragging = false, springing = false, lastSt = null;
@@ -659,7 +671,7 @@ function renderStation(force) {
   if (on !== lastSt || force) {
     lastSt = on;
     if (on) { $('#stTitle').textContent = on[lang][0]; $('#stText').textContent = on[lang][1]; if (on.secret) secret('fm'); if (!force) voice(on); }
-    else { $('#stTitle').textContent = T('تشويش…', 'Kshhhhh…'); $('#stText').textContent = band === 'fm' ? T('ما الذي يقلقك في عملك؟ حرّك المؤشر حتى تلتقط محطة مشكلتك، وسنقول لك التشخيص والعلاج.', 'What worries you in your business? Move the needle to the station of your problem and we will give you the diagnosis and the cure.') : T('حرّك المؤشر حتى تلتقط محطة. خمس محطات تروي منهجية عملنا.', 'Move the needle until you catch a station. Five of them tell how we work.'); }
+    else { $('#stTitle').textContent = T('تشويش…', 'Kshhhhh…'); $('#stText').textContent = band === 'fm' ? T('ما الذي يقلقك في عملك؟ حرّك المؤشر حتى تلتقط محطة مشكلتك، وسنقول لك التشخيص والعلاج.', 'What worries you in your business? Move the needle to the station of your problem and we will give you the diagnosis and the cure.') : band === 'res' ? T('كل محطة عميلٌ حاليّ ونتيجة صفحاته الحقيقية في آخر 28 يومًا، تُحدَّث وحدها من نظامنا. حرّك المؤشر.', 'Every station is a current client and the real results of their pages over the last 28 days, updated by our system. Move the needle.') : T('حرّك المؤشر حتى تلتقط محطة. خمس محطات تروي منهجية عملنا.', 'Move the needle until you catch a station. Five of them tell how we work.'); }
     renderCure(on);
     renderPresets();
   }
@@ -667,6 +679,13 @@ function renderStation(force) {
 }
 function renderCure(on) {
   const box = $('#stCure'); if (!box) return;
+  const th = $('#stThumb'); if (th) { th.hidden = !(on && on.thumb); if (on && on.thumb) th.src = on.thumb; }
+  if (on && on.res) { box.hidden = false; $('.cure-l').textContent = T('شاهد أعمالنا لهذه العلامة', 'See our work for this brand');
+    $('#cureChips').innerHTML = (on.ch >= 0 ? `<button class="chip" data-ch="${on.ch}">CH ${String(on.ch + 1).padStart(2, '0')} · ${escH(on.short)} · LIVE</button>` : '') + (on.link ? `<a class="chip" href="${on.link}" target="_blank" rel="noopener">${T('أنجح منشور', 'Top post')} ↗</a>` : '');
+    $$('#cureChips [data-ch]').forEach(b => b.addEventListener('click', () => { sfx('switch'); $('#onair').scrollIntoView({ behavior: 'smooth' }); setTimeout(() => setChannel(+b.dataset.ch), 650); }));
+    $('#cureCta').textContent = T('أريد نتائج مثلها', 'I want results like these');
+    $('#cureCta').href = WA + '?text=' + encodeURIComponent(T('مرحبًا بلانيت، رأيت نتائج ' + on.short + ' وأريد مثلها', 'Hello Planet, I saw the results for ' + on.short + ' and want the same')); return; }
+  if ($('.cure-l')) { $('.cure-l').textContent = T('العلاج المقترح', 'Prescribed cure'); $('#cureCta').textContent = T('احجز استشارة لهذه المشكلة', 'Book a consult for this'); }
   if (!on || !on.cure) { box.hidden = true; return; } box.hidden = false;
   $('#cureChips').innerHTML = on.cure.map(c => c === 'erp' ? `<a class="chip" href="https://erp.theplanetco.com" target="_blank" rel="noopener">${T('أنظمة ERP', 'ERP systems')} ↗</a>` : `<button class="chip" data-ch="${c}">CH ${String(c + 1).padStart(2, '0')} · ${CH[c][lang][0]}</button>`).join('');
   $$('#cureChips [data-ch]').forEach(b => b.addEventListener('click', () => { sfx('switch'); $('#onair').scrollIntoView({ behavior: 'smooth' }); setTimeout(() => setChannel(+b.dataset.ch), 650); }));
@@ -677,12 +696,12 @@ function voice(on) { clearTimeout(voT); if (!soundOn || band !== 'fm' || on.secr
   const k = 'vo-' + lang + '-' + String(on.f).replace('.', ''); voT = setTimeout(() => { if (BUF[k]) { if (VO.cur) try { VO.cur.s.stop(); } catch (e) {} VO.cur = playS(k, .9); } else loadS(k); }, 350); }
 let cVisFm = false; new IntersectionObserver(([e]) => { cVisFm = e.isIntersecting; if (cVisFm) PROBLEMS.filter(p => !p.secret).forEach(p => loadS('vo-' + lang + '-' + String(p.f).replace('.', ''))); }, { threshold: .3 }).observe($('#fm'));
 $$('#bandSw button').forEach(b => b.addEventListener('click', () => {
-  if (b.dataset.b === band) return; band = b.dataset.b; STATIONS = band === 'fm' ? PROBLEMS : METHOD; sfx('tune');
+  if (b.dataset.b === band) return; band = b.dataset.b; STATIONS = band === 'fm' ? PROBLEMS : band === 'am' ? METHOD : RESULTS; sfx('tune');
   $$('#bandSw button').forEach(x => x.classList.toggle('on', x === b)); $('#fm').dataset.band = band; $('#tuner .band').textContent = band.toUpperCase();
   lastSt = undefined; drawTicks(); renderStation(true); tuneTo(STATIONS[0].f);
 }));
 function renderPresets() {
-  $('#presets').innerHTML = STATIONS.filter(s => !s.secret).map(s => `<button data-f="${s.f}" class="${lastSt === s ? 'on' : ''}">${band === 'fm' ? s[lang][0] : s.f.toFixed(1)}</button>`).join('');
+  $('#presets').innerHTML = STATIONS.filter(s => !s.secret).map(s => `<button data-f="${s.f}" class="${lastSt === s ? 'on' : ''}">${escH(band === 'fm' ? s[lang][0] : band === 'res' ? s.short : s.f.toFixed(1))}</button>`).join('');
   $$('#presets button').forEach(b => b.addEventListener('click', () => tuneTo(+b.dataset.f)));
 }
 function setFreq(v, snap) { const nv = Math.min(MAX, Math.max(MIN, v)); const r = Math.round(nv * 10) / 10; if (r !== freq) { freq = r; sfx('tick'); renderStation(); } if (snap) tuneTo(r); }
@@ -756,7 +775,7 @@ let cOn = false, cLit = true, cReel = 0, cVol = 1, cTone = 0, motorT = 0, leader
 const cSeen = new Set();
 const pjTip = msg => { $('#pjTip').textContent = msg; };
 function renderCine() {
-  $('#filmstrip').innerHTML = REELS.map((r, i) => `<button class="fs-fr${i === cReel && cOn ? ' on' : ''}" data-i="${i}"><img src="a/cine/${r[0]}.webp" alt="" loading="lazy" draggable="false"><small>REEL ${String(i + 1).padStart(2, '0')}</small><span>${T(r[1], r[2])}</span></button>`).join('');
+  $('#filmstrip').innerHTML = REELS.map((r, i) => `<button class="fs-fr${i === cReel && cOn ? ' on' : ''}" data-i="${i}"><img src="${r.img || `a/cine/${r[0]}.webp`}" alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer"><small>REEL ${String(i + 1).padStart(2, '0')}</small><span>${T(r[1], r[2])}</span></button>`).join('');
   $('#svTitle').textContent = `REEL ${String(cReel + 1).padStart(2, '0')} · ${REELS[cReel][2].toUpperCase()}`;
   if (!$('#pjTip').textContent) pjTip('POWER · LAMP · REWIND · VOLUME · TONE · FOCUS');
 }
@@ -799,7 +818,7 @@ function runLeader(done) {
 }
 function loadReel(i, withLeader = true) {
   cReel = (i + REELS.length) % REELS.length; renderCine();
-  cineV.src = `a/v/${REELS[cReel][0]}.mp4`; cineV.preload = 'auto';
+  cineV.src = REELS[cReel].src || `a/v/${REELS[cReel][0]}.mp4`; cineV.preload = 'auto';
   const go = () => { if (!cOn) return; silver.classList.add('play'); cineV.currentTime = 0; cineV.play().catch(() => {});
     cSeen.add(cReel); if (cSeen.size >= 3) secret('reels'); };
   withLeader ? runLeader(go) : go();
@@ -1002,11 +1021,100 @@ drawTicks();
     if (vid) { v.src = vid; v.hidden = false; im.hidden = true; v.muted = !soundOn; v.play().catch(() => {}); } else { v.removeAttribute('src'); v.hidden = true; im.src = img; im.hidden = false; }
     $('#mCap').textContent = cap; m.hidden = false;
   }
-  const load = () => fetch(FEED, { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject()).catch(() => fetch('a/feed-snap.json').then(r => r.json()))
-    .then(d => { data = d; render(); }).catch(() => {});
+  const load = () => planetFeed().then(d => { if (d) { data = d; render(); } });
   const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: '600px' });
   io.observe($('#live')); io.observe($('#crew'));
   feedRender = render;
+})();
+
+
+/* ================= ON AIR everywhere: the TV, the wall, the cinema and the radio run on Planet CRM ================= */
+/* Every visit reads the latest approved work from Zuhal and the latest saved page results; nothing to enter by hand. */
+(() => {
+  const SKIP = new Set(['planet', 'mohammed adel']);
+  const BASE_CH = CH.length, BASE_REELS = REELS.slice(), BASE_WM = WM.map(m => m.slice());
+  let data = null, pool = [], next = 0, wallT = 0, wallOn = false;
+  const nameOf = (d, c) => { const cl = (d.clients || []).find(x => ckey(x.name) === ckey(c)); return lang === 'ar' && cl && cl.brand ? cl.brand : c; };
+  const insOf = (d, c) => (d.insights || []).find(x => ckey(x.client) === ckey(c));
+  const insLine = (x, short) => {
+    if (!x) return '';
+    const ch = x.reachChange > 0 ? T(` (+${x.reachChange}%)`, ` (+${x.reachChange}%)`) : '';
+    return short ? T(`وصلت صفحاتهم إلى ${nf(x.reach)} شخص خلال ${x.period} يومًا${ch}.`, `Their pages reached ${nf(x.reach)} people in ${x.period} days${ch}.`)
+      : T(`خلال آخر ${x.period} يومًا حتى ${x.until}: وصلت الصفحات إلى ${nf(x.reach)} شخص${ch}${x.views ? `، و${nf(x.views)} مشاهدة` : ''}${x.engagement ? `، و${nf(x.engagement)} تفاعل` : ''}${x.followers ? `، ويتابعها ${nf(x.followers)}${x.followersChange > 0 ? ` (+${x.followersChange}%)` : ''}` : ''}.`,
+          `Last ${x.period} days to ${x.until}: pages reached ${nf(x.reach)} people${ch}${x.views ? `, ${nf(x.views)} views` : ''}${x.engagement ? `, ${nf(x.engagement)} engagements` : ''}${x.followers ? `, ${nf(x.followers)} followers${x.followersChange > 0 ? ` (+${x.followersChange}%)` : ''}` : ''}.`);
+  };
+  function apply(d) {
+    data = d;
+    const works = (d.works || []).filter(w => safeU(w.cover) && !SKIP.has(String(w.client).toLowerCase())).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    if (!works.length) return;
+    /* best first: awarded work, then the newest of each client */
+    const byClient = new Map(); works.forEach(w => { const k = ckey(w.client); if (!byClient.has(k)) byClient.set(k, []); byClient.get(k).push(w); });
+    const ranked = [...byClient.values()].map(l => l.find(w => w.award) || l[0]);
+    const vids = [...byClient.values()].map(l => l.find(w => w.kind === 'video' && safeU(w.video))).filter(Boolean);
+
+    /* hero TV: one live channel per client with a video, after the service channels */
+    CH.length = BASE_CH;
+    vids.slice(0, 12).forEach(w => {
+      const n = w.client, x = insOf(d, n), nmA = (d.clients || []).find(c => ckey(c.name) === ckey(n));
+      const brandAr = nmA && nmA.brand ? nmA.brand : n;
+      CH.push({ live: 1, key: ckey(n), v: safeU(w.video).replace(/&amp;/g, '&'), poster: safeU(w.cover).replace(/&amp;/g, '&'),
+        ar: [brandAr, `آخر فيديو نشرناه لـ ${brandAr} بتاريخ ${w.date}.${x ? ` وبالأرقام: وصلت صفحاتهم إلى ${nf(x.reach)} شخص خلال ${x.period} يومًا${x.reachChange > 0 ? ` (+${x.reachChange}%)` : ''}.` : ''}`, ['بث مباشر من الاستوديو', w.by ? 'إنتاج ' + w.by.split(' ')[0] : 'فريق بلانيت', w.date]],
+        en: [n, `The latest video we published for ${n}, on ${w.date}.${x ? ` By the numbers: their pages reached ${nf(x.reach)} people in ${x.period} days${x.reachChange > 0 ? ` (+${x.reachChange}%)` : ''}.` : ''}`, ['Live from the studio', 'Planet team', w.date]] });
+    });
+    if (ch >= CH.length) ch = 0;
+    renderRemote(); if (ch >= 0) renderChannel(ch, true);
+
+    /* TV wall: twelve screens, newest work of twelve clients, then they keep changing */
+    pool = ranked.concat(works.filter(w => !ranked.includes(w)));
+    pool.slice(0, 12).forEach((w, i) => setScreen(i, w));
+    next = 12 % Math.max(1, pool.length);
+
+    /* cinema: the reels are the real videos */
+    const reels = vids.slice(0, 10).map(w => Object.assign([w.id, nameOf(d, w.client), w.client], { src: safeU(w.video).replace(/&amp;/g, '&'), img: safeU(w.cover).replace(/&amp;/g, '&') }));
+    if (reels.length >= 3) { REELS.length = 0; reels.forEach(r => REELS.push(r)); if (cReel >= REELS.length) cReel = 0; renderCine(); }
+
+    /* radio: a band of real results, best first */
+    const ins = (d.insights || []).filter(x => x.reach > 0 && !SKIP.has(String(x.client).toLowerCase())).slice(0, 10);
+    RESULTS.length = 0;
+    ins.forEach((x, i) => { const f = Math.round((88.5 + i * (18 / Math.max(1, ins.length))) * 10) / 10, br = nameOf(d, x.client), chI = CH.findIndex(c => c.live && c.key === ckey(x.client));
+      const post = x.topPost && x.topPost.text ? x.topPost : null;
+      RESULTS.push({ f, res: 1, short: br, ch: chI, thumb: post && safeU(x.topPost.thumb) ? safeU(x.topPost.thumb).replace(/&amp;/g, '&') : '', link: post && safeU(post.link) ? safeU(post.link) : '',
+        ar: [`${br} · ${nf(x.reach)} وصول`, insLine(x) + (post && post.reach >= 1000 ? ` أنجح منشور: «${post.text.slice(0, 90)}${post.text.length > 90 ? '…' : ''}» وصل إلى ${nf(post.reach)}.` : '')],
+        en: [`${x.client} · ${nf(x.reach)} reach`, insLine(x) + (post && post.reach >= 1000 ? ` Top post reached ${nf(post.reach)}.` : '')] }); });
+    $('#bandRes').hidden = !RESULTS.length;
+    if (band === 'res') { lastSt = undefined; drawTicks(); renderStation(true); }
+    /* ticker carries the live headlines unless the admin wrote one */
+    if (!(customTicker && customTicker[lang].length)) liveTicker(ins, ranked);
+  }
+  function liveTicker(ins, ranked) {
+    const items = ins.slice(0, 6).map(x => T(`${nameOf(data, x.client)}: ${nf(x.reach)} وصول في ${x.period} يومًا`, `${x.client}: ${nf(x.reach)} reach in ${x.period} days`))
+      .concat(ranked.slice(0, 6).map(w => T(`جديد على الهواء: ${nameOf(data, w.client)} · ${agoT(w.date)}`, `New on air: ${w.client} · ${agoT(w.date)}`)));
+    if (!items.length) return;
+    const base = lang === 'ar' ? ['على الهواء الآن', 'بلانيت كرييتيف ماركتينج'] : ['Live now', 'Planet Creative Marketing'];
+    const html = base.concat(items).map(t => `<span>${escH(t)}</span>`).join('');
+    $('#ticker').innerHTML = html + html;
+  }
+  function setScreen(i, w) {
+    const el = $$('#wallScreens .scr')[i]; if (!el || !w) return;
+    const cover = safeU(w.cover), vid = w.kind === 'video' ? safeU(w.video) : '';
+    WM[i] = ['L', { cover: cover.replace(/&amp;/g, '&'), video: vid.replace(/&amp;/g, '&') }, `${nameOf(data, w.client)} · ${agoT(w.date)}`, `${w.client} · ${agoT(w.date)}`];
+    el.classList.add('flip');
+    setTimeout(() => {
+      el.innerHTML = vid ? `<video src="${vid}" poster="${cover}" muted playsinline loop preload="${wallOn ? 'auto' : 'none'}"></video>` : `<img src="${cover}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
+      el.dataset.old = el.innerHTML;
+      const v = el.querySelector('video'); if (v && wallOn) v.play().catch(() => {});
+      const im = el.querySelector('img'); if (im) im.addEventListener('error', () => { const b = BASE_WM[i]; WM[i] = b; el.innerHTML = b[0] === 'v' ? `<video src="a/v/${b[1]}.mp4" muted playsinline loop></video>` : `<img src="a/w/${b[1]}.webp" alt="">`; }, { once: true });
+      el.classList.remove('flip');
+    }, 260);
+  }
+  /* one screen changes every few seconds while the wall is in view */
+  new IntersectionObserver(([e]) => { wallOn = e.isIntersecting; clearInterval(wallT); if (!wallOn || pool.length <= 12 || root.dataset.motion === 'still') return;
+    wallT = setInterval(() => { if (document.hidden) return; const i = Math.floor(Math.random() * 12); setScreen(i, pool[next]); next = (next + 1) % pool.length; sfx('tick'); }, 4200); }, { threshold: .2 }).observe($('#wallbox'));
+  $('#bandRes').hidden = true;
+  const go = () => planetFeed().then(d => { if (d) apply(d); });
+  setTimeout(go, 500);
+  /* the visitor's language changes the words, not the data */
+  liveRender = () => { if (data) apply(data); };
 })();
 
 /* ================= phase 5: Cairo clock, resume, season, section cuts ================= */
