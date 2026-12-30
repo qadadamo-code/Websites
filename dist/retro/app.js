@@ -384,21 +384,34 @@ function phoneApp(k, b) { sfx(eraCur() === '50s' || eraCur() === '70s' ? 'detent
   else { msg.textContent = T('نجم على الخط', 'Najm on the line'); setTimeout(() => { phoneClose(); openAsk(T('مرحبًا، أنا نجم. اسألني عن أي شيء يخص بلانيت.', 'Hi, I am Najm. Ask me anything about Planet.')); }, 500); } }
 /* every device on the desk can be picked up: mouse drags at once, a finger holds for a moment first so the page still scrolls */
 function makeDrag(el, onTap) {
-  let d = null, holdT;
-  const start = () => { if (!d) return; d.on = true; try { el.setPointerCapture(d.id); } catch (e) {} el.classList.add('dragging'); sfx('click'); if (navigator.vibrate) navigator.vibrate(12); };
-  el.addEventListener('pointerdown', e => { if (e.button > 0) return; const r = el.getBoundingClientRect(), sr = stage.getBoundingClientRect();
-    d = { id: e.pointerId, x: e.clientX, y: e.clientY, l: (r.left - sr.left) / sr.width, t: (r.top - sr.top) / sr.height, sw: sr.width, sh: sr.height, on: false, moved: false, touch: e.pointerType !== 'mouse' };
-    clearTimeout(holdT); if (d.touch) holdT = setTimeout(() => { if (d && !d.moved) start(); }, 260); });
-  el.addEventListener('pointermove', e => { if (!d || e.pointerId !== d.id) return; const dx = e.clientX - d.x, dy = e.clientY - d.y;
-    if (!d.on) { if (Math.hypot(dx, dy) < 8) return; d.moved = true; clearTimeout(holdT); if (d.touch) { d = null; return; } start(); }
-    el.style.left = (d.l + dx / d.sw) * 100 + '%'; el.style.top = (d.t + dy / d.sh) * 100 + '%'; el.style.setProperty('--tilt', Math.max(-8, Math.min(8, dx / 30)) + 'deg'); el.dispatchEvent(new Event('objmove')); });
-  const end = e => { clearTimeout(holdT); if (!d) return; const w = d; d = null; el.classList.remove('dragging'); el.style.setProperty('--tilt', '0deg');
-    if (w.on) { el.classList.add('moved', 'landed'); setTimeout(() => el.classList.remove('landed'), 400); sfx('clunk'); el.dispatchEvent(new Event('objmove')); }
-    else if (e.type === 'pointerup' && !w.moved) onTap(); };
-  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-  el.addEventListener('touchmove', e => { if (d && d.on) e.preventDefault(); }, { passive: false });
+  /* mouse: drag after 8 px. finger: hold 0.3 s then drag (touch events, so iOS never steals it for scrolling); a short tap = the device's action */
+  let d = null, holdT, lastTouch = 0;
+  const begin = (x, y, touch) => { const r = el.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    d = { x, y, l: (r.left - sr.left) / sr.width, t: (r.top - sr.top) / sr.height, sw: sr.width, sh: sr.height, on: false, moved: false, touch, t0: Date.now() }; };
+  const lift = () => { if (!d || d.on) return; d.on = true; el.classList.add('dragging'); sfx('click'); if (navigator.vibrate) navigator.vibrate(12); };
+  const move = (x, y) => { const dx = x - d.x, dy = y - d.y;
+    el.style.left = (d.l + dx / d.sw) * 100 + '%'; el.style.top = (d.t + dy / d.sh) * 100 + '%'; el.style.setProperty('--tilt', Math.max(-8, Math.min(8, dx / 30)) + 'deg'); el.dispatchEvent(new Event('objmove')); };
+  const finish = tap => { clearTimeout(holdT); if (!d) return; const w = d; d = null; el.classList.remove('dragging'); el.style.setProperty('--tilt', '0deg');
+    if (w.on && w.moved) { el.classList.add('moved', 'landed'); setTimeout(() => el.classList.remove('landed'), 400); sfx('clunk'); el.dispatchEvent(new Event('objmove')); }
+    else if (tap && !w.moved) onTap(); };
+  /* finger */
+  el.addEventListener('touchstart', e => { if (e.touches.length > 1) { d = null; return; } lastTouch = Date.now(); const t = e.touches[0]; begin(t.clientX, t.clientY, true);
+    clearTimeout(holdT); holdT = setTimeout(lift, 300); }, { passive: true });
+  el.addEventListener('touchmove', e => { if (!d) return; const t = e.touches[0], dist = Math.hypot(t.clientX - d.x, t.clientY - d.y);
+    if (!d.on) { if (dist > 10) { clearTimeout(holdT); d = null; } return; } /* moved before the hold: the page scrolls */
+    e.preventDefault(); if (dist > 4) d.moved = true; if (d.moved) move(t.clientX, t.clientY); }, { passive: false });
+  el.addEventListener('touchend', e => { lastTouch = Date.now(); if (!d) return; e.preventDefault(); finish(true); }, { passive: false });
+  el.addEventListener('touchcancel', () => finish(false));
+  /* mouse / pen */
+  el.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || Date.now() - lastTouch < 800 || e.button > 0) return; begin(e.clientX, e.clientY, false); d.id = e.pointerId; });
+  el.addEventListener('pointermove', e => { if (!d || d.touch || e.pointerId !== d.id) return;
+    if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return; lift(); d.moved = true; try { el.setPointerCapture(d.id); } catch (er) {} }
+    move(e.clientX, e.clientY); });
+  el.addEventListener('pointerup', e => { if (d && !d.touch) finish(true); });
+  el.addEventListener('pointercancel', () => { if (d && !d.touch) finish(false); });
+  el.addEventListener('click', e => { if (e.detail === 0 && !d) onTap(); }); /* keyboard / screen readers */
   el.addEventListener('contextmenu', e => e.preventDefault());
-  el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(); } });
+  el.addEventListener('dragstart', e => e.preventDefault());
 }
 /* the microphone hangs on a boom arm that stretches when you move it */
 function micArm() { const m = $('.o-mic', objs); if (!m) return; let svg = $('#micArm'); if (svg) svg.remove();

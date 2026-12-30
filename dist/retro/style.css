@@ -1684,3 +1684,8 @@ html[data-era]:not([data-era="now"])[data-theme=day] .fader.on small{color:#fff}
 .phone-scr[data-era="future"] .ph-ic::after{color:#bff}
 .phone-scr[hidden]{display:none}
 .obj.moved{z-index:6}
+/* v30: the desk layer lets taps through to the wall screens; only the devices catch them */
+.objs{pointer-events:none}.objs>.obj,.objs>.lamp,.objs>button{pointer-events:auto}
+.obj,.obj img,.wscr,.wscr *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+.obj{touch-action:manipulation}
+#tMusic,#tSound{touch-action:none}
