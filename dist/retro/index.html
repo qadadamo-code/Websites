@@ -12,7 +12,7 @@
 <link rel="icon" href="a/planet-mark-light.webp">
 <link rel="preload" href="a/desk.webp" as="image" media="(min-width: 761px)">
 <link rel="preload" href="a/desk-m.webp" as="image" media="(max-width: 760px)">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
@@ -45,9 +45,35 @@
     <button class="pill-btn" id="langBtn" aria-label="Language">EN</button>
     <button class="pill-btn icon" id="themeBtn" aria-label="Day / night"><span class="i-moon"></span></button>
     <a class="pill-btn cta" href="https://wa.me/201203101104" target="_blank" rel="noopener" data-ar="ابدأ مشروعك" data-en="Start a project"></a>
+    <button class="pill-btn icon set-btn" id="setBtn" aria-label="Settings" aria-controls="ctl"><span class="i-dial"></span></button>
     <button class="pill-btn icon burger" id="burger" aria-label="Menu"><span></span></button>
   </div>
 </header>
+
+
+<!-- ============ control room (visitor settings) ============ -->
+<div class="era-zap" id="eraZap" aria-hidden="true"></div>
+<aside class="ctl" id="ctl" aria-hidden="true" aria-label="Settings">
+  <div class="ctl-top"><b class="ctl-led"></b><span class="ctl-t" data-ar="غرفة التحكم" data-en="Control room"></span><button class="ctl-x" id="ctlX" aria-label="Close"><span></span></button></div>
+  <div class="ctl-row"><span class="ctl-l" data-ar="حقبة البث" data-en="Broadcast era"></span>
+    <div class="ctl-seg era4">
+      <button data-k="era" data-v="now"><i class="sw sw-now"></i><span data-ar="الآن" data-en="Now"></span></button>
+      <button data-k="era" data-v="50s"><i class="sw sw-50"></i><span>1950s</span></button>
+      <button data-k="era" data-v="70s"><i class="sw sw-70"></i><span>1970s</span></button>
+      <button data-k="era" data-v="80s"><i class="sw sw-80"></i><span>1980s</span></button>
+    </div></div>
+  <div class="ctl-row"><span class="ctl-l" data-ar="الصوت" data-en="Sound"></span>
+    <div class="ctl-line"><button class="ctl-tog" id="ctlSound"><i></i></button><input type="range" id="ctlVol" min="0" max="100" aria-label="Volume"></div></div>
+  <div class="ctl-row"><span class="ctl-l" data-ar="الحركة" data-en="Motion"></span>
+    <div class="ctl-seg"><button data-k="motion" data-v="full" data-ar="كاملة" data-en="Full"></button><button data-k="motion" data-v="calm" data-ar="هادئة" data-en="Calm"></button><button data-k="motion" data-v="still" data-ar="ثابتة" data-en="Still"></button></div></div>
+  <div class="ctl-row"><span class="ctl-l" data-ar="حجم النص" data-en="Text size"></span>
+    <div class="ctl-seg"><button data-k="size" data-v="n">A</button><button data-k="size" data-v="l" class="big">A</button><button data-k="size" data-v="xl" class="bigger">A</button></div></div>
+  <div class="ctl-row two">
+    <div><span class="ctl-l" data-ar="الوضع الليلي" data-en="Night mode"></span><button class="ctl-tog" id="ctlTheme"><i></i></button></div>
+    <div><span class="ctl-l">English</span><button class="ctl-tog" id="ctlLang"><i></i></button></div>
+  </div>
+  <p class="ctl-foot" data-ar="تُحفظ اختياراتك لزيارتك القادمة." data-en="Your choices are kept for your next visit."></p>
+</aside>
 
 <main id="top">
 
@@ -302,6 +328,6 @@
 <div class="saver" id="saver" hidden><img src="a/planet-lockup-light.webp" alt="" id="saverLogo"></div>
 <div class="modal" id="modal" hidden><div class="m-tv"><video id="mVid" muted playsinline loop></video><img id="mImg" alt=""><div class="crt-fx"></div></div><p id="mCap"></p><button id="mX" aria-label="close">✕</button></div>
 
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
