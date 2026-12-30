@@ -17,7 +17,7 @@ function applyLang() {
   $$('[data-ar]').forEach(el => { el.innerHTML = el.dataset[lang]; });
   $('#langBtn').textContent = lang === 'ar' ? 'EN' : 'ع';
   document.title = T('Planet ON AIR · بلانيت كرييتيف ماركتينج', 'Planet ON AIR · Planet Creative Marketing');
-  renderChannel(ch, true); renderRemote(); renderShelf(); renderTape(); renderStation(true); renderPresets(); buildTicker(); paintSecrets(); renderAsk(); renderCine(); if (mkRender) mkRender(); if (bookRender) bookRender(); if (sitesRender) sitesRender();
+  renderChannel(ch, true); renderRemote(); renderShelf(); renderTape(); renderStation(true); renderPresets(); buildTicker(); paintSecrets(); renderAsk(); renderCine(); if (mkRender) mkRender(); if (bookRender) bookRender(); if (sitesRender) sitesRender(); if (feedRender) feedRender();
 }
 $('#langBtn').addEventListener('click', e => { anim(e.currentTarget, 'flipx', 500); lang = lang === 'ar' ? 'en' : 'ar'; ls.set('lang', lang); sfx('click'); applyLang(); });
 
@@ -463,7 +463,7 @@ const TAPES = [
   { h: 100, c: '#9be27a', d: '120', ar: ['تطبيقات وأنظمة', 'تطبيقات للهاتف وأنظمة ERP وCRM ونقاط بيع مصممة وفق طبيعة عملك.', ['تطبيقات الهاتف', 'ERP وCRM', 'نقاط البيع', 'التقارير ولوحات المؤشرات']], en: ['Apps & systems', 'Mobile apps, ERP, CRM and POS systems built around how you work.', ['Mobile apps', 'ERP & CRM', 'Point of sale', 'Reports & dashboards']] },
   { h: 260, c: '#c9b8ff', d: '45', ar: ['تصوير المنتجات والأطعمة', 'تصوير احترافي لمنتجاتك وقائمة طعامك بإضاءة الاستوديو.', ['المنتجات', 'الأطعمة', 'نمط الحياة', 'التعديل والتنقيح']], en: ['Product & food photography', 'Professional studio-lit shoots of your products and menu.', ['Product shots', 'Food shots', 'Lifestyle shots', 'Retouching']] },
 ];
-let tape = -1, mkRender = null, bookRender = null, sitesRender = null;
+let tape = -1, mkRender = null, bookRender = null, sitesRender = null, feedRender = null;
 const SHORT = { ar: ['الاستراتيجية', 'منصات التواصل', 'الهوية', 'فيديو ذكي', 'الإعلانات الممولة', 'المواقع والمتاجر', 'التطبيقات والأنظمة', 'التصوير'], en: ['Strategy', 'Social media', 'Branding', 'AI video', 'Paid ads', 'Web & stores', 'Apps & systems', 'Photography'] };
 function renderShelf() {
   $('#shelf').innerHTML = TAPES.map((t, i) => `<div class="cas ${i === tape ? 'used' : ''}" data-i="${i}" style="--h:${t.h}deg;--c:${t.c}" tabindex="0" role="button" aria-label="${t[lang][0]}">
@@ -961,6 +961,45 @@ drawTicks();
     setTimeout(() => z.classList.remove('on'), 1100);
   });
   sitesRender = render; render();
+})();
+
+/* ================= live feed: latest work, channel guide, crew (Planet CRM) ================= */
+(() => {
+  const FEED = 'https://crm.theplanetco.com/api/public/site-feed';
+  const SKIP = new Set(['planet', 'mohammed adel']);
+  const TITLES = { 'CEO & Founder': 'المؤسس والرئيس التنفيذي', 'Head of Accounts & Team Management': 'مديرة الحسابات وإدارة الفريق', 'Chief Operating Officer (COO)': 'مدير العمليات', 'Motion Graphics Lead & Video Editor': 'قائد الموشن جرافيك ومونتير', 'Video Editor': 'مونتير', 'Trainee Video Editor': 'مونتيرة متدرّبة', 'Graphic Designer': 'مصمم جرافيك', 'AI Visual Production Trainee': 'متدرّبة إنتاج بصري بالذكاء الاصطناعي', 'Publishing & Scheduling Specialist': 'أخصائية النشر والجدولة', 'Finance, Collections & Logistics Manager': 'مدير المالية والتحصيل واللوجستيات', 'Marketing Strategist & Content Creator': 'استراتيجية تسويق وصانعة محتوى', 'trainee': 'متدرّب' };
+  const TITLES_EN = { 'مراقب مالي': 'Financial controller', 'مساعدة إدارية': 'Administrative assistant', 'مخرج إبداعي': 'Creative director' };
+  let data = null;
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const safe = u => /^https:\/\//.test(u || '') ? esc(u) : '';
+  const ago = d => { const n = Math.round((Date.now() - new Date(d + 'T12:00:00')) / 864e5); return n <= 0 ? T('اليوم', 'today') : n === 1 ? T('أمس', 'yesterday') : T(`قبل ${n} أيام`, `${n} days ago`); };
+  function render() {
+    if (!data) return;
+    const seen = new Set(), works = (data.works || []).filter(w => safe(w.cover)).sort((a, b) => String(b.date).localeCompare(String(a.date))).filter(w => { const k = String(w.client).toLowerCase().replace(/[^a-z]/g, '').slice(0, 5); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
+    $('#liveGrid').innerHTML = works.map((w, i) => `<button class="lv" data-i="${i}" style="--i:${i}"><span class="lv-scr"><img src="${safe(w.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer"><i class="crt"></i>${w.kind === 'video' ? '<b class="lv-play">▶</b>' : ''}<em class="lv-live"><i></i>${i < 2 ? 'LIVE' : 'REC'}</em></span><span class="lv-cap"><b>${esc(w.client)}</b><small>${w.kind === 'video' ? T('فيديو', 'Video') : T('تصميم', 'Design')} · ${ago(w.date)}</small></span></button>`).join('');
+    $('#liveGrid').onclick = e => { const b = e.target.closest('.lv'); if (!b) return; const w = works[+b.dataset.i]; sfx('tshh'); liveModal(w.kind === 'video' ? safe(w.video) : '', safe(w.cover), w.client); };
+    const cl = (data.clients || []).filter(c => c.logo && !SKIP.has(String(c.name).toLowerCase())).sort((a, b) => b.current - a.current);
+    $('#guideCount').textContent = cl.length + ' CH';
+    const rows = [cl.filter((_, i) => i % 2 === 0), cl.filter((_, i) => i % 2 === 1)];
+    $('#guideRows').innerHTML = rows.map((r, k) => `<div class="g-row ${k ? 'rev' : ''}"><div class="g-track">${[...r, ...r].map((c, i) => `<span class="g-cell"><small>CH ${String((i % r.length) * 2 + k + 1).padStart(2, '0')}</small><img src="${safe(c.logoUrl)}" alt="${esc(c.name)}" loading="lazy" referrerpolicy="no-referrer"><b>${esc(lang === 'ar' && c.brand ? c.brand : c.name)}</b>${c.current ? '<i class="on">ON AIR</i>' : ''}</span>`).join('')}</div></div>`).join('');
+    const team = (data.team || []).filter(t => t.name);
+    $('#crewGrid').innerHTML = team.map((t, i) => {
+      const ttl = lang === 'ar' ? (TITLES[t.title] || t.title) : (TITLES_EN[t.title] || t.title);
+      return `<figure class="pass" style="--i:${i}"><span class="pass-top">PLANET · CREW PASS</span>${t.photo && safe(t.photoUrl) ? `<img src="${safe(t.photoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="pass-ph">${esc((t.nameEn || t.name)[0])}</span>`}<figcaption><b>${esc(lang === 'ar' ? t.name : (t.nameEn || t.name))}</b><small>${esc(ttl)}</small></figcaption><span class="pass-no">No. ${String(i + 1).padStart(3, '0')}</span></figure>`;
+    }).join('');
+    $$('#guideRows img').forEach(im => im.addEventListener('error', () => { im.style.visibility = 'hidden'; }, { once: true }));
+    $$('#crewGrid img').forEach(im => im.addEventListener('error', () => { const s = document.createElement('span'); s.className = 'pass-ph'; s.textContent = 'P'; im.replaceWith(s); }, { once: true }));
+  }
+  function liveModal(vid, img, cap) {
+    const m = $('#modal'), v = $('#mVid'), im = $('#mImg');
+    if (vid) { v.src = vid; v.hidden = false; im.hidden = true; v.muted = !soundOn; v.play().catch(() => {}); } else { v.removeAttribute('src'); v.hidden = true; im.src = img; im.hidden = false; }
+    $('#mCap').textContent = cap; m.hidden = false;
+  }
+  const load = () => fetch(FEED, { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject()).catch(() => fetch('a/feed-snap.json').then(r => r.json()))
+    .then(d => { data = d; render(); }).catch(() => {});
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: '600px' });
+  io.observe($('#live')); io.observe($('#crew'));
+  feedRender = render;
 })();
 
 /* ================= control room: visitor settings ================= */

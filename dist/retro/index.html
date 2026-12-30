@@ -12,7 +12,7 @@
 <link rel="icon" href="a/planet-mark-light.webp">
 <link rel="preload" href="a/desk.webp" as="image" media="(min-width: 761px)">
 <link rel="preload" href="a/desk-m.webp" as="image" media="(max-width: 760px)">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 
@@ -204,9 +204,22 @@
 </section>
 
 <!-- ============ TAPES + BOOMBOX ============ -->
+<section class="sec studio-live" id="live">
+  <div class="sec-head">
+    <p class="eyebrow">05 · LIVE FROM THE STUDIO</p>
+    <h2 data-ar="على الهواء الآن: <em>آخر ما سلّمناه</em> لعملائنا" data-en="On air now: <em>the latest work</em> we delivered"></h2>
+    <p class="sub" data-ar="هذه الشاشات تُحدَّث تلقائيًا من نظام بلانيت الداخلي كلما سلّم الفريق عملًا جديدًا. اضغط أي شاشة لتشاهدها." data-en="These screens update straight from Planet's internal system every time the team delivers new work. Tap any screen to watch it."></p>
+  </div>
+  <div class="live-grid" id="liveGrid"></div>
+  <div class="guide">
+    <div class="guide-head"><b>CHANNEL GUIDE</b><span data-ar="علامات تجارية تبثّ معنا" data-en="Brands broadcasting with us"></span><i id="guideCount"></i></div>
+    <div class="guide-rows" id="guideRows"></div>
+  </div>
+</section>
+
 <section class="sec tapes" id="tapes">
   <div class="sec-head">
-    <p class="eyebrow">05 · MIXTAPES</p>
+    <p class="eyebrow">06 · MIXTAPES</p>
     <h2 data-ar="مكتبة <em>الأشرطة</em>: اختر خدمتك وشغّلها" data-en="The <em>tape</em> library: pick a service and press play"></h2>
   </div>
   <div class="deck-wrap">
@@ -278,7 +291,7 @@
 <!-- ============ PLANET FM ============ -->
 <section class="sec fm" id="fm" data-band="fm">
   <div class="sec-head">
-    <p class="eyebrow">06 · PLANET FM</p>
+    <p class="eyebrow">07 · PLANET FM</p>
     <h2 data-ar="اضبط الموجة على <em>مشكلتك</em>" data-en="Tune in to <em>your problem</em>"></h2>
     <p data-ar="كل محطة مشكلة يواجهها أصحاب الأعمال. التقطها، واستمع إلى التشخيص، وخذ العلاج." data-en="Every station is a problem business owners face. Catch it, hear the diagnosis, take the cure."></p>
   </div>
@@ -313,11 +326,20 @@
 </section>
 
 <!-- ============ CONTACT / END OF BROADCAST ============ -->
+<section class="sec crew" id="crew">
+  <div class="sec-head">
+    <p class="eyebrow">08 · BEHIND THE SCENES</p>
+    <h2 data-ar="خلف الكواليس: <em>طاقم البث</em>" data-en="Behind the scenes: <em>the crew</em>"></h2>
+    <p class="sub" data-ar="الفريق الذي يكتب ويصمّم ويصوّر ويبرمج ويحاسب. القائمة تُحدَّث من نظامنا الداخلي." data-en="The people who write, design, shoot, build and keep the books. The list updates from our internal system."></p>
+  </div>
+  <div class="crew-grid" id="crewGrid"></div>
+</section>
+
 <section class="sec end" id="contact">
   <div class="smpte" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="end-card">
     <button class="onair-sign" id="onairSign" aria-label="ON AIR"><span>ON AIR</span><i></i></button>
-    <p class="eyebrow">07 · END OF BROADCAST</p>
+    <p class="eyebrow">09 · END OF BROADCAST</p>
     <h2 data-ar="البث جاهز.<br><em>حان دورك على الهواء.</em>" data-en="The studio is ready.<br><em>Your turn to go on air.</em>"></h2>
     <p class="lead" data-ar="راسلنا عبر واتساب أو البريد الإلكتروني، وحدّثنا عن علامتك التجارية، وسنعود إليك بخطة واضحة." data-en="Message us on WhatsApp or send an email and tell us about your brand. We'll come back with a clear plan."></p>
     <div class="end-cta">
@@ -385,6 +407,6 @@
 <div class="saver" id="saver" hidden><img src="a/planet-lockup-light.webp" alt="" id="saverLogo"></div>
 <div class="modal" id="modal" hidden><div class="m-tv"><video id="mVid" muted playsinline loop></video><img id="mImg" alt=""><div class="crt-fx"></div></div><p id="mCap"></p><button id="mX" aria-label="close">✕</button></div>
 
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
