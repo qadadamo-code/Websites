@@ -17,7 +17,7 @@ function applyLang() {
   $$('[data-ar]').forEach(el => { el.innerHTML = el.dataset[lang]; });
   $('#langBtn').textContent = lang === 'ar' ? 'EN' : 'ع';
   document.title = T('Planet ON AIR · بلانيت كرييتيف ماركتينج', 'Planet ON AIR · Planet Creative Marketing');
-  renderChannel(ch, true); renderRemote(); renderShelf(); renderTape(); renderStation(true); renderPresets(); buildTicker(); paintSecrets(); renderAsk(); renderCine();
+  renderChannel(ch, true); renderRemote(); renderShelf(); renderTape(); renderStation(true); renderPresets(); buildTicker(); paintSecrets(); renderAsk(); renderCine(); if (mkRender) mkRender(); if (bookRender) bookRender(); if (sitesRender) sitesRender();
 }
 $('#langBtn').addEventListener('click', e => { anim(e.currentTarget, 'flipx', 500); lang = lang === 'ar' ? 'en' : 'ar'; ls.set('lang', lang); sfx('click'); applyLang(); });
 
@@ -106,6 +106,7 @@ const SECRETS = {
   phone: ['الهاتف الذكي على المكتب', 'The AI phone on the desk'],
   bulb: ['كسرتَ المصباح', 'You broke the bulb'],
   reels: ['شاهدتَ ثلاث بكرات في السينما', 'Watched three reels in the cinema'],
+  mixtape: ['سجّلتَ شريطك الخاص', 'Recorded your own tape'],
 };
 const KEYS = Object.keys(SECRETS);
 let got = new Set(ls.get('secrets', []).filter(k => KEYS.includes(k)));
@@ -462,7 +463,7 @@ const TAPES = [
   { h: 100, c: '#9be27a', d: '120', ar: ['تطبيقات وأنظمة', 'تطبيقات للهاتف وأنظمة ERP وCRM ونقاط بيع مصممة وفق طبيعة عملك.', ['تطبيقات الهاتف', 'ERP وCRM', 'نقاط البيع', 'التقارير ولوحات المؤشرات']], en: ['Apps & systems', 'Mobile apps, ERP, CRM and POS systems built around how you work.', ['Mobile apps', 'ERP & CRM', 'Point of sale', 'Reports & dashboards']] },
   { h: 260, c: '#c9b8ff', d: '45', ar: ['تصوير المنتجات والأطعمة', 'تصوير احترافي لمنتجاتك وقائمة طعامك بإضاءة الاستوديو.', ['المنتجات', 'الأطعمة', 'نمط الحياة', 'التعديل والتنقيح']], en: ['Product & food photography', 'Professional studio-lit shoots of your products and menu.', ['Product shots', 'Food shots', 'Lifestyle shots', 'Retouching']] },
 ];
-let tape = -1;
+let tape = -1, mkRender = null, bookRender = null, sitesRender = null;
 const SHORT = { ar: ['الاستراتيجية', 'منصات التواصل', 'الهوية', 'فيديو ذكي', 'الإعلانات الممولة', 'المواقع والمتاجر', 'التطبيقات والأنظمة', 'التصوير'], en: ['Strategy', 'Social media', 'Branding', 'AI video', 'Paid ads', 'Web & stores', 'Apps & systems', 'Photography'] };
 function renderShelf() {
   $('#shelf').innerHTML = TAPES.map((t, i) => `<div class="cas ${i === tape ? 'used' : ''}" data-i="${i}" style="--h:${t.h}deg;--c:${t.c}" tabindex="0" role="button" aria-label="${t[lang][0]}">
@@ -848,6 +849,120 @@ new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { $$('#na
 /* ================= go ================= */
 applyLang();
 drawTicks();
+/* ================= make your tape (order builder) ================= */
+(() => {
+  const BUD = { ar: ['أقل من 20 ألف ج.م', '20 إلى 50 ألف ج.م', 'أكثر من 50 ألف ج.م', 'اقترحوا أنتم'], en: ['Under EGP 20k', 'EGP 20k to 50k', 'Over EGP 50k', 'You suggest'] };
+  const WHEN = { ar: ['فورًا', 'خلال شهر', 'أستكشف الآن'], en: ['Right away', 'Within a month', 'Just exploring'] };
+  const st = { tracks: [], bud: -1, when: -1 };
+  const name = $('#mkName');
+  function render() {
+    name.placeholder = name.dataset['ph' + (lang === 'ar' ? 'Ar' : 'En')];
+    $('#mkChips').innerHTML = SHORT[lang].map((s, i) => `<button class="chip ${st.tracks.includes(i) ? 'on' : ''}" data-i="${i}" style="--c:${TAPES[i].c}"><i class="dot"></i>${s}</button>`).join('');
+    $('#mkList').innerHTML = st.tracks.map((i, n) => `<li style="--c:${TAPES[i].c}"><span>${String(n + 1).padStart(2, '0')}</span>${TAPES[i][lang][0]}<button data-x="${i}" aria-label="remove">×</button></li>`).join('') || `<li class="empty">${T('الشريط فارغ. اختر مسارًا واحدًا على الأقل.', 'The tape is empty. Pick at least one track.')}</li>`;
+    $('#mkBudget').innerHTML = BUD[lang].map((b, i) => `<button class="${st.bud === i ? 'on' : ''}" data-b="${i}">${b}</button>`).join('');
+    $('#mkWhen').innerHTML = WHEN[lang].map((b, i) => `<button class="${st.when === i ? 'on' : ''}" data-w="${i}">${b}</button>`).join('');
+    $('#mkSide').textContent = `SIDE A · ${st.tracks.length} TRACK${st.tracks.length === 1 ? '' : 'S'} · C-${Math.max(30, st.tracks.length * 15)}`;
+    $('#mkSend').disabled = !st.tracks.length;
+    $('#mkCas').style.setProperty('--c', st.tracks.length ? TAPES[st.tracks[st.tracks.length - 1]].c : '#92C5B4');
+  }
+  $('#mkTape').addEventListener('click', e => {
+    const c = e.target.closest('[data-i]'), x = e.target.closest('[data-x]'), b = e.target.closest('[data-b]'), w = e.target.closest('[data-w]');
+    if (c) { const i = +c.dataset.i, k = st.tracks.indexOf(i); if (k < 0) { if (st.tracks.length < 8) st.tracks.push(i); sfx('detent'); anim($('#mkCas'), 'bump', 350); } else { st.tracks.splice(k, 1); sfx('click'); } }
+    else if (x) { st.tracks.splice(st.tracks.indexOf(+x.dataset.x), 1); sfx('click'); }
+    else if (b) { st.bud = +b.dataset.b; sfx('click'); }
+    else if (w) { st.when = +w.dataset.w; sfx('click'); }
+    else return;
+    render();
+  });
+  $('#mkSend').addEventListener('click', async () => {
+    const cas = $('#mkCas'); cas.classList.add('rec'); sfx('tape'); $('#mkSend').disabled = true;
+    await new Promise(r => setTimeout(r, 1800));
+    cas.classList.remove('rec');
+    const lines = [T('مرحبًا بلانيت، هذا شريطي:', 'Hello Planet, here is my tape:'),
+      T('المشروع: ', 'Project: ') + (name.value.trim() || '—'),
+      T('المسارات:', 'Tracks:'), ...st.tracks.map((i, n) => `${n + 1}. ${TAPES[i][lang][0]}`)];
+    if (st.bud >= 0) lines.push(T('الميزانية الشهرية: ', 'Monthly budget: ') + BUD[lang][st.bud]);
+    if (st.when >= 0) lines.push(T('البداية: ', 'Start: ') + WHEN[lang][st.when]);
+    secret('mixtape');
+    window.open(WA + '?text=' + encodeURIComponent(lines.join('\n')), '_blank', 'noopener');
+    $('#mkSend').disabled = false;
+  });
+  $('#kRec').addEventListener('click', () => setTimeout(() => $('#mkTape').scrollIntoView({ behavior: 'smooth', block: 'center' }), 500));
+  mkRender = render; render();
+})();
+
+/* ================= rotary phone: book a call ================= */
+(() => {
+  const HOURS = ['11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'];
+  const wheel = $('#dialWheel'), nums = $('#dialNums');
+  const st = { day: -1, hour: -1 };
+  const ang = i => -60 - i * 27; // holes go counter-clockwise from upper right
+  nums.innerHTML = '';
+  wheel.innerHTML = HOURS.map((h, i) => { const a = ang(i); return `<button class="hole" data-h="${i}" style="--a:${a}deg" aria-label="${h}"><span style="--a:${a}deg">${h.slice(0, 2)}</span></button>`; }).join('');
+  function days() {
+    const out = [], d = new Date(); let n = 0;
+    while (out.length < 6 && n < 10) { n++; const x = new Date(d.getTime() + n * 864e5); if (x.getDay() === 5) continue; out.push(x); }
+    return out;
+  }
+  const DAYS = days();
+  function render() {
+    const loc = lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB';
+    $('#bookDay').innerHTML = DAYS.map((x, i) => `<button class="${st.day === i ? 'on' : ''}" data-d="${i}">${x.toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' })}</button>`).join('');
+    $('#dialPick').textContent = st.hour >= 0 ? HOURS[st.hour] : '--:--';
+    const ok = st.day >= 0 && st.hour >= 0, go = $('#bookGo');
+    go.setAttribute('aria-disabled', ok ? 'false' : 'true');
+    if (ok) {
+      const dl = DAYS[st.day].toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' });
+      go.href = WA + '?text=' + encodeURIComponent(T('مرحبًا بلانيت، أودّ حجز مكالمة يوم ', 'Hello Planet, I would like to book a call on ') + dl + T(' الساعة ', ' at ') + HOURS[st.hour] + T(' بتوقيت القاهرة.', ' Cairo time.'));
+    } else go.removeAttribute('href');
+  }
+  let spinning = false;
+  wheel.addEventListener('click', e => {
+    const b = e.target.closest('.hole'); if (!b || spinning) return;
+    const i = +b.dataset.h, turn = 40 + (i + 1) * 27; spinning = true; ac();
+    sfx('detent');
+    const a = wheel.animate([{ transform: 'rotate(0)' }, { transform: `rotate(${turn}deg)`, offset: .45 }, { transform: 'rotate(0)' }], { duration: reduce ? 10 : 900 + i * 90, easing: 'cubic-bezier(.3,.7,.3,1)' });
+    setTimeout(() => sfx('click'), 400); setTimeout(() => sfx('detent'), 700);
+    a.finished.then(() => { spinning = false; st.hour = i; render(); sfx('phone'); });
+  });
+  $('#bookDay').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; st.day = +b.dataset.d; sfx('click'); render(); });
+  $('#bookGo').addEventListener('click', e => { if ($('#bookGo').getAttribute('aria-disabled') === 'true') { e.preventDefault(); anim($('#rDial'), 'nudge', 400); toast(T('اختر اليوم ثم أدِر القرص إلى الساعة', 'Pick a day, then turn the dial to an hour')); } });
+  bookRender = render; render();
+})();
+
+/* ================= Planet sites switcher ================= */
+(() => {
+  const SITES = [
+    { k: 'main', u: 'https://theplanetco.com', n: ['الموقع الرئيسي', 'Main site'], d: ['theplanetco.com', 'theplanetco.com'], f: [['خدماتنا كاملة', 'أعمال العملاء', 'فريق بلانيت'], ['All our services', 'Client work', 'The Planet team']] },
+    { k: 'web', u: 'https://web.theplanetco.com', n: ['استوديو المواقع', 'Web studio'], d: ['web.theplanetco.com', 'web.theplanetco.com'], f: [['أكثر من 40 موقعًا منفّذًا', 'عربي وإنجليزي بوضع ليلي', 'باقات وأسعار واضحة'], ['40+ live sites', 'Arabic, English, day and night', 'Clear packages']] },
+    { k: 'erp', u: 'https://erp.theplanetco.com', n: ['نظام ERP', 'ERP system'], d: ['erp.theplanetco.com', 'erp.theplanetco.com'], f: [['العملاء والمهام', 'المالية والرواتب', 'المحتوى والتقارير'], ['Clients & tasks', 'Finance & payroll', 'Content & reports']] },
+    { k: 'game', u: 'https://game.theplanetco.com', n: ['لعبة بلانيت', 'Planet game'], d: ['game.theplanetco.com', 'game.theplanetco.com'], f: [['تجوّل في كوكب صغير', 'أوصل الملفات للاستوديوهات', 'تعرّف علينا وأنت تلعب'], ['Walk a tiny planet', 'Deliver briefs to studios', 'Meet us as you play']] },
+    { k: 'v2', u: 'https://v2.theplanetco.com', n: ['بلانيت ثلاثي الأبعاد', 'Planet 3D'], d: ['v2.theplanetco.com', 'v2.theplanetco.com'], f: [['رحلة دخول المدار', 'مشاهد ثلاثية الأبعاد', 'تمرير سينمائي'], ['Entering orbit', '3D scenes', 'Cinematic scroll']] },
+  ];
+  const panel = $('#sites'), btn = $('#sitesBtn');
+  function render() {
+    const L = lang === 'ar' ? 0 : 1;
+    $('#sitesRow').innerHTML = SITES.map((s, i) => `<article class="site-card" style="--i:${i}">
+      <div class="sc-scr"><img src="a/sites/${s.k}.webp" alt="" loading="lazy"><i class="crt"></i><span class="sc-ch">CH ${String(i + 1).padStart(2, '0')}</span></div>
+      <h4>${s.n[L]}</h4><p class="sc-d" dir="ltr">${s.d[L]}</p>
+      <ul>${s.f[L].map(x => `<li>${x}</li>`).join('')}</ul>
+      <a class="btn mint sm" href="${s.u}" data-go="${i}" target="_blank" rel="noopener">${T('ادخل', 'Enter')} <span aria-hidden="true">↗</span></a></article>`).join('');
+  }
+  function open(on) {
+    panel.hidden = !on; btn.classList.toggle('on', on); btn.setAttribute('aria-expanded', on);
+    if (on) { sfx('detent'); panel.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
+  }
+  btn.addEventListener('click', () => open(panel.hidden));
+  $('#sitesX').addEventListener('click', () => open(false));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) open(false); });
+  $('#sitesRow').addEventListener('click', e => {
+    const a = e.target.closest('[data-go]'); if (!a) return;
+    const z = $('#sitesZap'); z.classList.remove('on'); void z.offsetWidth; z.classList.add('on'); sfx('tshh');
+    setTimeout(() => z.classList.remove('on'), 1100);
+  });
+  sitesRender = render; render();
+})();
+
 /* ================= control room: visitor settings ================= */
 (() => {
   const panel = $('#ctl'), btn = $('#setBtn'); if (!panel) return;
