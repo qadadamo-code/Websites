@@ -20,7 +20,7 @@
 <link rel="icon" href="a/planet-mark-light.webp">
 <link rel="preload" href="a/studio.webp" as="image" media="(min-width: 761px)">
 <link rel="preload" href="a/studio-m.webp" as="image" media="(max-width: 760px)">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
 
@@ -275,7 +275,7 @@
       <h3 id="tiTitle" data-ar="ضع شريطًا في المسجّل" data-en="Put a tape in the deck"></h3>
       <p id="tiText" data-ar="اسحب أي شريط إلى المسجّل، أو انقر عليه." data-en="Drag any tape beside it into the player, or just tap it."></p>
       <div class="ti-show" id="tiShow" hidden>
-        <div class="ts-chips"><span class="ts-chip" id="tsFmt"></span><span class="ts-chip era" id="tsEra"></span><span class="ts-hosts" id="tsHosts"></span></div>
+        <div class="ts-chips"><span class="ts-chip" id="tsFmt"></span><button class="ts-chip era" id="tsEra" type="button"></button><span class="ts-hosts" id="tsHosts"></span></div>
         <div class="ts-bar" id="tsBar" role="slider" tabindex="0" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
         <div class="ts-row">
           <button class="ts-b" id="tsRew" aria-label="-8s"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6 3 12l8 6zM21 6l-8 6 8 6z"/></svg></button>
@@ -444,6 +444,6 @@
 <div class="saver" id="saver" hidden><img src="a/planet-lockup-light.webp" alt="" id="saverLogo"></div>
 <div class="modal" id="modal" hidden><div class="m-tv"><video id="mVid" muted playsinline loop></video><img id="mImg" alt=""><div class="crt-fx"></div></div><p id="mCap"></p><button id="mX" aria-label="close">✕</button></div>
 
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

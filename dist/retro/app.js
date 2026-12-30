@@ -635,7 +635,7 @@ function eraChain(c, era, out) {
   if (noise) { const s = c.createBufferSource(), g = c.createGain(), fl = f(noise[2], noise[3]); s.buffer = noiseBuf(c, noise[0]); s.loop = true; g.gain.value = noise[1]; s.connect(fl).connect(g).connect(out); s.start(); extra.push(s); }
   return { head, extra };
 }
-function tpTime() { const c = AC; if (!c) return TP.off; return TP.st === 'play' ? Math.min(TP.dur, TP.off + (c.currentTime - TP.t0)) : TP.off; }
+function tpTime() { const c = AC; if (!c) return TP.off; return TP.st === 'play' ? Math.min(TP.dur, TP.off + Math.max(0, c.currentTime - TP.t0)) : TP.off; }
 function tpKill(fade = .12) {
   const n = TP.nodes; TP.nodes = null; if (!n) return; const c = AC, t = c.currentTime;
   try { n.master.gain.cancelScheduledValues(t); n.master.gain.setValueAtTime(n.master.gain.value, t); n.master.gain.linearRampToValueAtTime(0, t + fade); } catch (e) {}
@@ -736,6 +736,7 @@ $('#bbStop').addEventListener('click', () => { play(false); tpStop(); sfx('clunk
 $('#kEject').addEventListener('click', () => { if (tape < 0) { doorOpen(true).then(() => wait(500)).then(() => doorOpen(false)); return; } if (!busy) { busy = true; ejectTape(false).then(() => busy = false); } });
 $('#kFf').addEventListener('click', () => windTape(1));
 $('#tsPlay').addEventListener('click', () => play(TP.st !== 'play'));
+$('#tsEra').addEventListener('click', () => { const E = ['now', '50s', '70s', '80s'], n = E[(E.indexOf(eraNow()) + 1) % 4]; const b = document.querySelector(`#ctl button[data-k="era"][data-v="${n}"]`); if (b) b.click(); });
 $('#tsRew').addEventListener('click', () => windTape(-1));
 $('#tsFf').addEventListener('click', () => windTape(1));
 $('#tsStop').addEventListener('click', () => $('#bbStop').click());
@@ -1137,6 +1138,7 @@ drawTicks();
   sitesRender = render; render();
 })();
 
+const TEAMIMG = new Set(["emp-001", "emp-002", "emp-003", "emp-011", "emp-013", "emp-014", "emp-017", "emp-018", "emp-020", "emp-021", "emp-022", "emp-023", "emp-new-1795605737906", "emp-new-1795949531102", "emp-new-1796482779495", "emp-usr-1786538282270", "emp-usr-1789282607735"]);
 /* ================= live feed: latest work, channel guide, crew (Planet CRM) ================= */
 (() => {
   const FEED = 'https://crm.theplanetco.com/api/public/site-feed';
@@ -1169,10 +1171,10 @@ drawTicks();
     const team = (data.team || []).filter(t => t.name);
     $('#crewGrid').innerHTML = team.map((t, i) => {
       const ttl = lang === 'ar' ? (TITLES[t.title] || t.title) : (TITLES_EN[t.title] || t.title);
-      return `<figure class="pass" style="--i:${i}"><span class="pass-top">PLANET · CREW PASS</span>${t.photo && safe(t.photoUrl) ? `<img src="${safe(t.photoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="pass-ph">${esc((t.nameEn || t.name)[0])}</span>`}<figcaption><b>${esc(lang === 'ar' ? t.name : (t.nameEn || t.name))}</b><small>${esc(ttl)}</small></figcaption><span class="pass-no">No. ${String(i + 1).padStart(3, '0')}</span></figure>`;
+      return `<figure class="pass" style="--i:${i}"><span class="pass-top">PLANET · CREW PASS</span>${(TEAMIMG.has(t.id) || (t.photo && safe(t.photoUrl))) ? `<img src="${TEAMIMG.has(t.id) ? 'a/team/' + t.id + '.webp' : safe(t.photoUrl)}" data-alt="${t.photo && safe(t.photoUrl) ? safe(t.photoUrl) : ''}" alt="${esc(t.name)}" decoding="async" referrerpolicy="no-referrer">` : `<span class="pass-ph">${esc((t.nameEn || t.name)[0])}</span>`}<figcaption><b>${esc(lang === 'ar' ? t.name : (t.nameEn || t.name))}</b><small>${esc(ttl)}</small></figcaption><span class="pass-no">No. ${String(i + 1).padStart(3, '0')}</span></figure>`;
     }).join('');
     $$('#guideRows img').forEach(im => im.addEventListener('error', () => { im.style.visibility = 'hidden'; }, { once: true }));
-    $$('#crewGrid img').forEach(im => im.addEventListener('error', () => { const s = document.createElement('span'); s.className = 'pass-ph'; s.textContent = 'P'; im.replaceWith(s); }, { once: true }));
+    $$('#crewGrid img').forEach(im => im.addEventListener('error', () => { if (im.dataset.alt && !im.src.includes(im.dataset.alt)) { im.src = im.dataset.alt; return; } const s = document.createElement('span'); s.className = 'pass-ph'; s.textContent = 'P'; im.replaceWith(s); }));
   }
   /* client file: everything the CRM knows about one client, in the broadcast look */
   const cf = document.createElement('div'); cf.className = 'cf'; cf.hidden = true; cf.setAttribute('role', 'dialog'); cf.setAttribute('aria-modal', 'true');
