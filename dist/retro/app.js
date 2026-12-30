@@ -381,7 +381,18 @@ const safeU = u => /^https:\/\//.test(u || '') ? escH(u) : '';
 const nf = n => n == null ? '' : Math.round(n).toLocaleString('en-US');
 const agoT = d => { const n = Math.round((Date.now() - new Date(d + 'T12:00:00')) / 864e5); return n <= 0 ? T('اليوم', 'today') : n === 1 ? T('أمس', 'yesterday') : n === 2 ? T('قبل يومين', '2 days ago') : n <= 10 ? T(`قبل ${n} أيام`, `${n} days ago`) : T(`قبل ${n} يومًا`, `${n} days ago`); };
 const upT = c => !(c > 0) ? '' : c >= 1000 ? ` (×${Math.round(1 + c / 100)})` : ` (+${Math.round(c * 10) / 10}%)`;
-const ckey = x => String(x || '').toLowerCase().replace(/^(al|el)[- ]?/, '').replace(/[^a-z]/g, '').slice(0, 5);
+const ckey = x => String(x || '').toLowerCase().replace(/^(al|el)[- ]?/, '').replace(/[^a-z]/g, '')
+  .replace(/^zayt/, 'zait').replace(/^qidr/, 'qedr').replace(/^shawa(?!w)/, 'shaww').replace(/^hnaif/, 'hanif').replace(/^belalhanif/, 'hanif').slice(0, 5);
+/* public names: some CRM «brand» fields hold the owner's name, so these brands get their own Arabic name */
+const AR_FIX = { lorya: 'لوريا', tadaw: 'تداوي', fly: 'فلاي 29', hanif: 'حنيف للسياحة والسفر', mavir: 'مافي العقارية', impla: 'إمبلانت جيت', maest: 'مايسترو', smart: 'سمارتيفا', bjewe: 'بي جويلد', tasty: 'تيستي بايتس', gms: 'جي إم إس', shaww: 'الشوَّا' };
+const EN_FIX = { 'Hnaif Travel': 'Hanif Travel', 'Dantel Curtain': 'Dantel Curtains', 'Shawwa Restaurant': 'Al Shawwa' };
+const IND_EN = { 'طبي / عيادات': 'Medical clinics', 'تجاري / براند': 'Commercial brand', 'مطاعم وكافيهات': 'Restaurants & cafés', 'عقارات': 'Real estate', 'الأغذية والمشروبات': 'Food & beverage', 'سياحة وسفر': 'Travel & tourism', 'خدمات مهنية': 'Professional services', 'طبي / صحي': 'Healthcare', 'طب أسنان': 'Dentistry', 'تجاري / خدمات': 'Commercial services', 'تكنولوجيا': 'Technology', 'الستائر والديكور': 'Curtains & décor', 'الامن والحماية': 'Security services', 'تنظيف الملابس والسجاد والمفروشات': 'Laundry & dry cleaning', 'حوكمة الشركات والخدمات المؤسسية': 'Corporate services', 'البرمجة والتطوير': 'Software development', 'مطعم': 'Restaurant', 'ستائر وديكورات': 'Curtains & décor', 'براند - هوم ميد': 'Home-made brand', 'فيديوهات أنيميشن ذكاء صناعي': 'AI animation videos', 'مطاعم': 'Restaurants', 'تطبيق تاكسي': 'Taxi app', 'الأمن السيبراني': 'Cybersecurity', 'تطبيق توصيل': 'Delivery app', 'العطور والزهور والهدايا': 'Perfume, flowers & gifts', 'أكل منزلي': 'Home cooking', 'معرض موبايلات': 'Mobile phone store', 'فساتين زفاف وسهرة وخياطة': 'Bridal & evening wear' };
+const IND_AR = { 'Retail – Fashion & Accessories': 'أزياء وإكسسوارات', FMCG: 'سلع استهلاكية سريعة', Radiology: 'أشعة وتشخيص', 'Beauty Lounge': 'صالون تجميل' };
+const CLOGO = new Set(['cl-001','cl-002','cl-003','cl-004','cl-005','cl-006','cl-007','cl-008','cl-009','cl-011','cl-012','cl-013','cl-014','cl-015','cl-016','cl-017','cl-018','cl-new-1786863445023','cl-new-1788162381520','cl-new-1789027452997','cl-new-1789028129640','cl-new-1789632548920','cl-new-1789970833788','cl-new-1790148215838','cl-new-1790575814644','cl-new-1794204396527','cl-new-1794725482974','cl-new-1795336778189','cl-new-1797489638641','cl-new-1798132495523','cl-sched-alashi','cl-sched-ananas','cl-sched-gms','cl-sched-qedra','cl-sched-scanalyze','cl-sched-unitedinvestment','cl-sched-wakeelak']);
+const logoOf = c => c && CLOGO.has(c.id) ? `a/clogos/${c.id}.webp` : (c && /^https:\/\//.test(c.logoUrl || '') ? c.logoUrl : '');
+const indOf = c => { const i = (c && c.industry) || ''; return lang === 'ar' ? (IND_AR[i] || i) : (IND_EN[i] || i); };
+const crmClient = (d, n) => { const k = ckey(n); return ((d && d.clients) || []).find(c => ckey(c.name) === k); };
+const pubName = (c, fallback) => { if (!c) return fallback || ''; const k = ckey(c.name); return lang === 'ar' ? (AR_FIX[k] || c.brand || c.name) : (EN_FIX[c.name] || c.name); };
 
 /* ================= ON AIR: channels ================= */
 const CH = [
@@ -414,7 +425,7 @@ function setChannel(n, quiet) {
   }
   ch = ((n % N) + N) % N; $('#testcard').hidden = true;
   if (!quiet) { zap(1000); sfx('tshh'); tvVid.pause(); }
-  clearTimeout(swapT); swapT = setTimeout(() => { tvVid.poster = CH[ch].poster || ''; tvVid.src = CH[ch].v; tvVid.play().catch(() => {}); }, quiet ? 0 : 900);
+  clearTimeout(swapT); swapT = setTimeout(() => { tvVid.poster = CH[ch].poster || ''; tvVid.classList.toggle('logo', !!CH[ch].logo); if (CH[ch].v) { tvVid.src = CH[ch].v; tvVid.play().catch(() => {}); } else { tvVid.removeAttribute('src'); tvVid.load(); } }, quiet ? 0 : 900);
   osd.textContent = 'CH ' + String(ch + 1).padStart(2, '0') + (CH[ch].live ? ' · LIVE' : ''); osd.classList.add('show'); clearTimeout(osdT); osdT = setTimeout(() => osd.classList.remove('show'), 2200);
   seen.add(ch); ls.set('chs', [...seen]); $('#fCh').textContent = seen.size;
   renderChannel(ch); renderRemote();
@@ -422,13 +433,15 @@ function setChannel(n, quiet) {
 function renderChannel(n, noAnim) {
   const g = $('.guide-now');
   if (n === -1) { $('#chNo').textContent = 'CH 00 · TEST'; $('#chTitle').textContent = T('إشارة اختبار', 'Test signal'); $('#chText').textContent = T('وجدتَ القناة المخفية. لا بث هنا… سوى أن فريق بلانيت يعمل على مدار 24 ساعة.', 'You found the hidden channel. Nothing on air here, except a Planet team that never switches off.'); $('#chTags').innerHTML = ''; }
-  else { const c = CH[n][lang]; $('#chNo').textContent = 'CH ' + String(n + 1).padStart(2, '0'); $('#chTitle').textContent = c[0]; $('#chText').textContent = c[1]; $('#chTags').innerHTML = c[2].map(t => `<li>${t}</li>`).join(''); }
+  else { const c = CH[n][lang]; $('#chNo').textContent = 'CH ' + String(n + 1).padStart(2, '0'); $('#chTitle').textContent = c[0]; $('#chText').textContent = c[1]; $('#chTags').innerHTML = c[2].map(t => `<li>${escH(t)}</li>`).join('') + (CH[n].file ? `<li class="ch-file"><button type="button" data-f="${escH(CH[n].file)}">${T('ملف العميل', 'Client file')}</button></li>` : ''); }
   if (!noAnim) { g.classList.remove('swap'); void g.offsetWidth; g.classList.add('swap'); }
 }
 function renderRemote() {
-  $('#remote').innerHTML = CH.map((c, i) => `<li><button class="${i === ch ? 'on' : ''}${c.live ? ' live' : ''}" data-i="${i}">${String(i + 1).padStart(2, '0')}<small>${escH(c.live ? c[lang][0] : c[lang][0].split(' ')[0])}</small></button></li>`).join('');
+  $('#remote').innerHTML = CH.map((c, i) => `<li><button class="${i === ch ? 'on' : ''}${c.live ? ' live' : ''}" data-i="${i}">${String(i + 1).padStart(2, '0')}<small>${escH(c.live ? c[lang][0] : c[lang][0].split(' ')[0])}</small>${c.news ? '<i class="rm-news">NEWS</i>' : ''}</button></li>`).join('');
   $$('#remote button').forEach(b => b.addEventListener('click', () => { sfx('click'); lastTouch = Date.now(); setChannel(+b.dataset.i); }));
+  const on = $('#remote button.on'); if (on) { const r = $('#remote'); r.scrollTop = on.offsetTop - r.offsetTop - r.clientHeight / 2 + on.offsetHeight / 2; }
 }
+$('#chTags').addEventListener('click', e => { const b = e.target.closest('.ch-file button'); if (b && window.openClientFile) { sfx('click'); lastTouch = Date.now(); window.openClientFile(b.dataset.f); } });
 let knobRot = 0, knobClicks = 0, knobT, lastTouch = 0;
 $('#knobCh').addEventListener('click', e => { knobRot += 45; e.currentTarget.style.transform = `rotate(${knobRot}deg)`; sfx('detent'); lastTouch = Date.now();
   /* three fast turns past the last channel lands on channel zero */
@@ -731,7 +744,7 @@ addEventListener('resize', drawTicks);
 new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { o.disconnect(); setTimeout(() => tuneTo(PROBLEMS[0].f), 400); } }), { threshold: .4 }).observe($('#tuner'));
 
 /* logos */
-const LOGOS = ['wakeelak', 'qidra', 'alzaytouna', 'unitedinvestment', 'gms', 'terhal', 'mavirealty', 'uber', 'alashi', 'alshawa', 'aljamalla', 'fly29', 'jagal', 'lorya', 'tadawa', 'value', 'westeros', 'best-one', 'seha-practo', 'implant-gate', 'tablia', 'healthy-choice', 'palestine-drinks', 'busla', 'ipp', 'platfarm', 'tulip-online', 'nexa'];
+const LOGOS = ['alashi', 'aljamalla', 'alshawa', 'alzaytouna', 'belalhanif', 'best-one', 'bossco', 'busla', 'dive-art-oman', 'fly29', 'gaza-sky-geeks', 'gms', 'graphic-in-motion', 'hcsb', 'healthy-choice', 'implant-gate', 'ipp', 'jagal', 'lorya', 'mavirealty', 'nexa', 'palesta', 'palestine-drinks', 'platfarm', 'qidra', 'reesha', 'rocab', 'seha-practo', 'sunlight', 'tablia', 'tadawa', 'terhal', 'topaz', 'tulip-online', 'uber', 'unitedinvestment', 'value', 'wakeelak', 'westeros'];
 $('#logoTrack').innerHTML = [...LOGOS, ...LOGOS].map(l => `<img src="a/logos/${l}.webp" alt="${l}" loading="lazy">`).join('');
 
 /* ================= assistant ================= */
@@ -1004,25 +1017,29 @@ drawTicks();
   const SKIP = new Set(['planet', 'mohammed adel']);
   const TITLES = { 'CEO & Founder': 'المؤسس والرئيس التنفيذي', 'Head of Accounts & Team Management': 'مديرة الحسابات وإدارة الفريق', 'Chief Operating Officer (COO)': 'مدير العمليات', 'Motion Graphics Lead & Video Editor': 'قائد الموشن جرافيك ومونتير', 'Video Editor': 'مونتير', 'Trainee Video Editor': 'مونتيرة متدرّبة', 'Graphic Designer': 'مصمم جرافيك', 'AI Visual Production Trainee': 'متدرّبة إنتاج بصري بالذكاء الاصطناعي', 'Publishing & Scheduling Specialist': 'أخصائية النشر والجدولة', 'Finance, Collections & Logistics Manager': 'مدير المالية والتحصيل واللوجستيات', 'Marketing Strategist & Content Creator': 'استراتيجية تسويق وصانعة محتوى', 'trainee': 'متدرّب' };
   const TITLES_EN = { 'مراقب مالي': 'Financial controller', 'مساعدة إدارية': 'Administrative assistant', 'مخرج إبداعي': 'Creative director' };
-  let data = null;
+  let data = null, guideAll = [];
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const safe = u => /^https:\/\//.test(u || '') ? esc(u) : '';
   const ago = d => { const n = Math.round((Date.now() - new Date(d + 'T12:00:00')) / 864e5); return n <= 0 ? T('اليوم', 'today') : n === 1 ? T('أمس', 'yesterday') : T(`قبل ${n} أيام`, `${n} days ago`); };
   function render() {
     if (!data) return;
     const seen = new Set(), works = (data.works || []).filter(w => safe(w.cover)).sort((a, b) => String(b.date).localeCompare(String(a.date))).filter(w => { const k = String(w.client).toLowerCase().replace(/[^a-z]/g, '').slice(0, 5); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
-    $('#liveGrid').innerHTML = works.map((w, i) => `<button class="lv" data-i="${i}" style="--i:${i}"><span class="lv-scr"><img src="${safe(w.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer"><i class="crt"></i>${w.kind === 'video' ? '<b class="lv-play">▶</b>' : ''}<em class="lv-live"><i></i>${i < 2 ? 'LIVE' : 'REC'}</em></span><span class="lv-cap"><b>${esc(w.client)}</b><small>${w.kind === 'video' ? T('فيديو', 'Video') : T('تصميم', 'Design')} · ${ago(w.date)}</small></span></button>`).join('');
+    $('#liveGrid').innerHTML = works.map((w, i) => `<button class="lv" data-i="${i}" style="--i:${i}"><span class="lv-scr"><img src="${safe(w.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer"><i class="crt"></i>${w.kind === 'video' ? '<b class="lv-play">▶</b>' : ''}<em class="lv-live"><i></i>${i < 2 ? 'LIVE' : 'REC'}</em></span><span class="lv-cap"><b>${esc(pubName(crmClient(data, w.client), w.client))}</b><small>${w.kind === 'video' ? T('فيديو', 'Video') : T('تصميم', 'Design')} · ${ago(w.date)}</small></span></button>`).join('');
     $('#liveGrid').onclick = e => { const b = e.target.closest('.lv'); if (!b) return; const w = works[+b.dataset.i]; sfx('tshh'); liveModal(w.kind === 'video' ? safe(w.video) : '', safe(w.cover), w.client); };
-    const LOCAL = [['alashi', 'Alashi'], ['aljamalla', 'Al-Jamala'], ['alshawa', 'Al Shawwa'], ['alzaytouna', 'Al Zaytouna'], ['belalhanif', 'Hanif Travel'], ['best-one', 'Best One'], ['bossco', 'Bossco'], ['busla', 'Busla'], ['dive-art-oman', 'Dive Art Oman'], ['fly29', 'Fly29'], ['gaza-sky-geeks', 'Gaza Sky Geeks'], ['gms', 'GMS'], ['graphic-in-motion', 'Graphic in Motion'], ['hcsb', 'HCSB'], ['healthy-choice', 'Healthy Choice'], ['implant-gate', 'Implant Gate'], ['ipp', 'IPP'], ['jagal', 'Jagal'], ['lorya', 'Lorya'], ['mavirealty', 'Mavi Realty'], ['mo-adel', 'Mohammed Adel'], ['nexa', 'Nexa'], ['palesta', 'Palesta'], ['palestine-drinks', 'Palestine Drinks'], ['platfarm', 'Platfarm'], ['qidra', 'Qedra'], ['reesha', 'Reesha'], ['rocab', 'Rocab'], ['seha-practo', 'Seha Practo'], ['sunlight', 'Sunlight'], ['tablia', 'Tablia'], ['tadawa', 'Tadawa'], ['terhal', 'Terhal'], ['topaz', 'Topaz'], ['tulip-online', 'Tulip Online'], ['uber', 'Uber'], ['unitedinvestment', 'United Investment'], ['value', 'Value Dental'], ['wakeelak', 'Wakeelak'], ['westeros', 'Westeros']];
-    const norm = x => String(x || '').toLowerCase().replace(/^(al|el)[- ]?/, '').replace(/[^a-z]/g, '').slice(0, 6);
-    const seenL = new Set(LOCAL.map(l => norm(l[1])).concat(LOCAL.map(l => norm(l[0]))));
-    const crm = (data.clients || []).filter(c => c.logo && safe(c.logoUrl) && !SKIP.has(String(c.name).toLowerCase()));
-    const curNames = new Set(crm.filter(c => c.current).map(c => norm(c.name)));
-    const all = crm.filter(c => !seenL.has(norm(c.name))).map(c => ({ src: safe(c.logoUrl), n: lang === 'ar' && c.brand ? c.brand : c.name, cur: !!c.current, ind: c.industry || '', mask: false }))
-      .concat(LOCAL.map(l => ({ src: `a/logos/${l[0]}.webp`, n: l[1], cur: curNames.has(norm(l[1])) || curNames.has(norm(l[0])), ind: '', mask: true })));
-    all.sort((a, b) => b.cur - a.cur);
+    /* every client: all CRM clients with their own logos, then the older brands kept in a/logos */
+    const LOCAL = [['alashi', 'Alashi', 'العشي'], ['aljamalla', 'Al-Jamala', 'الجملة'], ['alshawa', 'Al Shawwa', 'الشوَّا'], ['alzaytouna', 'Al Zaytouna', 'الزيتونة'], ['belalhanif', 'Hanif Travel', 'حنيف للسياحة والسفر'], ['best-one', 'Best One', 'بست ون'], ['bossco', 'Bossco', 'بوسكو'], ['busla', 'Busla', 'بوصلة'], ['dive-art-oman', 'Dive Art Oman', 'دايف آرت عُمان'], ['fly29', 'Fly29', 'فلاي 29'], ['gaza-sky-geeks', 'Gaza Sky Geeks', 'غزة سكاي جيكس'], ['gms', 'GMS', 'جي إم إس'], ['graphic-in-motion', 'Graphic in Motion', 'جرافيك إن موشن'], ['hcsb', 'HCSB', 'HCSB'], ['healthy-choice', 'Healthy Choice', 'هيلثي تشويس'], ['implant-gate', 'Implant Gate', 'إمبلانت جيت'], ['ipp', 'IPP', 'IPP'], ['jagal', 'Jagal', 'جغل'], ['lorya', 'Lorya', 'لوريا'], ['mavirealty', 'Mavi Realty', 'مافي العقارية'], ['nexa', 'Nexa', 'نِكسا'], ['palesta', 'Palesta', 'باليستا'], ['palestine-drinks', 'Palestine Drinks', 'مشروبات فلسطين'], ['platfarm', 'Platfarm', 'بلات فارم'], ['qidra', 'Qedra', 'قدرة'], ['reesha', 'Reesha', 'ريشة'], ['rocab', 'Rocab', 'ركاب'], ['seha-practo', 'Seha Practo', 'صحة براكتو'], ['sunlight', 'Sunlight', 'صن لايت'], ['tablia', 'Tablia', 'طبلية'], ['tadawa', 'Tadawa', 'تداوي'], ['terhal', 'Terhal', 'ترحال'], ['topaz', 'Topaz', 'توباز'], ['tulip-online', 'Tulip Online', 'توليب أونلاين'], ['uber', 'Uber', 'أوبر'], ['unitedinvestment', 'United Investment', 'يونايتد للاستثمار'], ['value', 'Value Dental', 'فاليو لطب الأسنان'], ['wakeelak', 'Wakeelak', 'وكيلك'], ['westeros', 'Westeros', 'ويستروس']];
+    const crm = (data.clients || []).filter(c => safe(c.logoUrl) && !SKIP.has(String(c.name).toLowerCase()));
+    const crmKeys = new Set(crm.map(c => ckey(c.name)));
+    const allW = data.works || [], ins = data.insights || [];
+    const wOf = k => { const u = new Set(); return allW.filter(w => ckey(w.client) === k && safe(w.cover) && !u.has(w.cover) && u.add(w.cover)); };
+    const all = crm.map(c => { const k = ckey(c.name); return { k, c, src: esc(logoOf(c)), n: pubName(c), cur: !!c.current, ind: indOf(c), mask: false, w: wOf(k).length, x: ins.some(x => ckey(x.client) === k) }; })
+      .concat(LOCAL.filter(l => !crmKeys.has(ckey(l[1])) && !crmKeys.has(ckey(l[0]))).map(l => ({ k: ckey(l[1]), c: null, local: l, src: `a/logos/${l[0]}.webp`, n: lang === 'ar' ? l[2] : l[1], cur: false, ind: '', mask: true, w: 0, x: false })));
+    /* on air first, then the clients with the most to show */
+    all.sort((a, b) => (b.cur - a.cur) || ((b.w + b.x * 3) - (a.w + a.x * 3)));
+    guideAll = all;
     $('#guideCount').textContent = all.length + ' CH';
-    $('#guideRows').innerHTML = `<div class="g-wall">${all.map((c, i) => `<figure class="g-tv${c.cur ? ' cur' : ''}" style="--i:${i % 24}"><span class="g-ch">CH ${String(i + 1).padStart(2, '0')}</span><img class="${c.mask ? 'mask' : ''}" src="${c.src}" alt="${esc(c.n)}" loading="lazy" referrerpolicy="no-referrer"><figcaption>${esc(c.n)}</figcaption>${c.cur ? '<i>ON AIR</i>' : ''}</figure>`).join('')}</div>`;
+    $('#guideRows').innerHTML = `<div class="g-wall">${all.map((c, i) => `<button type="button" class="g-tv${c.cur ? ' cur' : ''}" data-i="${i}" style="--i:${i % 24}"><span class="g-ch">CH ${String(i + 1).padStart(2, '0')}</span><img class="${c.mask ? 'mask' : ''}" src="${c.src}" alt="${esc(c.n)}" loading="lazy" referrerpolicy="no-referrer"><b class="g-n">${esc(c.n)}</b>${c.ind ? `<small class="g-ind">${esc(c.ind)}</small>` : ''}<span class="g-meta">${c.w ? `<em>${c.w} ${T('عمل', 'works')}</em>` : ''}${c.x ? `<em>${T('نتائج', 'results')}</em>` : ''}</span>${c.cur ? '<i>ON AIR</i>' : ''}</button>`).join('')}</div>`;
+    $('#guideRows').onclick = e => { const b = e.target.closest('.g-tv'); if (b) { sfx('click'); openFile(all[+b.dataset.i]); } };
     const team = (data.team || []).filter(t => t.name);
     $('#crewGrid').innerHTML = team.map((t, i) => {
       const ttl = lang === 'ar' ? (TITLES[t.title] || t.title) : (TITLES_EN[t.title] || t.title);
@@ -1031,6 +1048,41 @@ drawTicks();
     $$('#guideRows img').forEach(im => im.addEventListener('error', () => { im.style.visibility = 'hidden'; }, { once: true }));
     $$('#crewGrid img').forEach(im => im.addEventListener('error', () => { const s = document.createElement('span'); s.className = 'pass-ph'; s.textContent = 'P'; im.replaceWith(s); }, { once: true }));
   }
+  /* client file: everything the CRM knows about one client, in the broadcast look */
+  const cf = document.createElement('div'); cf.className = 'cf'; cf.hidden = true; cf.setAttribute('role', 'dialog'); cf.setAttribute('aria-modal', 'true');
+  document.body.appendChild(cf);
+  const closeFile = () => { cf.hidden = true; document.body.classList.remove('cf-open'); };
+  cf.addEventListener('click', e => { if (e.target === cf || e.target.closest('.cf-x')) { sfx('click'); closeFile(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !cf.hidden && $('#modal').hidden) closeFile(); });
+  function openFile(g) {
+    if (!g) return;
+    const k = g.k, c = g.c, d = data || {};
+    const seenC = new Set(), ws = (d.works || []).filter(w => ckey(w.client) === k && safe(w.cover) && !seenC.has(w.cover) && seenC.add(w.cover)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const x = (d.insights || []).find(i => ckey(i.client) === k);
+    const vids = ws.filter(w => w.kind === 'video').length;
+    const pct = v => v == null || !isFinite(v) ? '' : (v >= 0 ? '+' : '') + nf(Math.round(v)) + '%';
+    const stat = (n, l, ch) => `<div class="cf-st"><b>${n}</b><small>${l}</small>${ch ? `<em class="${String(ch)[0] === '-' ? 'dn' : ''}">${ch}</em>` : ''}</div>`;
+    const tp = x && x.topPost;
+    const tpText = tp ? String(tp.text || '') : '';
+    const okLink = tp && /^https:\/\/(www\.)?(instagram|facebook|tiktok)\.com\//.test(tp.link || '');
+    cf.innerHTML = `<article class="cf-card">
+      <button class="cf-x" type="button" aria-label="${T('إغلاق', 'Close')}">✕</button>
+      <header class="cf-head"><span class="cf-logo${g.mask ? ' mask' : ''}"><img src="${g.src}" alt="" referrerpolicy="no-referrer"></span>
+        <div><span class="cf-file">CLIENT FILE · ${g.cur ? '<i class="on">ON AIR</i>' : `<i>${T('أرشيف', 'ARCHIVE')}</i>`}</span>
+        <h3 dir="auto">${esc(g.n)}</h3>
+        <p>${g.ind ? `<span class="cf-chip">${esc(g.ind)}</span>` : ''}<span class="cf-chip">${g.cur ? T('عميل حالي', 'Current client') : T('عميل سابق', 'Past client')}</span>${c && lang === 'ar' ? `<span class="cf-chip" dir="ltr">${esc(EN_FIX[c.name] || c.name)}</span>` : ''}</p></div></header>
+      <div class="cf-stats">${stat(nf(ws.length), T('عمل منشور', 'published works'))}${stat(nf(vids), T('فيديو', 'videos'))}${ws[0] ? stat(esc(ws[0].date), T('آخر نشر', 'last post')) : ''}${x ? stat(nf(x.reach), T(`وصول خلال ${x.period} يومًا`, `reach in ${x.period} days`), pct(x.reachChange)) + (x.views ? stat(nf(x.views), T('مشاهدة', 'views')) : '') + (x.engagement ? stat(nf(x.engagement), T('تفاعل', 'engagements')) : '') + (x.followers ? stat(nf(x.followers), T('متابع', 'followers'), pct(x.followersChange)) : '') : ''}</div>
+      ${tp ? `<div class="cf-top">${safe(tp.thumb) ? `<img src="${safe(tp.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<div><span class="cf-lbl">${T('أنجح منشور', 'Top post')} · ${esc(tp.at || '')}</span><p dir="auto">${esc(tpText.slice(0, 170))}${tpText.length > 170 ? '…' : ''}</p><small>${T(`وصل إلى ${nf(tp.reach)} شخص`, `reached ${nf(tp.reach)} people`)}</small>${okLink ? ` <a href="${esc(tp.link)}" target="_blank" rel="noopener">${T('افتح المنشور', 'Open post')}</a>` : ''}</div></div>` : ''}
+      ${ws.length ? `<span class="cf-lbl">${T('أحدث الأعمال من الاستوديو', 'Latest work from the studio')}</span><div class="cf-works">${ws.slice(0, 12).map((w, i) => `<button type="button" data-i="${i}"><img src="${safe(w.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">${w.kind === 'video' ? '<b>▶</b>' : ''}<small>${esc(w.date)}</small></button>`).join('')}</div>`
+        : `<p class="cf-empty">${T('من العلامات التي عملت معها بلانيت. أعمالها محفوظة في أرشيف الاستوديو.', 'One of the brands Planet has worked with. Their work is kept in the studio archive.')}</p>`}
+      <a class="btn cf-cta" href="#contact">${T('اعمل معنا مثلهم', 'Work with us like them')}</a>
+    </article>`;
+    cf.querySelectorAll('.cf-works button').forEach(b => b.addEventListener('click', () => { const w = ws[+b.dataset.i]; sfx('tshh'); liveModal(w.kind === 'video' ? safe(w.video) : '', safe(w.cover), g.n + ' · ' + w.date); }));
+    cf.querySelectorAll('img').forEach(im => im.addEventListener('error', () => { im.style.visibility = 'hidden'; }, { once: true }));
+    cf.querySelector('.cf-cta').addEventListener('click', closeFile);
+    cf.hidden = false; document.body.classList.add('cf-open'); cf.querySelector('.cf-x').focus({ preventScroll: true });
+  }
+  window.openClientFile = name => { if (!data) return false; const k = ckey(name); const g = guideAll.find(x => x.k === k) || guideAll.find(x => x.n === name); if (g) openFile(g); return !!g; };
   function liveModal(vid, img, cap) {
     const m = $('#modal'), v = $('#mVid'), im = $('#mImg');
     if (vid) { v.src = vid; v.hidden = false; im.hidden = true; v.muted = !soundOn; v.play().catch(() => {}); } else { v.removeAttribute('src'); v.hidden = true; im.src = img; im.hidden = false; }
@@ -1049,7 +1101,7 @@ drawTicks();
   const SKIP = new Set(['planet', 'mohammed adel']);
   const BASE_CH = CH.length, BASE_REELS = REELS.slice(), BASE_WM = WM.map(m => m.slice());
   let data = null, pool = [], next = 0, wallT = 0, wallOn = false;
-  const nameOf = (d, c) => { const cl = (d.clients || []).find(x => ckey(x.name) === ckey(c)); return lang === 'ar' && cl && cl.brand ? cl.brand : c; };
+  const nameOf = (d, c) => pubName(crmClient(d, c), c);
   const insOf = (d, c) => (d.insights || []).find(x => ckey(x.client) === ckey(c));
   const insLine = (x, short) => {
     if (!x) return '';
@@ -1067,14 +1119,43 @@ drawTicks();
     const ranked = [...byClient.values()].map(l => l.find(w => w.award) || l[0]);
     const vids = [...byClient.values()].map(l => l.find(w => w.kind === 'video' && safeU(w.video))).filter(Boolean);
 
-    /* hero TV: one live channel per client with a video, after the service channels */
+    /* hero TV: a live channel for every client we have work or page results for, after the service channels */
     CH.length = BASE_CH;
-    vids.slice(0, 12).forEach(w => {
-      const n = w.client, x = insOf(d, n), nmA = (d.clients || []).find(c => ckey(c.name) === ckey(n));
-      const brandAr = nmA && nmA.brand ? nmA.brand : n;
-      CH.push({ live: 1, key: ckey(n), v: safeU(w.video).replace(/&amp;/g, '&'), poster: safeU(w.cover).replace(/&amp;/g, '&'),
-        ar: [brandAr, `آخر فيديو نشرناه لـ ${brandAr} بتاريخ ${w.date}.${x ? ` وبالأرقام: وصلت صفحاتهم إلى ${nf(x.reach)} شخص خلال ${x.period} يومًا${upT(x.reachChange)}.` : ''}`, ['بث مباشر من الاستوديو', w.by ? 'إنتاج ' + w.by.split(' ')[0] : 'فريق بلانيت', w.date]],
-        en: [n, `The latest video we published for ${n}, on ${w.date}.${x ? ` By the numbers: their pages reached ${nf(x.reach)} people in ${x.period} days${upT(x.reachChange)}.` : ''}`, ['Live from the studio', 'Planet team', w.date]] });
+    const fix = u => safeU(u).replace(/&amp;/g, '&');
+    const clientCh = [];
+    byClient.forEach(l => {
+      const vw = l.find(w => w.kind === 'video' && safeU(w.video)), w = vw || l[0], n = w.client, cl = crmClient(d, n), x = insOf(d, n);
+      const ar = pubName(cl, n), en = cl ? (EN_FIX[cl.name] || cl.name) : n;
+      const indA = cl ? (IND_AR[cl.industry] || cl.industry || '') : '', indE = cl ? (IND_EN[cl.industry] || cl.industry || '') : '';
+      clientCh.push({ live: 1, key: ckey(n), file: n, vid: !!vw, date: w.date, v: vw ? fix(vw.video) : '', poster: fix(w.cover),
+        ar: [ar, `${vw ? 'آخر فيديو' : 'آخر تصميم'} نشرناه لـ ${ar} بتاريخ ${w.date}، من ${l.length} ${l.length > 2 && l.length < 11 ? 'أعمال' : 'عملًا'} في الأرشيف.${x ? ` وبالأرقام: وصلت صفحاتهم إلى ${nf(x.reach)} شخص خلال ${x.period} يومًا${upT(x.reachChange)}.` : ''}`, ['بث مباشر من الاستوديو', indA || 'بلانيت', w.date].filter(Boolean)],
+        en: [en, `The latest ${vw ? 'video' : 'design'} we published for ${en}, on ${w.date}; ${l.length} works in the archive.${x ? ` By the numbers: their pages reached ${nf(x.reach)} people in ${x.period} days${upT(x.reachChange)}.` : ''}`, ['Live from the studio', indE || 'Planet', w.date].filter(Boolean)] });
+    });
+    /* clients whose pages we run but with no work in the feed yet: their best post is the channel */
+    (d.insights || []).filter(x => !byClient.has(ckey(x.client)) && !SKIP.has(String(x.client).toLowerCase()) && x.topPost && safeU(x.topPost.thumb)).forEach(x => {
+      const cl = crmClient(d, x.client), ar = pubName(cl, x.client), en = cl ? (EN_FIX[cl.name] || cl.name) : x.client;
+      clientCh.push({ live: 1, key: ckey(x.client), file: x.client, vid: false, date: x.topPost.at || x.until, v: '', poster: fix(x.topPost.thumb),
+        ar: [ar, `أنجح منشور لـ ${ar} في آخر ${x.period} يومًا وصل إلى ${nf(x.topPost.reach)} شخص، وصفحاتهم كلها وصلت إلى ${nf(x.reach)} شخص${upT(x.reachChange)}.`, ['نتائج الصفحات', 'إدارة المنصات', x.until]],
+        en: [en, `${en}'s top post in the last ${x.period} days reached ${nf(x.topPost.reach)} people; their pages reached ${nf(x.reach)}${upT(x.reachChange)}.`, ['Page results', 'Social management', x.until]] });
+    });
+    clientCh.sort((a, b) => (b.vid - a.vid) || String(b.date).localeCompare(String(a.date)));
+    /* the numbers bulletin: the three biggest reaches this month, read like the news */
+    const top3 = (d.insights || []).filter(x => !SKIP.has(String(x.client).toLowerCase())).slice().sort((a, b) => b.reach - a.reach).slice(0, 3);
+    if (top3.length) {
+      const nmA = x => pubName(crmClient(d, x.client), x.client), nmE = x => { const c = crmClient(d, x.client); return c ? (EN_FIX[c.name] || c.name) : x.client; };
+      const best = top3.find(x => x.topPost && safeU(x.topPost.thumb));
+      CH.push({ live: 1, news: 1, key: 'news', v: '', poster: best ? fix(best.topPost.thumb) : 'a/w/m05.webp',
+        ar: ['نشرة الأرقام', 'أعلى وصول لعملائنا هذا الشهر: ' + top3.map((x, i) => `${i + 1}. ${nmA(x)}: ${nf(x.reach)} شخص${upT(x.reachChange)}`).join('، ') + '.', ['أخبار الاستوديو', 'من Planet CRM', top3[0].until]],
+        en: ['The numbers bulletin', 'Our clients\' biggest reach this month: ' + top3.map((x, i) => `${i + 1}. ${nmE(x)}: ${nf(x.reach)} people${upT(x.reachChange)}`).join(', ') + '.', ['Studio news', 'From Planet CRM', top3[0].until]] });
+    }
+    clientCh.forEach(c => CH.push(c));
+    /* the archive: every other client still gets its own channel, with its logo on air */
+    const onTv = new Set(clientCh.map(c => c.key));
+    (d.clients || []).filter(c => !SKIP.has(String(c.name).toLowerCase()) && !onTv.has(ckey(c.name)) && logoOf(c)).forEach(c => {
+      const ar = pubName(c), en = EN_FIX[c.name] || c.name, iA = IND_AR[c.industry] || c.industry || '', iE = IND_EN[c.industry] || c.industry || '';
+      CH.push({ live: 1, logo: 1, key: ckey(c.name), file: c.name, v: '', poster: logoOf(c),
+        ar: [ar, `${ar}${iA ? `، ${iA}` : ''}. ${c.current ? 'عميل حالي على الهواء مع بلانيت.' : 'من أرشيف بلانيت: علامة عملنا معها وما زلنا نعتز بها.'}`, [c.current ? 'على الهواء' : 'من الأرشيف', iA || 'بلانيت'].filter(Boolean)],
+        en: [en, `${en}${iE ? `, ${iE}` : ''}. ${c.current ? 'A current client, on air with Planet.' : 'From the Planet archive: a brand we have worked with.'}`, [c.current ? 'On air' : 'From the archive', iE || 'Planet'].filter(Boolean)] });
     });
     if (ch >= CH.length) ch = 0;
     renderRemote(); if (ch >= 0) renderChannel(ch, true);
