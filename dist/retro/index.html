@@ -8,11 +8,19 @@
 <meta name="theme-color" content="#0b1a2e">
 <meta property="og:title" content="Planet ON AIR">
 <meta property="og:description" content="Retro soul. AI brain. Planet Creative Marketing.">
-<meta property="og:image" content="a/og.jpg">
+<meta property="og:image" content="https://onair.theplanetco.com/a/og.jpg">
+<meta property="og:url" content="https://onair.theplanetco.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Planet Creative Marketing">
+<meta property="og:locale" content="ar_EG">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://onair.theplanetco.com/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Planet Creative Marketing","alternateName":"بلانيت كرييتيف ماركتينج","url":"https://theplanetco.com","logo":"https://onair.theplanetco.com/a/planet-mark-light.webp","email":"info@theplanetco.com","telephone":"+201203101104","address":{"@type":"PostalAddress","addressLocality":"New Cairo","addressCountry":"EG"},"sameAs":["https://instagram.com/planet4cm","https://facebook.com/planet4cm","https://linkedin.com/company/planet4cm"]}</script>
 <link rel="icon" href="a/planet-mark-light.webp">
 <link rel="preload" href="a/desk.webp" as="image" media="(min-width: 761px)">
 <link rel="preload" href="a/desk-m.webp" as="image" media="(max-width: 760px)">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 
@@ -284,7 +292,7 @@
         <div class="mk-seg" id="mkBudget"></div>
         <p class="mk-l" data-ar="متى تريد البدء؟" data-en="When do you want to start?"></p>
         <div class="mk-seg" id="mkWhen"></div>
-        <button class="btn mint" id="mkSend" disabled><span data-ar="سجّل الشريط وأرسله" data-en="Record and send the tape"></span></button>
+        <div class="mk-acts"><button class="btn mint" id="mkSend" disabled><span data-ar="سجّل الشريط وأرسله" data-en="Record and send the tape"></span></button><button class="btn ghost" id="mkShare"><span data-ar="شارك صورة شريطك" data-en="Share your tape image"></span></button></div>
       </div>
     </div>
   </div>
@@ -404,6 +412,7 @@
   <div class="ap-head"><span class="live"><i></i>LIVE</span><b data-ar="مساعد بلانيت" data-en="Planet assistant"></b><button id="askX" aria-label="close">✕</button></div>
   <div class="ap-body" id="apBody"></div>
   <div class="ap-qs" id="apQs"></div>
+  <button class="ap-mic" id="askMic"><i></i><span data-ar="اسأل بصوتك" data-en="Ask with your voice"></span></button>
 </div>
 
 <!-- overlays -->
@@ -412,6 +421,6 @@
 <div class="saver" id="saver" hidden><img src="a/planet-lockup-light.webp" alt="" id="saverLogo"></div>
 <div class="modal" id="modal" hidden><div class="m-tv"><video id="mVid" muted playsinline loop></video><img id="mImg" alt=""><div class="crt-fx"></div></div><p id="mCap"></p><button id="mX" aria-label="close">✕</button></div>
 
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

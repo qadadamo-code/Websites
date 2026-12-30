@@ -17,7 +17,7 @@ function applyLang() {
   $$('[data-ar]').forEach(el => { el.innerHTML = el.dataset[lang]; });
   $('#langBtn').textContent = lang === 'ar' ? 'EN' : 'ع';
   document.title = T('Planet ON AIR · بلانيت كرييتيف ماركتينج', 'Planet ON AIR · Planet Creative Marketing');
-  renderChannel(ch, true); renderRemote(); renderShelf(); renderTape(); renderStation(true); renderPresets(); buildTicker(); paintSecrets(); renderAsk(); renderCine(); if (mkRender) mkRender(); if (bookRender) bookRender(); if (sitesRender) sitesRender(); if (feedRender) feedRender();
+  renderChannel(ch, true); renderRemote(); renderShelf(); renderTape(); renderStation(true); renderPresets(); buildTicker(); paintSecrets(); renderAsk(); renderCine(); if (mkRender) mkRender(); if (bookRender) bookRender(); if (sitesRender) sitesRender(); if (feedRender) feedRender(); if (offerPaint) offerPaint();
 }
 $('#langBtn').addEventListener('click', e => { anim(e.currentTarget, 'flipx', 500); lang = lang === 'ar' ? 'en' : 'ar'; ls.set('lang', lang); sfx('click'); applyLang(); });
 
@@ -351,7 +351,7 @@ setInterval(() => { if (document.hidden || reduce) return; const h = $('#heroTit
 
 /* ================= ticker ================= */
 function buildTicker() {
-  const items = lang === 'ar'
+  const items = customTicker && customTicker[lang].length ? customTicker[lang] : lang === 'ar'
     ? ['على الهواء الآن', 'تسويق', 'إدارة منصات التواصل', 'الهوية البصرية', 'إنتاج فيديو بالذكاء الاصطناعي', 'مواقع وتطبيقات', 'أنظمة ERP و CRM', 'حملات إعلانية', '+370 علامة تجارية', 'بلانيت كرييتيف ماركتينج']
     : ['Live now', 'Marketing', 'Social media management', 'Branding & identity', 'AI video production', 'Websites & apps', 'ERP & CRM systems', 'Ad campaigns', '370+ brands', 'Planet Creative Marketing'];
   const html = items.map(t => `<span>${t}</span>`).join('');
@@ -463,6 +463,7 @@ const TAPES = [
   { h: 100, c: '#9be27a', d: '120', ar: ['تطبيقات وأنظمة', 'تطبيقات للهاتف وأنظمة ERP وCRM ونقاط بيع مصممة وفق طبيعة عملك.', ['تطبيقات الهاتف', 'ERP وCRM', 'نقاط البيع', 'التقارير ولوحات المؤشرات']], en: ['Apps & systems', 'Mobile apps, ERP, CRM and POS systems built around how you work.', ['Mobile apps', 'ERP & CRM', 'Point of sale', 'Reports & dashboards']] },
   { h: 260, c: '#c9b8ff', d: '45', ar: ['تصوير المنتجات والأطعمة', 'تصوير احترافي لمنتجاتك وقائمة طعامك بإضاءة الاستوديو.', ['المنتجات', 'الأطعمة', 'نمط الحياة', 'التعديل والتنقيح']], en: ['Product & food photography', 'Professional studio-lit shoots of your products and menu.', ['Product shots', 'Food shots', 'Lifestyle shots', 'Retouching']] },
 ];
+let customTicker = null, offerPaint = null;
 let tape = -1, mkRender = null, bookRender = null, sitesRender = null, feedRender = null;
 const SHORT = { ar: ['الاستراتيجية', 'منصات التواصل', 'الهوية', 'فيديو ذكي', 'الإعلانات الممولة', 'المواقع والمتاجر', 'التطبيقات والأنظمة', 'التصوير'], en: ['Strategy', 'Social media', 'Branding', 'AI video', 'Paid ads', 'Web & stores', 'Apps & systems', 'Photography'] };
 function renderShelf() {
@@ -1063,6 +1064,135 @@ drawTicks();
   const ph = () => root.classList.toggle('past-hero', scrollY > innerHeight * .6); addEventListener('scroll', ph, { passive: true }); ph();
   /* cinematic cut between sections from the menu */
   $$('#nav a').forEach(a => a.addEventListener('click', () => { if (root.dataset.motion === 'still') return; const z = $('#eraZap'); z.classList.remove('go'); void z.offsetWidth; z.classList.add('go'); }));
+})();
+
+/* ================= phase 6: settings from the admin, tracking, reward, share, voice ================= */
+const CFG = { reward_at: 6, reward_ar: 'هدية خاصة من بلانيت على أول مشروع معنا', reward_en: 'A special gift from Planet on your first project' };
+function track(name, params) {
+  try {
+    (window.dataLayer = window.dataLayer || []).push(Object.assign({ event: name }, params || {}));
+    if (window.gtag) window.gtag('event', name, params || {});
+    if (window.fbq) window.fbq('trackCustom', name, params || {});
+  } catch (e) { /* tracking never breaks the page */ }
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href*="wa.me"]'); if (!a) return;
+  const sec = a.closest('section, aside, .sites, footer'); track('whatsapp_click', { place: sec ? (sec.id || sec.className.split(' ')[0]) : 'page' });
+  if (window.fbq) window.fbq('track', 'Contact');
+}, true);
+(() => {
+  fetch('api/settings.php', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
+    if (!d) return;
+    Object.assign(CFG, d);
+    if (Array.isArray(d.hide)) d.hide.forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
+    if (d.era && d.era !== 'now' && !ls.get('era', '')) { const b = document.querySelector(`.ctl-seg[data-k="era"] button[data-v="${d.era}"]`); if (b) b.click(); }
+    if (d.offer_on && (d.offer_ar || d.offer_en)) {
+      const bar = document.createElement('div'); bar.className = 'offer-bar';
+      const link = /^https:\/\//.test(d.offer_link || '') ? d.offer_link : WA;
+      const txt = document.createElement('span'); const go = document.createElement('a');
+      go.className = 'btn mint sm'; go.href = link; go.target = '_blank'; go.rel = 'noopener';
+      const x = document.createElement('button'); x.className = 'offer-x'; x.textContent = '✕'; x.setAttribute('aria-label', 'close');
+      const paint = () => { txt.textContent = (lang === 'ar' ? d.offer_ar : d.offer_en) || d.offer_ar || d.offer_en; go.textContent = T('اطلب العرض', 'Get the offer'); };
+      bar.append(Object.assign(document.createElement('b'), { textContent: 'BREAKING' }), txt, go, x); document.body.appendChild(bar); paint();
+      x.addEventListener('click', () => bar.remove()); offerPaint = paint;
+    }
+    if (d.ticker_ar || d.ticker_en) { customTicker = { ar: String(d.ticker_ar || '').split('\n').map(s => s.trim()).filter(Boolean), en: String(d.ticker_en || '').split('\n').map(s => s.trim()).filter(Boolean) }; buildTicker(); }
+    if (/^\d{6,20}$/.test(d.meta_pixel || '')) {
+      /* standard Meta Pixel loader */
+      !function (f, b, e, v, n, t, s) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); }; if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s); }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+      window.fbq('init', d.meta_pixel); window.fbq('track', 'PageView');
+    }
+    if (/^G-[A-Z0-9]{4,14}$/.test(d.ga_id || '')) {
+      const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + d.ga_id; document.head.appendChild(s);
+      window.dataLayer = window.dataLayer || []; window.gtag = function () { window.dataLayer.push(arguments); }; window.gtag('js', new Date()); window.gtag('config', d.ga_id);
+    }
+    checkReward();
+  }).catch(() => {});
+})();
+
+/* secrets reward */
+function checkReward() {
+  const need = Math.max(1, Math.min(KEYS.length, +CFG.reward_at || 6));
+  if (got.size < need || ls.get('reward', '')) return;
+  const code = 'ONAIR-' + Math.random().toString(36).slice(2, 6).toUpperCase(); ls.set('reward', code); showReward(code); track('secrets_reward', { found: got.size });
+}
+function showReward(code) {
+  const box = document.createElement('div'); box.className = 'reward';
+  const text = T(CFG.reward_ar, CFG.reward_en);
+  box.innerHTML = `<p class="eyebrow">★ ${got.size}/${KEYS.length} SECRETS</p><h3></h3><p class="rw-t"></p><code></code><a class="btn mint" target="_blank" rel="noopener"></a><button class="rw-x" aria-label="close">✕</button>`;
+  box.querySelector('h3').textContent = T('لقد اكتشفت أسرار البث!', 'You cracked the broadcast!');
+  box.querySelector('.rw-t').textContent = text; box.querySelector('code').textContent = code;
+  const a = box.querySelector('a'); a.textContent = T('استلم مكافأتك عبر واتساب', 'Claim it on WhatsApp');
+  a.href = WA + '?text=' + encodeURIComponent(T(`مرحبًا بلانيت، اكتشفت ${got.size} أسرار في موقع ON AIR. كودي: ${code}`, `Hello Planet, I found ${got.size} secrets on ON AIR. My code: ${code}`));
+  box.querySelector('.rw-x').addEventListener('click', () => box.remove());
+  document.body.appendChild(box); sfx('chime');
+}
+const _secret = secret;
+secret = k => { const had = got.has(k); _secret(k); if (!had) { track('secret_found', { key: k }); checkReward(); } };
+
+/* share your tape as an image */
+(() => {
+  const btn = $('#mkShare'); if (!btn) return;
+  btn.addEventListener('click', async () => {
+    const tracks = [...$$('#mkList li:not(.empty)')].map(li => li.childNodes[1] ? li.childNodes[1].textContent : li.textContent);
+    if (!tracks.length) { toast(T('أضف مسارًا واحدًا على الأقل', 'Add at least one track')); return; }
+    const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#143659'); g.addColorStop(1, '#081626'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.strokeStyle = 'rgba(146,197,180,.08)'; for (let y = 0; y < H; y += 4) { x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke(); }
+    const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = 'a/cassette.webp'; });
+    if (img) x.drawImage(img, 90, 170, 900, 644);
+    const name = $('#mkName').value.trim() || T('مشروعي', 'My project');
+    x.direction = lang === 'ar' ? 'rtl' : 'ltr'; x.textAlign = 'center';
+    x.fillStyle = '#14263b'; x.font = '800 54px Alexandria, system-ui, sans-serif'; x.fillText(name, W / 2, 300);
+    x.fillStyle = '#3d4c58'; x.font = '600 24px ui-monospace, monospace'; x.fillText(`SIDE A · ${tracks.length} TRACKS`, W / 2, 345);
+    x.fillStyle = '#92C5B4'; x.font = '700 30px ui-monospace, monospace'; x.fillText('MY TAPE · PLANET ON AIR', W / 2, 110);
+    x.fillStyle = '#fff'; x.font = '600 40px Alexandria, system-ui, sans-serif';
+    tracks.slice(0, 8).forEach((t, i) => { x.fillStyle = i % 2 ? '#e8f1ee' : '#fff'; x.fillText(`${String(i + 1).padStart(2, '0')} · ${t}`, W / 2, 900 + i * 52); });
+    x.fillStyle = '#92C5B4'; x.font = '700 30px Alexandria, system-ui, sans-serif'; x.fillText('Planet Creative Marketing · onair.theplanetco.com', W / 2, H - 60);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    const file = new File([blob], 'my-planet-tape.png', { type: 'image/png' });
+    track('tape_share', { tracks: tracks.length }); sfx('tape');
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: T('شريطي من بلانيت', 'My tape from Planet') }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'my-planet-tape.png'; document.body.appendChild(a); a.click(); a.remove();
+    toast(T('تم حفظ صورة شريطك', 'Your tape image is saved'));
+  });
+})();
+
+/* voice: ask Planet by speaking */
+(() => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = $('#askMic'); if (!mic) return;
+  if (!SR) { mic.hidden = true; return; }
+  const KEYW = [['تقدم', 'خدم', 'تعمل', 'service', 'what do'], ['نبدأ', 'ابدأ', 'start', 'begin'], ['ذكاء', ' ai', 'artificial'], ['مقر', 'مكان', 'وين', 'أين', 'عنوان', 'where', 'location'], ['تحدث', 'كلم', 'اتصل', 'talk', 'call', 'speak']];
+  let rec = null;
+  mic.addEventListener('click', () => {
+    if (rec) { rec.stop(); return; }
+    rec = new SR(); rec.lang = lang === 'ar' ? 'ar-EG' : 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1;
+    mic.classList.add('on'); sfx('click');
+    rec.onresult = e => {
+      const said = e.results[0][0].transcript; say(said.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), true); track('voice_question', {});
+      const low = ' ' + said.toLowerCase(); let hit = -1;
+      KEYW.forEach((ks, i) => { if (hit < 0 && i < QA.length && ks.some(k => low.includes(k))) hit = i; });
+      const t = say('<span class="typing"><i></i><i></i><i></i></span>');
+      setTimeout(() => {
+        if (hit >= 0) { t.innerHTML = QA[hit][1][lang === 'ar' ? 0 : 1]; speak(t.textContent); }
+        else {
+          t.textContent = T('سؤال جميل. أرسله لفريقنا وسيرد عليك شخص حقيقي: ', 'Good question. Send it to our team and a real person will answer: ');
+          const a = document.createElement('a'); a.href = WA + '?text=' + encodeURIComponent(said); a.target = '_blank'; a.rel = 'noopener'; a.textContent = T('أرسل عبر واتساب', 'Send on WhatsApp'); t.appendChild(a);
+          speak(T('سؤال جميل. أرسله لفريقنا عبر واتساب', 'Good question. Send it to our team on WhatsApp'));
+        }
+        apBody.scrollTop = 1e6;
+      }, 600);
+    };
+    rec.onend = () => { mic.classList.remove('on'); rec = null; };
+    rec.onerror = () => { mic.classList.remove('on'); rec = null; toast(T('لم أسمعك جيدًا، جرّب مرة أخرى', 'I did not catch that, try again')); };
+    rec.start();
+  });
+  function speak(text) {
+    if (!soundOn || !window.speechSynthesis) return;
+    const u = new SpeechSynthesisUtterance(text); u.lang = lang === 'ar' ? 'ar-SA' : 'en-GB'; u.rate = 1;
+    const v = speechSynthesis.getVoices().find(x => x.lang.startsWith(lang === 'ar' ? 'ar' : 'en')); if (v) u.voice = v;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
 })();
 
 /* ================= control room: visitor settings ================= */
