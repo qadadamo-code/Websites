@@ -31,7 +31,7 @@ $$('#nav a').forEach(a => a.addEventListener('click', () => $('#nav').classList.
 
 /* ================= sound (synthesized, off by default) ================= */
 let AC = null, soundOn = ls.get('sound', true);
-let MG = null, vol = +ls.get('vol', .8);
+let MG = null, vol = +ls.get('vol', .8), fxVol = +ls.get('fxVol', 1);
 function OUT() { const c = ac(); if (!MG) { MG = c.createGain(); MG.gain.value = vol; MG.connect(c.destination); } return MG; }
 function ac() { try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
@@ -58,7 +58,7 @@ const BUF = {};
 function loadS(n) { if (n in BUF) return; BUF[n] = null; const c = ac(); if (!c) { delete BUF[n]; return; }
   fetch('a/sfx/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).then(d => BUF[n] = d).catch(() => {}); }
 function playS(n, v = .6, loop = false) { const c = ac(), b = BUF[n]; if (!c || !b) return null;
-  const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = loop; if (!loop) s.playbackRate.value = .9 + Math.random() * .2; g.gain.value = v; s.connect(g); g.connect(OUT()); s.start(); return { s, g }; }
+  const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = loop; if (!loop) s.playbackRate.value = .9 + Math.random() * .2; g.gain.value = v * fxVol; s.connect(g); g.connect(OUT()); s.start(); return { s, g }; }
 addEventListener('pointerdown', () => { if (soundOn) { [...new Set(Object.values(SFX)), 'projector'].forEach(loadS); ac(); setTimeout(() => { try { tvAudio(); } catch (e) {} }, 60); } }, { once: true, capture: true });
 function sfx(k, n = 0) {
   if (!soundOn) return;
@@ -278,10 +278,13 @@ function tvStatic(ms) {
     if (now < end) tvNoiseRAF = requestAnimationFrame(f); else cv.style.opacity = 0; };
   tvNoiseRAF = requestAnimationFrame(f);
 }
+let tvDialRot = 0;
+function tvDial(el) { let d = el.querySelector('.tv-dial'); if (!d) { d = document.createElement('i'); d.className = 'tv-dial'; d.innerHTML = '<b></b>' + Array.from({ length: 12 }, (_, i) => `<s style="--a:${i * 30}deg">${i + 1}</s>`).join(''); el.appendChild(d); }
+  tvDialRot += 30; d.style.setProperty('--r', tvDialRot + 'deg'); d.classList.add('show'); sfx('detent'); clearTimeout(d._t); d._t = setTimeout(() => d.classList.remove('show'), 1800); }
 function tvClick(el) {
   const sc = $('#heroTv'), v = sc.querySelector('video'), osd = sc.querySelector('.osd');
   if (!tvOn) { tvOn = true; sc.classList.add('on'); sfx('tvOn'); } else { tvCh = (tvCh + 1) % (TV_CH.length + 1); sfx('zap'); }
-  anim(el, 'kick', 400);
+  anim(el, 'kick', 400); tvDial(el);
   if (tvCh === TV_CH.length) { tvOn = false; tvCh = 0; sc.classList.remove('on'); v.pause(); sfx('tvOff'); osd.textContent = ''; info(el, 'tv', T('أُطفئ التلفاز. انقر لتشغيله من جديد.', 'TV off. Click to switch it on again.')); return; }
   tvStatic(380); v.src = TV_CH[tvCh]; v.play().catch(() => {});
   osd.textContent = 'CH ' + String(tvCh + 1).padStart(2, '0');
@@ -317,15 +320,15 @@ let noteI = 0, polN = 0, polImgs = [];
 const ACT = {
   tv: tvClick, lamp: lampClick,
   onair: el => { lampOn = !lampOn; sfx('switch'); paintLight(); info(el, 'onair', lampOn ? T('أضواء الاستوديو تعمل. نحن على الهواء.', 'Studio lights on. We are on air.') : T('أُطفئت الأضواء. الشاشات وحدها تعمل.', 'Lights off. Only the monitors glow.')); },
-  mixer: el => { el.classList.add('mixing'); sfx('detent'); setTimeout(() => sfx('detent'), 160); setTimeout(() => sfx('chime'), 360); for (let i = 0; i < 4; i++) setTimeout(() => rings(el, '#7dffcf'), i * 260); info(el, 'mixer'); setTimeout(() => el.classList.remove('mixing'), 1600); },
-  deck: el => { el.classList.add('rolling'); sfx('tape'); info(el, 'deck'); setTimeout(() => el.classList.remove('rolling'), 2600); },
+  mixer: el => { if (window.mixOpen) window.mixOpen(); el.classList.add('mixing'); sfx('detent'); setTimeout(() => sfx('detent'), 160); setTimeout(() => sfx('chime'), 360); for (let i = 0; i < 4; i++) setTimeout(() => rings(el, '#7dffcf'), i * 260); info(el, 'mixer'); setTimeout(() => el.classList.remove('mixing'), 1600); },
+  deck: el => { el.classList.add('rolling'); spinReels(el, 4200); sfx('tape'); info(el, 'deck'); setTimeout(() => el.classList.remove('rolling'), 2600); },
   tapes: el => { anim(el, 'shuffle', 900); sfx('clunk'); setTimeout(() => sfx('tape'), 250); info(el, 'tapes'); },
   mic: el => { el.classList.add('live'); rings(el, '#ff5a6e'); setTimeout(() => rings(el, '#ff5a6e'), 350); sfx('mic'); if (window.najmCall) window.najmCall(); else info(el, 'mic'); setTimeout(() => el.classList.remove('live'), 2400); },
-  radio: el => { el.classList.add('playing'); sfx('radio'); for (let i = 0; i < 6; i++) setTimeout(() => rings(el), 300 + i * 420); info(el, 'radio'); setTimeout(() => el.classList.remove('playing'), 3200); },
+  radio: el => { el.classList.add('playing'); spinReels(el, 3200); sfx('radio'); for (let i = 0; i < 6; i++) setTimeout(() => rings(el), 300 + i * 420); info(el, 'radio'); setTimeout(() => el.classList.remove('playing'), 3200); },
   vhs: el => { anim(el, 'eject', 1500); sfx('rewind'); const on = document.body.classList.toggle('vhs'); $('#tVhs').classList.toggle('on', on); info(el, 'vhs', on ? T('وضع VHS يعمل. انقر مجددًا لإيقافه.', 'VHS mode on. Click again to stop it.') : T('عدنا إلى الصورة النقية.', 'Back to a clean picture.')); },
-  reel: el => { anim(el, 'spin', 2200); sfx('projector'); info(el, 'reel'); },
+  reel: el => { if (el.classList.contains('has-reels')) spinReels(el, 4000); else anim(el, 'spin', 2200); sfx('projector'); info(el, 'reel'); },
   walkman: el => { el.classList.add('beat'); sfx('beat'); for (let i = 0; i < 5; i++) setTimeout(() => { const n = document.createElement('i'); n.className = 'note-f'; n.textContent = i % 2 ? '♪' : '♫'; n.style.left = 30 + Math.random() * 50 + '%'; const fb = fxBox(el); fb.appendChild(n); setTimeout(() => fb.remove(), 1800); }, i * 330); info(el, 'walkman'); setTimeout(() => el.classList.remove('beat'), 2700); },
-  phone: el => { anim(el, 'holo', 1200); sfx('chime'); secret('phone'); openAsk(T('مرحبًا بك. أنا الهاتف الذكي الموجود على المكتب، اسألني عن أي شيء يخص بلانيت.', 'Hello, human. I am the AI phone on the desk. Ask me anything about Planet.')); },
+  phone: el => { anim(el, 'holo', 900); sfx('chime'); secret('phone'); phoneOpen(); },
   notes: el => { const t = (lang === 'ar' ? NOTES_AR : NOTES_EN)[noteI++ % NOTES_AR.length]; const fb = fxBox(el), p = document.createElement('i'); p.className = 'peel'; fb.appendChild(p); setTimeout(() => fb.remove(), 1200); sfx('paper'); info(el, 'notes', '« ' + t + ' »'); },
   pantone: el => { anim(el, 'fan', 900); sfx('click'); lightIdx = (lightIdx + 1) % LIGHTS.length; lampOn = true; $('.o-lamp').classList.remove('off'); $('.o-lamp').style.setProperty('--lc', 'rgb(' + LIGHTS[lightIdx][0] + ')'); paintLight(); info(el, 'pantone'); },
   pol: el => { sfx('shutter'); const im = POL_IMGS[polN++ % POL_IMGS.length]; const p = document.createElement('span'); p.className = 'print'; p.style.setProperty('--r', (Math.random() * 24 - 12) + 'deg'); p.style.setProperty('--x', (-40 - Math.random() * 60) + '%'); p.style.setProperty('--y', (-50 - Math.random() * 40) + '%');
@@ -344,9 +347,95 @@ function wireObjs() {
       el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); lampClick(el); } });
       return;
     }
-    el.addEventListener('click', () => { ac(); $('#heroHint').classList.add('gone'); ACT[k](el); eraSnd(k === 'phone' ? 'call' : k === 'deck' ? 'dev' : ''); });
+    makeDrag(el, () => { ac(); $('#heroHint').classList.add('gone'); ACT[k](el); eraSnd(k === 'phone' ? 'call' : k === 'deck' ? 'dev' : ''); });
   });
+  buildWall(); micArm(); addReels(); tvFollow();
 }
+/* real reels: the round parts of tape decks and film reels turn when played */
+const SPINR = {"50s":{"d":{"reel":[[54.0,39.7,49.5]]}},"70s":{"d":{"reels":[[77.2,29.7,20.4],[32.2,30.5,20.5],[92.0,90.3,22.5]]},"m":{"reels":[[28.8,50.2,23.1],[79.7,52.1,22.2]],"reel":[[71.5,59.6,26.5]]}}};
+function addReels() { const R = L.era && SPINR[L.era] && SPINR[L.era][lay]; if (!R) return;
+  for (const [n, cs] of Object.entries(R)) { const el = $(`.obj[data-n="${n}"]`, objs); const box = L.o[n]; if (!el || !box) continue; const bw = box[2] - box[0], bh = box[3] - box[1];
+    cs.forEach(([x, y, r], i) => { const rp = r / 100 * bw, yp = y / 100 * bh, sp = document.createElement('i'); sp.className = 'reel-spin'; sp.style.setProperty('--d', (i % 2 ? 1.1 : .9) + 's');
+      sp.style.cssText += `left:${x - r}%;top:${(yp - rp) / bh * 100}%;width:${2 * r}%`;
+      sp.innerHTML = `<img src="a/era/${L.era}/${lay}-${n}.webp" alt="" draggable="false" style="width:${100 / (2 * r) * 100}%;left:${-(x - r) / (2 * r) * 100}%;top:${-(yp - rp) / (2 * rp) * 100}%">`;
+      el.appendChild(sp); }); el.classList.add('has-reels'); } }
+function spinReels(el, ms) { el = el.classList.contains('has-reels') ? el : $('.has-reels', objs); if (!el) return; el.classList.add('reeling'); clearTimeout(el._rt); el._rt = setTimeout(() => el.classList.remove('reeling'), ms || 4000); }
+function tvFollow() { const t = $('.o-tv', objs), sc = $('#heroTv'); if (!t || !sc) return; const hx = parseFloat(t.style.left), hy = parseFloat(t.style.top);
+  t.addEventListener('objmove', () => { sc.style.transform = `translate(${(parseFloat(t.style.left) - hx) / 100 * stage.offsetWidth}px,${(parseFloat(t.style.top) - hy) / 100 * stage.offsetHeight}px)`; }); }
+/* the phone on the desk opens its own screen, dressed for the era: rotary dial, brick LCD, flip phone, smartphone, hologram */
+const PH_APPS = [['wa', 'واتساب', 'WhatsApp'], ['call', 'اتصل بنا', 'Call us'], ['work', 'أعمالنا', 'Our work'], ['najm', 'اسأل نجم', 'Ask Najm'], ['radio', 'الراديو', 'Radio'], ['book', 'احجز موعدًا', 'Book a call']];
+function phoneOpen() { let p = $('#phoneScr'); if (!p) { p = document.createElement('div'); p.id = 'phoneScr'; p.className = 'phone-scr'; p.setAttribute('role', 'dialog'); document.body.appendChild(p);
+    p.addEventListener('click', e => { if (e.target === p) phoneClose(); const b = e.target.closest('[data-app]'); if (b) phoneApp(b.dataset.app, b); if (e.target.closest('.ph-x')) phoneClose(); }); }
+  const era = eraCur(), clock = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  p.dataset.era = era; p.hidden = false;
+  p.innerHTML = `<div class="ph-body"><button class="ph-x" aria-label="Close">×</button><div class="ph-top"><span>${clock}</span><b>PLANET</b><span>${era === 'future' ? '∞' : era === 'now' ? '5G' : era === '2000s' ? 'Ylll' : ''}</span></div>
+    <div class="ph-scr"><div class="ph-msg" id="phMsg">${T('اختر ما تريد', 'Pick what you need')}</div><div class="ph-apps">${PH_APPS.map(([k, a, e], i) => `<button data-app="${k}" style="--i:${i}"><i class="ph-ic ph-${k}"></i><span>${T(a, e)}</span></button>`).join('')}</div></div>
+    <div class="ph-keys">${era === '50s' || era === '70s' ? '<i class="ph-dial"></i>' : '<i></i><i></i><i></i>'}</div></div>`;
+  requestAnimationFrame(() => p.classList.add('open')); }
+function phoneClose() { const p = $('#phoneScr'); if (!p) return; p.classList.remove('open'); setTimeout(() => { p.hidden = true; }, 300); sfx('click'); }
+function phoneApp(k, b) { sfx(eraCur() === '50s' || eraCur() === '70s' ? 'detent' : 'click'); const dial = $('#phoneScr .ph-dial'); if (dial) { dial.style.setProperty('--r', (60 + PH_APPS.findIndex(a => a[0] === k) * 40) + 'deg'); dial.classList.remove('spin'); void dial.offsetWidth; dial.classList.add('spin'); }
+  b.classList.add('hit'); const msg = $('#phMsg');
+  const go = id => setTimeout(() => { phoneClose(); const s = document.getElementById(id); if (s) s.scrollIntoView({ behavior: 'smooth' }); }, 700);
+  if (k === 'wa') { msg.textContent = T('جارٍ فتح واتساب…', 'Opening WhatsApp…'); setTimeout(() => window.open(WA + '?text=' + encodeURIComponent(T('مرحبًا بلانيت، وصلت إليكم من هاتف الاستوديو', 'Hello Planet, I reached you from the studio phone')), '_blank', 'noopener'), 600); }
+  else if (k === 'call') { msg.textContent = T('يرنّ… 01203101104', 'Ringing… 01203101104'); eraSnd('call'); setTimeout(() => { location.href = 'tel:+201203101104'; }, 1400); }
+  else if (k === 'work') { msg.textContent = T('إلى أعمالنا', 'To our work'); go('wall'); }
+  else if (k === 'radio') { msg.textContent = T('إلى الراديو', 'To the radio'); go('fm'); }
+  else if (k === 'book') { msg.textContent = T('إلى الحجز', 'To booking'); go('book'); }
+  else { msg.textContent = T('نجم على الخط', 'Najm on the line'); setTimeout(() => { phoneClose(); openAsk(T('مرحبًا، أنا نجم. اسألني عن أي شيء يخص بلانيت.', 'Hi, I am Najm. Ask me anything about Planet.')); }, 500); } }
+/* every device on the desk can be picked up: mouse drags at once, a finger holds for a moment first so the page still scrolls */
+function makeDrag(el, onTap) {
+  let d = null, holdT;
+  const start = () => { if (!d) return; d.on = true; try { el.setPointerCapture(d.id); } catch (e) {} el.classList.add('dragging'); sfx('click'); if (navigator.vibrate) navigator.vibrate(12); };
+  el.addEventListener('pointerdown', e => { if (e.button > 0) return; const r = el.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    d = { id: e.pointerId, x: e.clientX, y: e.clientY, l: (r.left - sr.left) / sr.width, t: (r.top - sr.top) / sr.height, sw: sr.width, sh: sr.height, on: false, moved: false, touch: e.pointerType !== 'mouse' };
+    clearTimeout(holdT); if (d.touch) holdT = setTimeout(() => { if (d && !d.moved) start(); }, 260); });
+  el.addEventListener('pointermove', e => { if (!d || e.pointerId !== d.id) return; const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.on) { if (Math.hypot(dx, dy) < 8) return; d.moved = true; clearTimeout(holdT); if (d.touch) { d = null; return; } start(); }
+    el.style.left = (d.l + dx / d.sw) * 100 + '%'; el.style.top = (d.t + dy / d.sh) * 100 + '%'; el.style.setProperty('--tilt', Math.max(-8, Math.min(8, dx / 30)) + 'deg'); el.dispatchEvent(new Event('objmove')); });
+  const end = e => { clearTimeout(holdT); if (!d) return; const w = d; d = null; el.classList.remove('dragging'); el.style.setProperty('--tilt', '0deg');
+    if (w.on) { el.classList.add('moved', 'landed'); setTimeout(() => el.classList.remove('landed'), 400); sfx('clunk'); el.dispatchEvent(new Event('objmove')); }
+    else if (e.type === 'pointerup' && !w.moved) onTap(); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('touchmove', e => { if (d && d.on) e.preventDefault(); }, { passive: false });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(); } });
+}
+/* the microphone hangs on a boom arm that stretches when you move it */
+function micArm() { const m = $('.o-mic', objs); if (!m) return; let svg = $('#micArm'); if (svg) svg.remove();
+  svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'micArm'; svg.setAttribute('class', 'mic-arm'); objs.insertBefore(svg, objs.firstChild);
+  const home = { x: parseFloat(m.style.left) + parseFloat(m.style.width) * .5, y: parseFloat(m.style.top) };
+  const anchor = { x: home.x - parseFloat(m.style.width) * .9, y: Math.max(1, home.y - parseFloat(m.style.height) * 1.6) };
+  const draw = () => { const W = stage.offsetWidth, H = stage.offsetHeight; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    if (!m.classList.contains('moved')) { svg.innerHTML = ''; return; }
+    const ax = anchor.x / 100 * W, ay = anchor.y / 100 * H, mx = (parseFloat(m.style.left) + parseFloat(m.style.width) * .5) / 100 * W, my = parseFloat(m.style.top) / 100 * H + 6;
+    const len = Math.hypot(mx - ax, my - ay), ex = (ax + mx) / 2 + (my - ay) * .18, ey = Math.min(ay, my) - Math.min(140, len * .22);
+    svg.innerHTML = `<path d="M${ax} ${ay} L${ex} ${ey} L${mx} ${my}" class="arm-b"/><path d="M${ax} ${ay} L${ex} ${ey} L${mx} ${my}" class="arm-f"/><circle cx="${ax}" cy="${ay}" r="7" class="arm-j"/><circle cx="${ex}" cy="${ey}" r="6" class="arm-j"/><path d="M${ax} ${ay} L${(ax + ex) / 2 + 8} ${(ay + ey) / 2 + 10} L${ex} ${ey}" class="arm-s"/><path d="M${ex} ${ey} L${(ex + mx) / 2 + 8} ${(ey + my) / 2 + 10} L${mx} ${my}" class="arm-s"/>`; };
+  m.addEventListener('objmove', draw); addEventListener('resize', draw); draw(); }
+/* the screens on the back wall: tap one and it shows something, then it switches itself off */
+const WALLS = {"50s":{"d":[[1801,269,2011,573],[2056,498,2299,754],[2061,245,2306,496],[115,498,360,744],[112,248,355,493],[419,285,597,575],[1812,589,1988,838],[1665,705,1843,901],[1578,279,1763,435],[1400,129,1567,265],[832,129,999,265],[1589,129,1754,265],[644,129,809,265],[648,291,811,425],[1214,129,1375,262],[1025,129,1186,262],[1589,449,1750,578],[650,449,811,578],[1399,761,1560,888],[841,761,1001,888],[1028,762,1187,888],[2060,758,2164,890]],"m":[[436,264,581,385],[264,264,409,385],[91,264,236,385],[609,265,754,384],[435,857,579,968],[0,764,59,848]]},"70s":{"d":[[137,596,344,759],[2080,250,2295,406],[413,274,601,439],[1704,716,1879,883],[1577,278,1762,435],[1395,118,1575,278],[1205,118,1385,276],[1576,438,1760,591],[826,118,1006,274],[643,434,821,590],[135,265,330,400],[1815,274,1998,417],[1898,720,2059,881],[1814,436,1996,570],[418,438,601,571],[1396,747,1570,880],[834,750,1009,881],[1021,750,1195,881],[1209,750,1384,880],[646,127,809,246],[1594,127,1756,246],[649,288,811,406],[1082,439,1201,586],[2075,672,2276,758],[1203,293,1319,437],[963,294,1079,437],[1323,294,1438,437],[845,294,960,437],[1442,441,1556,584],[1323,441,1437,584],[1204,588,1318,731],[965,588,1081,728],[1038,136,1173,240],[1835,612,1972,702],[1446,298,1554,411],[1444,618,1554,726],[693,613,800,708],[846,588,961,671],[141,433,239,476],[2090,434,2187,477]],"m":[[248,255,414,403],[605,255,772,384],[69,255,235,384],[427,255,592,384],[608,855,761,961],[446,865,572,937]]},"80s":{"d":[[126,252,342,429],[417,273,612,435],[1597,116,1779,272],[1407,116,1588,272],[1216,116,1397,272],[1595,277,1776,432],[1594,437,1775,590],[1217,750,1393,894],[422,436,606,569],[147,603,339,730],[2123,272,2299,395],[1835,444,2005,564],[1033,125,1196,244],[1853,295,2002,406],[1418,762,1559,874],[667,134,809,242],[857,134,1000,241],[672,455,813,557],[863,763,997,868],[671,295,805,399],[1850,613,1987,693],[702,613,806,692]],"m":[[90,272,225,376],[622,272,749,376],[268,272,396,375],[445,272,572,373],[446,865,569,938]]},"2000s":{"d":[[2075,249,2294,429],[125,253,340,431],[136,594,354,760],[1805,274,1998,438],[413,275,602,437],[1801,595,1991,752],[1803,436,1994,591],[636,119,821,278],[1391,119,1574,278],[825,119,1008,278],[1804,751,1987,910],[417,436,604,591],[1014,119,1194,278],[1205,119,1384,278],[1576,279,1759,434],[1582,119,1763,275],[640,280,823,434],[1572,746,1753,899],[423,596,604,749],[1575,439,1757,590],[643,439,825,590],[645,594,827,744],[1574,594,1755,744],[1392,747,1567,897],[855,773,987,865],[1226,768,1360,843]],"m":[[424,249,592,404],[71,249,239,404],[247,249,415,404],[602,251,767,398],[597,836,765,977],[424,835,590,977]]},"now":{"d":[[1935,410,2229,730],[1583,122,1759,428],[1579,598,1754,883],[121,603,358,733],[646,439,824,588],[990,312,1113,527],[859,312,981,527],[829,746,1013,883],[1582,444,1756,580],[1393,751,1568,882],[863,538,980,706],[887,133,1005,268],[1838,698,1967,817],[993,538,1111,657]],"m":[[602,851,770,978],[426,851,593,978],[603,273,771,398],[250,272,412,390],[72,273,234,390],[428,273,590,389],[133,858,235,968],[252,887,326,970]]},"future":{"d":[[1579,281,1763,437],[639,281,822,435],[642,439,824,590],[1586,119,1770,253],[631,120,815,253],[1397,119,1578,253],[824,120,1004,253],[1208,119,1385,253],[1016,120,1193,253],[1393,747,1569,877],[1206,748,1382,877],[833,748,1009,877],[1020,748,1195,877],[1586,444,1755,564],[650,600,818,719],[655,742,790,872]],"m":[[425,846,592,963],[611,270,779,381],[61,270,229,381],[431,270,592,381],[249,270,409,381],[607,852,764,958]]}};
+const WALL_ADS = { ar: ['بلانيت كرييتيف ماركتينج', 'علامتك على الهواء', 'تسويق · محتوى · مواقع', '+370 علامة تجارية', 'احجز استشارتك الآن', 'روحٌ كلاسيكية. عقلٌ ذكي.'], en: ['Planet Creative Marketing', 'Your brand, on air', 'Marketing · content · web', '370+ brands', 'Book your consult now', 'Classic soul. Smart mind.'] };
+const WALL_LOGOS = ['alashi', 'aljamalla', 'alshawa'];
+let wallLogos = null, wallNums = [];
+function buildWall() { const old = $('#heroWall'); if (old) old.remove(); if (!L || !L.era || !WALLS[L.era]) return;
+  const w = document.createElement('div'); w.id = 'heroWall'; w.className = 'hwall'; stage.insertBefore(w, objs);
+  (WALLS[L.era][lay] || []).forEach(([x0, y0, x1, y1], i) => { const b = document.createElement('button'); b.className = 'wscr'; b.setAttribute('aria-label', T('شاشة', 'Screen') + ' ' + (i + 1));
+    b.style.cssText = `left:${x0 / L.W * 100}%;top:${y0 / L.H * 100}%;width:${(x1 - x0) / L.W * 100}%;height:${(y1 - y0) / L.H * 100}%`;
+    b.addEventListener('click', () => { ac(); wallOn(b); }); w.appendChild(b); });
+  if (!wallLogos) fetch('a/logos/list.json').then(r => r.ok ? r.json() : null).then(x => { wallLogos = x || WALL_LOGOS; }).catch(() => { wallLogos = WALL_LOGOS; });
+  setTimeout(() => { try { planetFeed().then(d => { if (d && d.insights) wallNums = d.insights.slice(0, 8).map(x => [x.client, x.reach]); }); } catch (e) {} }, 1500); }
+function wallOn(b) { clearTimeout(b._t); b.classList.remove('off'); sfx(Math.random() < .5 ? 'zap' : 'tshh');
+  const kinds = ['static', 'bars', 'clip', 'ad', 'logo', 'num', 'clip', 'ad']; let k = kinds[Math.floor(Math.random() * kinds.length)];
+  if (k === b.dataset.k) k = kinds[(kinds.indexOf(k) + 3) % kinds.length]; b.dataset.k = k;
+  let h = '';
+  if (k === 'static') h = '<canvas class="ws-noise" width="64" height="48"></canvas>';
+  else if (k === 'bars') h = '<i class="ws-bars"></i>';
+  else if (k === 'clip') { const v = ['ai0', 'ai1', 'ai2', 'ai3', 'w00', 'w01', 'w02', 'w03', 'w04', 'w05', 'w06', 'w07'][Math.floor(Math.random() * 12)]; h = `<video src="a/v/${v}.mp4" muted playsinline autoplay loop></video>`; }
+  else if (k === 'ad') h = `<b class="ws-ad">${escH(WALL_ADS[lang][Math.floor(Math.random() * 6)])}</b>`;
+  else if (k === 'logo') { const l = (wallLogos || WALL_LOGOS)[Math.floor(Math.random() * (wallLogos || WALL_LOGOS).length)]; h = `<img class="ws-logo" src="a/logos/${escH(l)}.webp" alt="">`; }
+  else { const n = wallNums.length ? wallNums[Math.floor(Math.random() * wallNums.length)] : null; h = n ? `<b class="ws-num"><small>${escH(n[0])}</small>${nf(n[1])}<small>${T('وصول', 'reach')}</small></b>` : `<b class="ws-num">370+<small>${T('علامة تجارية', 'brands')}</small></b>`; }
+  b.innerHTML = `<span class="ws-in">${h}</span>`; b.classList.add('on');
+  const cv = b.querySelector('canvas'); if (cv) { const x = cv.getContext('2d'), id = x.createImageData(64, 48); const f = () => { if (!cv.isConnected) return; for (let i = 0; i < id.data.length; i += 4) { const g = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = g; id.data[i + 3] = 255; } x.putImageData(id, 0, 0); setTimeout(() => requestAnimationFrame(f), 50); }; f(); }
+  b._t = setTimeout(() => { b.classList.add('off'); setTimeout(() => { b.classList.remove('on', 'off'); b.innerHTML = ''; }, 450); }, 6000 + Math.random() * 3000); }
 /* each era's devices have their own sounds */
 function eraSnd(kind) { if (!kind || !L || !L.era || !soundOn) return; const n = 'sfx/era/' + L.era + '-' + kind; loadR(n).then(b => { if (b) { const p = radPlay(b, .7, false); if (p) setTimeout(() => { try { p.s.stop(); } catch (e) {} }, 4500); } }); }
 addEventListener('resize', buildDesk);
@@ -376,12 +465,25 @@ setInterval(() => { const s = (performance.now() - start) / 1000, f = Math.floor
 setInterval(() => { if (document.hidden || reduce) return; const h = $('#heroTitle'); h.classList.remove('zap'); void h.offsetWidth; h.classList.add('zap'); }, 5200);
 
 /* ================= ticker ================= */
+const TICK = {
+  ar: { tip: ['نصيحة: انشر في الوقت الذي يتصفّح فيه جمهورك، لا في وقت فراغك', 'نصيحة: أول 3 ثوانٍ من الفيديو تقرر إن كان سيُشاهَد', 'نصيحة: ردّك على التعليقات خلال ساعة يضاعف التفاعل', 'نصيحة: صورة منتج حقيقية تبيع أكثر من صورة مثالية', 'نصيحة: إعلان واحد واضح أفضل من خمسة مزدحمة', 'نصيحة: اجعل زر واتساب على بُعد لمسة واحدة'],
+    fact: ['رقم اليوم: +370 علامة تجارية عملت معنا', 'رقم اليوم: الفيديو القصير يحقق أعلى وصول على إنستغرام', 'رقم اليوم: موقعك يجب أن يفتح في أقل من 3 ثوانٍ', 'رقم اليوم: 8 خدمات تحت سقف واحد'],
+    svc: ['خدماتنا: استراتيجية التسويق', 'خدماتنا: إدارة منصات التواصل', 'خدماتنا: الهوية البصرية', 'خدماتنا: فيديو بالذكاء الاصطناعي', 'خدماتنا: الحملات الممولة', 'خدماتنا: المواقع والمتاجر', 'خدماتنا: أنظمة ERP و CRM', 'خدماتنا: تصوير المنتجات'],
+    cta: ['احجز استشارة مجانية عبر واتساب', 'بلانيت كرييتيف ماركتينج · على الهواء الآن'] ,
+    tag: { tip: 'نصيحة', fact: 'رقم', svc: 'خدمة', cta: 'على الهواء', live: 'عاجل', new: 'جديد' } },
+  en: { tip: ['Tip: post when your audience scrolls, not when you are free', 'Tip: the first 3 seconds decide if a video is watched', 'Tip: answering comments within an hour doubles engagement', 'Tip: a real product photo sells more than a perfect one', 'Tip: one clear ad beats five crowded ones', 'Tip: keep WhatsApp one tap away'],
+    fact: ['Number of the day: 370+ brands worked with us', 'Number of the day: short video gets the highest reach on Instagram', 'Number of the day: your site should open in under 3 seconds', 'Number of the day: 8 services under one roof'],
+    svc: ['Services: marketing strategy', 'Services: social media management', 'Services: branding', 'Services: AI video', 'Services: paid campaigns', 'Services: websites & stores', 'Services: ERP & CRM systems', 'Services: product photography'],
+    cta: ['Book a free consult on WhatsApp', 'Planet Creative Marketing · on air now'],
+    tag: { tip: 'Tip', fact: 'Data', svc: 'Service', cta: 'On air', live: 'Breaking', new: 'New' } } };
+let tickLive = [];
 function buildTicker() {
-  const items = customTicker && customTicker[lang].length ? customTicker[lang] : lang === 'ar'
-    ? ['على الهواء الآن', 'تسويق', 'إدارة منصات التواصل', 'الهوية البصرية', 'إنتاج فيديو بالذكاء الاصطناعي', 'مواقع وتطبيقات', 'أنظمة ERP و CRM', 'حملات إعلانية', '+370 علامة تجارية', 'بلانيت كرييتيف ماركتينج']
-    : ['Live now', 'Marketing', 'Social media management', 'Branding & identity', 'AI video production', 'Websites & apps', 'ERP & CRM systems', 'Ad campaigns', '370+ brands', 'Planet Creative Marketing'];
-  const html = items.map(t => `<span>${t}</span>`).join('');
-  $('#ticker').innerHTML = html + html;
+  const P = TICK[lang], rows = [];
+  if (customTicker && customTicker[lang].length) customTicker[lang].forEach(t => rows.push(['cta', t]));
+  const pools = ['live', 'tip', 'svc', 'fact', 'new', 'cta'].map(k => (k === 'live' || k === 'new' ? tickLive.filter(x => x[0] === k).map(x => x[1]) : P[k].slice().sort(() => Math.random() - .5)).map(t => [k, t]));
+  for (let i = 0; rows.length < 40 && pools.some(p => p.length); i++) { const p = pools[i % pools.length]; if (p.length) rows.push(p.shift()); }
+  const html = rows.map(([k, t]) => `<span class="tk-${k}"><b class="tk">${escH(P.tag[k])}</b>${escH(t)}</span>`).join('');
+  const tr = $('#ticker'); tr.innerHTML = html + html; tr.style.setProperty('--tkd', Math.max(60, rows.length * 7) + 's');
 }
 
 /* ================= Planet CRM live feed: one fetch for TV, wall, cinema, radio, guide ================= */
@@ -516,8 +618,12 @@ function openModal(k, f, c) {
   const m = $('#modal'), v = $('#mVid'), im = $('#mImg'); m.hidden = false; sfx('zap');
   if (k === 'L') { if (f.video) { v.hidden = false; im.hidden = true; v.src = f.video; v.muted = !soundOn; v.play().catch(() => {}); } else { v.pause(); v.removeAttribute('src'); v.hidden = true; im.hidden = false; im.src = f.cover; } }
   else if (k === 'v') { v.hidden = false; im.hidden = true; v.src = `a/v/${f}.mp4`; v.play().catch(() => {}); } else { v.hidden = true; im.hidden = false; im.src = `a/w/${f}.webp`; v.pause(); }
-  $('#mCap').textContent = c;
+  $('#mCap').textContent = c; fitModal();
 }
+function fitModal() { const box = $('.m-tv'), v = $('#mVid'), im = $('#mImg'); if (!box) return; box.style.removeProperty('--ar');
+  const set = (w, h) => { if (w && h) box.style.setProperty('--ar', w / h); };
+  if (!v.hidden) { if (v.videoWidth) set(v.videoWidth, v.videoHeight); else v.addEventListener('loadedmetadata', () => set(v.videoWidth, v.videoHeight), { once: true }); }
+  else { if (im.complete && im.naturalWidth) set(im.naturalWidth, im.naturalHeight); else im.addEventListener('load', () => set(im.naturalWidth, im.naturalHeight), { once: true }); } }
 function closeModal() { $('#modal').hidden = true; $('#mVid').pause(); }
 $('#mX').addEventListener('click', closeModal); $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 
@@ -1430,12 +1536,9 @@ const TEAMIMG = new Set(["emp-001", "emp-002", "emp-003", "emp-011", "emp-013", 
     if (!(customTicker && customTicker[lang].length)) liveTicker(ins, ranked);
   }
   function liveTicker(ins, ranked) {
-    const items = ins.slice(0, 6).map(x => T(`${nameOf(data, x.client)}: ${nf(x.reach)} وصول في ${x.period} يومًا`, `${x.client}: ${nf(x.reach)} reach in ${x.period} days`))
-      .concat(ranked.slice(0, 6).map(w => T(`جديد على الهواء: ${nameOf(data, w.client)} · ${agoT(w.date)}`, `New on air: ${w.client} · ${agoT(w.date)}`)));
-    if (!items.length) return;
-    const base = lang === 'ar' ? ['على الهواء الآن', 'بلانيت كرييتيف ماركتينج'] : ['Live now', 'Planet Creative Marketing'];
-    const html = base.concat(items).map(t => `<span>${escH(t)}</span>`).join('');
-    $('#ticker').innerHTML = html + html;
+    tickLive = ins.slice(0, 6).map(x => ['live', T(`${nameOf(data, x.client)}: ${nf(x.reach)} وصول في ${x.period} يومًا`, `${x.client}: ${nf(x.reach)} reach in ${x.period} days`)])
+      .concat(ranked.slice(0, 6).map(w => ['new', T(`على الهواء: ${nameOf(data, w.client)} · ${agoT(w.date)}`, `On air: ${w.client} · ${agoT(w.date)}`)]));
+    buildTicker();
   }
   function setScreen(i, w) {
     const el = $$('#wallScreens .scr')[i]; if (!el || !w) return;
@@ -1837,10 +1940,10 @@ secret = k => { const had = got.has(k); _secret(k); if (!had) { track('secret_fo
   const panel = $('#mxPanel'), btn = $('#tMusic'); if (!panel || !btn) return;
   const MX = { on: ls.get('mx', true), vol: +ls.get('mxVol', 40), era: '', i: 0, cur: null, tok: 0, duck: 1 };
   const L = () => lang === 'ar' ? 0 : 1, era = () => TR[eraNow()] ? eraNow() : 'now', lvl = () => MX.vol / 100 * .5 * MX.duck;
-  function paint() { const e = era(), t = TR[e][MX.i] || TR[e][0];
+  let paint = function () { const e = era(), t = TR[e][MX.i] || TR[e][0];
     btn.classList.toggle('on', MX.on && soundOn); panel.classList.toggle('playing', !!MX.cur);
     $('#mxName').textContent = t[L()]; $('#mxEra').textContent = ERA_N[e][L()]; $('#mxVol').value = MX.vol; $('#mxVolO').textContent = MX.vol;
-    $('#mxList').innerHTML = Object.keys(TR).map(k => `<div class="mx-grp${k === e ? ' cur' : ''}"><small>${escH(ERA_N[k][L()])}</small>${TR[k].map((x, j) => `<button data-e="${k}" data-i="${j}" class="${k === e && j === MX.i ? 'on' : ''}">${escH(x[L()])}</button>`).join('')}</div>`).join(''); }
+    $('#mxList').innerHTML = Object.keys(TR).map(k => `<div class="mx-grp${k === e ? ' cur' : ''}"><small>${escH(ERA_N[k][L()])}</small>${TR[k].map((x, j) => `<button data-e="${k}" data-i="${j}" class="${k === e && j === MX.i ? 'on' : ''}">${escH(x[L()])}</button>`).join('')}</div>`).join(''); };
   function stop() { radFade(MX.cur, 1); MX.cur = null; MX.tok++; paint(); }
   function start() { const e = era(), tok = ++MX.tok; MX.era = e; if (!MX.on || !soundOn || document.hidden) { radFade(MX.cur, 1); MX.cur = null; paint(); return; }
     loadR('mx/' + e + '-' + (MX.i + 1)).then(b => { if (tok !== MX.tok || !b) return; radFade(MX.cur, 1.4); MX.cur = radPlay(b, Math.max(.0002, lvl()), true); paint(); }); paint(); }
@@ -1848,7 +1951,7 @@ secret = k => { const had = got.has(k); _secret(k); if (!had) { track('secret_fo
   btn.addEventListener('click', e => { e.stopPropagation(); ac(); const o = panel.hidden; panel.hidden = !o; btn.setAttribute('aria-expanded', o); sfx('switch');
     if (o && !MX.cur && MX.on) { if (!soundOn) tSound.click(); start(); } paint(); });
   $('#mxX').addEventListener('click', () => { panel.hidden = true; btn.setAttribute('aria-expanded', false); sfx('click'); });
-  document.addEventListener('click', e => { if (!panel.hidden && e.target.isConnected && !e.target.closest('#mxPanel,#tMusic')) { panel.hidden = true; btn.setAttribute('aria-expanded', false); } });
+  document.addEventListener('click', e => { if (!panel.hidden && e.target.isConnected && !e.target.closest('#mxPanel,#tMusic,.o-mixer')) { panel.hidden = true; btn.setAttribute('aria-expanded', false); } });
   $('#mxPlay').addEventListener('click', () => { ac(); MX.on = !MX.cur; ls.set('mx', MX.on); if (MX.on) { if (!soundOn) tSound.click(); start(); } else stop(); sfx('click'); });
   const step = d => { const e = era(); MX.i = (MX.i + d + TR[e].length) % TR[e].length; MX.on = true; ls.set('mx', true); sfx('detent'); start(); };
   $('#mxPrev').addEventListener('click', () => step(-1)); $('#mxNext').addEventListener('click', () => step(1));
@@ -1861,6 +1964,42 @@ secret = k => { const had = got.has(k); _secret(k); if (!had) { track('secret_fo
   /* dip under any voice: radio, TV presenter, client video sound, tapes */
   setInterval(() => { const talk = RAD.bed || TVA.bed || (!tvVid.muted && tvVisible) || document.querySelector('.deck.playing, #deck.playing, .tape-show.playing');
     const d = talk ? .18 : 1; if (d !== MX.duck) { MX.duck = d; if (MX.cur && AC) MX.cur.g.gain.setTargetAtTime(Math.max(.0002, lvl()), AC.currentTime, .4); } }, 400);
+  /* the console: three faders you swipe, a clear music off button and a mute-all button */
+  const desk = $('#mxDesk'), MUTE = { music: 0, fx: 0, master: 0 };
+  const getV = ch => ch === 'music' ? MX.vol / 100 : ch === 'fx' ? fxVol : vol;
+  function setV(ch, v) { v = Math.max(0, Math.min(1, v));
+    if (ch === 'music') { MX.vol = Math.round(v * 100); ls.set('mxVol', MX.vol); $('#mxVol').value = MX.vol; $('#mxVolO').textContent = MX.vol; if (MX.cur && AC) MX.cur.g.gain.setTargetAtTime(Math.max(.0002, lvl()), AC.currentTime, .05); if (!MX.vol) stop(); else if (!MX.cur && MX.on && soundOn) start(); }
+    else if (ch === 'fx') { fxVol = v; ls.set('fxVol', v); }
+    else { vol = v; ls.set('vol', v); if (MG && AC) MG.gain.setTargetAtTime(v, AC.currentTime, .05); tvVid.volume = v; } paintDesk(); }
+  function paintDesk() { $$('.vf', desk).forEach(f => { const v = getV(f.dataset.ch); f.style.setProperty('--v', v); f.querySelector('.vf-v').textContent = Math.round(v * 100); f.classList.toggle('muted', !v); });
+    $('#mxStop').textContent = MX.cur ? T('إيقاف الموسيقى', 'Stop the music') : T('تشغيل الموسيقى', 'Play the music'); $('#mxStop').classList.toggle('on', !!MX.cur);
+    $('#mxMute').textContent = soundOn ? T('كتم كل الأصوات', 'Mute all sound') : T('تشغيل كل الأصوات', 'Turn sound on'); $('#mxMute').classList.toggle('on', !soundOn);
+    hdrKnob(); }
+  $$('.vf', desk).forEach(f => { const ch = f.dataset.ch, t = f.querySelector('.vf-t'); let on = false;
+    const at = e => { const r = t.getBoundingClientRect(); setV(ch, 1 - (e.clientY - r.top) / r.height); };
+    t.addEventListener('pointerdown', e => { on = true; t.setPointerCapture(e.pointerId); ac(); at(e); sfx('detent'); });
+    t.addEventListener('pointermove', e => { if (on) at(e); }); t.addEventListener('pointerup', () => { on = false; }); t.addEventListener('pointercancel', () => { on = false; });
+    t.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+    f.querySelector('.vf-m').addEventListener('click', () => { const v = getV(ch); if (v) { MUTE[ch] = v; setV(ch, 0); } else setV(ch, MUTE[ch] || .7); sfx('click'); }); });
+  $('#mxStop').addEventListener('click', () => { ac(); if (MX.cur) { MX.on = false; ls.set('mx', false); stop(); } else { MX.on = true; ls.set('mx', true); if (!MX.vol) setV('music', .4); if (!soundOn) tSound.click(); start(); } sfx('click'); setTimeout(paintDesk, 200); });
+  $('#mxMute').addEventListener('click', () => { tSound.click(); setTimeout(paintDesk, 120); });
+  const p0 = paint; paint = function () { p0(); paintDesk(); };
+  /* the header faders move with your finger: music = music level, sound = master level */
+  function hdrKnob() { const m = $('#tMusic .slot em'), s2 = $('#tSound .slot em'); if (m) m.style.bottom = (MX.cur ? -2 + 20 * MX.vol / 100 : -2) + 'px'; if (s2) s2.style.bottom = (soundOn ? -2 + 20 * vol : -2) + 'px'; }
+  let swiped = 0;
+  [['#tMusic', 'music'], ['#tSound', 'master']].forEach(([sel, ch]) => { const b = $(sel); let d = null;
+    b.addEventListener('pointerdown', e => { d = { y: e.clientY, v: ch === 'music' ? (MX.cur ? MX.vol / 100 : 0) : (soundOn ? vol : 0), on: false, id: e.pointerId }; });
+    b.addEventListener('pointermove', e => { if (!d) return; const dy = d.y - e.clientY; if (!d.on && Math.abs(dy) < 6) return;
+      if (!d.on) { d.on = true; b.setPointerCapture(d.id); ac(); }
+      const v = Math.max(0, Math.min(1, d.v + dy / 60));
+      if (ch === 'music') { if (v > .02 && !MX.cur) { MX.on = true; ls.set('mx', true); if (!soundOn) tSound.click(); MX.vol = Math.round(v * 100); start(); } setV('music', v); if (v <= .02) { MX.on = false; ls.set('mx', false); stop(); } }
+      else { if (v <= .02 && soundOn) tSound.click(); else if (v > .02 && !soundOn) tSound.click(); setV('master', Math.max(v, .02)); }
+      hdrKnob(); });
+    const up = () => { if (d && d.on) { swiped = Date.now(); sfx('detent'); } d = null; };
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+    b.addEventListener('touchmove', e => { if (d && d.on) e.preventDefault(); }, { passive: false }); });
+  document.addEventListener('click', e => { if (Date.now() - swiped < 400 && e.target.closest && e.target.closest('#tMusic,#tSound')) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  window.mixOpen = () => { if (panel.hidden) { panel.hidden = false; btn.setAttribute('aria-expanded', true); } sfx('switch'); paint(); };
   paint();
 })();
 
