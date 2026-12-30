@@ -687,12 +687,12 @@ let liveRender = null, tape = -1, mkRender = null, bookRender = null, sitesRende
 const SHORT = { ar: ['الاستراتيجية', 'منصات التواصل', 'الهوية', 'فيديو ذكي', 'الإعلانات الممولة', 'المواقع والمتاجر', 'التطبيقات والأنظمة', 'التصوير'], en: ['Strategy', 'Social media', 'Branding', 'AI video', 'Paid ads', 'Web & stores', 'Apps & systems', 'Photography'] };
 function renderShelf() {
   $('#shelf').innerHTML = TAPES.map((t, i) => `<div class="cas ${i === tape ? 'used' : ''}" data-i="${i}" style="--h:${t.h}deg;--c:${t.c}" tabindex="0" role="button" aria-label="${t[lang][0]}">
-    <img src="a/cassette.webp" alt="" draggable="false" loading="lazy"><div class="lbl"><b>${SHORT[lang][i]}</b><small>SIDE A · C-${t.d}</small></div></div>`).join('');
+    <img src="${med().img}" alt="" draggable="false" loading="lazy"><div class="lbl"><b>${SHORT[lang][i]}</b><small>SIDE A · C-${t.d}</small></div></div>`).join('');
   $$('.cas').forEach(bindTape);
 }
 function renderTape() {
   const info = $('#tapeInfo');
-  if (tape < 0) { $('#tiTitle').innerHTML = $('#tiTitle').dataset[lang]; $('#tiText').innerHTML = $('#tiText').dataset[lang]; $('#tiTracks').innerHTML = ''; $('#tiCta').hidden = true; $('#bbLcdTxt').textContent = 'PLANET · INSERT TAPE · '; tpCard(); return; }
+  if (tape < 0) { $('#tiTitle').innerHTML = $('#tiTitle').dataset[lang]; $('#tiText').innerHTML = $('#tiText').dataset[lang]; $('#tiTracks').innerHTML = ''; $('#tiCta').hidden = true; $('#bbLcdTxt').textContent = 'PLANET · ' + (med().put[1]).toUpperCase() + ' · '; tpCard(); return; }
   const t = TAPES[tape][lang];
   $('#tiTitle').textContent = t[0]; $('#tiText').textContent = t[1]; $('#tiTracks').innerHTML = t[2].map(x => `<li>${x}</li>`).join('');
   const cta = $('#tiCta'); cta.hidden = false; cta.href = WA + '?text=' + encodeURIComponent(T('مرحبًا بلانيت، أنا مهتم بخدمة: ', 'Hi Planet, I am interested in: ') + t[0]);
@@ -703,7 +703,7 @@ function renderTape() {
 /* ================= the cassette deck ================= */
 const deck = $('#deck'), door = $('#dkDoor'), slot = $('#dkSlot');
 const bb = deck; let busy = false, cnt = 0, cntT = 0, needleT = 0;
-const casHTML = i => `<div class="cas-in" style="--h:${TAPES[i].h}deg;--c:${TAPES[i].c}"><img src="a/cassette.webp" alt="" draggable="false"><i class="hub h1"></i><i class="hub h2"></i><i class="spool s1"></i><i class="spool s2"></i><div class="lbl"><b>${SHORT[lang][i]}</b><small>SIDE A · C-${TAPES[i].d}</small></div></div>`;
+const casHTML = i => `<div class="cas-in" style="--h:${TAPES[i].h}deg;--c:${TAPES[i].c}"><img src="${med().img}" alt="" draggable="false"><i class="hub h1"></i><i class="hub h2"></i><i class="spool s1"></i><i class="spool s2"></i><div class="lbl"><b>${SHORT[lang][i]}</b><small>SIDE A · C-${TAPES[i].d}</small></div></div>`;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function doorOpen(on) { door.classList.toggle('open', on); sfx(on ? 'doorOpen' : 'clunk'); return wait(on ? 380 : 320); }
 function flyTape(i, from, to, ms, rot = 0) {
@@ -742,6 +742,29 @@ async function ejectTape(swap) {
   f.remove(); renderShelf();
   if (!swap) { await doorOpen(false); renderTape(); }
 }
+/* ================= v34: each era plays its own medium, on its own devices ================= */
+const CAS = { img: 'a/cassette.webp', dk: 'STEREO CASSETTE DECK', tag: '⏏ EJECT · SIDE A', put: ['ضع شريطًا في المسجّل', 'Put a tape in the deck'], drag: ['اسحب أي شريط إلى المسجّل، أو انقر عليه.', 'Drag any tape beside it into the player, or just tap it.'], mk: ['سجّل <em>شريطك</em> الخاص', 'Record <em>your own</em> tape'], send: ['سجّل الشريط وأرسله', 'Record and send the tape'], lib: ['مكتبة <em>الأشرطة</em>: اختر خدمتك وشغّلها', 'The <em>tape</em> library: pick a service and press play'] };
+const MED = {
+  '50s': { img: 'a/era/50s/media.webp', dk: 'HI-FI RECORD PLAYER · 45 RPM', tag: '⏏ LIFT LID · SIDE A', put: ['ضع أسطوانة على الجهاز', 'Put a record on the player'], drag: ['اسحب أي أسطوانة إلى الجهاز، أو انقر عليها.', 'Drag any record onto the player, or just tap it.'], mk: ['اطبع <em>أسطوانتك</em> الخاصة', 'Press <em>your own</em> record'], send: ['اطبع الأسطوانة وأرسلها', 'Press and send the record'], lib: ['مكتبة <em>الأسطوانات</em>: اختر خدمتك وشغّلها', 'The <em>record</em> library: pick a service and play it'] },
+  '70s': CAS,
+  '80s': { ...CAS, img: 'a/era/80s/media.webp', dk: 'CHROME DOUBLE DECK · TYPE II', tag: '⏏ EJECT · CHROME' },
+  '2000s': { img: 'a/era/2000s/media.webp', dk: 'CD PLAYER · 40s ANTI-SKIP', tag: '⏏ OPEN / CLOSE', put: ['ضع قرصًا في المشغّل', 'Put a CD in the player'], drag: ['اسحب أي قرص إلى المشغّل، أو انقر عليه.', 'Drag any CD into the player, or just tap it.'], mk: ['انسخ <em>قرصك</em> الخاص', 'Burn <em>your own</em> CD'], send: ['انسخ القرص وأرسله', 'Burn and send the CD'], lib: ['مكتبة <em>الأقراص</em>: اختر خدمتك وشغّلها', 'The <em>CD</em> library: pick a service and press play'] },
+  now: { img: 'a/era/now/media.webp', dk: 'SMART SPEAKER · TAP-TO-PLAY', tag: '⏏ RELEASE CARD', put: ['ضع بطاقة على السماعة', 'Tap a card on the speaker'], drag: ['اسحب أي بطاقة إلى السماعة، أو انقر عليها.', 'Drag any card onto the speaker, or just tap it.'], mk: ['صمّم <em>بطاقتك</em> الخاصة', 'Design <em>your own</em> card'], send: ['احفظ البطاقة وأرسلها', 'Save and send the card'], lib: ['مكتبة <em>البطاقات</em>: اختر خدمتك وشغّلها', 'The <em>card</em> library: pick a service and play it'] },
+  future: { img: 'a/era/future/media.webp', dk: 'MEMORY CRYSTAL READER', tag: '⏏ RELEASE CRYSTAL', put: ['أدخل بلّورة في القارئ', 'Slot a crystal into the reader'], drag: ['اسحب أي بلّورة إلى القارئ، أو انقر عليها.', 'Drag any crystal into the reader, or just tap it.'], mk: ['اصنع <em>بلّورتك</em> الخاصة', 'Forge <em>your own</em> crystal'], send: ['احفظ البلّورة وأرسلها', 'Store and send the crystal'], lib: ['مكتبة <em>البلّورات</em>: اختر خدمتك وشغّلها', 'The <em>crystal</em> library: pick a service and play it'] }
+};
+const med = () => MED[eraCur()] || CAS;
+function eraMedia() {
+  const e = eraCur(), m = med(), setT = (el, pair) => { if (!el) return; el.dataset.ar = pair[0]; el.dataset.en = pair[1]; el.innerHTML = pair[lang === 'ar' ? 0 : 1]; };
+  const tv = $('.tv-body'); if (tv) tv.src = e === '70s' ? 'a/tv.webp' : 'a/era/' + e + '/tv.webp';
+  const pj = $('.pj-img'); if (pj) pj.src = e === '50s' ? 'a/obj/proj.webp' : 'a/era/' + e + '/proj.webp';
+  const b = $('.dk-brand'); if (b) b.innerHTML = '<b>PLANET</b> ' + m.dk;
+  const tg = $('.dk-tag'); if (tg) tg.textContent = m.tag;
+  setT($('#tapes .sec-head h2'), m.lib); setT($('#mkTape .mk-head h3'), m.mk); setT($('#mkSend span'), m.send);
+  const tt = $('#tiTitle'), tx = $('#tiText'); if (tt) { tt.dataset.ar = m.put[0]; tt.dataset.en = m.put[1]; } if (tx) { tx.dataset.ar = m.drag[0]; tx.dataset.en = m.drag[1]; }
+  const mi = $('#mkCas img'); if (mi) mi.src = m.img;
+  if (typeof renderShelf === 'function') { renderShelf(); if (tape >= 0 && slot) slot.innerHTML = casHTML(tape); renderTape(); }
+}
+new MutationObserver(eraMedia).observe(root, { attributes: true, attributeFilter: ['data-era'] });
 /* tape music: a small sequencer per service, through a warm "tape" filter */
 let seq = null;
 const SCALES = [[0, 3, 7, 10], [0, 4, 7, 11], [0, 3, 7, 12], [0, 5, 7, 10]];
@@ -1291,7 +1314,7 @@ const navMap = new Map($$('#nav a').map(a => [a.getAttribute('href').slice(1), a
 new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { $$('#nav a').forEach(a => a.classList.remove('on')); const a = navMap.get(e.target.id); if (a) a.classList.add('on'); } }), { rootMargin: '-45% 0px -50% 0px' }).observe && ['onair', 'wall', 'cinema', 'tapes', 'fm', 'contact'].forEach(id => new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { $$('#nav a').forEach(a => a.classList.remove('on')); navMap.get(id).classList.add('on'); } }), { rootMargin: '-45% 0px -50% 0px' }).observe($('#' + id)));
 
 /* ================= go ================= */
-applyLang();
+applyLang(); eraMedia();
 drawTicks();
 /* ================= make your tape (order builder) ================= */
 (() => {
@@ -1750,7 +1773,7 @@ secret = k => { const had = got.has(k); _secret(k); if (!had) { track('secret_fo
     const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
     const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#143659'); g.addColorStop(1, '#081626'); x.fillStyle = g; x.fillRect(0, 0, W, H);
     x.strokeStyle = 'rgba(146,197,180,.08)'; for (let y = 0; y < H; y += 4) { x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke(); }
-    const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = 'a/cassette.webp'; });
+    const img = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = med().img; });
     if (img) x.drawImage(img, 90, 170, 900, 644);
     const name = $('#mkName').value.trim() || T('مشروعي', 'My project');
     x.direction = lang === 'ar' ? 'rtl' : 'ltr'; x.textAlign = 'center';
