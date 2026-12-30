@@ -48,8 +48,18 @@ function kick(w) { const c = ac(); if (!c) return; const t = c.currentTime + w, 
 function burst(w, d, v, type, fq) { const c = ac(); if (!c) return; const t = c.currentTime + w, n = c.sampleRate * d, b = c.createBuffer(1, n, c.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = Math.random() * 2 - 1;
   const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); f.type = type; f.frequency.value = fq; s.buffer = b; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(f).connect(g).connect(c.destination); s.start(t); }
 const snare = w => burst(w, .14, .08, 'bandpass', 1800), hat = w => burst(w, .04, .03, 'highpass', 7000);
+/* recorded sound effects (ElevenLabs), with the synth as fallback until they load */
+const SFX = { tvOn: 'tvon', tvOff: 'tvoff', detent: 'knob', tshh: 'static', doorOpen: 'deckopen', tape: 'deckin', radio: 'tune', projector: 'power', power: 'power', phone: 'phone' };
+const SVOL = { tshh: .35, detent: .9, radio: .45, tape: .7 };
+const BUF = {};
+function loadS(n) { if (n in BUF) return; BUF[n] = null; const c = ac(); if (!c) { delete BUF[n]; return; }
+  fetch('a/sfx/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).then(d => BUF[n] = d).catch(() => {}); }
+function playS(n, v = .6, loop = false) { const c = ac(), b = BUF[n]; if (!c || !b) return null;
+  const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = loop; g.gain.value = v; s.connect(g); g.connect(c.destination); s.start(); return { s, g }; }
+addEventListener('pointerdown', () => { if (soundOn) [...new Set(Object.values(SFX)), 'projector'].forEach(loadS); }, { once: true, capture: true });
 function sfx(k, n = 0) {
   if (!soundOn) return;
+  const sm = SFX[k]; if (sm) { if (BUF[sm]) { playS(sm, SVOL[k] || .6); return; } loadS(sm); }
   switch (k) {
     case 'click': tone(1200, .03, 'triangle', .05); break;
     case 'zap': noise(.22, .07); tone(90, .12, 'sawtooth', .03); break;
@@ -366,7 +376,7 @@ function drawNoise() {
   nctx.putImageData(img, 0, 0);
   if (performance.now() < noiseUntil) requestAnimationFrame(drawNoise); else tvScreen.classList.remove('zap');
 }
-function zap(ms = 380) { noiseUntil = performance.now() + ms; tvScreen.classList.add('zap'); drawNoise(); sfx('zap'); }
+function zap(ms = 380) { noiseUntil = performance.now() + ms; tvScreen.classList.add('zap'); drawNoise(); if (ms < 1000) sfx('zap'); }
 let osdT, swapT;
 function setChannel(n, quiet) {
   const N = CH.length;
@@ -727,10 +737,13 @@ function placeBeam() {
   pjBeam.style.setProperty('--cone', `polygon(${lx}px ${ly - 6}px, ${sx}px ${st}px, ${sx}px ${sb}px, ${lx}px ${ly + 6}px)`);
 }
 addEventListener('resize', placeBeam);
+let motorLoop = null;
 function motor(on) {
-  clearInterval(motorT); motorT = 0;
+  clearInterval(motorT); motorT = 0; if (motorLoop) { try { motorLoop.s.stop(); } catch (e) {} motorLoop = null; }
   if (!on) return;
-  motorT = setInterval(() => { if (!soundOn || !cVisible || !cVol) return; for (let i = 0; i < 6; i++) tone(180 + (i % 2) * 40, .01, 'square', .008 * cVol, i * .045); noise(.25, .004 * cVol); }, 270);
+  motorT = setInterval(() => {
+    if (BUF.projector) { if (!motorLoop) motorLoop = playS('projector', 0, true); if (motorLoop) motorLoop.g.gain.value = soundOn && cVisible ? .28 * cVol : 0; return; }
+    if (!soundOn || !cVisible || !cVol) return; for (let i = 0; i < 6; i++) tone(180 + (i % 2) * 40, .01, 'square', .008 * cVol, i * .045); noise(.25, .004 * cVol); }, 270);
 }
 function drawLeader(n, frac) {
   const W = leaderC.width, H = leaderC.height, cx = W / 2, cy = H / 2;
