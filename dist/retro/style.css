@@ -407,44 +407,6 @@ body.vhs h1,body.vhs h2{text-shadow:2px 0 rgba(255,0,90,.55),-2px 0 rgba(0,220,2
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
-/* ===== Tape-deck keys (from 21st.dev "Retro Button" by njesenberger, in Planet colours) ===== */
-.btn,.chip,.pill-btn.cta{
-  --face:#3a4756;--face-on:#2c3744;--hi:#6f8091;--lo:#141b24;--txt:#fff;
-  position:relative;border:0!important;border-radius:7px;background:var(--face)!important;color:var(--txt)!important;
-  backdrop-filter:none!important;
-  box-shadow:
-    0 0 0 3px #05080c,
-    1px 1px 0 4px rgba(255,255,255,.28),
-    inset 1px 1px 1px var(--hi),
-    inset -1px -1px 1px var(--lo),
-    4px 6px 10px rgba(0,0,0,.55)!important;
-  text-transform:uppercase;letter-spacing:.08em;
-  transition:transform .12s ease,background .15s,box-shadow .12s!important;
-}
-html[lang=ar] .btn,html[lang=ar] .chip,html[lang=ar] .pill-btn.cta{letter-spacing:0}
-.btn::after,.chip::after{content:"";position:absolute;inset:3px 6px auto;height:38%;border-radius:5px 5px 2px 2px;
-  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0));pointer-events:none}
-.btn:hover,.chip:hover,.pill-btn.cta:hover{transform:translateY(-1px)}
-.btn:active,.chip:active,.pill-btn.cta:active,.chip.on{
-  transform:translateY(1px) scale(.985);background:var(--face-on)!important;
-  box-shadow:
-    0 0 0 3px #05080c,
-    1px 1px 0 4px rgba(255,255,255,.28),
-    inset 0 0 6px rgba(0,0,0,.85),
-    inset 0 2px 3px rgba(0,0,0,.6)!important}
-.btn:active::after,.chip:active::after,.chip.on::after{opacity:.35}
-/* mint = RECORD key */
-.btn.mint,.pill-btn.cta{--face:#92C5B4;--face-on:#7fb3a1;--hi:#d4efe5;--lo:#4f8a76;--txt:#0b1a2e}
-.btn.mint i{background:#0b1a2e;color:#92C5B4;box-shadow:inset 0 1px 2px rgba(0,0,0,.6)}
-/* ghost = PLAY key (navy) */
-.btn.ghost{--face:#143659;--face-on:#0f2a46;--hi:#4d74a0;--lo:#06121f;--txt:#fff}
-[data-theme=day] .sec .btn.ghost{color:#fff!important}
-/* chips = small function keys with LED */
-.chip{--face:#2b3440;--face-on:#222a34;--hi:#5d6b7a;--lo:#0d1218;height:36px;border-radius:5px}
-.btn{border-radius:8px}
-.btn.big{border-radius:9px}
-.pill-btn.cta{border-radius:6px;height:30px;box-shadow:0 0 0 2px #05080c,inset 1px 1px 1px var(--hi),inset -1px -1px 1px var(--lo),2px 3px 6px rgba(0,0,0,.5)!important}
-.pill-btn.cta:active{box-shadow:0 0 0 2px #05080c,inset 0 0 5px rgba(0,0,0,.8)!important}
 .hero-cta{gap:18px}
 .hero-tools{gap:12px}
 
@@ -727,10 +689,6 @@ html[dir=rtl] .nav a{padding:6px 22px 6px 12px}
 .nav a.zap{animation:navzap .45s steps(3)}
 @keyframes navzap{33%{transform:translateY(1px);filter:brightness(1.6)}66%{transform:translateX(-1px)}}
 .hdr-tools{padding:5px 12px;gap:6px}
-.pill-btn:not(.cta){border-radius:5px;background:linear-gradient(180deg,#22344a,#162537);border:1px solid rgba(0,0,0,.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 0 #04080e;font-family:var(--mono);font-size:12px;transition:transform .12s,box-shadow .12s}
-.pill-btn:not(.cta):hover{background:linear-gradient(180deg,#2a4058,#1a2c41)}
-.pill-btn:not(.cta):active{transform:translateY(2px);box-shadow:inset 0 2px 3px rgba(0,0,0,.6),0 0 0 #04080e}
-[data-theme=day] .pill-btn:not(.cta){background:linear-gradient(180deg,#fffdf6,#e9e2d0);border-color:rgba(20,54,89,.2);box-shadow:inset 0 1px 0 #fff,0 2px 0 #c9bfa6}
 .pill-btn.flipx{animation:flipx .5s ease}
 @keyframes flipx{50%{transform:rotateX(90deg)}}
 .pill-btn.twirl .i-moon{animation:twirl .7s cubic-bezier(.2,1.4,.4,1)}
@@ -748,3 +706,89 @@ html[dir=rtl] .nav a{padding:6px 22px 6px 12px}
 .onair-sign.live span{color:#fff4f0;text-shadow:0 0 6px #fff,0 0 18px #ff6a75;animation:signflick 4s infinite}
 @keyframes signflick{0%,93%,100%{opacity:1}94%{opacity:.4}95%{opacity:1}97%{opacity:.6}}
 .end-card{text-align:center}
+
+/* ================= v3 · buttons, chips & banners from 21st.dev =================
+   "Motion Button" by radiumcoders (21st.dev/@radiumcoders/components/motion-btn):
+   corner brackets that spread on hover and pinch on tap, a hatched pattern face,
+   and a panel that slides in behind the label. Rebuilt in vanilla CSS, Planet colours. */
+*{-webkit-tap-highlight-color:transparent}
+:focus{outline:none}
+:focus-visible{outline:1px dashed var(--mint);outline-offset:4px}
+button,a,[role=button],.cas,.obj,.fs-fr{-webkit-touch-callout:none;user-select:none}
+.cas:focus,.cas:focus-visible,.obj:focus,.fs-fr:focus{outline:none}
+
+.btn,.chip,.pill-btn,.st-presets button,.ap-qs button,.remote button{
+  --c:var(--mint);--pat:rgba(146,197,180,.14);--panel:var(--mint);--on:#0b1a2e;--txt:var(--fg);
+  position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  border:0!important;border-radius:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  color:var(--txt)!important;font-family:var(--body);font-weight:600;text-transform:none;letter-spacing:.02em;cursor:pointer;
+  background:repeating-linear-gradient(315deg,var(--pat) 0 1px,transparent 0 50%)!important;background-size:7px 7px!important;
+  transition:color .35s cubic-bezier(.3,1.4,.5,1),transform .15s!important;
+}
+/* corner brackets */
+.btn::before,.chip::before,.pill-btn::before,.st-presets button::before,.ap-qs button::before,.remote button::before{
+  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  --b:var(--c);--L:8px;--w:1.5px;
+  background:
+    linear-gradient(var(--b),var(--b)) top left/var(--L) var(--w),linear-gradient(var(--b),var(--b)) top left/var(--w) var(--L),
+    linear-gradient(var(--b),var(--b)) top right/var(--L) var(--w),linear-gradient(var(--b),var(--b)) top right/var(--w) var(--L),
+    linear-gradient(var(--b),var(--b)) bottom left/var(--L) var(--w),linear-gradient(var(--b),var(--b)) bottom left/var(--w) var(--L),
+    linear-gradient(var(--b),var(--b)) bottom right/var(--L) var(--w),linear-gradient(var(--b),var(--b)) bottom right/var(--w) var(--L);
+  background-repeat:no-repeat;transition:inset .35s cubic-bezier(.3,1.6,.5,1);
+}
+/* sliding panel behind the label */
+.btn::after,.chip::after,.pill-btn::after,.st-presets button::after,.ap-qs button::after,.remote button::after{
+  content:"";position:absolute;inset:0;z-index:-1;background:var(--panel);transform:scaleX(0);transform-origin:var(--from,left);
+  transition:transform .45s cubic-bezier(.3,1.2,.4,1);border-radius:0;opacity:1;height:auto;
+}
+html[dir=rtl] .btn,html[dir=rtl] .chip,html[dir=rtl] .pill-btn,html[dir=rtl] .st-presets button,html[dir=rtl] .ap-qs button{--from:right}
+@media (hover:hover){
+  .btn:hover::before,.chip:hover::before,.pill-btn:hover::before,.st-presets button:hover::before,.ap-qs button:hover::before,.remote button:hover::before{inset:-4px}
+  .btn:hover::after,.chip:hover::after,.pill-btn:hover::after,.st-presets button:hover::after,.ap-qs button:hover::after,.remote button:hover::after{transform:scaleX(1)}
+  .btn:hover,.chip:hover,.pill-btn:hover,.st-presets button:hover,.ap-qs button:hover,.remote button:hover{color:var(--on)!important}
+}
+.btn:active::before,.chip:active::before,.pill-btn:active::before,.st-presets button:active::before,.ap-qs button:active::before,.remote button:active::before{inset:3px;--b:#fff}
+.btn:active,.chip:active,.pill-btn:active,.st-presets button:active,.ap-qs button:active,.remote button:active{transform:scale(.97)!important}
+/* selected / primary = panel already in */
+.btn.mint::after,.pill-btn.cta::after,.chip.on::after,.st-presets button.on::after,.remote button.on::after{transform:scaleX(1)}
+.btn.mint,.pill-btn.cta,.chip.on,.st-presets button.on,.remote button.on{color:var(--on)!important}
+@media (hover:hover){.btn.mint:hover::after,.pill-btn.cta:hover::after{background:#fff}}
+.btn.mint i{background:var(--on)!important;color:var(--mint)!important;border-radius:0!important;box-shadow:none!important}
+/* sizes */
+.btn{height:54px;padding:0 30px;font-size:15px}
+.btn.sm{height:44px;padding:0 20px;font-size:14px}
+.btn.big{height:62px;padding:0 34px;font-size:17px}
+.btn.ghost{--txt:#fff}
+.chip{height:38px;padding:0 16px;font-size:13px}
+.chip .led{border-radius:0;width:6px;height:6px}
+.pill-btn{height:32px;min-width:34px;padding:0 12px;font-size:12.5px}
+.pill-btn.icon{padding:0}
+.pill-btn.cta{height:32px;padding:0 16px}
+.st-presets button{padding:8px 16px}
+.remote button{height:48px;flex-direction:column;gap:0;font-family:var(--mono)}
+.remote button small{color:inherit}
+/* day theme */
+[data-theme=day] .btn,[data-theme=day] .chip,[data-theme=day] .pill-btn,[data-theme=day] .st-presets button,[data-theme=day] .ap-qs button{--c:var(--navy);--pat:rgba(20,54,89,.12);--panel:var(--navy);--on:#fff;--txt:var(--navy)}
+[data-theme=day] .btn.mint,[data-theme=day] .pill-btn.cta{--panel:var(--mint);--on:var(--ink)}
+[data-theme=day] .sec .btn.ghost{color:var(--navy)!important}
+/* hero: controls sit on the photo, keep them readable */
+.hero .btn.ghost,.hero .chip{--pat:rgba(255,255,255,.16);background-color:rgba(6,14,26,.55)!important}
+[data-theme=day] .hero .btn.ghost,[data-theme=day] .hero .chip{--txt:#fff;--c:#fff;--pat:rgba(255,255,255,.18)}
+/* tags = banner chips */
+.ch-tags li{border-radius:0!important;border:0!important;position:relative;background:repeating-linear-gradient(315deg,rgba(146,197,180,.16) 0 1px,transparent 0 50%) 0 0/7px 7px!important;padding:5px 12px!important;border-inline-start:2px solid var(--mint)!important}
+
+/* banners behind words: highlighted words in headings get a mint banner that sweeps in behind them */
+.sec-head h2 em,.end-card h2 em{padding:0 .14em;margin:0 -.04em;color:var(--mint);
+  background:linear-gradient(var(--mint),var(--mint)) no-repeat var(--bp,left) 62%/0% 84%;
+  -webkit-box-decoration-break:clone;box-decoration-break:clone;
+  transition:background-size .9s cubic-bezier(.7,0,.2,1) .3s,color .3s .6s}
+html[dir=rtl] .sec-head h2 em,html[dir=rtl] .end-card h2 em{--bp:right}
+.sec-head.in h2 em,.end-card.in h2 em{background-size:100% 84%;color:var(--ink)}
+[data-theme=day] .end .btn{--c:var(--mint);--pat:rgba(146,197,180,.14);--panel:var(--mint);--on:#0b1a2e;--txt:#eef4f1}
+[data-theme=day] .end .btn.ghost{color:#eef4f1!important}
+.remote button small{font-family:var(--body);letter-spacing:0;font-size:10px}
+.hero-hint{border-radius:0!important;border:0!important;background:rgba(6,14,26,.6)!important;backdrop-filter:none!important;padding:7px 14px!important;border-inline-start:2px solid var(--mint)!important}
+.ask{border-radius:0!important;background:linear-gradient(180deg,#152335,#0c1624)!important;border:1px solid rgba(146,197,180,.3)!important;backdrop-filter:none!important}
+.ask::before{content:"";position:absolute;inset:-4px;pointer-events:none;--b:var(--mint);background:linear-gradient(var(--b),var(--b)) top left/8px 1.5px,linear-gradient(var(--b),var(--b)) top left/1.5px 8px,linear-gradient(var(--b),var(--b)) bottom right/8px 1.5px,linear-gradient(var(--b),var(--b)) bottom right/1.5px 8px;background-repeat:no-repeat}
+.ask:hover{transform:translateY(-2px)}
+.end-cta .btn{height:62px}
