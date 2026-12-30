@@ -177,6 +177,15 @@
     gsap.to('.hero__content', { y: -80, opacity: .1, ease: 'none', scrollTrigger: { trigger: '#hero', start: 'center center', end: 'bottom top', scrub: true } });
   }
 
+  /* ---------- Elders: show the title (الحاج / المرحوم) as a small line above the name ---------- */
+  document.querySelectorAll('.elder__body h4').forEach(h => {
+    const m = h.textContent.match(/^\s*((?:الحاج|المرحوم|الشهيد)(?:\s+(?:الحاج|المرحوم))*)\s+(.+)$/);
+    if (!m) return;
+    h.textContent = '';
+    const t = document.createElement('span'); t.className = 'elder__title'; t.textContent = m[1];
+    h.append(t, document.createTextNode(m[2]));
+  });
+
   /* ---------- Loader ---------- */
   let booted = false;
   function hideLoader() {
@@ -308,7 +317,7 @@
       const s = Math.round(7 * DPR);
       p.width = p.height = s;
       const c = p.getContext('2d');
-      c.fillStyle = 'rgba(232,205,122,.34)';
+      c.fillStyle = 'rgba(120,92,30,.3)';
       c.beginPath(); c.arc(s / 2, s / 2, 1.05 * DPR, 0, Math.PI * 2); c.fill();
       dots = ctx.createPattern(p, 'repeat');
     }
@@ -330,7 +339,7 @@
       const usableW = mobile ? W : W * .62;
       const scale = usableW / toRad(span);
       const c = merc(lon, lat);
-      const cx = mobile ? W / 2 : W * .33, cy = mobile ? H * .34 : H * .5;
+      const cx = mobile ? W / 2 : W * .33, cy = mobile ? H * .5 : H * .5;
       return { scale, c, cx, cy };
     }
     function pathRings(rings, cam) {
@@ -358,31 +367,31 @@
       const cam = camera(s);
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       const bg = ctx.createRadialGradient(W * .35, H * .5, 0, W * .6, H * .5, Math.max(W, H) * .8);
-      bg.addColorStop(0, '#0b2615'); bg.addColorStop(1, '#04120a');
+      bg.addColorStop(0, '#f7f2e6'); bg.addColorStop(1, '#e7dec9');
       ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
       // land
       pathRings(land, cam);
-      ctx.fillStyle = '#0f3220'; ctx.fill('evenodd');
+      ctx.fillStyle = '#e3d8bf'; ctx.fill('evenodd');
       ctx.fillStyle = dots; ctx.fill('evenodd');
-      ctx.strokeStyle = 'rgba(232,205,122,.16)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.strokeStyle = 'rgba(120,92,30,.28)'; ctx.lineWidth = 1; ctx.stroke();
       // family countries
       const litStage = { eg: 1, jo: 1, sa: 1, tr: 2, bg: 2, us: 3, ca: 3 };
       for (const k in litStage) {
         const a = Math.max(0, Math.min(1, (s - litStage[k] + .7) * 1.6));
         if (!a || !countries[k]) continue;
         pathRings(countries[k], cam);
-        ctx.fillStyle = `rgba(201,164,60,${.13 * a})`; ctx.fill();
-        ctx.strokeStyle = `rgba(232,205,122,${.45 * a})`; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = `rgba(164,124,37,${.26 * a})`; ctx.fill();
+        ctx.strokeStyle = `rgba(140,104,28,${.7 * a})`; ctx.lineWidth = 1; ctx.stroke();
       }
       if (countries.ps) {
         pathRings(countries.ps, cam);
-        ctx.fillStyle = 'rgba(232,205,122,.28)'; ctx.fill();
-        ctx.strokeStyle = 'rgba(232,205,122,.9)'; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.fillStyle = 'rgba(29,68,48,.30)'; ctx.fill();
+        ctx.strokeStyle = '#1d4430'; ctx.lineWidth = 1.4; ctx.stroke();
       }
       if (gaza) {
         pathRings([gaza], cam);
         ctx.fillStyle = 'rgba(200,16,46,.75)'; ctx.fill();
-        ctx.strokeStyle = '#f3dd95'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.strokeStyle = '#fff8e6'; ctx.lineWidth = 1.5; ctx.stroke();
       }
       const o = proj(origin.m, cam);
       // arcs
@@ -398,18 +407,18 @@
         const N = 48;
         for (let j = 0; j <= N * t; j++) { const q = arcPoint(o, p, j / N); j ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }
         const grad = ctx.createLinearGradient(o[0], o[1], p[0], p[1]);
-        grad.addColorStop(0, 'rgba(243,221,149,.95)'); grad.addColorStop(1, 'rgba(201,164,60,.6)');
+        grad.addColorStop(0, 'rgba(29,68,48,.95)'); grad.addColorStop(1, 'rgba(164,124,37,.85)');
         ctx.strokeStyle = grad; ctx.lineWidth = 1.6; ctx.stroke();
         if (t >= 1) {
           // light travelling from Gaza
           const ph = ((now / 2600) + i * .17) % 1;
           const q = arcPoint(o, p, ph);
-          ctx.fillStyle = 'rgba(255,240,190,.95)';
+          ctx.fillStyle = '#a47c25';
           ctx.beginPath(); ctx.arc(q[0], q[1], 2.2, 0, Math.PI * 2); ctx.fill();
           const pr = (now / 1800 + i * .3) % 1;
-          ctx.strokeStyle = `rgba(232,205,122,${1 - pr})`; ctx.lineWidth = 1.2;
+          ctx.strokeStyle = `rgba(164,124,37,${1 - pr})`; ctx.lineWidth = 1.2;
           ctx.beginPath(); ctx.arc(p[0], p[1], 4 + pr * 10, 0, Math.PI * 2); ctx.stroke();
-          ctx.fillStyle = '#f3dd95';
+          ctx.fillStyle = '#1d4430';
           ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, Math.PI * 2); ctx.fill();
         }
       });
@@ -419,7 +428,7 @@
         ctx.strokeStyle = `rgba(200,16,46,${.95 * (1 - pr)})`; ctx.lineWidth = 2.6;
         ctx.beginPath(); ctx.arc(o[0], o[1], 8 + pr * 54, 0, Math.PI * 2); ctx.stroke();
       }
-      ctx.fillStyle = '#f3dd95'; ctx.beginPath(); ctx.arc(o[0], o[1], 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff8e6'; ctx.beginPath(); ctx.arc(o[0], o[1], 9, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#c8102e'; ctx.beginPath(); ctx.arc(o[0], o[1], 4.5, 0, Math.PI * 2); ctx.fill();
       // labels
       cityM.forEach((c, i) => {
