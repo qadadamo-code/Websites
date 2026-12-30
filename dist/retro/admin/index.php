@@ -31,7 +31,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $d['offer_link'] = preg_match('#^https://#', $link) ? mb_substr($link, 0, 300) : '';
         $d['offer_on'] = !empty($_POST['offer_on']);
         $d['reward_at'] = max(1, min(11, (int)($_POST['reward_at'] ?? 6)));
-        $d['era'] = in_array($_POST['era'] ?? '', ['now', '50s', '70s', '80s', 'future'], true) ? $_POST['era'] : 'now';
+        $d['era'] = in_array($_POST['era'] ?? '', ['now', '50s', '70s', '80s', '2000s', 'future'], true) ? $_POST['era'] : 'now';
         $secs = ['wall', 'cinema', 'live', 'tapes', 'mkTape', 'fm', 'crew', 'book'];
         $d['hide'] = array_values(array_intersect($secs, (array)($_POST['hide'] ?? [])));
         $px = preg_replace('/\D/', '', (string)($_POST['meta_pixel'] ?? ''));
@@ -90,7 +90,7 @@ small.n{display:block;color:#7f95a1;font-size:12px;margin-top:4px}
 <div><label>Reward text (English)</label><input type="text" name="reward_en" dir="ltr" value="<?= h($d['reward_en']) ?>"></div></div></fieldset>
 <fieldset><legend>الأقسام والمظهر</legend>
 <label>إخفاء أقسام</label><?php foreach ($labels as $k => $v): ?><label class="chk"><input type="checkbox" name="hide[]" value="<?= h($k) ?>" <?= in_array($k, $d['hide'], true) ? 'checked' : '' ?>> <?= h($v) ?></label><?php endforeach; ?>
-<label>الحقبة الافتراضية للزائر الجديد</label><select name="era"><?php foreach (['now' => 'اليوم', '50s' => 'الخمسينيات', '70s' => 'السبعينيات', '80s' => 'الثمانينيات', 'future' => 'المستقبل'] as $k => $v): ?><option value="<?= $k ?>" <?= $d['era'] === $k ? 'selected' : '' ?>><?= $v ?></option><?php endforeach; ?></select></fieldset>
+<label>الحقبة الافتراضية للزائر الجديد</label><select name="era"><?php foreach (['now' => 'اليوم', '50s' => 'الخمسينيات', '70s' => 'السبعينيات', '80s' => 'الثمانينيات', '2000s' => 'التسعينيات والألفينات', 'future' => 'المستقبل'] as $k => $v): ?><option value="<?= $k ?>" <?= $d['era'] === $k ? 'selected' : '' ?>><?= $v ?></option><?php endforeach; ?></select></fieldset>
 <fieldset><legend>القياس والإعلانات</legend>
 <div class="row"><div><label>Meta Pixel ID</label><input type="text" name="meta_pixel" dir="ltr" value="<?= h($d['meta_pixel']) ?>"></div>
 <div><label>Google Analytics (G-XXXX)</label><input type="text" name="ga_id" dir="ltr" value="<?= h($d['ga_id']) ?>"></div></div>

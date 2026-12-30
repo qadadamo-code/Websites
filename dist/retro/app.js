@@ -170,6 +170,8 @@ const OBJ_TXT = {
   onair: ['لافتة على الهواء', 'انقر لإطفاء أضواء الاستوديو وإضاءتها.', 'Click to switch the studio lights.', '', '', '', 'On air sign'],
   lamp: ['المصباح', 'انقر للإطفاء والإضاءة، واسحبه لتحريك الضوء.', 'Click to switch, drag to move the light.', '', '', '', 'Lamp']
 };
+const ERA_LAY = {"50s":{"d":{"o":{"tv":[25,750,567,1117],"mic":[658,750,800,883],"mixer":[350,892,1767,1217],"gramo":[1650,667,1945,1100,"deck"],"records":[1433,983,1700,1108,"tapes"],"paper":[1758,1125,2117,1233,"vhs"],"reel":[1942,908,2092,1100],"radio":[2092,917,2392,1167],"phone":[2100,1083,2300,1208],"onair":[1872,76,2212,208]},"screen":[[5.2,60.3],[18.75,60.3],[18.75,79],[5.2,79]]},"m":{"o":{"tv":[0,1000,190,1180],"mic":[270,980,400,1090],"mixer":[0,1190,600,1505],"records":[440,1240,610,1330,"tapes"],"gramo":[680,810,840,970,"deck"],"radio":[600,1080,720,1260],"phone":[740,1190,840,1300],"paper":[610,1320,840,1420,"vhs"],"onair":[259,63,581,171]},"screen":[[0,67.8],[19,67.8],[19,77.1],[0,77.1]]}},"70s":{"d":{"o":{"tv":[25,750,567,1133],"mic":[617,750,767,875],"mixer":[325,892,1792,1233],"reels":[1667,700,2067,1033,"deck"],"cassettes":[1508,992,1683,1100,"tapes"],"films":[1742,1042,2000,1175,"vhs"],"reel":[1942,1033,2100,1100],"radio":[2100,933,2392,1167],"phone":[2000,1167,2317,1217],"onair":[1872,76,2212,208]},"screen":[[5.9,60.3],[20.1,60.3],[20.1,80.2],[5.9,80.2]]},"m":{"o":{"tv":[0,960,190,1190],"mic":[260,970,400,1090],"reels":[550,950,840,1140,"deck"],"mixer":[0,1190,620,1505],"cassettes":[460,1240,580,1320,"tapes"],"films":[580,1300,780,1360,"vhs"],"reel":[730,1140,840,1300],"phone":[760,1370,840,1430],"onair":[259,63,581,171]},"screen":[[1.2,66.4],[20.2,66.4],[20.2,77.1],[1.2,77.1]]}},"80s":{"d":{"o":{"tv":[0,750,575,1217],"mic":[625,750,775,875],"mixer":[392,892,1800,1233],"cassettes":[1508,1000,1692,1100,"tapes"],"boombox":[1675,692,2242,1000,"radio"],"camcorder":[1867,1000,2233,1150,"reel"],"vhs":[1750,1100,2042,1200],"brick":[2267,767,2367,1208,"phone"],"onair":[1872,76,2212,208]},"screen":[[5.5,60.3],[18.75,60.3],[18.75,74.6],[5.5,74.6]]},"m":{"o":{"tv":[0,960,250,1190],"mic":[270,980,400,1090],"boombox":[540,990,840,1200,"radio"],"mixer":[0,1190,600,1505],"cassettes":[460,1240,580,1310,"tapes"],"vhs":[580,1300,760,1360],"walkman":[630,1210,710,1300,"deck"],"brick":[790,1150,840,1320,"phone"],"camcorder":[760,700,840,820,"reel"],"onair":[259,63,581,171]},"screen":[[0,67.8],[26.2,67.8],[26.2,76.4],[0,76.4]]}},"2000s":{"d":{"o":{"tv":[25,750,542,1150],"mic":[575,783,775,1133],"pc":[763,842,1500,1217,"mixer"],"cds":[1500,983,1683,1100,"tapes"],"dvd":[1658,892,1975,1083,"deck"],"dvdcase":[1725,1075,2025,1183,"vhs"],"radio":[2017,800,2283,1000],"digicam":[1983,1000,2133,1117,"reel"],"flip":[2192,933,2358,1208,"phone"],"onair":[1872,76,2212,208]},"screen":[[6.6,59.7],[19.8,59.7],[19.8,79],[6.6,79]]},"m":{"o":{"tv":[0,900,260,1150],"mic":[270,960,400,1080],"cds":[460,1050,600,1150,"tapes"],"dvd":[630,1000,840,1170,"deck"],"pc":[0,1190,560,1505,"mixer"],"digicam":[640,1210,760,1300,"reel"],"flip":[770,1150,840,1330,"phone"],"dvdcase":[600,1300,780,1370,"vhs"],"onair":[259,63,581,171]},"screen":[[2.4,61.8],[26.2,61.8],[26.2,72.4],[2.4,72.4]]}},"now":{"d":{"o":{"tv":[25,700,650,1150],"mic":[600,742,767,875],"iface":[625,1000,933,1167,"deck"],"laptop":[1000,825,1400,1217,"mixer"],"buds":[1450,1025,1592,1125,"tapes"],"tablet":[1625,1083,2025,1200,"vhs"],"cam":[2000,983,2175,1117,"reel"],"speaker":[2233,933,2367,1158,"radio"],"phone":[2025,1142,2183,1208],"ring":[1908,367,2275,775,"onair"],"onair":[1872,76,2212,208]},"screen":[[1.75,55.4],[23.6,52.8],[23.25,77.1],[2.1,83.4]]},"m":{"o":{"tv":[0,960,250,1240],"mic":[270,980,400,1090],"buds":[420,1000,530,1100,"tapes"],"cam":[570,1020,690,1120,"reel"],"ring":[700,950,840,1140,"onair"],"speaker":[590,1160,660,1300,"radio"],"laptop":[250,1150,590,1410,"mixer"],"iface":[100,1280,250,1380,"deck"],"tablet":[690,1190,840,1310,"vhs"],"phone":[600,1320,840,1410],"onair":[259,63,581,171]},"screen":[[1.2,65.1],[28.6,65.1],[28.6,81.1],[1.2,81.1]]}},"future":{"d":{"o":{"tv":[50,750,542,1133],"mic":[658,742,783,867],"mixer":[342,892,1808,1258],"crystals":[1508,992,1642,1100,"tapes"],"holo":[1667,708,2075,1075,"deck"],"glasses":[1767,1083,2025,1183,"vhs"],"reel":[1950,908,2133,1100],"orb":[2142,933,2350,1125,"radio"],"phone":[2025,1133,2208,1200],"onair":[1872,76,2212,208]},"screen":[[2.1,57.8],[22.6,57.8],[22.6,82.1],[2.1,82.1]]},"m":{"o":{"tv":[0,960,250,1190],"mic":[280,960,400,1090],"holo":[580,910,840,1190,"deck"],"mixer":[170,1180,600,1460],"glasses":[0,1280,200,1360,"vhs"],"crystals":[600,1220,700,1350,"tapes"],"drone":[700,1210,840,1270,"reel"],"phone":[690,1350,840,1420],"onair":[259,63,581,171]},"screen":[[1.2,64.5],[28.6,64.5],[28.6,77.7],[1.2,77.7]]}}};
+const ERA_TXT = {"50s":{"tv":["تلفاز الخمسينات","1950s TV","أول إعلان مرئي في البيت. انقر لتغيير القناة.","The first ads in the living room. Click to change channel."],"mic":["ميكروفون الإذاعة","Radio mic","صوت المذيع كان أقوى وسيلة تسويق. انقر لتتحدث مع نجم.","The announcer voice sold everything. Click to talk to Najm."],"mixer":["لوحة البث","Broadcast desk","من هنا تُوزَّع الرسالة على الأثير.","Where the message went out on air."],"gramo":["الجرامافون","Gramophone","الإعلان الغنائي يبدأ من أسطوانة.","The jingle started on a record."],"records":["الأسطوانات","Records","أغاني الإعلانات التي حفظها الناس.","Jingles people knew by heart."],"paper":["الجريدة","Newspaper","إعلان الصفحة الكاملة كان ذروة الحملة.","A full-page ad was the big campaign."],"reel":["بكرة الفيلم","Film reel","إعلانات السينما قبل الفيلم.","Cinema ads before the feature."],"radio":["الراديو الخشبي","Valve radio","العائلة كلها تسمع البرنامج المموَّل.","The whole family heard the sponsored show."],"phone":["الهاتف الدوّار","Rotary phone","الحجز كان مكالمة عبر عاملة الهاتف.","Bookings went through the operator."],"onair":["لافتة على الهواء","On air sign","انقر لإطفاء أضواء الاستوديو وإضاءتها.","Click to switch the studio lights."]},"70s":{"tv":["التلفاز الملوّن","Colour TV","الإعلان صار بالألوان. انقر لتغيير القناة.","Ads went colour. Click to change channel."],"mic":["ميكروفون الاستوديو","Studio mic","برامج الحوار والإعلانات المسموعة.","Talk shows and radio spots."],"mixer":["طاولة الميكسر","Mixing desk","نوزّع رسالتك على كل قناة بالمقدار الصحيح.","We mix your message across every channel."],"reels":["مسجّل البكرات","Reel-to-reel","كل إعلان يُسجَّل ويُقصّ بالمقص.","Every spot was recorded and cut by hand."],"cassettes":["الكاسيت","Cassettes","الإعلان صار يُنسخ ويُوزَّع باليد.","Spots copied and handed around."],"films":["أفلام 8 ملم","8mm films","أول فيديو للشركات والمناسبات.","The first company films."],"reel":["بكرة الفيلم","Film reel","إنتاج سينمائي للحملات الكبرى.","Cinema production for big campaigns."],"radio":["راديو الترانزستور","Transistor radio","الإذاعة في الجيب وفي السيارة.","Radio in your pocket and your car."],"phone":["هاتف الأزرار","Push-button phone","خط ساخن للطلبات والحجوزات.","A hotline for orders and bookings."],"onair":["لافتة على الهواء","On air sign","انقر لإطفاء أضواء الاستوديو وإضاءتها.","Click to switch the studio lights."]},"80s":{"tv":["التلفاز والفيديو","TV and VCR","عصر الإعلان التلفزيوني الذهبي. انقر لتغيير القناة.","The golden age of TV ads. Click to change channel."],"mic":["ميكروفون الاستوديو","Studio mic","صوت علامتك في كل إذاعة.","Your brand voice on every station."],"mixer":["طاولة الميكسر","Mixing desk","نوزّع رسالتك على كل قناة بالمقدار الصحيح.","We mix your message across every channel."],"cassettes":["الكاسيت","Cassettes","أشرطة الإعلانات والأغاني.","Tapes of jingles and hits."],"boombox":["المسجّل الكبير","Boombox","الإعلان يمشي في الشارع.","Ads took to the street."],"camcorder":["كاميرا الفيديو","Camcorder","كل شركة صار لها فيلمها.","Every company got its own film."],"vhs":["شريط VHS","VHS tape","أرشيف أعمالنا المرئية. وضع VHS","An archive of our films. VHS mode"],"brick":["الهاتف المحمول الأول","Brick phone","أول هاتف يخرج من المكتب.","The first phone that left the office."],"walkman":["الووكمان","Walkman","الإيقاع في أذن جمهورك.","The beat in their ears."],"onair":["لافتة على الهواء","On air sign","انقر لإطفاء أضواء الاستوديو وإضاءتها.","Click to switch the studio lights."]},"2000s":{"tv":["شاشة الكمبيوتر","CRT monitor","أول موقع للشركة وأول بريد إلكتروني. انقر لتغيير القناة.","The first company website and email. Click to change channel."],"mic":["ميكروفون المكتب","Desk mic","البث يبدأ على الإنترنت.","Broadcasting moves online."],"pc":["الكمبيوتر المكتبي","Desktop PC","التصميم والمونتاج صارا رقميين.","Design and editing went digital."],"cds":["الأقراص المدمجة","CDs","الكتالوج والعرض التقديمي على قرص.","Catalogues and decks on a disc."],"dvd":["مشغّل DVD","DVD player","فيلم الشركة على قرص لامع.","The company film on a shiny disc."],"dvdcase":["علبة DVD","DVD case","أرشيف أعمالنا المرئية. وضع VHS","An archive of our films. VHS mode"],"radio":["الراديو","Radio","إذاعات FM تملأ المدينة.","FM stations everywhere."],"digicam":["الكاميرا الرقمية","Digital camera","صور المنتجات بلا أفلام.","Product shots without film."],"flip":["الهاتف القلّاب","Flip phone","أول رسائل SMS التسويقية.","The first marketing text messages."],"onair":["لافتة على الهواء","On air sign","انقر لإطفاء أضواء الاستوديو وإضاءتها.","Click to switch the studio lights."]},"now":{"tv":["شاشة المحتوى","Content monitor","الإعلانات القصيرة والريلز. انقر لتغيير القناة.","Short ads and reels. Click to change channel."],"mic":["ميكروفون البودكاست","Podcast mic","صوت علامتك في البودكاست. انقر لتتحدث مع نجم.","Your brand on podcasts. Click to talk to Najm."],"iface":["واجهة الصوت","Audio interface","تسجيل نظيف لكل إعلان.","Clean recording for every spot."],"laptop":["اللابتوب","Laptop","المونتاج والحملات والتقارير في جهاز واحد.","Editing, campaigns and reports in one machine."],"buds":["السماعات اللاسلكية","Wireless earbuds","الجمهور يسمع في كل مكان.","Your audience listens everywhere."],"tablet":["الجهاز اللوحي","Tablet","لوحة النتائج والتحليلات. وضع VHS","Results dashboard. VHS mode"],"cam":["الكاميرا","Camera","تصوير المحتوى والمنتجات.","Content and product shoots."],"speaker":["السماعة الذكية","Smart speaker","الإعلان المسموع في البيت.","Audio ads at home."],"phone":["الهاتف الذكي","Smartphone","مساعد بلانيت الذكي جاهز لأسئلتك.","Planet AI assistant is ready."],"ring":["الإضاءة الدائرية","Ring light","انقر لإطفاء الإضاءة وتشغيلها.","Click to switch the light."],"onair":["لافتة على الهواء","On air sign","انقر لإطفاء أضواء الاستوديو وإضاءتها.","Click to switch the studio lights."]},"future":{"tv":["الشاشة الهولوغرامية","Holo panel","إعلانات ثلاثية الأبعاد في الهواء. انقر لتغيير القناة.","3D ads in mid-air. Click to change channel."],"mic":["كرة الصوت","Voice orb","تحدّث مع نجم مباشرة.","Talk to Najm directly."],"mixer":["منصة البث","Broadcast deck","حملة واحدة تتكيّف مع كل شاشة.","One campaign that adapts to every screen."],"crystals":["بلورات البيانات","Data crystals","أرشيف الحملات في بلورة.","Campaign archives in a crystal."],"holo":["جهاز الهولوغرام","Hologram projector","منتجك يظهر أمام العميل.","Your product appears in front of the client."],"glasses":["نظارة الواقع المعزز","AR glasses","الإعلان داخل نظارة العميل. وضع VHS","Ads inside their glasses. VHS mode"],"reel":["البكرة","Reel","إنتاج سينمائي بالذكاء الاصطناعي.","Cinema-grade AI production."],"orb":["مساعد الذكاء الاصطناعي","AI orb","يلتقط إشارة السوق قبل الجميع.","Catches the market signal first."],"phone":["الهاتف الزجاجي","Glass phone","مساعد بلانيت الذكي جاهز لأسئلتك.","Planet AI assistant is ready."],"drone":["طائرة التصوير","Drone","لقطات جوية لكل حملة.","Aerial shots for every campaign."],"onair":["لافتة على الهواء","On air sign","انقر لإطفاء أضواء الاستوديو وإضاءتها.","Click to switch the studio lights."]}};
 const NOTES_AR = ['فكرة جيدة + تنفيذ متقن = نتيجة', 'الجمهور أولًا، ثم التصميم', 'قِس كل شيء. حسّن كل أسبوع', 'هوية واحدة على كل الشاشات', 'الذكاء الاصطناعي يسرّع، والإنسان يقرر'];
 const NOTES_EN = ['Good idea + sharp craft = results', 'Audience first, then design', 'Measure everything. Improve weekly', 'One identity on every screen', 'AI speeds it up, people decide'];
 const POL_IMGS = ['m02', 'm03', 'm05', 'm08', 'm09', 'm13', 'm17', 'm21', 'm04', 'm12'];
@@ -185,16 +187,21 @@ function stageFit() {
     hero.style.setProperty('--pcx', ox + w * (a + c) / 200 + 'px'); hero.style.setProperty('--pcy', oy + h * (b2 + d2) / 200 + 'px'); hero.style.setProperty('--pw', w * (c - a) / 100 + 'px'); hero.style.setProperty('--ph', h * (d2 - b2) / 100 + 'px'); }
   paintLight();
 }
+let deskKey = '';
+const eraCur = () => root.dataset.era || ls.get('era', 'now');
 function buildDesk() {
-  const want = innerWidth / innerHeight < .9 ? 'm' : 'd'; if (want === lay) { stageFit(); return; }
-  lay = want; L = LAYOUT[lay];
+  const want = innerWidth / innerHeight < .9 ? 'm' : 'd', era = eraCur(), key = want + era; if (key === deskKey) { stageFit(); return; }
+  deskKey = key; lay = want; L = LAYOUT[lay]; tvOn = false; tvCh = 0;
+  const EL = ERA_LAY[era] && ERA_LAY[era][lay];
+  if (EL) L = Object.assign({}, L, { img: `a/era/${era}/${lay}.webp`, sk: `a/era/${era}/${lay}-sk.webp`, o: EL.o, screen: EL.screen, era });
+  hero.dataset.scene = EL ? era : '';
   $('#deskBase').src = L.img; $('#deskSk').src = L.sk;
-  objs.innerHTML = ''; $$('.tvscreen', stage).forEach(e => e.remove()); $('#sparks').innerHTML = '';
-  for (const [k, [x0, y0, x1, y1]] of Object.entries(L.o)) {
-    const b = document.createElement('button');
-    b.className = 'obj o-' + k; b.dataset.k = k; b.setAttribute('aria-label', OBJ_TXT[k][6]);
+  objs.innerHTML = ''; $$('.tvscreen', stage).forEach(e => e.remove()); $('#progmon') && $('#progmon').remove(); $('#sparks').innerHTML = '';
+  for (const [n, [x0, y0, x1, y1, act]] of Object.entries(L.o)) {
+    const k = act || n, b = document.createElement('button'), et = L.era && ERA_TXT[L.era][n];
+    b.className = 'obj o-' + k + (n !== k ? ' o-' + n : ''); b.dataset.k = k; b.dataset.n = n; b.setAttribute('aria-label', et ? et[1] : OBJ_TXT[k][6]);
     b.style.cssText = `left:${x0 / L.W * 100}%;top:${y0 / L.H * 100}%;width:${(x1 - x0) / L.W * 100}%;height:${(y1 - y0) / L.H * 100}%`;
-    b.innerHTML = `<img src="a/obj/${L.pre}${k}.webp" alt="" draggable="false">`;
+    b.innerHTML = `<img src="${L.era ? `a/era/${L.era}/${lay}-${n}.webp` : `a/obj/${L.pre}${k}.webp`}" alt="" draggable="false">`;
     objs.appendChild(b);
   }
   /* TV screen */
@@ -219,7 +226,7 @@ function buildDesk() {
 function paintLight() {
   if (!L) return;
   if (L.studio) { dark.style.webkitMaskImage = dark.style.maskImage = 'none'; glow.style.opacity = 0; dark.style.opacity = lampOn ? 0 : .78;
-    hero.classList.toggle('lights-off', !lampOn); const s = $('.o-onair'); if (s) s.classList.toggle('lit', lampOn); return; }
+    hero.classList.toggle('lights-off', !lampOn); $$('.o-onair').forEach(s => s.classList.toggle('lit', lampOn)); return; }
   const lp = $('.o-lamp'); if (!lp) return;
   const sw = stage.offsetWidth, sh = stage.offsetHeight;
   const lw = lp.offsetWidth, lh = lp.offsetHeight;
@@ -252,7 +259,8 @@ function bubble(el, title, text, href, label) {
   bub.style.left = x + 'px'; bub.style.top = y + 'px';
   clearTimeout(bubT); bubT = setTimeout(() => bub.hidden = true, 4200);
 }
-function info(el, k, extra) { const t = OBJ_TXT[k]; bubble(el, T(t[0], t[6]), extra || T(t[1], t[2]), t[3], T(t[4], t[5])); }
+function info(el, k, extra) { const t = OBJ_TXT[k], et = L && L.era && el.dataset.n && ERA_TXT[L.era][el.dataset.n];
+  if (et) bubble(el, T(et[0], et[1]), extra || T(et[2], et[3]), t[3], T(t[4], t[5])); else bubble(el, T(t[0], t[6]), extra || T(t[1], t[2]), t[3], T(t[4], t[5])); }
 function anim(el, cls, ms) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }
 function fxBox(el) { const f = document.createElement('div'); f.className = 'fxbox'; f.style.cssText = `left:${el.style.left};top:${el.style.top};width:${el.style.width};height:${el.offsetHeight / stage.offsetHeight * 100}%`; $('#sparks').appendChild(f); return f; }
 function rings(el, color) {
@@ -336,10 +344,13 @@ function wireObjs() {
       el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); lampClick(el); } });
       return;
     }
-    el.addEventListener('click', () => { ac(); $('#heroHint').classList.add('gone'); ACT[k](el); });
+    el.addEventListener('click', () => { ac(); $('#heroHint').classList.add('gone'); ACT[k](el); eraSnd(k === 'phone' ? 'call' : k === 'deck' ? 'dev' : ''); });
   });
 }
+/* each era's devices have their own sounds */
+function eraSnd(kind) { if (!kind || !L || !L.era || !soundOn) return; const n = 'sfx/era/' + L.era + '-' + kind; loadR(n).then(b => { if (b) { const p = radPlay(b, .7, false); if (p) setTimeout(() => { try { p.s.stop(); } catch (e) {} }, 4500); } }); }
 addEventListener('resize', buildDesk);
+new MutationObserver(() => { const was = deskKey; buildDesk(); if (deskKey !== was && was) { eraSnd('dev'); dispatchEvent(new Event('resize')); } }).observe(root, { attributes: true, attributeFilter: ['data-era'] });
 buildDesk();
 document.fonts && document.fonts.ready.then(paintLight);
 $('#deskBase').addEventListener('load', stageFit);
@@ -623,7 +634,7 @@ const HOSTS = {
 };
 const TURNS = { 'ar-0': [0, 9.62, 19.47, 23.63], 'ar-5': [0, 8.73, 18.43, 22.74], 'en-0': [0, 9.62, 20.52, 24.94], 'en-5': [0, 7.29, 16.1, 19.14] };
 const TVID = { 3: 'a/v/ai0.mp4', 7: 'a/v/w07.mp4' };
-const ERA_L = { now: ['صوت اليوم', 'Today'], '50s': ['إذاعة الخمسينات', '1950s radio'], '70s': ['كاسيت السبعينات', '1970s cassette'], '80s': ['ستيريو الثمانينات', '1980s stereo'], future: ['بثّ المستقبل', 'Future broadcast'] };
+const ERA_L = { now: ['صوت اليوم', 'Today'], '50s': ['إذاعة الخمسينات', '1950s radio'], '70s': ['كاسيت السبعينات', '1970s cassette'], '2000s': ['رقمي الألفينات', '2000s digital'], '80s': ['ستيريو الثمانينات', '1980s stereo'], future: ['بثّ المستقبل', 'Future broadcast'] };
 const TB = {};
 function tbuf(n) {
   if (TB[n]) return TB[n]; const c = ac(); if (!c) return Promise.reject();
@@ -645,11 +656,12 @@ function eraChain(c, era, out) {
   let chain;
   if (era === '50s') chain = [f('highpass', 260, .7), f('lowpass', 3600, .9), f('peaking', 1700, 1, 5)];
   else if (era === '70s') chain = [f('highpass', 70), f('lowshelf', 220, 0, 3), f('lowpass', 7500, .6), f('peaking', 3000, 1, -1.5)];
+  else if (era === '2000s') chain = [f('highpass', 80), f('peaking', 2500, 1, 2), f('highshelf', 8000, 0, -2), f('lowpass', 11000)];
   else if (era === '80s') chain = [f('highpass', 60), f('peaking', 3200, .9, 2.5), f('highshelf', 9000, 0, 2), f('lowpass', 13000)];
   else if (era === 'future') chain = [f('highpass', 45), f('lowshelf', 120, 0, 2), f('peaking', 4200, .8, 2.5), f('highshelf', 11000, 0, 3)];
   else chain = [f('highpass', 55), f('peaking', 3500, .8, 2), f('highshelf', 10000, 0, 1.5)];
   let n = head; chain.forEach(x => { n.connect(x); n = x; }); n.connect(cmp); cmp.connect(out);
-  const noise = { '50s': ['crackle', .5, 'bandpass', 2500], '70s': ['hiss', .006, 'highpass', 5000], '80s': ['hiss', .0025, 'highpass', 7000] }[era];
+  const noise = { '50s': ['crackle', .5, 'bandpass', 2500], '70s': ['hiss', .006, 'highpass', 5000], '80s': ['hiss', .0025, 'highpass', 7000], '2000s': ['hiss', .0012, 'highpass', 9000] }[era];
   if (noise) { const s = c.createBufferSource(), g = c.createGain(), fl = f(noise[2], noise[3]); s.buffer = noiseBuf(c, noise[0]); s.loop = true; g.gain.value = noise[1]; s.connect(fl).connect(g).connect(out); s.start(); extra.push(s); }
   return { head, extra };
 }
@@ -754,7 +766,7 @@ $('#bbStop').addEventListener('click', () => { play(false); tpStop(); sfx('clunk
 $('#kEject').addEventListener('click', () => { if (tape < 0) { doorOpen(true).then(() => wait(500)).then(() => doorOpen(false)); return; } if (!busy) { busy = true; ejectTape(false).then(() => busy = false); } });
 $('#kFf').addEventListener('click', () => windTape(1));
 $('#tsPlay').addEventListener('click', () => play(TP.st !== 'play'));
-$('#tsEra').addEventListener('click', () => { const E = ['50s', '70s', '80s', 'now', 'future'], n = E[(E.indexOf(eraNow()) + 1) % E.length]; const b = document.querySelector(`#ctl button[data-k="era"][data-v="${n}"]`); if (b) b.click(); });
+$('#tsEra').addEventListener('click', () => { const E = ['50s', '70s', '80s', '2000s', 'now', 'future'], n = E[(E.indexOf(eraNow()) + 1) % E.length]; const b = document.querySelector(`#ctl button[data-k="era"][data-v="${n}"]`); if (b) b.click(); });
 $('#tsRew').addEventListener('click', () => windTape(-1));
 $('#tsFf').addEventListener('click', () => windTape(1));
 $('#tsStop').addEventListener('click', () => $('#bbStop').click());
@@ -1794,8 +1806,8 @@ secret = k => { const had = got.has(k); _secret(k); if (!had) { track('secret_fo
 /* ================= header music mixer: one track per era, level, play / pause, dips under voices ================= */
 (() => {
   const TR = { '50s': [['سوينغ الفرقة الكبيرة', 'Big band swing'], ['روك آند رول', 'Rock and roll']], '70s': [['ديسكو فانك', 'Disco funk'], ['سول دافئ', 'Warm soul']],
-    '80s': [['سينث بوب', 'Synth-pop'], ['إلكترو فانك', 'Electro funk']], now: [['لو فاي هاوس', 'Lo-fi house'], ['فيوتشر باس', 'Future bass']], future: [['مقصورة فضائية', 'Starship cockpit'], ['سايبر إلكترونيكا', 'Cyber electronica']] };
-  const ERA_N = { '50s': ['الخمسينات', 'The 1950s'], '70s': ['السبعينات', 'The 1970s'], '80s': ['الثمانينات', 'The 1980s'], now: ['اليوم', 'Today'], future: ['المستقبل', 'The future'] };
+    '80s': [['سينث بوب', 'Synth-pop'], ['إلكترو فانك', 'Electro funk']], '2000s': [['يورو دانس', 'Eurodance'], ['آر أند بي الألفينات', '2000s R&B pop']], now: [['لو فاي هاوس', 'Lo-fi house'], ['فيوتشر باس', 'Future bass']], future: [['مقصورة فضائية', 'Starship cockpit'], ['سايبر إلكترونيكا', 'Cyber electronica']] };
+  const ERA_N = { '50s': ['الخمسينات', 'The 1950s'], '70s': ['السبعينات', 'The 1970s'], '80s': ['الثمانينات', 'The 1980s'], '2000s': ['التسعينات والألفينات', 'The 1990s and 2000s'], now: ['اليوم', 'Today'], future: ['المستقبل', 'The future'] };
   const panel = $('#mxPanel'), btn = $('#tMusic'); if (!panel || !btn) return;
   const MX = { on: ls.get('mx', true), vol: +ls.get('mxVol', 40), era: '', i: 0, cur: null, tok: 0, duck: 1 };
   const L = () => lang === 'ar' ? 0 : 1, era = () => TR[eraNow()] ? eraNow() : 'now', lvl = () => MX.vol / 100 * .5 * MX.duck;
