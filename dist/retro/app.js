@@ -58,7 +58,7 @@ const BUF = {};
 function loadS(n) { if (n in BUF) return; BUF[n] = null; const c = ac(); if (!c) { delete BUF[n]; return; }
   fetch('a/sfx/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).then(d => BUF[n] = d).catch(() => {}); }
 function playS(n, v = .6, loop = false) { const c = ac(), b = BUF[n]; if (!c || !b) return null;
-  const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = loop; g.gain.value = v; s.connect(g); g.connect(OUT()); s.start(); return { s, g }; }
+  const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = loop; if (!loop) s.playbackRate.value = .9 + Math.random() * .2; g.gain.value = v; s.connect(g); g.connect(OUT()); s.start(); return { s, g }; }
 addEventListener('pointerdown', () => { if (soundOn) { [...new Set(Object.values(SFX)), 'projector'].forEach(loadS); ac(); setTimeout(() => { try { tvAudio(); } catch (e) {} }, 60); } }, { once: true, capture: true });
 function sfx(k, n = 0) {
   if (!soundOn) return;
@@ -442,9 +442,10 @@ function setChannel(n, quiet) {
     ch = -1; zap(); tvAudioStop(); $('#testcard').hidden = false; tvVid.pause(); osd.textContent = 'CH 00'; osd.classList.add('show');
     renderChannel(-1); secret('test'); return;
   }
+  if (ch >= 0 && tvVid.currentSrc && !isNaN(tvVid.currentTime)) TVPOS['v' + ch] = tvVid.currentTime;
   ch = ((n % N) + N) % N; $('#testcard').hidden = true;
-  tvAudioStop(); if (!quiet) { zap(1000); sfx('tshh'); tvVid.pause(); }
-  clearTimeout(swapT); swapT = setTimeout(() => { tvVid.poster = CH[ch].poster || ''; tvVid.classList.toggle('logo', !!CH[ch].logo); if (CH[ch].v) { tvVid.src = CH[ch].v; tvVid.play().catch(() => {}); } else { tvVid.removeAttribute('src'); tvVid.load(); } tvAudio(); }, quiet ? 0 : 900);
+  tvAudioStop(); if (!quiet) { zap(1000); if (Math.random() < .35) sfx('tshh'); else fxLoad(FXV.fm).then(b => { if (b && soundOn) radPlay(b, .3, false, Math.random() * b.duration * .3, .85 + Math.random() * .35); }); tvVid.pause(); }
+  clearTimeout(swapT); swapT = setTimeout(() => { tvVid.poster = CH[ch].poster || ''; tvVid.classList.toggle('logo', !!CH[ch].logo); if (CH[ch].v) { const at = TVPOS['v' + ch]; tvVid.src = CH[ch].v; if (at) tvVid.addEventListener('loadedmetadata', () => { try { tvVid.currentTime = at % (tvVid.duration || 1e9); } catch (e) {} }, { once: true }); tvVid.play().catch(() => {}); } else { tvVid.removeAttribute('src'); tvVid.load(); } tvAudio(); }, quiet ? 0 : 900);
   osd.textContent = 'CH ' + String(ch + 1).padStart(2, '0') + (CH[ch].live ? ' · LIVE' : ''); osd.classList.add('show'); clearTimeout(osdT); osdT = setTimeout(() => osd.classList.remove('show'), 2200);
   seen.add(ch); ls.set('chs', [...seen]); $('#fCh').textContent = seen.size;
   renderChannel(ch); renderRemote();
@@ -471,12 +472,13 @@ $('#knobPrev').addEventListener('click', e => { knobRot -= 45; e.currentTarget.s
 let tvVisible = false;
 /* sound on the TV: client videos keep their own audio; the silent service clips get a presenter and a bed */
 const TV_BED = ['1023', '883', '987', '1059', '919', '951', '973', '1011'], TVA = { bed: null, vo: null, key: '', talking: false, at: 0 };
-function tvAudioStop() { radFade(TVA.bed); radFade(TVA.vo); TVA.bed = TVA.vo = null; TVA.key = ''; TVA.talking = false; }
+const TVPOS = {};
+function tvAudioStop() { if (TVA.key && AC) { const now = AC.currentTime; TVPOS[TVA.key] = { vo: TVA.vo ? now - TVA.vo.t0 : (TVPOS[TVA.key] || {}).done ? -1 : 0, bed: TVA.bed ? now - TVA.bed.t0 : 0, done: !TVA.vo && TVA.bed ? 1 : 0 }; } radFade(TVA.bed); radFade(TVA.vo); TVA.bed = TVA.vo = null; TVA.key = ''; TVA.talking = false; }
 function tvAudio() { tvAudioStop(); TVA.at = Date.now(); const n = ch; if (n < 0 || !soundOn || !tvVisible || !CH[n]) { tvVid.muted = true; return; }
   if (CH[n].live) { tvVid.muted = false; tvVid.volume = 1; tvVid.play().catch(() => { tvVid.muted = true; tvVid.play().catch(() => {}); }); return; }
   tvVid.muted = true; if (n >= TV_BED.length) return; const key = n + lang; TVA.key = key;
   Promise.all([loadR('rd/bed-' + TV_BED[n]), loadR('rd/tv-' + lang + '-' + n)]).then(([bb, vb]) => { if (TVA.key !== key || ch !== n || !soundOn || !tvVisible) return;
-    TVA.bed = radPlay(bb, vb ? .18 : .35, true); if (vb) { TVA.vo = radPlay(vb, .95, false); if (TVA.vo) { TVA.talking = true; TVA.vo.s.onended = () => { if (TVA.key !== key) return; TVA.talking = false; if (TVA.bed && AC) TVA.bed.g.gain.linearRampToValueAtTime(.35, AC.currentTime + 1); }; } } }); }
+    const P = TVPOS[key], said = P && (P.done || P.vo < 0); TVA.bed = radPlay(bb, vb && !said ? .18 : .35, true, P ? P.bed : Math.random() * (bb ? bb.duration : 0)); if (vb && !said) { TVA.vo = radPlay(vb, .95, false, P ? P.vo : 0); if (TVA.vo) { TVA.talking = true; TVA.vo.s.onended = () => { if (TVA.key !== key) return; TVA.vo = null; TVA.talking = false; if (TVA.bed && AC) TVA.bed.g.gain.linearRampToValueAtTime(.35, AC.currentTime + 1); }; } } }); }
 /* the dial turns by itself every few seconds: detent clicks, one second of static, next channel */
 setInterval(() => { if (!tvVisible || document.hidden || Date.now() - lastTouch < 15000 || ch < 0 || root.dataset.motion === 'still') return;
   if (TVA.talking || (soundOn && !tvVid.muted && Date.now() - TVA.at < 19000)) return;
@@ -897,9 +899,30 @@ const fKey = f => String(Math.round(f * 10));
 const RB = {}, RAD = { bed: null, vo: null, key: '', liveSaid: false };
 function loadR(n) { if (RB[n] !== undefined) return RB[n]; const c = ac(); if (!c) return Promise.resolve(null);
   return RB[n] = fetch('a/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).catch(() => null); }
-function radPlay(buf, v, loop) { const c = ac(); if (!c || !buf) return null; const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.loop = loop; g.gain.setValueAtTime(.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(v, c.currentTime + .6); s.connect(g); g.connect(OUT()); s.start(); return { s, g }; }
+function radPlay(buf, v, loop, off = 0, rate = 1) { const c = ac(); if (!c || !buf) return null; const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.loop = loop; if (rate !== 1) s.playbackRate.value = rate; g.gain.setValueAtTime(.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(v, c.currentTime + .6); s.connect(g); g.connect(OUT()); s.start(0, Math.max(0, off % buf.duration || 0)); return { s, g, t0: c.currentTime - (off || 0), buf }; }
 function radFade(x, t = .35) { if (!x || !AC) return; try { x.g.gain.cancelScheduledValues(AC.currentTime); x.g.gain.setValueAtTime(Math.max(.0001, x.g.gain.value), AC.currentTime); x.g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + t); x.s.stop(AC.currentTime + t + .05); } catch (e) {} }
-function radStop() { radFade(RAD.bed); radFade(RAD.vo); radFade(RAD.fx); RAD.bed = RAD.vo = RAD.fx = null; RAD.key = ''; $('#station').classList.remove('playing'); }
+/* iPhone only lets a page speak after a touch: unlock the voice on the first one */
+addEventListener('pointerdown', () => { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {} }, { once: true, capture: true });
+/* the live band reads its headline aloud (device voice), over a lowered bed */
+function radRead(text, myKey, done) {
+  const S = window.speechSynthesis; if (!S || !text) return done();
+  const clean = String(text).replace(/[·•|]/g, '، ').replace(/\(\+?([\d.,]+)%\)/g, '، بزيادة $1 بالمئة').replace(/(\d),(?=\d{3})/g, '$1').replace(/\s+/g, ' ').trim();
+  const u = new SpeechSynthesisUtterance(clean); u.lang = lang === 'ar' ? 'ar-SA' : 'en-GB'; u.rate = lang === 'ar' ? .95 : 1; u.pitch = 1;
+  const vs = S.getVoices().filter(x => x.lang.toLowerCase().startsWith(lang === 'ar' ? 'ar' : 'en')); if (vs.length) u.voice = vs.find(v => /maged|majed|tarik|hamed|daniel|arthur/i.test(v.name)) || vs[0];
+  let fin = false; const end = () => { if (fin) return; fin = true; clearInterval(RAD.ttsKeep); done(); };
+  u.onend = end; u.onerror = end; S.cancel(); RAD.tts = myKey; S.speak(u);
+  RAD.ttsKeep = setInterval(() => { if (RAD.key !== myKey) { S.cancel(); end(); } else if (S.paused) S.resume(); }, 800);
+  setTimeout(end, 60000);
+}
+/* each programme remembers where it was, so coming back carries on instead of starting over */
+const RADPOS = {};
+function radSave() { if (!RAD.key || !AC || !RAD.prog) return; const P = RAD.prog, now = AC.currentTime;
+  RADPOS[RAD.key] = { i: RAD.vo ? P.i - 1 : P.i, off: RAD.vo ? now - RAD.vo.t0 : 0, bed: RAD.bed ? now - RAD.bed.t0 : 0, n: P.n }; }
+function radStop() { radSave(); if (RAD.tts && window.speechSynthesis) { speechSynthesis.cancel(); RAD.tts = null; } radFade(RAD.bed); radFade(RAD.vo); radFade(RAD.fx); RAD.bed = RAD.vo = RAD.fx = null; RAD.key = ''; RAD.prog = null; $('#station').classList.remove('playing'); }
+/* tuning noises vary every time: several recordings, pitch and start point picked at random */
+const FXV = { fm: ['rd/fx-tune', 'rd/fx-tune2', 'rd/fx-tune3', 'rd/fx-tune4'], am: ['rd/fx-sw', 'rd/fx-sw2', 'rd/fx-sw3'], id: ['rd/fx-ident', 'rd/fx-ident2', 'rd/fx-ident3'] };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const fxLoad = list => { const n = pick(list); return loadR(n).then(b => b || loadR(list[0])); };
 let voT;
 /* every station is a programme: a tuning sweep, the station sting, then several voices in turn over its music */
 const PROG = { 883: ['call', 'القاهرة', 'Cairo'], 919: ['song', 'الإسكندرية', 'Alexandria'], 951: ['ad', 'دبي', 'Dubai'], 987: ['song', 'الرياض', 'Riyadh'], 1023: ['trailer', 'بيروت', 'Beirut'], 1059: ['news', 'عمّان', 'Amman'],
@@ -910,19 +933,22 @@ function voice(on) { clearTimeout(voT); radStop(); if (!soundOn || !cVisFm || !o
   const k = fKey(on.f), myKey = band + k + lang; RAD.key = myKey;
   const bedN = on.res ? 'tp/bed-news' : 'rd/bed-' + k;
   const segs = on.res ? (RAD.liveSaid ? [] : ['rd/' + lang + '-live']) : ['rd/' + lang + '-' + k, ...(PROG[k] ? ['rd/' + lang + '-' + k + '-a', 'rd/' + lang + '-' + k + '-b'] : [])];
-  const fx = band === 'am' ? 'rd/fx-sw' : 'rd/fx-tune';
-  loadR(fx).then(fb => { if (RAD.key !== myKey || !soundOn || !cVisFm || !fb) return; RAD.fx = radPlay(fb, band === 'am' ? .32 : .4, false); });
+  const pos = RADPOS[myKey], resume = !!pos;
+  fxLoad(band === 'am' ? FXV.am : FXV.fm).then(fb => { if (RAD.key !== myKey || !soundOn || !cVisFm || !fb) return; RAD.fx = radPlay(fb, band === 'am' ? .3 : .38, false, Math.random() * fb.duration * .4, .82 + Math.random() * .4); });
   voT = setTimeout(() => {
     radFade(RAD.fx, .5);
-    Promise.all([loadR(bedN), loadR('rd/fx-ident'), ...segs.map(loadR)]).then(([bb, ib, ...vbs]) => {
+    Promise.all([loadR(bedN), resume ? Promise.resolve(null) : fxLoad(FXV.id), ...segs.map(loadR)]).then(([bb, ib, ...vbs]) => {
       if (RAD.key !== myKey || !soundOn || !cVisFm) return;
-      const vs = vbs.filter(Boolean); if (ib) radPlay(ib, .5, false);
-      RAD.bed = radPlay(bb, vs.length ? .22 : .42, true); $('#station').classList.add('playing');
+      const vs = vbs.filter(Boolean); if (ib) radPlay(ib, .5, false, 0, .92 + Math.random() * .16);
+      RAD.bed = radPlay(bb, vs.length ? .22 : .42, true, resume ? pos.bed : Math.random() * (bb ? bb.duration : 0)); $('#station').classList.add('playing');
       if (on.res && vs.length) RAD.liveSaid = true;
-      let i = 0; const next = () => { if (RAD.key !== myKey) return;
-        if (i >= vs.length) { if (RAD.bed && AC) RAD.bed.g.gain.linearRampToValueAtTime(.42, AC.currentTime + 1.2); RAD.vo = null; if (fmScanOn) fmScanNext(vs.length ? 2600 : 7000); return; }
-        RAD.vo = radPlay(vs[i++], .95, false); if (RAD.vo) RAD.vo.s.onended = () => setTimeout(next, 450); else next(); };
-      setTimeout(next, ib ? 900 : 0);
+      const P = RAD.prog = { i: resume ? pos.i : 0, n: vs.length }; let first = resume ? pos.off : 0;
+      const next = () => { if (RAD.key !== myKey) return;
+        if (P.i >= vs.length && on.res && !P.read) { P.read = 1; if (RAD.bed && AC) RAD.bed.g.gain.linearRampToValueAtTime(.14, AC.currentTime + .6);
+          return radRead(on[lang][0] + '. ' + on[lang][1], myKey, () => { if (RAD.key === myKey) setTimeout(next, 600); }); }
+        if (P.i >= vs.length) { if (RAD.bed && AC) RAD.bed.g.gain.linearRampToValueAtTime(.42, AC.currentTime + 1.2); RAD.vo = null; if (fmScanOn) fmScanNext(vs.length ? 2600 : 7000); return; }
+        RAD.vo = radPlay(vs[P.i++], .95, false, first); first = 0; if (RAD.vo) RAD.vo.s.onended = () => { if (RAD.key === myKey) { RAD.vo = null; setTimeout(next, 450); } }; else next(); };
+      setTimeout(next, ib ? 900 : resume ? 300 : 0);
     });
   }, band === 'am' ? 1500 : 1100);
 }
