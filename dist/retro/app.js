@@ -608,14 +608,24 @@ function bindTape(el) {
 }
 
 /* ================= Planet FM (tuner after 21st's FM Radio Tuner) ================= */
-const STATIONS = [
+/* FM band: tune to your problem, get the diagnosis and the cure. AM band: how we work. */
+const PROBLEMS = [
+  { f: 88.3, cure: [3, 1], ar: ['مبيعاتي ضعيفة', 'الإعلان لا يصل إلى المشتري الصحيح، أو يصل ولا يقنعه. نبدأ بتحديد الجمهور والرسالة، ثم نقيس كل جنيه.'], en: ['My sales are low', 'Your ads are not reaching the right buyer, or they reach and do not convince. We fix the audience and the message first, then track every pound.'] },
+  { f: 91.9, cure: [4, 2], ar: ['لا أحد يعرف علامتي', 'العلامة بلا ملامح لا يتذكرها أحد. نصمم هوية واضحة ونجعلها حاضرة كل يوم على المنصات.'], en: ['Nobody knows my brand', 'A brand with no face is a brand nobody remembers. We build a clear identity and keep it present every day.'] },
+  { f: 95.1, cure: [5], ar: ['موقعي قديم أو لا أملك موقعًا', 'الزائر يحكم عليك في ثلاث ثوانٍ. نبني موقعًا أو متجرًا سريعًا بالعربية والإنجليزية مع لوحة تحكم بيدك.'], en: ['My website is old, or I have none', 'A visitor judges you in three seconds. We build a fast Arabic and English site or store with a dashboard you control.'] },
+  { f: 98.7, cure: [2, 1], ar: ['صفحاتي بلا تفاعل', 'المنشورات العشوائية لا تبني جمهورًا. نضع خطة شهرية ومقاطع قصيرة تُشاهَد ونرد على جمهورك يوميًا.'], en: ['My pages get no engagement', 'Random posts do not build an audience. We plan the month, make reels people watch and answer your community daily.'] },
+  { f: 102.3, cure: [0, 6], ar: ['التصوير مكلف وبطيء', 'نمزج التصوير الحقيقي بالإنتاج بالذكاء الاصطناعي، فتحصل على صور وفيديو بجودة سينمائية في وقت أقل وبتكلفة أقل.'], en: ['Shoots are slow and costly', 'We mix real shoots with AI production: cinema-grade visuals in less time, for less money.'] },
+  { f: 105.9, cure: ['erp'], ar: ['شركتي تحتاج نظامًا يديرها', 'الجداول المبعثرة تُضيّع المال والوقت. نبني نظامًا واحدًا للمبيعات والمخزون والموظفين والحسابات.'], en: ['My company needs a system', 'Scattered spreadsheets waste money and time. We build one system for sales, stock, staff and accounts.'] },
+  { f: 107.7, secret: 1, ar: ['محطة سرية · ستوديو بلانيت', 'لقد وجدتَ المحطة التي نستمع إليها في ساعات العمل الليلية. أرسل "107.7" عبر واتساب لنعرف أنك من الفضوليين المميزين.'], en: ['Secret station · Planet studio', 'You found the station we play on late nights. Send "107.7" on WhatsApp and we will know you are one of the curious ones.'] },
+];
+const METHOD = [
   { f: 89.5, ar: ['1 · نُصغي', 'الخطوة الأولى: جلسة نتعرف فيها على علامتك وهدفك وجمهورك. لا تصميم قبل الفهم.'], en: ['1 · We listen', 'Step one: a session to understand the brand, the goal and the audience. No design before we understand.'] },
   { f: 93.7, ar: ['2 · نخطط', 'خطة واضحة: الرسائل، والقنوات، والميزانية، والمواعيد. كل شيء موثق ومتفق عليه.'], en: ['2 · We plan', 'A clear plan: messages, channels, budget and dates. Everything written down and agreed.'] },
   { f: 97.3, ar: ['3 · ننتج بالذكاء الاصطناعي والإتقان', 'يصمم فريقنا ويصوّر وينتج، ويسرّع الذكاء الاصطناعي العمل ويخفض التكلفة.'], en: ['3 · We make it, AI + craft', 'Our team designs, shoots and produces; AI speeds it up and trims the cost.'] },
   { f: 101.1, ar: ['4 · نُطلق البث', 'نطلق الحملة ونتابعها يومًا بيوم على كل منصة.'], en: ['4 · We go on air', 'We launch the campaign and run it day by day on every platform.'] },
   { f: 104.5, ar: ['5 · نقيس ونحسّن', 'تقارير بالأرقام، ونعدّل ما يلزم حتى تظهر النتائج.'], en: ['5 · We measure & improve', 'Reports with real numbers; we adjust what needs adjusting until results show.'] },
-  { f: 107.7, secret: 1, ar: ['محطة سرية · ستوديو بلانيت', 'لقد وجدتَ المحطة التي نستمع إليها في ساعات العمل الليلية. أرسل "107.7" عبر واتساب لنعرف أنك من الفضوليين المميزين.'], en: ['Secret station · Planet studio', 'You found the station we play on late nights. Send "107.7" on WhatsApp and we will know you are one of the curious ones.'] },
 ];
+let band = 'fm', STATIONS = PROBLEMS;
 const MIN = 87.5, MAX = 108, UNIT = 120; /* px per MHz */
 let freq = 87.9, vis = freq, vel = 0, tgt = freq, dragging = false, springing = false, lastSt = null;
 const dial = $('#dial'), ticks = $('#ticks');
@@ -646,14 +656,31 @@ function renderStation(force) {
   $('#stFreq').textContent = freq.toFixed(1) + ' MHz' + (on ? ' · ON AIR' : ' · ' + T('تشويش…', 'static…'));
   if (on !== lastSt || force) {
     lastSt = on;
-    if (on) { $('#stTitle').textContent = on[lang][0]; $('#stText').textContent = on[lang][1]; if (on.secret) secret('fm'); }
-    else { $('#stTitle').textContent = T('تشويش…', 'Kshhhhh…'); $('#stText').textContent = T('حرّك المؤشر حتى تلتقط محطة. خمس محطات تروي منهجية عملنا… وواحدة مخفية.', 'Move the needle until you catch a station. Five of them tell how we work… and one is hidden.'); }
+    if (on) { $('#stTitle').textContent = on[lang][0]; $('#stText').textContent = on[lang][1]; if (on.secret) secret('fm'); if (!force) voice(on); }
+    else { $('#stTitle').textContent = T('تشويش…', 'Kshhhhh…'); $('#stText').textContent = band === 'fm' ? T('ما الذي يقلقك في عملك؟ حرّك المؤشر حتى تلتقط محطة مشكلتك، وسنقول لك التشخيص والعلاج.', 'What worries you in your business? Move the needle to the station of your problem and we will give you the diagnosis and the cure.') : T('حرّك المؤشر حتى تلتقط محطة. خمس محطات تروي منهجية عملنا.', 'Move the needle until you catch a station. Five of them tell how we work.'); }
+    renderCure(on);
     renderPresets();
   }
   drawDigits(freq.toFixed(1)); $('#tuner').setAttribute('aria-valuenow', freq.toFixed(1));
 }
+function renderCure(on) {
+  const box = $('#stCure'); if (!box) return;
+  if (!on || !on.cure) { box.hidden = true; return; } box.hidden = false;
+  $('#cureChips').innerHTML = on.cure.map(c => c === 'erp' ? `<a class="chip" href="https://erp.theplanetco.com" target="_blank" rel="noopener">${T('أنظمة ERP', 'ERP systems')} ↗</a>` : `<button class="chip" data-ch="${c}">CH ${String(c + 1).padStart(2, '0')} · ${CH[c][lang][0]}</button>`).join('');
+  $$('#cureChips [data-ch]').forEach(b => b.addEventListener('click', () => { sfx('switch'); $('#onair').scrollIntoView({ behavior: 'smooth' }); setTimeout(() => setChannel(+b.dataset.ch), 650); }));
+  $('#cureCta').href = WA + '?text=' + encodeURIComponent(T('مرحبًا بلانيت، مشكلتي: ', 'Hello Planet, my problem: ') + on[lang][0]);
+}
+const VO = {}; let voT;
+function voice(on) { clearTimeout(voT); if (!soundOn || band !== 'fm' || on.secret || !cVisFm) return;
+  const k = 'vo-' + lang + '-' + String(on.f).replace('.', ''); voT = setTimeout(() => { if (BUF[k]) { if (VO.cur) try { VO.cur.s.stop(); } catch (e) {} VO.cur = playS(k, .9); } else loadS(k); }, 350); }
+let cVisFm = false; new IntersectionObserver(([e]) => { cVisFm = e.isIntersecting; if (cVisFm) PROBLEMS.filter(p => !p.secret).forEach(p => loadS('vo-' + lang + '-' + String(p.f).replace('.', ''))); }, { threshold: .3 }).observe($('#fm'));
+$$('#bandSw button').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.b === band) return; band = b.dataset.b; STATIONS = band === 'fm' ? PROBLEMS : METHOD; sfx('tune');
+  $$('#bandSw button').forEach(x => x.classList.toggle('on', x === b)); $('#fm').dataset.band = band; $('#tuner .band').textContent = band.toUpperCase();
+  lastSt = undefined; drawTicks(); renderStation(true); tuneTo(STATIONS[0].f);
+}));
 function renderPresets() {
-  $('#presets').innerHTML = STATIONS.filter(s => !s.secret).map(s => `<button data-f="${s.f}" class="${lastSt === s ? 'on' : ''}">${s.f.toFixed(1)}</button>`).join('');
+  $('#presets').innerHTML = STATIONS.filter(s => !s.secret).map(s => `<button data-f="${s.f}" class="${lastSt === s ? 'on' : ''}">${band === 'fm' ? s[lang][0] : s.f.toFixed(1)}</button>`).join('');
   $$('#presets button').forEach(b => b.addEventListener('click', () => tuneTo(+b.dataset.f)));
 }
 function setFreq(v, snap) { const nv = Math.min(MAX, Math.max(MIN, v)); const r = Math.round(nv * 10) / 10; if (r !== freq) { freq = r; sfx('tick'); renderStation(); } if (snap) tuneTo(r); }
@@ -665,7 +692,7 @@ dial.addEventListener('pointerup', () => { if (!dragging) return; dragging = fal
 dial.addEventListener('wheel', e => { e.preventDefault(); tuneTo(freq + (e.deltaY + e.deltaX > 0 ? .1 : -.1)); }, { passive: false });
 $('#tuner').addEventListener('keydown', e => { const m = e.shiftKey ? 1 : .1; if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); tuneTo(freq + m); } if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); tuneTo(freq - m); } });
 addEventListener('resize', drawTicks);
-new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { o.disconnect(); setTimeout(() => tuneTo(89.5), 400); } }), { threshold: .4 }).observe($('#tuner'));
+new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { o.disconnect(); setTimeout(() => tuneTo(PROBLEMS[0].f), 400); } }), { threshold: .4 }).observe($('#tuner'));
 
 /* logos */
 const LOGOS = ['wakeelak', 'qidra', 'alzaytouna', 'unitedinvestment', 'gms', 'terhal', 'mavirealty', 'uber', 'alashi', 'alshawa', 'aljamalla', 'fly29', 'jagal', 'lorya', 'tadawa', 'value', 'westeros', 'best-one', 'seha-practo', 'implant-gate', 'tablia', 'healthy-choice', 'palestine-drinks', 'busla', 'ipp', 'platfarm', 'tulip-online', 'nexa'];

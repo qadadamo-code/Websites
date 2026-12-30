@@ -12,7 +12,7 @@
 <link rel="icon" href="a/planet-mark-light.webp">
 <link rel="preload" href="a/desk.webp" as="image" media="(min-width: 761px)">
 <link rel="preload" href="a/desk-m.webp" as="image" media="(max-width: 760px)">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -249,11 +249,13 @@
 </section>
 
 <!-- ============ PLANET FM ============ -->
-<section class="sec fm" id="fm">
+<section class="sec fm" id="fm" data-band="fm">
   <div class="sec-head">
     <p class="eyebrow">06 · PLANET FM</p>
-    <h2 data-ar="اضبط الموجة على <em>منهجية عملنا</em>" data-en="Tune in to <em>how we work</em>"></h2>
+    <h2 data-ar="اضبط الموجة على <em>مشكلتك</em>" data-en="Tune in to <em>your problem</em>"></h2>
+    <p data-ar="كل محطة مشكلة يواجهها أصحاب الأعمال. التقطها، واستمع إلى التشخيص، وخذ العلاج." data-en="Every station is a problem business owners face. Catch it, hear the diagnosis, take the cure."></p>
   </div>
+  <div class="band-sw" id="bandSw"><button class="on" data-b="fm"><b>FM</b><span data-ar="مشكلتك" data-en="Your problem"></span></button><button data-b="am"><b>AM</b><span data-ar="طريقتنا" data-en="How we work"></span></button></div>
   <div class="fm-grid">
     <div class="tuner" id="tuner" role="slider" tabindex="0" aria-label="FM tuner" aria-valuemin="87.5" aria-valuemax="108">
       <div class="lcd">
@@ -269,6 +271,11 @@
       <p class="st-freq" id="stFreq">—</p>
       <h3 id="stTitle"></h3>
       <p id="stText"></p>
+      <div class="st-cure" id="stCure" hidden>
+        <p class="cure-l" data-ar="العلاج المقترح" data-en="Prescribed cure"></p>
+        <div class="cure-chips" id="cureChips"></div>
+        <a class="btn mint" id="cureCta" target="_blank" rel="noopener" data-ar="احجز استشارة لهذه المشكلة" data-en="Book a consult for this"></a>
+      </div>
       <div class="st-presets" id="presets"></div>
     </div>
   </div>
@@ -328,6 +335,6 @@
 <div class="saver" id="saver" hidden><img src="a/planet-lockup-light.webp" alt="" id="saverLogo"></div>
 <div class="modal" id="modal" hidden><div class="m-tv"><video id="mVid" muted playsinline loop></video><img id="mImg" alt=""><div class="crt-fx"></div></div><p id="mCap"></p><button id="mX" aria-label="close">✕</button></div>
 
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

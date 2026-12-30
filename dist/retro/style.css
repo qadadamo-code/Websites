@@ -865,3 +865,22 @@ html[lang=ar] .ctl-l{font-family:var(--body);letter-spacing:0;font-size:13px}
 [data-size=l] body{font-size:19px}
 [data-size=xl] body{font-size:21px}
 [data-size=l] .sec-head p,[data-size=xl] .sec-head p{font-size:1.05em}
+
+/* FM: tune to your problem */
+.band-sw{display:flex;gap:6px;width:max-content;margin:0 auto 28px;padding:5px;border-radius:12px;background:#081626;box-shadow:inset 0 2px 6px rgba(0,0,0,.5);direction:ltr}
+.band-sw button{display:flex;align-items:center;gap:10px;padding:9px 18px;border-radius:8px;color:#9fb4bf;transition:background .25s,color .25s}
+.band-sw b{font-family:var(--mono);font-size:13px;letter-spacing:.15em}
+.band-sw span{font-size:14px}
+.band-sw button.on{background:linear-gradient(180deg,#24456a,#18324f);color:#fff;box-shadow:0 0 0 1px rgba(146,197,180,.35)}
+.band-sw button.on b{color:var(--mint);text-shadow:0 0 8px rgba(146,197,180,.6)}
+[data-theme=day] .band-sw{background:#d9d2c3;box-shadow:inset 0 2px 6px rgba(0,0,0,.15)}
+[data-theme=day] .band-sw button{color:#5d6c78}
+[data-theme=day] .band-sw button.on{color:#fff}
+.st-cure{margin-top:22px;padding:16px 18px;border-radius:12px;border:1px dashed var(--line);background:var(--card);animation:cureIn .5s cubic-bezier(.2,1.2,.4,1)}
+@keyframes cureIn{from{opacity:0;transform:translateY(8px)}}
+.cure-l{font-family:var(--mono);font-size:12px!important;letter-spacing:.14em;color:var(--mint)!important;margin:0 0 10px!important}
+html[lang=ar] .cure-l{font-family:var(--body);letter-spacing:0;font-size:14px!important}
+.cure-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.cure-chips .chip{font-size:13px;padding:8px 14px}
+#cureCta{display:inline-flex}
+.fm[data-band=fm] .st-presets button{font-family:var(--body);direction:auto}
