@@ -12,13 +12,14 @@
 <link rel="icon" href="a/planet-mark-light.webp">
 <link rel="preload" href="a/desk.webp" as="image" media="(min-width: 761px)">
 <link rel="preload" href="a/desk-m.webp" as="image" media="(max-width: 760px)">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 
 <!-- ============ BOOT: the set warms up ============ -->
 <div class="boot" id="boot" aria-hidden="true">
   <div class="boot-scr">
+    <div class="boot-top"><img class="boot-p" src="a/planet-mark-light.webp" alt=""><div class="boot-sig" id="bootSig"><i></i><i></i><i></i><i></i><i></i></div><span class="boot-clock" id="bootClock">CAIRO --:--:--</span></div>
     <pre class="boot-log" id="bootLog"></pre>
     <div class="boot-bar"><i id="bootBar"></i></div>
     <p class="boot-skip" data-ar="انقر في أي مكان للتخطي" data-en="Tap anywhere to skip"></p>
@@ -106,6 +107,7 @@
   </div>
   <p class="hero-hint" id="heroHint" data-ar="كل ما على المكتب يعمل. انقر وجرّب" data-en="Everything on the desk works. Click around"></p>
   <div class="timecode" id="tc">REC ● 00:00:00:00</div>
+  <button class="cairo" id="cairo"><i></i><span>CAIRO</span><b id="cairoT">--:--</b><small id="cairoS"></small></button>
 </section>
 
 <!-- ============ TICKER ============ -->
@@ -385,6 +387,9 @@
   <a class="f-continue" href="#top">CONTINUE? <b>YES</b> ↑</a>
 </footer>
 
+<div class="resume" id="resume" hidden><span data-ar="أهلًا بعودتك. نكمل من" data-en="Welcome back. Resume at"></span> <b id="resumeTo"></b><button class="btn mint sm" id="resumeGo" data-ar="تابع المشاهدة" data-en="Resume"></button><button class="resume-x" id="resumeX" aria-label="close">✕</button></div>
+<button class="season" id="season" hidden></button>
+
 <!-- Planet sites switcher -->
 <button class="sites-btn" id="sitesBtn" aria-controls="sites" aria-label="Planet sites"><i class="sb-led"></i><b data-ar="مواقع بلانيت" data-en="Planet sites"></b><small>05 CH</small></button>
 <div class="sites" id="sites" hidden>
@@ -407,6 +412,6 @@
 <div class="saver" id="saver" hidden><img src="a/planet-lockup-light.webp" alt="" id="saverLogo"></div>
 <div class="modal" id="modal" hidden><div class="m-tv"><video id="mVid" muted playsinline loop></video><img id="mImg" alt=""><div class="crt-fx"></div></div><p id="mCap"></p><button id="mX" aria-label="close">✕</button></div>
 
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
