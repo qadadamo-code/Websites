@@ -512,11 +512,12 @@ function renderShelf() {
 }
 function renderTape() {
   const info = $('#tapeInfo');
-  if (tape < 0) { $('#tiTitle').innerHTML = $('#tiTitle').dataset[lang]; $('#tiText').innerHTML = $('#tiText').dataset[lang]; $('#tiTracks').innerHTML = ''; $('#tiCta').hidden = true; $('#bbLcdTxt').textContent = 'PLANET · INSERT TAPE · '; return; }
+  if (tape < 0) { $('#tiTitle').innerHTML = $('#tiTitle').dataset[lang]; $('#tiText').innerHTML = $('#tiText').dataset[lang]; $('#tiTracks').innerHTML = ''; $('#tiCta').hidden = true; $('#bbLcdTxt').textContent = 'PLANET · INSERT TAPE · '; tpCard(); return; }
   const t = TAPES[tape][lang];
   $('#tiTitle').textContent = t[0]; $('#tiText').textContent = t[1]; $('#tiTracks').innerHTML = t[2].map(x => `<li>${x}</li>`).join('');
   const cta = $('#tiCta'); cta.hidden = false; cta.href = WA + '?text=' + encodeURIComponent(T('مرحبًا بلانيت، أنا مهتم بخدمة: ', 'Hi Planet, I am interested in: ') + t[0]);
   $('#bbLcdTxt').textContent = 'NOW PLAYING · ' + TAPES[tape].en[0].toUpperCase() + ' · PLANET FM STEREO · ';
+  tpCard(); tpTick(true); if (TP.st === 'play' && TP.key !== lang + '-' + tape) { TP.st = 'pause'; tpStart(false); }
   info.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'cubic-bezier(.2,.8,.2,1)' });
 }
 /* ================= the cassette deck ================= */
@@ -551,7 +552,7 @@ async function insertTape(i, fromEl, rot = 0) {
   renderTape(); busy = false; play(true);
 }
 async function ejectTape(swap) {
-  if (tape < 0) return; play(false); sfx('eject');
+  if (tape < 0) return; play(false); tpStop(); sfx('eject');
   await doorOpen(true);
   const c = slot.querySelector('.cas-in'); c && c.classList.add('popped'); await wait(330);
   const i = tape, sr = slot.getBoundingClientRect(), home = $(`.cas[data-i="${i}"]`);
@@ -595,29 +596,154 @@ function startMusic(i) {
   seq = { iv, out, an, wow, hiss };
 }
 function stopMusic() { if (!seq) return; const c = ac(), s = seq; seq = null; clearInterval(s.iv); try { s.out.gain.cancelScheduledValues(c.currentTime); s.out.gain.setValueAtTime(s.out.gain.value, c.currentTime); s.out.gain.exponentialRampToValueAtTime(.0001, c.currentTime + .25); } catch (e) {} setTimeout(() => { try { s.wow.stop(); s.hiss.stop(); s.out.disconnect(); } catch (e) {} }, 400); }
+/* ================= tape player: ElevenLabs shows with era sound ================= */
+const FMT = ['pod', 'radio', 'details', 'video', 'news', 'pod', 'details', 'video'];
+const FMT_L = { pod: ['بودكاست', 'Podcast'], radio: ['برنامج إذاعي', 'Radio show'], details: ['تفاصيل الخدمة', 'Service details'], video: ['فيديو بتعليق صوتي', 'Video with voice-over'], news: ['نشرة أخبار', 'News bulletin'] };
+const FMT_BED = { pod: 'talk', radio: 'talk', details: 'talk', video: 'film', news: 'news' };
+const HOSTS = {
+  pod: { ar: ['خالد', 'غزلان'], en: ['Jack', 'Lauren'] }, radio: { ar: ['سارة'], en: ['Alex'] }, news: { ar: ['عمران'], en: ['Bryan'] },
+  details: { ar: ['سمير', 'غزلان'], en: ['Ryan', 'Lauren'] }, video: { ar: ['محمد'], en: ['Hank'] }
+};
+const TURNS = { 'ar-0': [0, 9.62, 19.47, 23.63], 'ar-5': [0, 8.73, 18.43, 22.74], 'en-0': [0, 9.62, 20.52, 24.94], 'en-5': [0, 7.29, 16.1, 19.14] };
+const TVID = { 3: 'a/v/ai0.mp4', 7: 'a/v/w07.mp4' };
+const ERA_L = { now: ['صوت اليوم', 'Today'], '50s': ['إذاعة الخمسينات', '1950s radio'], '70s': ['كاسيت السبعينات', '1970s cassette'], '80s': ['ستيريو الثمانينات', '1980s stereo'] };
+const TB = {};
+function tbuf(n) {
+  if (TB[n]) return TB[n]; const c = ac(); if (!c) return Promise.reject();
+  return TB[n] = fetch('a/tp/' + n + '.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+    .then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).catch(e => { delete TB[n]; throw e; });
+}
+const TP = { st: 'idle', off: 0, t0: 0, dur: 0, key: '', nodes: null, an: null, vol: +ls.get('tvol', .9), tok: 0 };
+const eraNow = () => root.dataset.era || 'now';
+function noiseBuf(c, kind) {
+  const len = c.sampleRate * 2, b = c.createBuffer(1, len, c.sampleRate), x = b.getChannelData(0);
+  for (let k = 0; k < len; k++) x[k] = kind === 'crackle' ? (Math.random() < .0009 ? (Math.random() * 2 - 1) * .9 : (Math.random() * 2 - 1) * .015) : (Math.random() * 2 - 1);
+  return b;
+}
+/* the chain a voice and its music go through: each era colours the sound, speech stays clear */
+function eraChain(c, era, out) {
+  const head = c.createGain(), cmp = c.createDynamicsCompressor(), extra = [];
+  cmp.threshold.value = -20; cmp.ratio.value = 3.2; cmp.attack.value = .006; cmp.release.value = .2;
+  const f = (type, fq, q, g) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = fq; if (q) n.Q.value = q; if (g != null) n.gain.value = g; return n; };
+  let chain;
+  if (era === '50s') chain = [f('highpass', 260, .7), f('lowpass', 3600, .9), f('peaking', 1700, 1, 5)];
+  else if (era === '70s') chain = [f('highpass', 70), f('lowshelf', 220, 0, 3), f('lowpass', 7500, .6), f('peaking', 3000, 1, -1.5)];
+  else if (era === '80s') chain = [f('highpass', 60), f('peaking', 3200, .9, 2.5), f('highshelf', 9000, 0, 2), f('lowpass', 13000)];
+  else chain = [f('highpass', 55), f('peaking', 3500, .8, 2), f('highshelf', 10000, 0, 1.5)];
+  let n = head; chain.forEach(x => { n.connect(x); n = x; }); n.connect(cmp); cmp.connect(out);
+  const noise = { '50s': ['crackle', .5, 'bandpass', 2500], '70s': ['hiss', .006, 'highpass', 5000], '80s': ['hiss', .0025, 'highpass', 7000] }[era];
+  if (noise) { const s = c.createBufferSource(), g = c.createGain(), fl = f(noise[2], noise[3]); s.buffer = noiseBuf(c, noise[0]); s.loop = true; g.gain.value = noise[1]; s.connect(fl).connect(g).connect(out); s.start(); extra.push(s); }
+  return { head, extra };
+}
+function tpTime() { const c = AC; if (!c) return TP.off; return TP.st === 'play' ? Math.min(TP.dur, TP.off + (c.currentTime - TP.t0)) : TP.off; }
+function tpKill(fade = .12) {
+  const n = TP.nodes; TP.nodes = null; if (!n) return; const c = AC, t = c.currentTime;
+  try { n.master.gain.cancelScheduledValues(t); n.master.gain.setValueAtTime(n.master.gain.value, t); n.master.gain.linearRampToValueAtTime(0, t + fade); } catch (e) {}
+  setTimeout(() => { n.srcs.forEach(s => { try { s.stop(); } catch (e) {} }); try { n.master.disconnect(); } catch (e) {} }, fade * 1000 + 60);
+}
+async function tpStart(withSting) {
+  const c = ac(); if (!c || tape < 0) return false;
+  const i = tape, key = lang + '-' + i, era = eraNow(), tok = ++TP.tok;
+  tpUI('load');
+  let voice, bed, sting;
+  try { [voice, bed, sting] = await Promise.all([tbuf(key), tbuf('bed-' + FMT_BED[FMT[i]]), withSting ? tbuf('era-' + era) : null]); }
+  catch (e) { tpUI('fail'); return 'fail'; }
+  if (tok !== TP.tok || tape !== i) return false;
+  tpKill(.05);
+  if (TP.key !== key) { TP.key = key; TP.off = 0; }
+  TP.dur = voice.duration; if (TP.off >= TP.dur - .3) TP.off = 0;
+  const master = c.createGain(); master.gain.value = TP.vol;
+  const an = c.createAnalyser(); an.fftSize = 256; master.connect(an); an.connect(OUT());
+  const ch = eraChain(c, era, master), srcs = [...ch.extra];
+  let lead = 0;
+  if (sting) {
+    const s = c.createBufferSource(), g = c.createGain(); s.buffer = sting; s.connect(g); g.connect(master);
+    lead = Math.min(2.4, sting.duration * .55); const t = c.currentTime;
+    g.gain.setValueAtTime(.85, t); g.gain.setValueAtTime(.85, t + lead); g.gain.linearRampToValueAtTime(0, t + lead + 1.4); s.start(t); srcs.push(s);
+  }
+  const t0 = c.currentTime + lead;
+  const v = c.createBufferSource(), vg = c.createGain(); v.buffer = voice; vg.gain.value = 1; v.connect(vg); vg.connect(ch.head);
+  if (era === '70s') { const w = c.createOscillator(), wg = c.createGain(); w.frequency.value = .55; wg.gain.value = 7; w.connect(wg); wg.connect(v.detune); w.start(); srcs.push(w); }
+  const b = c.createBufferSource(), bg = c.createGain(); b.buffer = bed; b.loop = true; b.connect(bg); bg.connect(ch.head);
+  bg.gain.setValueAtTime(.0001, c.currentTime); bg.gain.linearRampToValueAtTime(.32, t0 + .1); bg.gain.linearRampToValueAtTime(.11, t0 + 1.2);
+  v.start(t0, TP.off); b.start(c.currentTime, TP.off % bed.duration); srcs.push(v, b);
+  v.onended = () => { if (TP.nodes && TP.nodes.v === v && TP.st === 'play') tpEnd(); };
+  TP.nodes = { master, srcs, v, bg }; TP.an = an; TP.t0 = t0; TP.st = 'play';
+  tpUI('play'); return true;
+}
+function tpEnd() { const bg = TP.nodes && TP.nodes.bg; if (bg && AC) { const t = AC.currentTime; bg.gain.cancelScheduledValues(t); bg.gain.setValueAtTime(bg.gain.value, t); bg.gain.linearRampToValueAtTime(0, t + 1.6); }
+  setTimeout(() => { if (TP.st === 'play' && tpTime() >= TP.dur - .05) { tpKill(.3); TP.st = 'idle'; TP.off = 0; play(false); tpUI('end'); } }, 1700); }
+function tpPause() { if (TP.st !== 'play') return; TP.off = tpTime(); TP.st = 'pause'; TP.tok++; tpKill(); tpUI('pause'); }
+function tpStop() { TP.tok++; tpKill(); TP.st = 'idle'; TP.off = 0; tpUI('stop'); }
+function tpSeek(d) { const was = TP.st === 'play'; const t = Math.max(0, Math.min((TP.dur || 1) - .4, tpTime() + d)); if (was) { tpKill(.06); TP.st = 'pause'; } TP.off = t; if (was) tpStart(false); else tpUI('seek'); }
+const mmss = s => { s = Math.max(0, s | 0); return String(s / 60 | 0).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+/* the show card beside the deck: format, era, hosts, progress and the key points lighting up as they are said */
+function tpCard() {
+  const box = $('#tiShow'); if (!box) return;
+  if (tape < 0) { box.hidden = true; const vw = $('#tiVid'); if (vw) vw.remove(); return; }
+  const fm = FMT[tape], L = lang === 'ar' ? 0 : 1, era = eraNow();
+  box.hidden = false;
+  $('#tsFmt').textContent = FMT_L[fm][L]; $('#tsEra').textContent = ERA_L[era][L];
+  $('#tsHosts').textContent = T('بصوت: ', 'Voices: ') + HOSTS[fm][lang].join(T(' و', ' & '));
+  let vw = $('#tiVid');
+  if (TVID[tape]) { if (!vw || vw.dataset.i != tape) { if (vw) vw.remove(); vw = document.createElement('video'); vw.id = 'tiVid'; vw.dataset.i = tape; vw.muted = true; vw.loop = true; vw.playsInline = true; vw.preload = 'metadata'; vw.src = TVID[tape]; box.before(vw); } }
+  else if (vw) vw.remove();
+}
+function tpUI(s) {
+  const p = $('#tsPlay'); if (p) { p.classList.toggle('on', TP.st === 'play' || s === 'load'); p.setAttribute('aria-label', TP.st === 'play' ? T('إيقاف مؤقت', 'Pause') : T('تشغيل', 'Play')); p.innerHTML = TP.st === 'play' || s === 'load' ? '<i class="ic-pause"></i>' : '<i class="ic-play"></i>'; }
+  const st = $('#tsState'); if (st) st.textContent = { load: T('جارٍ تجهيز الشريط…', 'Loading the tape…'), fail: T('تعذّر تحميل الصوت، نعرض موسيقى الشريط', 'Audio unavailable, playing the tape music'), end: T('انتهى الشريط', 'End of tape') }[s] || '';
+  const vw = $('#tiVid'); if (vw) { if (TP.st === 'play') vw.play().catch(() => {}); else vw.pause(); }
+  tpTick(true);
+}
+let tpRaf = 0;
+function tpTick(once) {
+  cancelAnimationFrame(tpRaf);
+  const t = tpTime(), d = TP.dur || 0, bar = $('#tsBar');
+  if (bar) { bar.style.setProperty('--p', d ? (t / d * 100).toFixed(2) + '%' : '0%'); $('#tsT').textContent = mmss(t) + ' / ' + (d ? mmss(d) : '--:--'); bar.setAttribute('aria-valuenow', Math.round(d ? t / d * 100 : 0)); }
+  if (tape >= 0 && d) {
+    $('#dkCnt').textContent = String(Math.floor(t * 10) % 1000).padStart(3, '0');
+    const li = $$('#tiTracks li'), k = Math.min(li.length - 1, Math.floor(t / d * li.length));
+    li.forEach((x, j) => { x.classList.toggle('now', j === k && TP.st !== 'idle'); x.classList.toggle('done', j < k && TP.st !== 'idle'); });
+    const turns = TURNS[lang + '-' + tape], who = $('#tsWho');
+    if (who) { const hs = HOSTS[FMT[tape]][lang]; let w = 0; if (turns) turns.forEach((s, j) => { if (t >= s) w = j % 2; }); who.textContent = TP.st === 'play' ? '● ' + T('يتحدث الآن: ', 'On air: ') + hs[turns ? w : 0] : ''; }
+  }
+  if (!once && TP.st === 'play') tpRaf = requestAnimationFrame(() => tpTick());
+  else if (once && TP.st === 'play') tpRaf = requestAnimationFrame(() => tpTick());
+}
+new MutationObserver(() => { if (tape < 0) return; tpCard(); if (TP.st === 'play') { TP.off = tpTime(); TP.st = 'pause'; tpStart(true); } }).observe(root, { attributes: true, attributeFilter: ['data-era'] });
+
 function setNeedles(v) { $$('.needle', deck).forEach((nd, j) => nd.style.transform = `rotate(${-52 + Math.min(1, v * (j ? .96 : 1) + Math.random() * .04) * 100}deg)`); }
 function play(on) {
   if (on && tape < 0) { anim($('#bbPlay'), 'nudge', 400); toast(T('ضع شريطًا أولًا', 'Insert a tape first')); return; }
   deck.classList.toggle('playing', on); $('#bbPlay').classList.toggle('down', on); $('#indPlay').classList.toggle('on', on);
   clearInterval(cntT); cancelAnimationFrame(needleT);
   if (on) {
-    sfx('click'); startMusic(tape);
-    cntT = setInterval(() => { cnt = (cnt + 1) % 1000; $('#dkCnt').textContent = String(cnt).padStart(3, '0'); }, 600);
+    sfx('click');
+    const fresh = TP.st === 'idle' || TP.key !== lang + '-' + tape;
+    tpStart(fresh).then(ok => { if (ok === 'fail' && deck.classList.contains('playing') && soundOn) startMusic(tape); });
     const data = new Uint8Array(128);
-    const f = () => { if (seq) { seq.an.getByteTimeDomainData(data); let m = 0; for (const d of data) m = Math.max(m, Math.abs(d - 128)); setNeedles(m / 70); } else setNeedles(.25 + Math.random() * .35); needleT = requestAnimationFrame(f); };
+    const f = () => { const a = TP.st === 'play' ? TP.an : seq && seq.an; if (a) { a.getByteTimeDomainData(data); let m = 0; for (const d of data) m = Math.max(m, Math.abs(d - 128)); setNeedles(m / 60); } else setNeedles(.15 + Math.random() * .2); needleT = requestAnimationFrame(f); };
     needleT = requestAnimationFrame(f);
-  } else { stopMusic(); setNeedles(0); }
+  } else { tpPause(); stopMusic(); setNeedles(0); }
 }
 function windTape(dir) {
-  if (tape < 0 || busy) return; const was = deck.classList.contains('playing'); play(false);
-  deck.classList.add(dir > 0 ? 'ff' : 'rew'); sfx('rewind');
-  const t = setInterval(() => { cnt = (cnt + dir * 7 + 1000) % 1000; $('#dkCnt').textContent = String(cnt).padStart(3, '0'); }, 40);
-  setTimeout(() => { clearInterval(t); deck.classList.remove('ff', 'rew'); if (was) play(true); }, 1300);
+  if (tape < 0 || busy) return;
+  deck.classList.add(dir > 0 ? 'ff' : 'rew'); sfx('rewind'); setTimeout(() => deck.classList.remove('ff', 'rew'), 600);
+  tpSeek(dir * 8);
 }
 $('#bbPlay').addEventListener('click', () => play(!deck.classList.contains('playing')));
-$('#bbStop').addEventListener('click', () => { play(false); sfx('clunk'); });
+$('#bbStop').addEventListener('click', () => { play(false); tpStop(); sfx('clunk'); });
 $('#kEject').addEventListener('click', () => { if (tape < 0) { doorOpen(true).then(() => wait(500)).then(() => doorOpen(false)); return; } if (!busy) { busy = true; ejectTape(false).then(() => busy = false); } });
 $('#kFf').addEventListener('click', () => windTape(1));
+$('#tsPlay').addEventListener('click', () => play(TP.st !== 'play'));
+$('#tsRew').addEventListener('click', () => windTape(-1));
+$('#tsFf').addEventListener('click', () => windTape(1));
+$('#tsStop').addEventListener('click', () => $('#bbStop').click());
+$('#tsVol').value = Math.round(TP.vol * 100);
+$('#tsVol').addEventListener('input', e => { TP.vol = e.target.value / 100; ls.set('tvol', TP.vol); if (TP.nodes) TP.nodes.master.gain.value = TP.vol; });
+(() => { const bar = $('#tsBar'); const go = x => { const r = bar.getBoundingClientRect(); const f = Math.max(0, Math.min(1, (x - r.left) / r.width)); if (TP.dur) tpSeek(f * TP.dur - tpTime()); };
+  bar.addEventListener('click', e => go(e.clientX));
+  bar.addEventListener('keydown', e => { if (e.key === 'ArrowRight') tpSeek(5); if (e.key === 'ArrowLeft') tpSeek(-5); }); })();
 $('#kRew').addEventListener('click', () => windTape(-1));
 $('#kRec').addEventListener('click', e => { const k = e.currentTarget; k.classList.add('down'); $('#indRec').classList.add('on'); sfx('click');
   setTimeout(() => { k.classList.remove('down'); $('#indRec').classList.remove('on'); }, 1600);
