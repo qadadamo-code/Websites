@@ -193,7 +193,7 @@ function buildDesk() {
   const want = innerWidth / innerHeight < .9 ? 'm' : 'd', era = eraCur(), key = want + era; if (key === deskKey) { stageFit(); return; }
   deskKey = key; lay = want; L = LAYOUT[lay]; tvOn = false; tvCh = 0;
   const EL = ERA_LAY[era] && ERA_LAY[era][lay];
-  if (EL) L = Object.assign({}, L, { img: `a/era/${era}/${lay}.webp`, sk: `a/era/${era}/${lay}-sk.webp`, o: EL.o, screen: EL.screen, era });
+  if (EL) L = Object.assign({}, L, { img: `a/era/${era}/${lay}.webp?v=35`, sk: `a/era/${era}/${lay}-sk.webp?v=35`, o: EL.o, screen: EL.screen, era });
   hero.dataset.scene = EL ? era : '';
   $('#deskBase').src = L.img; $('#deskSk').src = L.sk;
   objs.innerHTML = ''; $$('.tvscreen', stage).forEach(e => e.remove()); $('#progmon') && $('#progmon').remove(); $('#sparks').innerHTML = '';
@@ -201,7 +201,7 @@ function buildDesk() {
     const k = act || n, b = document.createElement('button'), et = L.era && ERA_TXT[L.era][n];
     b.className = 'obj o-' + k + (n !== k ? ' o-' + n : ''); b.dataset.k = k; b.dataset.n = n; b.setAttribute('aria-label', et ? et[1] : OBJ_TXT[k][6]);
     b.style.cssText = `left:${x0 / L.W * 100}%;top:${y0 / L.H * 100}%;width:${(x1 - x0) / L.W * 100}%;height:${(y1 - y0) / L.H * 100}%`;
-    b.innerHTML = `<img src="${L.era ? `a/era/${L.era}/${lay}-${n}.webp` : `a/obj/${L.pre}${k}.webp`}" alt="" draggable="false">`;
+    b.innerHTML = `<img src="${L.era ? `a/era/${L.era}/${lay}-${n}.webp?v=35` : `a/obj/${L.pre}${k}.webp`}" alt="" draggable="false">`;
     objs.appendChild(b);
   }
   /* TV screen */
@@ -387,7 +387,7 @@ function addReels() { const R = L.era && SPINR[L.era] && SPINR[L.era][lay]; if (
   for (const [n, cs] of Object.entries(R)) { const el = $(`.obj[data-n="${n}"]`, objs); const box = L.o[n]; if (!el || !box) continue; const bw = box[2] - box[0], bh = box[3] - box[1];
     cs.forEach(([x, y, r], i) => { const rp = r / 100 * bw, yp = y / 100 * bh, sp = document.createElement('i'); sp.className = 'reel-spin'; sp.style.setProperty('--d', (i % 2 ? 1.1 : .9) + 's');
       sp.style.cssText += `left:${x - r}%;top:${(yp - rp) / bh * 100}%;width:${2 * r}%`;
-      sp.innerHTML = `<img src="a/era/${L.era}/${lay}-${n}.webp" alt="" draggable="false" style="width:${100 / (2 * r) * 100}%;left:${-(x - r) / (2 * r) * 100}%;top:${-(yp - rp) / (2 * rp) * 100}%">`;
+      sp.innerHTML = `<img src="a/era/${L.era}/${lay}-${n}.webp?v=35" alt="" draggable="false" style="width:${100 / (2 * r) * 100}%;left:${-(x - r) / (2 * r) * 100}%;top:${-(yp - rp) / (2 * rp) * 100}%">`;
       el.appendChild(sp); }); el.classList.add('has-reels'); } }
 function spinReels(el, ms) { el = el.classList.contains('has-reels') ? el : $('.has-reels', objs); if (!el) return; el.classList.add('reeling'); clearTimeout(el._rt); el._rt = setTimeout(() => el.classList.remove('reeling'), ms || 4000); }
 function tvFollow() { const t = $('.o-tv', objs), sc = $('#heroTv'); if (!t || !sc) return; const hx = parseFloat(t.style.left), hy = parseFloat(t.style.top);
