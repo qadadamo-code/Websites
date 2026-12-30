@@ -1164,7 +1164,7 @@ body:has(.offer-bar) .hdr.bar{top:38px}
   .readout{width:auto;justify-self:stretch;padding:0 10px;font-size:13px}
   .hdr.bar .nav.fdial.open{top:auto;bottom:calc(70px + env(safe-area-inset-bottom));inset-inline:10px!important;width:auto}
   .readout.open .ro-car{transform:rotate(45deg)}.readout .ro-car{transform:rotate(-135deg)}
-  .mx-sep,.hdr.bar .set-btn{display:none!important}
+  .mx-sep,.hdr.bar #tScan{display:none!important}
   .hdr.bar .mixer{gap:4px}
   .fader{width:24px;height:44px}.fader small{font-size:8px}html[lang=ar] .fader small{font-size:9px}
   .key{height:32px;min-width:32px;padding:0 8px}
@@ -1389,3 +1389,6 @@ body.cf-open{overflow:hidden}
 .tracks li{transition:color .3s,opacity .3s}
 .tracks li.now{color:var(--mint);font-weight:700}
 .tracks li.done{opacity:.55}
+
+button.ts-chip.era{cursor:pointer;font:inherit;font-size:12px;font-weight:700}
+button.ts-chip.era::after{content:" ⟳";opacity:.7}
