@@ -1062,3 +1062,12 @@ body:has(.offer-bar) .hdr{top:52px}
 .ap-mic i{width:10px;height:10px;border-radius:50%;background:#92C5B4}
 .ap-mic.on{background:rgba(214,69,61,.15);border-color:#ff6b78;color:#ff6b78}.ap-mic.on i{background:#ff6b78;animation:blink .8s infinite}
 body:has(.offer-bar) .season{top:136px}
+.g-wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:1px;background:rgba(146,197,180,.12);max-height:560px;overflow:auto}
+.g-tv{position:relative;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:22px 10px 14px;background:#0a1828;animation:cureIn .4s both;animation-delay:calc(var(--i) * 25ms)}
+.g-tv img{width:86px;height:62px;object-fit:contain;background:#fff;border-radius:8px;padding:6px;transition:transform .3s}
+.g-tv figcaption{font-size:12px;color:#cfe0da;text-align:center;line-height:1.3}
+.g-ch{position:absolute;top:6px;inset-inline-start:8px;font:10px var(--mono);color:#6f8590}
+.g-tv i{position:absolute;top:6px;inset-inline-end:8px;font:700 9px var(--mono);font-style:normal;color:#ff6b78;border:1px solid currentColor;padding:0 4px}
+@media (hover:hover){.g-tv:hover img{transform:scale(1.08)}}
+@media (max-width:560px){.g-wall{grid-template-columns:repeat(3,1fr);max-height:520px}.g-tv img{width:64px;height:48px}}
+.g-tv img.mask{background:transparent;padding:4px;filter:drop-shadow(0 0 6px rgba(146,197,180,.25))}
