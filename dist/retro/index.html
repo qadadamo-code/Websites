@@ -12,7 +12,7 @@
 <link rel="icon" href="a/planet-mark-light.webp">
 <link rel="preload" href="a/desk.webp" as="image" media="(min-width: 761px)">
 <link rel="preload" href="a/desk-m.webp" as="image" media="(max-width: 760px)">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -21,7 +21,7 @@
   <div class="boot-scr">
     <pre class="boot-log" id="bootLog"></pre>
     <div class="boot-bar"><i id="bootBar"></i></div>
-    <p class="boot-skip" data-ar="اضغط في أي مكان للتخطي" data-en="Tap anywhere to skip"></p>
+    <p class="boot-skip" data-ar="انقر في أي مكان للتخطي" data-en="Tap anywhere to skip"></p>
   </div>
   <div class="boot-line"></div>
 </div>
@@ -34,8 +34,9 @@
     <span class="rec"><i></i>REC</span>
   </a>
   <nav class="nav" id="nav">
-    <a href="#onair" data-ar="على الهوا" data-en="On Air"></a>
+    <a href="#onair" data-ar="على الهواء" data-en="On Air"></a>
     <a href="#wall" data-ar="غرفة التحكم" data-en="Control room"></a>
+    <a href="#cinema" data-ar="السينما" data-en="Cinema"></a>
     <a href="#tapes" data-ar="الكاسيتات" data-en="Tapes"></a>
     <a href="#fm" data-ar="بلانيت FM" data-en="Planet FM"></a>
     <a href="#contact" data-ar="تواصل" data-en="Contact"></a>
@@ -52,48 +53,32 @@
 
 <!-- ============ HERO: the desk ============ -->
 <section class="hero" id="hero">
-  <div class="desk" id="desk">
-    <picture class="desk-img">
-      <source media="(max-width: 760px)" srcset="a/desk-m.webp">
-      <img src="a/desk.webp" alt="" draggable="false">
-    </picture>
-    <picture class="desk-sk" id="deskSk">
-      <source media="(max-width: 760px)" srcset="a/desk-sk-m.webp">
-      <img src="a/desk-sk.webp" alt="" draggable="false" loading="lazy">
-    </picture>
+  <div class="stage" id="stage">
+    <img class="base" id="deskBase" src="a/desk.webp" alt="" draggable="false">
+    <img class="base sk" id="deskSk" src="a/desk-sk.webp" alt="" draggable="false" loading="lazy">
     <div class="scanbar" id="scanbar"></div>
+    <div class="objs" id="objs"></div>
+    <div class="glow" id="glow"></div>
     <div class="dark" id="dark"></div>
-    <div class="lamp" id="lampA" data-c="mint" tabindex="0" aria-label="lamp"></div>
-    <div class="lamp" id="lampB" data-c="warm" tabindex="0" aria-label="lamp"></div>
-    <!-- hand-written notes pinned to the desk objects -->
-    <div class="notes" id="notes">
-      <button class="note" style="--x:17%;--y:17%" data-k="tv"><span data-ar="تلفزيون = إعلانات بتتشاف" data-en="TV = ads people actually watch"></span></button>
-      <button class="note" style="--x:30%;--y:12%" data-k="tapes"><span data-ar="كاسيتات = محتوى بيتسمع" data-en="Tapes = content on repeat"></span></button>
-      <button class="note" style="--x:47%;--y:16%" data-k="mic"><span data-ar="ميكروفون = صوت البراند" data-en="Mic = your brand's voice"></span></button>
-      <button class="note" style="--x:24%;--y:76%" data-k="ai"><span data-ar="هنا الذكاء الاصطناعي بيشتغل" data-en="AI is working right here"></span></button>
-      <button class="note" style="--x:84%;--y:46%" data-k="reel"><span data-ar="فيلم = إنتاج فيديو" data-en="Reel = video production"></span></button>
-      <button class="note" style="--x:80%;--y:84%" data-k="pol"><span data-ar="صور = كاتالوج وحملات" data-en="Polaroids = shoots & campaigns"></span></button>
-    </div>
-    <svg class="phone-hit" id="phoneHit" aria-hidden="true"></svg>
+    <div class="sparks" id="sparks"></div>
   </div>
 
   <div class="hero-copy">
-    <p class="kicker"><span class="dot"></span><span data-ar="بلانيت كرييتيف ماركتينج · القناة 01" data-en="Planet Creative Marketing · CH 01"></span></p>
-    <h1 class="glitch" id="heroTitle" data-ar="روح كلاسيكية.<br><em>عقل ذكي.</em>" data-en="Retro soul.<br><em>AI brain.</em>"></h1>
-    <p class="lead" data-ar="وكالة تسويق متكاملة: تسويق، إدارة منصات، براندنج، إنتاج فيديو بالذكاء الاصطناعي، مواقع وتطبيقات. نشتغل بحِرفة زمان وأدوات بكرة." data-en="A full marketing agency: marketing, social media, branding, AI video production, websites and apps. Old-school craft, tomorrow's tools."></p>
+    <h1 class="glitch" id="heroTitle" data-ar="روحٌ كلاسيكية.<br><em>عقلٌ ذكي.</em>" data-en="Retro soul.<br><em>AI brain.</em>"></h1>
     <div class="hero-cta">
-      <a class="btn mint" href="https://wa.me/201203101104" target="_blank" rel="noopener"><span data-ar="شغّل حملتك معانا" data-en="Run your campaign with us"></span><i>▶</i></a>
-      <a class="btn ghost" href="#onair"><span data-ar="شوف البث" data-en="Watch the broadcast"></span></a>
+      <a class="btn mint" href="https://wa.me/201203101104" target="_blank" rel="noopener"><span data-ar="أطلق حملتك معنا" data-en="Run your campaign with us"></span><i>▶</i></a>
+      <a class="btn ghost" href="#onair"><span data-ar="شاهد البث" data-en="Watch the broadcast"></span></a>
     </div>
   </div>
 
+  <div class="bubble" id="bubble" hidden><b></b><span></span><a href="#"></a></div>
+
   <div class="hero-tools" role="toolbar">
-    <button class="chip on" id="tLamps"><i class="led"></i><span data-ar="الأضواء" data-en="Lamps"></span></button>
+    <button class="chip on" id="tSound"><i class="led"></i><span data-ar="الصوت" data-en="Sound"></span></button>
     <button class="chip" id="tVhs"><i class="led"></i>VHS</button>
-    <button class="chip" id="tScan"><i class="led"></i><span data-ar="مسح AI" data-en="AI scan"></span></button>
-    <button class="chip" id="tSound"><i class="led"></i><span data-ar="الصوت" data-en="Sound"></span></button>
+    <button class="chip" id="tScan"><i class="led"></i><span data-ar="مسح ذكي" data-en="AI scan"></span></button>
   </div>
-  <p class="hero-hint" id="heroHint" data-ar="اسحب الأضواء على المكتب" data-en="Drag the lamps around the desk"></p>
+  <p class="hero-hint" id="heroHint" data-ar="كل ما على المكتب يعمل. انقر وجرّب" data-en="Everything on the desk works. Click around"></p>
   <div class="timecode" id="tc">REC ● 00:00:00:00</div>
 </section>
 
@@ -104,7 +89,7 @@
 <section class="sec onair" id="onair">
   <div class="sec-head">
     <p class="eyebrow">02 · ON AIR</p>
-    <h2 data-ar="كل خدمة <em>قناة.</em> قلّب براحتك." data-en="Every service is a <em>channel.</em> Flip through."></h2>
+    <h2 data-ar="كل خدمة <em>قناة.</em> تنقّل بينها كما تشاء." data-en="Every service is a <em>channel.</em> Flip through."></h2>
   </div>
   <div class="onair-grid">
     <div class="tvset" id="tvset">
@@ -129,7 +114,7 @@
         <ul class="ch-tags" id="chTags"></ul>
       </div>
       <ol class="remote" id="remote"></ol>
-      <p class="mini-hint" data-ar="دوّر الزرار في التلفزيون أو اختار من الريموت" data-en="Turn the knob on the set or pick from the remote"></p>
+      <p class="mini-hint" data-ar="أدِر مقبض التلفاز أو اختر من جهاز التحكم" data-en="Turn the knob on the set or pick from the remote"></p>
     </div>
   </div>
 </section>
@@ -138,8 +123,8 @@
 <section class="sec wall" id="wall">
   <div class="sec-head">
     <p class="eyebrow">03 · CONTROL ROOM</p>
-    <h2 data-ar="غرفة التحكم: <em>شغلنا</em> على كل الشاشات" data-en="Control room: <em>our work</em> on every screen"></h2>
-    <p class="sub" data-ar="بيلبوردات، سوشيال، فيديو، مواقع وأنظمة. مرّر على أي شاشة." data-en="Billboards, social, video, websites and systems. Hover any screen."></p>
+    <h2 data-ar="غرفة التحكم: <em>أعمالنا</em> على كل الشاشات" data-en="Control room: <em>our work</em> on every screen"></h2>
+    <p class="sub" data-ar="لوحات طرقية، ومنصات تواصل، وفيديو، ومواقع وأنظمة. مرّر المؤشر على أي شاشة." data-en="Billboards, social, video, websites and systems. Hover any screen."></p>
   </div>
   <div class="wallbox" id="wallbox">
     <div class="wall-screens" id="wallScreens"></div>
@@ -147,36 +132,91 @@
     <div class="wall-cap" id="wallCap"></div>
   </div>
   <div class="stats" id="stats">
-    <div><b data-count="370">0</b><sup>+</sup><span data-ar="براند اشتغلنا معاه" data-en="brands we've worked with"></span></div>
+    <div><b data-count="370">0</b><sup>+</sup><span data-ar="علامة تجارية عملنا معها" data-en="brands we've worked with"></span></div>
     <div><b data-count="9">0</b><span data-ar="خدمات تحت سقف واحد" data-en="services under one roof"></span></div>
-    <div><b data-count="24">0</b><span data-ar="مجال ونشاط" data-en="industries served"></span></div>
-    <div><b data-count="2">0</b><span data-ar="لغة: عربي وإنجليزي" data-en="languages: Arabic & English"></span></div>
+    <div><b data-count="24">0</b><span data-ar="قطاعًا ونشاطًا" data-en="industries served"></span></div>
+    <div><b data-count="2">0</b><span data-ar="لغتان: العربية والإنجليزية" data-en="languages: Arabic & English"></span></div>
   </div>
+</section>
+
+<!-- ============ CINEMA / PROJECTOR ============ -->
+<section class="sec cinema" id="cinema">
+  <div class="sec-head">
+    <p class="eyebrow">04 · PLANET CINEMA</p>
+    <h2 data-ar="قاعة العرض: <em>أفلامنا</em> على الشاشة الكبيرة" data-en="The screening room: <em>our films</em> on the big screen"></h2>
+    <p class="sub" data-ar="اختر بكرة من الشريط، أو شغّل الجهاز من مفتاح التشغيل. كل زر في جهاز العرض يعمل." data-en="Pick a reel from the strip, or flip the power switch. Every control on the projector works."></p>
+  </div>
+  <div class="cine" id="cine">
+    <div class="pj" id="pj">
+      <div class="pj-body">
+        <img class="pj-reel l" src="a/obj/reel-l.webp" alt="" draggable="false" loading="lazy">
+        <img class="pj-reel r" src="a/obj/reel-r.webp" alt="" draggable="false" loading="lazy">
+        <img class="pj-img" src="a/obj/proj.webp" alt="" draggable="false" loading="lazy">
+        <i class="pj-lampglow"></i><i class="pj-lens"></i>
+        <button class="pj-hot hp-pwr" id="pjPwr" aria-label="Power"></button>
+        <button class="pj-hot hp-lamp" id="pjLamp" aria-label="Lamp"></button>
+        <button class="pj-hot hp-rew" id="pjRew" aria-label="Rewind"></button>
+        <button class="pj-hot hp-vol" id="pjVol" aria-label="Volume"></button>
+        <button class="pj-hot hp-tone" id="pjTone" aria-label="Tone"></button>
+        <button class="pj-hot hp-focus" id="pjFocus" aria-label="Focus"></button>
+      </div>
+      <p class="pj-tip" id="pjTip"></p>
+    </div>
+    <div class="beam" id="beam" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="silver" id="silver">
+      <div class="sv-frame">
+        <video id="cineV" muted playsinline loop preload="none"></video>
+        <canvas id="cineLeader" width="480" height="270"></canvas>
+        <div class="sv-grain"></div><div class="sv-scratch"></div><div class="sv-vig"></div>
+        <div class="sv-off" id="svOff"><b>PLANET CINEMA</b><span data-ar="الجهاز مطفأ. اضغط مفتاح التشغيل" data-en="Projector is off. Flip the power switch"></span></div>
+        <p class="sv-title" id="svTitle"></p>
+      </div>
+      <i class="sv-stand"></i>
+    </div>
+  </div>
+  <div class="filmstrip" id="filmstrip"></div>
 </section>
 
 <!-- ============ TAPES + BOOMBOX ============ -->
 <section class="sec tapes" id="tapes">
   <div class="sec-head">
-    <p class="eyebrow">04 · MIXTAPES</p>
-    <h2 data-ar="مكتبة <em>الكاسيتات</em>: اختار خدمتك وشغّلها" data-en="The <em>tape</em> library: pick a service and press play"></h2>
+    <p class="eyebrow">05 · MIXTAPES</p>
+    <h2 data-ar="مكتبة <em>الأشرطة</em>: اختر خدمتك وشغّلها" data-en="The <em>tape</em> library: pick a service and press play"></h2>
   </div>
   <div class="deck-wrap">
-    <div class="boombox" id="boombox">
-      <div class="bb-lcd" id="bbLcd"><span id="bbLcdTxt">PLANET · INSERT TAPE</span></div>
-      <div class="bb-door" id="bbDoor">
-        <div class="bb-tape" id="bbTape"><i class="reel r1"></i><i class="reel r2"></i><b id="bbTapeLbl"></b></div>
+    <div class="deck" id="deck">
+      <div class="dk-top"><span class="dk-brand"><b>PLANET</b> STEREO CASSETTE DECK</span><span class="dk-model">PL-2026 · AI CO-PILOT</span><i class="dk-pwr"></i></div>
+      <div class="dk-body">
+        <div class="dk-well" id="dkWell">
+          <div class="dk-door" id="dkDoor">
+            <div class="dk-slot" id="dkSlot"></div>
+            <div class="dk-glass"></div>
+            <span class="dk-tag">⏏ EJECT · SIDE A</span>
+          </div>
+        </div>
+        <div class="dk-side">
+          <div class="dk-vfd" id="dkVfd">
+            <div class="vfd-row"><span class="vfd-cnt" id="dkCnt">000</span><span class="vfd-ind"><i id="indPlay">▶ PLAY</i><i id="indRec">● REC</i><i>STEREO</i><i>CrO2</i></span></div>
+            <div class="vfd-mq"><span id="bbLcdTxt">PLANET · INSERT TAPE · </span></div>
+          </div>
+          <div class="dk-vus"><div class="dk-meter"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M14 58 A52 52 0 0 1 106 58" fill="none" stroke="#2b2b2b" stroke-width="1.2"/><path d="M84 18 A52 52 0 0 1 106 58" fill="none" stroke="#d6453d" stroke-width="5"/><g stroke="#2b2b2b" stroke-width="1"><line x1="13.6" y1="49.6" x2="19.4" y2="51.1"/><line x1="18.4" y1="38.0" x2="23.6" y2="41.0"/><line x1="26.1" y1="28.1" x2="30.3" y2="32.3"/><line x1="36.0" y1="20.4" x2="39.0" y2="25.6"/><line x1="47.6" y1="15.6" x2="49.1" y2="21.4"/><line x1="60.0" y1="14.0" x2="60.0" y2="20.0"/><line x1="72.4" y1="15.6" x2="70.9" y2="21.4"/><line x1="84.0" y1="20.4" x2="81.0" y2="25.6"/><line x1="93.9" y1="28.1" x2="89.7" y2="32.3"/><line x1="101.6" y1="38.0" x2="96.4" y2="41.0"/><line x1="106.4" y1="49.6" x2="100.6" y2="51.1"/></g><text x="60" y="40" text-anchor="middle" font-size="9" font-family="monospace" fill="#2b2b2b">VU</text><text x="18" y="68" font-size="7" font-family="monospace" fill="#2b2b2b">-20</text><text x="96" y="68" font-size="7" font-family="monospace" fill="#d6453d">+3</text></svg><i class="needle"></i><b>L</b></div><div class="dk-meter"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M14 58 A52 52 0 0 1 106 58" fill="none" stroke="#2b2b2b" stroke-width="1.2"/><path d="M84 18 A52 52 0 0 1 106 58" fill="none" stroke="#d6453d" stroke-width="5"/><g stroke="#2b2b2b" stroke-width="1"><line x1="13.6" y1="49.6" x2="19.4" y2="51.1"/><line x1="18.4" y1="38.0" x2="23.6" y2="41.0"/><line x1="26.1" y1="28.1" x2="30.3" y2="32.3"/><line x1="36.0" y1="20.4" x2="39.0" y2="25.6"/><line x1="47.6" y1="15.6" x2="49.1" y2="21.4"/><line x1="60.0" y1="14.0" x2="60.0" y2="20.0"/><line x1="72.4" y1="15.6" x2="70.9" y2="21.4"/><line x1="84.0" y1="20.4" x2="81.0" y2="25.6"/><line x1="93.9" y1="28.1" x2="89.7" y2="32.3"/><line x1="101.6" y1="38.0" x2="96.4" y2="41.0"/><line x1="106.4" y1="49.6" x2="100.6" y2="51.1"/></g><text x="60" y="40" text-anchor="middle" font-size="9" font-family="monospace" fill="#2b2b2b">VU</text><text x="18" y="68" font-size="7" font-family="monospace" fill="#2b2b2b">-20</text><text x="96" y="68" font-size="7" font-family="monospace" fill="#d6453d">+3</text></svg><i class="needle"></i><b>R</b></div></div>
+          <div class="dk-keys">
+            <button class="dk-key" id="kEject" aria-label="Eject"><span>⏏</span></button>
+            <button class="dk-key" id="kRew" aria-label="Rewind"><span>◀◀</span></button>
+            <button class="dk-key play" id="bbPlay" aria-label="Play"><span>▶</span></button>
+            <button class="dk-key" id="kFf" aria-label="Fast forward"><span>▶▶</span></button>
+            <button class="dk-key" id="bbStop" aria-label="Stop"><span>■</span></button>
+            <button class="dk-key rec" id="kRec" aria-label="Record"><span>●</span></button>
+          </div>
+        </div>
       </div>
-      <div class="bb-vu"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <img src="a/boombox.webp" alt="" draggable="false" loading="lazy">
-      <button class="bb-key play" id="bbPlay" aria-label="Play"></button>
-      <button class="bb-key stop" id="bbStop" aria-label="Stop / eject"></button>
     </div>
     <div class="tape-info" id="tapeInfo">
       <p class="ti-side">SIDE A</p>
-      <h3 id="tiTitle" data-ar="حط شريط في الكاسيت" data-en="Put a tape in the deck"></h3>
-      <p id="tiText" data-ar="اسحب أي كاسيت من تحت للجهاز، أو دوس عليه." data-en="Drag any tape below into the player, or just tap it."></p>
+      <h3 id="tiTitle" data-ar="ضع شريطًا في المسجّل" data-en="Put a tape in the deck"></h3>
+      <p id="tiText" data-ar="اسحب أي شريط إلى المسجّل، أو انقر عليه." data-en="Drag any tape below into the player, or just tap it."></p>
       <ol id="tiTracks" class="tracks"></ol>
-      <a class="btn mint sm" id="tiCta" href="https://wa.me/201203101104" target="_blank" rel="noopener" hidden><span data-ar="عايز الشريط ده" data-en="I want this tape"></span></a>
+      <a class="btn mint sm" id="tiCta" href="https://wa.me/201203101104" target="_blank" rel="noopener" hidden><span data-ar="أريد هذه الخدمة" data-en="I want this tape"></span></a>
     </div>
   </div>
   <div class="shelf" id="shelf"></div>
@@ -185,8 +225,8 @@
 <!-- ============ PLANET FM ============ -->
 <section class="sec fm" id="fm">
   <div class="sec-head">
-    <p class="eyebrow">05 · PLANET FM</p>
-    <h2 data-ar="اضبط الموجة على <em>طريقة شغلنا</em>" data-en="Tune in to <em>how we work</em>"></h2>
+    <p class="eyebrow">06 · PLANET FM</p>
+    <h2 data-ar="اضبط الموجة على <em>منهجية عملنا</em>" data-en="Tune in to <em>how we work</em>"></h2>
   </div>
   <div class="fm-grid">
     <div class="tuner" id="tuner" role="slider" tabindex="0" aria-label="FM tuner" aria-valuemin="87.5" aria-valuemax="108">
@@ -197,7 +237,7 @@
         <span class="sig" id="fmSig"><i></i><i></i><i></i><i></i></span>
       </div>
       <div class="dial" id="dial"><div class="ticks" id="ticks"></div><div class="needle"></div></div>
-      <p class="mini-hint" data-ar="اسحب الموجة يمين وشمال" data-en="Drag the band left and right"></p>
+      <p class="mini-hint" data-ar="حرّك المؤشر يمينًا ويسارًا" data-en="Drag the band left and right"></p>
     </div>
     <div class="station" id="station">
       <p class="st-freq" id="stFreq">—</p>
@@ -207,7 +247,7 @@
     </div>
   </div>
   <div class="logos" aria-label="clients">
-    <p class="eyebrow center" data-ar="على الهوا معانا" data-en="On air with us"></p>
+    <p class="eyebrow center" data-ar="على الهواء معنا" data-en="On air with us"></p>
     <div class="logo-strip"><div class="logo-track" id="logoTrack"></div></div>
   </div>
 </section>
@@ -216,9 +256,10 @@
 <section class="sec end" id="contact">
   <div class="smpte" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="end-card">
-    <p class="eyebrow">06 · END OF BROADCAST</p>
-    <h2 data-ar="البث جاهز.<br><em>دورك تطلع على الهوا.</em>" data-en="The studio is ready.<br><em>Your turn to go on air.</em>"></h2>
-    <p class="lead" data-ar="كلّمنا على واتساب أو ابعت إيميل، وقول لنا عن البراند بتاعك. هنرد عليك بخطة واضحة." data-en="Message us on WhatsApp or send an email and tell us about your brand. We'll come back with a clear plan."></p>
+    <button class="onair-sign" id="onairSign" aria-label="ON AIR"><span>ON AIR</span><i></i></button>
+    <p class="eyebrow">07 · END OF BROADCAST</p>
+    <h2 data-ar="البث جاهز.<br><em>حان دورك على الهواء.</em>" data-en="The studio is ready.<br><em>Your turn to go on air.</em>"></h2>
+    <p class="lead" data-ar="راسلنا عبر واتساب أو البريد الإلكتروني، وحدّثنا عن علامتك التجارية، وسنعود إليك بخطة واضحة." data-en="Message us on WhatsApp or send an email and tell us about your brand. We'll come back with a clear plan."></p>
     <div class="end-cta">
       <a class="btn mint big" href="https://wa.me/201203101104" target="_blank" rel="noopener">WhatsApp · <span dir="ltr">01203101104</span></a>
       <a class="btn ghost" href="mailto:info@theplanetco.com">info@theplanetco.com</a>
@@ -241,9 +282,9 @@
   <div class="f-stats">
     <div><small data-ar="وقت المشاهدة" data-en="Watch time"></small><b id="fTime">00:00</b></div>
     <div><small data-ar="قنوات" data-en="Channels"></small><b><span id="fCh">0</span>/8</b></div>
-    <div class="f-sec" tabindex="0"><small data-ar="أسرار" data-en="Secrets"></small><b><span id="fSec">0</span>/8</b><span class="f-dots" id="fDots"></span><span class="f-tip" id="fTip"></span></div>
+    <div class="f-sec" tabindex="0"><small data-ar="أسرار" data-en="Secrets"></small><b><span id="fSec">0</span>/<span id="fTot">10</span></b><span class="f-dots" id="fDots"></span><span class="f-tip" id="fTip"></span></div>
   </div>
-  <p class="f-copy">© 2026 Planet Creative Marketing · <span data-ar="مصمم ومتحرك ومبرمج في بلانيت" data-en="Designed, animated and built at Planet"></span></p>
+  <p class="f-copy">© 2026 Planet Creative Marketing · <span data-ar="صُمّم وحُرّك وبُرمج في بلانيت" data-en="Designed, animated and built at Planet"></span></p>
   <a class="f-continue" href="#top">CONTINUE? <b>YES</b> ↑</a>
 </footer>
 
@@ -261,6 +302,6 @@
 <div class="saver" id="saver" hidden><img src="a/planet-lockup-light.webp" alt="" id="saverLogo"></div>
 <div class="modal" id="modal" hidden><div class="m-tv"><video id="mVid" muted playsinline loop></video><img id="mImg" alt=""><div class="crt-fx"></div></div><p id="mCap"></p><button id="mX" aria-label="close">✕</button></div>
 
-<script src="app.js?v=1"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

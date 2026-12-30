@@ -17,20 +17,20 @@ function applyLang() {
   $$('[data-ar]').forEach(el => { el.innerHTML = el.dataset[lang]; });
   $('#langBtn').textContent = lang === 'ar' ? 'EN' : 'ع';
   document.title = T('Planet ON AIR · بلانيت كرييتيف ماركتينج', 'Planet ON AIR · Planet Creative Marketing');
-  renderChannel(ch, true); renderRemote(); renderShelf(); renderTape(); renderStation(true); renderPresets(); buildTicker(); paintSecrets(); renderAsk();
+  renderChannel(ch, true); renderRemote(); renderShelf(); renderTape(); renderStation(true); renderPresets(); buildTicker(); paintSecrets(); renderAsk(); renderCine();
 }
-$('#langBtn').addEventListener('click', () => { lang = lang === 'ar' ? 'en' : 'ar'; ls.set('lang', lang); sfx('click'); applyLang(); });
+$('#langBtn').addEventListener('click', e => { anim(e.currentTarget, 'flipx', 500); lang = lang === 'ar' ? 'en' : 'ar'; ls.set('lang', lang); sfx('click'); applyLang(); });
 
 /* ================= theme ================= */
 root.dataset.theme = ls.get('theme', 'night');
-$('#themeBtn').addEventListener('click', () => { root.dataset.theme = root.dataset.theme === 'day' ? 'night' : 'day'; ls.set('theme', root.dataset.theme); sfx('click'); });
+$('#themeBtn').addEventListener('click', e => { anim(e.currentTarget, 'twirl', 700); root.dataset.theme = root.dataset.theme === 'day' ? 'night' : 'day'; ls.set('theme', root.dataset.theme); sfx('click'); });
 
 /* menu */
 $('#burger').addEventListener('click', () => $('#nav').classList.toggle('open'));
 $$('#nav a').forEach(a => a.addEventListener('click', () => $('#nav').classList.remove('open')));
 
 /* ================= sound (synthesized, off by default) ================= */
-let AC = null, soundOn = false;
+let AC = null, soundOn = ls.get('sound', true);
 function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
 function tone(f, d = .08, type = 'square', v = .04, when = 0) {
   const c = ac(); if (!c) return; const t = c.currentTime + when;
@@ -44,6 +44,10 @@ function noise(d = .25, v = .05) {
   s.buffer = b; g.gain.setValueAtTime(v, c.currentTime); g.gain.exponentialRampToValueAtTime(.0001, c.currentTime + d);
   s.connect(f).connect(g).connect(c.destination); s.start();
 }
+function kick(w) { const c = ac(); if (!c) return; const t = c.currentTime + w, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + .15); g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g).connect(c.destination); o.start(t); o.stop(t + .22); }
+function burst(w, d, v, type, fq) { const c = ac(); if (!c) return; const t = c.currentTime + w, n = c.sampleRate * d, b = c.createBuffer(1, n, c.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = Math.random() * 2 - 1;
+  const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); f.type = type; f.frequency.value = fq; s.buffer = b; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(f).connect(g).connect(c.destination); s.start(t); }
+const snare = w => burst(w, .14, .08, 'bandpass', 1800), hat = w => burst(w, .04, .03, 'highpass', 7000);
 function sfx(k, n = 0) {
   if (!soundOn) return;
   switch (k) {
@@ -53,36 +57,53 @@ function sfx(k, n = 0) {
     case 'tick': tone(1500, .015, 'triangle', .025); break;
     case 'chime': [784, 988, 1175, 1568].forEach((f, i) => tone(f, .14, 'square', .03, i * .07)); break;
     case 'konami': [523, 659, 784, 1046, 784, 1046].forEach((f, i) => tone(f, .09, 'square', .035, i * .06)); break;
+    case 'switch': tone(2400, .012, 'square', .05); noise(.03, .06); break;
+    case 'tvOn': tone(60, .5, 'sine', .08); tone(15000, .35, 'sine', .015); noise(.35, .06); break;
+    case 'tvOff': tone(900, .25, 'sine', .04); tone(60, .2, 'sine', .06); break;
+    case 'break': noise(.5, .16); for (let i = 0; i < 14; i++) tone(2500 + Math.random() * 5000, .05 + Math.random() * .1, 'triangle', .03, Math.random() * .35); tone(120, .2, 'sawtooth', .06); break;
+    case 'tape': tone(180, .05, 'square', .05); tone(140, .05, 'square', .05, .12); break;
+    case 'mic': [1046, 1046, 1318].forEach((f, i) => tone(f, .12, 'sine', .05, i * .35)); tone(2600, .6, 'sine', .008, 1.1); break;
+    case 'radio': noise(.5, .05); [523, 659, 784, 880, 784, 659, 523, 659, 784].forEach((f, i) => { tone(f, .2, 'triangle', .045, .5 + i * .22); tone(f / 2, .2, 'sine', .03, .5 + i * .22); }); break;
+    case 'rewind': for (let i = 0; i < 18; i++) tone(300 + i * 60, .04, 'sawtooth', .015, i * .05); tone(80, .12, 'square', .06, 1); break;
+    case 'projector': for (let i = 0; i < 44; i++) { tone(220, .012, 'square', .03, i * .045); } noise(2, .015); break;
+    case 'beat': for (let b = 0; b < 8; b++) { const t = b * .3; kick(t); if (b % 2) { snare(t); } hat(t + .15); } [392, 466, 523, 466].forEach((f, i) => tone(f, .25, 'triangle', .03, i * .6)); break;
+    case 'doorOpen': tone(320, .05, 'square', .04); noise(.12, .05); tone(180, .08, 'triangle', .04, .05); break;
+    case 'eject': tone(260, .04, 'square', .06); noise(.2, .06); tone(520, .06, 'triangle', .03, .08); break;
+    case 'paper': noise(.18, .05); break;
+    case 'shutter': noise(.05, .1); tone(1800, .03, 'square', .03, .05); for (let i = 0; i < 10; i++) tone(500, .02, 'sawtooth', .02, .12 + i * .04); break;
     case 'boot': [220, 330, 440, 660].forEach((f, i) => tone(f, .1, 'sine', .04, i * .08)); break;
   }
 }
 const tSound = $('#tSound');
-tSound.addEventListener('click', () => { soundOn = !soundOn; tSound.classList.toggle('on', soundOn); if (soundOn) { ac(); sfx('chime'); } });
+tSound.classList.toggle('on', soundOn);
+tSound.addEventListener('click', () => { soundOn = !soundOn; ls.set('sound', soundOn); tSound.classList.toggle('on', soundOn); if (soundOn) { ac(); sfx('chime'); } });
 
 /* ================= toast + secrets ================= */
 const toastEl = $('#toast'); let toastT;
 function toast(msg) { toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 2600); }
 const SECRETS = {
-  konami: ['كود كونامي: وضع VHS', 'Konami code: VHS mode'],
+  konami: ['رمز كونامي: وضع VHS', 'Konami code: VHS mode'],
   test: ['القناة صفر: إشارة الاختبار', 'Channel zero: the test card'],
   fm: ['محطة 107.7 السرية', 'The hidden 107.7 station'],
-  logo: ['الكوكب لفّ لفتين', 'The planet did a double spin'],
-  word: ['كتبت planet', 'You typed planet'],
+  logo: ['دار الكوكب دورتين', 'The planet did a double spin'],
+  word: ['كتبتَ planet', 'You typed planet'],
   saver: ['شاشة التوقف', 'The screensaver'],
-  drag: ['سحبت الشريط بإيدك', 'Dragged a tape by hand'],
-  phone: ['الموبايل الذكي على المكتب', 'The AI phone on the desk'],
+  drag: ['سحبتَ الشريط بيدك', 'Dragged a tape by hand'],
+  phone: ['الهاتف الذكي على المكتب', 'The AI phone on the desk'],
+  bulb: ['كسرتَ المصباح', 'You broke the bulb'],
+  reels: ['شاهدتَ ثلاث بكرات في السينما', 'Watched three reels in the cinema'],
 };
 const KEYS = Object.keys(SECRETS);
 let got = new Set(ls.get('secrets', []).filter(k => KEYS.includes(k)));
 function secret(k) {
   if (got.has(k)) return; got.add(k); ls.set('secrets', [...got]); paintSecrets(); sfx('chime');
-  toast('★ ' + T('سر مكتشف', 'SECRET FOUND') + ' · ' + got.size + '/8 · ' + SECRETS[k][lang === 'ar' ? 0 : 1]);
+  toast('★ ' + T('سرٌّ مكتشَف', 'SECRET FOUND') + ' · ' + got.size + '/' + KEYS.length + ' · ' + SECRETS[k][lang === 'ar' ? 0 : 1]);
 }
 function paintSecrets() {
-  $('#fSec').textContent = got.size;
+  $('#fSec').textContent = got.size; $('#fTot').textContent = KEYS.length;
   $('#fDots').innerHTML = KEYS.map((k, i) => `<i class="${i < got.size ? 'on' : ''}"></i>`).join('');
   const found = [...got].map(k => SECRETS[k][lang === 'ar' ? 0 : 1]);
-  $('#fTip').innerHTML = `<em>${T('اكتشفت', 'FOUND')}</em>${found.length ? found.join(' · ') : T('لسه ولا حاجة. دوّر في الموقع!', 'Nothing yet. Poke around!')}<em>${T('لسه مستخبي', 'STILL HIDDEN')}</em>${8 - found.length ? Array(8 - found.length).fill('???').join(' · ') : T('لقيتهم كلهم. احترام.', 'You found them all. Respect.')}`;
+  $('#fTip').innerHTML = `<em>${T('اكتشفت', 'FOUND')}</em>${found.length ? found.join(' · ') : T('لا شيء بعد. استكشف الموقع!', 'Nothing yet. Poke around!')}<em>${T('ما زال مخفيًا', 'STILL HIDDEN')}</em>${KEYS.length - found.length ? Array(KEYS.length - found.length).fill('???').join(' · ') : T('وجدتها كلها. أحسنت.', 'You found them all. Respect.')}`;
 }
 
 /* ================= boot ================= */
@@ -104,45 +125,199 @@ else {
   setTimeout(endBoot, 6000);
 }
 
-/* ================= hero: lamps, light, scan, vhs ================= */
-const hero = $('#hero'), dark = $('#dark');
-const glow = document.createElement('div'); glow.style.cssText = 'position:absolute;inset:0;pointer-events:none;mix-blend-mode:soft-light;z-index:1'; $('#desk').insertBefore(glow, dark);
-const lamps = [{ el: $('#lampA'), x: .33, y: .38, c: '146,197,180', drag: false, ph: 0 }, { el: $('#lampB'), x: .7, y: .62, c: '255,184,107', drag: false, ph: 2 }];
-let lightsOn = true, userMoved = false, t0 = performance.now();
-function paintLight() {
-  const r = hero.getBoundingClientRect(), R = Math.max(r.width, r.height) * .34;
-  const masks = lamps.map(l => `radial-gradient(circle at ${l.x * 100}% ${l.y * 100}%, transparent 0, transparent ${R * .18}px, #000 ${R}px)`).join(',');
-  dark.style.webkitMaskImage = dark.style.maskImage = lightsOn ? masks : 'none';
-  dark.style.webkitMaskComposite = 'source-in'; dark.style.maskComposite = 'intersect';
-  glow.style.background = lightsOn ? lamps.map(l => `radial-gradient(circle at ${l.x * 100}% ${l.y * 100}%, rgba(${l.c},.75), transparent ${R * .9}px)`).join(',') : 'none';
-  lamps.forEach(l => { l.el.style.left = l.x * 100 + '%'; l.el.style.top = l.y * 100 + '%'; });
+/* ================= hero: a living desk ================= */
+const hero = $('#hero'), stage = $('#stage'), dark = $('#dark'), glow = $('#glow'), objs = $('#objs');
+const LAYOUT = {
+  d: { img: 'a/desk.webp', sk: 'a/desk-sk.webp', W: 2400, H: 1340, pre: '',
+    o: { tv: [0, 0, 770, 480], tapes: [824, 16, 1444, 276], mic: [1504, 0, 1776, 284], radio: [1806, 0, 2400, 392], vhs: [1936, 384, 2264, 836],
+      reel: [2148, 488, 2400, 904], walkman: [36, 584, 664, 1296], phone: [664, 804, 1096, 1276], notes: [1076, 956, 1484, 1324], pantone: [1496, 964, 1856, 1340], pol: [1876, 924, 2384, 1296] },
+    screen: [[2.9, 20.4], [21.8, 5.7], [23.1, 17.2], [6.4, 30.1]], lamp: [26, 16.5, 16], beam: [.12, .22] },
+  m: { img: 'a/desk-m.webp', sk: 'a/desk-sk-m.webp', W: 670, H: 1200, pre: 'm-',
+    o: { tv: [0, 0, 310, 251], mic: [335, 0, 456, 204], tapes: [449, 7, 670, 298], pol: [7, 757, 228, 992], phone: [409, 750, 650, 992],
+      radio: [0, 961, 171, 1199], vhs: [124, 1002, 322, 1199], walkman: [214, 904, 496, 1199], notes: [489, 1008, 667, 1179] },
+    screen: [[8.8, 14.7], [34.7, 8.2], [35.2, 14.5], [12, 19.5]], lamp: [3, 24, 50], beam: [.06, .19] }
+};
+const OBJ_TXT = {
+  tv: ['التلفاز', 'إعلانات تُشاهَد. انقر لتغيير القناة.', 'Ads people watch. Click to change channel.', '#onair', 'افتح البث', 'Open the broadcast', 'TV'],
+  tapes: ['الأشرطة', 'محتوى يُسمَع ويُعاد. اختر شريطك.', 'Content on repeat. Pick your tape.', '#tapes', 'مكتبة الأشرطة', 'Tape library', 'Tapes'],
+  mic: ['الميكروفون', 'صوت علامتك التجارية على الهواء.', 'Your brand voice, live on air.', '#fm', 'استمع إلى بلانيت FM', 'Tune into Planet FM', 'Mic'],
+  radio: ['الراديو', 'نلتقط إشارة السوق قبل الجميع.', 'We catch the market signal first.', '#fm', 'اضبط الموجة', 'Tune in', 'Radio'],
+  vhs: ['شريط الفيديو', 'أرشيف من أعمالنا المرئية. وضع VHS', 'An archive of our films. VHS mode', '#wall', 'غرفة التحكم', 'Control room', 'VHS'],
+  reel: ['بكرة الفيلم', 'إنتاج سينمائي بالذكاء الاصطناعي.', 'Cinema-grade AI production.', '#cinema', 'شغّل جهاز العرض', 'Run the projector', 'Reel'],
+  walkman: ['الووكمان', 'إيقاع علامتك في أذن جمهورك.', 'Your brand rhythm in their ears.', '#tapes', 'الأشرطة', 'Tapes', 'Walkman'],
+  phone: ['الهاتف الذكي', 'مساعد بلانيت الذكي جاهز لأسئلتك.', 'Planet AI assistant is ready.', '', '', '', 'Phone'],
+  notes: ['الملاحظات', '', '', '#contact', 'اكتب لنا', 'Write to us', 'Notes'],
+  pantone: ['دليل الألوان', 'ألوان الهوية تغيّر ضوء المكتب.', 'Brand colours tint the desk light.', '', '', '', 'Pantone'],
+  pol: ['الصور الفورية', 'تصوير وحملات. انقر لتظهر صورة جديدة.', 'Shoots & campaigns. Click for a fresh print.', '#wall', 'كل الأعمال', 'All the work', 'Polaroids'],
+  lamp: ['المصباح', 'انقر للإطفاء والإضاءة، واسحبه لتحريك الضوء.', 'Click to switch, drag to move the light.', '', '', '', 'Lamp']
+};
+const NOTES_AR = ['فكرة جيدة + تنفيذ متقن = نتيجة', 'الجمهور أولًا، ثم التصميم', 'قِس كل شيء. حسّن كل أسبوع', 'هوية واحدة على كل الشاشات', 'الذكاء الاصطناعي يسرّع، والإنسان يقرر'];
+const NOTES_EN = ['Good idea + sharp craft = results', 'Audience first, then design', 'Measure everything. Improve weekly', 'One identity on every screen', 'AI speeds it up, people decide'];
+const POL_IMGS = ['m02', 'm03', 'm05', 'm08', 'm09', 'm13', 'm17', 'm21', 'm04', 'm12'];
+const LIGHTS = [['255,196,120', 'warm'], ['146,197,180', 'mint'], ['150,170,255', 'cool'], ['255,140,170', 'rose']];
+let L = null, lay = null, lampOn = true, lampBroken = false, lightIdx = 0, lampPos = null, beam = null;
+
+function stageFit() {
+  const r = hero.getBoundingClientRect(), ar = L.W / L.H;
+  let w = r.width, h = w / ar; if (h < r.height) { h = r.height; w = h * ar; }
+  stage.style.width = w + 'px'; stage.style.height = h + 'px';
+  stage.style.left = (r.width - w) / 2 + 'px'; stage.style.top = (r.height - h) / 2 + 'px';
+  paintLight();
 }
-lamps.forEach(l => {
-  l.el.addEventListener('pointerdown', e => { l.drag = true; userMoved = true; l.el.setPointerCapture(e.pointerId); $('#heroHint').classList.add('gone'); sfx('click'); });
-  l.el.addEventListener('pointermove', e => { if (!l.drag) return; const r = hero.getBoundingClientRect(); l.x = Math.min(.98, Math.max(.02, (e.clientX - r.left) / r.width)); l.y = Math.min(.96, Math.max(.06, (e.clientY - r.top) / r.height)); paintLight(); });
-  l.el.addEventListener('pointerup', () => { l.drag = false; });
-  l.el.addEventListener('keydown', e => { const d = { ArrowLeft: [-.03, 0], ArrowRight: [.03, 0], ArrowUp: [0, -.03], ArrowDown: [0, .03] }[e.key]; if (d) { e.preventDefault(); userMoved = true; l.x += d[0]; l.y += d[1]; paintLight(); } });
-});
-let heroVisible = true;
-new IntersectionObserver(([en]) => { heroVisible = en.isIntersecting; if (heroVisible) requestAnimationFrame(drift); }).observe(hero);
-function drift(now) {
-  if (!heroVisible) return;
-  if (!userMoved && !reduce) {
-    const t = (now - t0) / 1000;
-    lamps[0].x = .34 + Math.sin(t * .35) * .1; lamps[0].y = .4 + Math.cos(t * .27) * .1;
-    lamps[1].x = .68 + Math.cos(t * .31) * .1; lamps[1].y = .6 + Math.sin(t * .23) * .1;
-    paintLight();
+function buildDesk() {
+  const want = innerWidth / innerHeight < .9 ? 'm' : 'd'; if (want === lay) { stageFit(); return; }
+  lay = want; L = LAYOUT[lay];
+  $('#deskBase').src = L.img; $('#deskSk').src = L.sk;
+  objs.innerHTML = ''; $$('.tvscreen', stage).forEach(e => e.remove()); $('#sparks').innerHTML = '';
+  for (const [k, [x0, y0, x1, y1]] of Object.entries(L.o)) {
+    const b = document.createElement('button');
+    b.className = 'obj o-' + k; b.dataset.k = k; b.setAttribute('aria-label', OBJ_TXT[k][6]);
+    b.style.cssText = `left:${x0 / L.W * 100}%;top:${y0 / L.H * 100}%;width:${(x1 - x0) / L.W * 100}%;height:${(y1 - y0) / L.H * 100}%`;
+    b.innerHTML = `<img src="a/obj/${L.pre}${k}.webp" alt="" draggable="false">`;
+    objs.appendChild(b);
   }
-  requestAnimationFrame(drift);
+  /* TV screen */
+  const sc = document.createElement('div'); sc.className = 'tvscreen'; sc.id = 'tvScreen';
+  sc.style.clipPath = 'polygon(' + L.screen.map(p => p[0] + '% ' + p[1] + '%').join(',') + ')';
+  const xs = L.screen.map(p => p[0]), ys = L.screen.map(p => p[1]);
+  sc.innerHTML = `<div class="tvin" style="left:${Math.min(...xs)}%;top:${Math.min(...ys)}%;width:${Math.max(...xs) - Math.min(...xs)}%;height:${Math.max(...ys) - Math.min(...ys)}%"><video muted playsinline loop preload="none"></video><canvas></canvas><b class="osd"></b></div>`;
+  stage.insertBefore(sc, $('#sparks'));
+  /* the lamp */
+  const lp = document.createElement('button'); lp.className = 'obj o-lamp'; lp.dataset.k = 'lamp'; lp.setAttribute('aria-label', 'Lamp');
+  lp.innerHTML = '<img src="a/obj/lamp.webp" alt="" draggable="false"><i class="bulb"></i>';
+  lp.style.cssText = `left:${L.lamp[0]}%;top:${L.lamp[1]}%;width:${L.lamp[2]}%`;
+  objs.appendChild(lp);
+  lampPos = { x: L.lamp[0] / 100, y: L.lamp[1] / 100 };
+  wireObjs(); stageFit();
 }
-paintLight(); requestAnimationFrame(drift);
-addEventListener('resize', paintLight);
-$('#tLamps').addEventListener('click', e => { lightsOn = !lightsOn; e.currentTarget.classList.toggle('on', lightsOn); hero.classList.toggle('lights-off', !lightsOn); paintLight(); sfx('clunk'); });
+/* light: a pool of light thrown by the lamp shade */
+function paintLight() {
+  if (!L) return;
+  const lp = $('.o-lamp'); if (!lp) return;
+  const sw = stage.offsetWidth, sh = stage.offsetHeight;
+  const lw = lp.offsetWidth, lh = lp.offsetHeight;
+  const sx = lampPos.x * sw + lw * .78, sy = lampPos.y * sh + lh * .58; /* shade mouth */
+  const px = sx + L.beam[0] * sw, py = sy + L.beam[1] * sh;
+  beam = { px, py };
+  const R = Math.max(sw, sh) * (lay === 'm' ? .5 : .36), c = LIGHTS[lightIdx][0];
+  if (lampOn && !lampBroken) {
+    const m = `radial-gradient(ellipse ${R}px ${R * .82}px at ${px}px ${py}px, transparent 0, transparent 18%, rgba(0,0,0,.6) 55%, #000 90%)`;
+    dark.style.webkitMaskImage = dark.style.maskImage = m;
+    dark.style.opacity = .82;
+    glow.style.background = `radial-gradient(ellipse ${R * .9}px ${R * .7}px at ${px}px ${py}px, rgba(${c},.34), rgba(${c},.1) 50%, transparent 72%), radial-gradient(circle ${lw * .22}px at ${sx}px ${sy}px, rgba(${c},.85), transparent)`;
+    glow.style.opacity = 1;
+  } else {
+    dark.style.webkitMaskImage = dark.style.maskImage = 'none'; dark.style.opacity = .88; glow.style.opacity = 0;
+  }
+  hero.classList.toggle('lights-off', !lampOn || lampBroken);
+}
+/* bubble next to an object */
+const bub = $('#bubble'); let bubT;
+function bubble(el, title, text, href, label) {
+  const r = el.getBoundingClientRect(), hr = hero.getBoundingClientRect();
+  bub.querySelector('b').textContent = title; bub.querySelector('span').textContent = text || '';
+  const a = bub.querySelector('a'); a.hidden = !href; if (href) { a.href = href; a.textContent = label + (lang === 'ar' ? ' ←' : ' →'); }
+  bub.hidden = false; bub.classList.remove('in'); void bub.offsetWidth; bub.classList.add('in');
+  const bw = bub.offsetWidth, bh = bub.offsetHeight;
+  let x = r.left - hr.left + r.width / 2 - bw / 2, y = r.bottom - hr.top + 10;
+  if (y + bh > hr.height - 70) y = r.top - hr.top - bh - 10;
+  x = Math.max(12, Math.min(hr.width - bw - 12, x)); y = Math.max(76, Math.min(hr.height - bh - 12, y));
+  bub.style.left = x + 'px'; bub.style.top = y + 'px';
+  clearTimeout(bubT); bubT = setTimeout(() => bub.hidden = true, 4200);
+}
+function info(el, k, extra) { const t = OBJ_TXT[k]; bubble(el, T(t[0], t[6]), extra || T(t[1], t[2]), t[3], T(t[4], t[5])); }
+function anim(el, cls, ms) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }
+function fxBox(el) { const f = document.createElement('div'); f.className = 'fxbox'; f.style.cssText = `left:${el.style.left};top:${el.style.top};width:${el.style.width};height:${el.offsetHeight / stage.offsetHeight * 100}%`; $('#sparks').appendChild(f); return f; }
+function rings(el, color) {
+  el = fxBox(el); setTimeout(() => el.remove(), 1500);
+  const r = document.createElement('i'); r.className = 'ring'; if (color) r.style.borderColor = color; el.appendChild(r);
+  setTimeout(() => r.remove(), 1400);
+}
+/* TV */
+let tvOn = false, tvCh = 0, tvNoiseRAF = 0;
+const TV_CH = ['a/v/ai0.mp4', 'a/v/ai1.mp4', 'a/v/ai2.mp4', 'a/v/ai3.mp4', 'a/v/w02.mp4', 'a/v/w05.mp4'];
+function tvStatic(ms) {
+  const cv = $('#tvScreen canvas'), x = cv.getContext('2d'); cv.width = 160; cv.height = 100; cv.style.opacity = 1;
+  const end = performance.now() + ms; cancelAnimationFrame(tvNoiseRAF);
+  const f = now => { const d = x.createImageData(160, 100); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0);
+    if (now < end) tvNoiseRAF = requestAnimationFrame(f); else cv.style.opacity = 0; };
+  tvNoiseRAF = requestAnimationFrame(f);
+}
+function tvClick(el) {
+  const sc = $('#tvScreen'), v = sc.querySelector('video'), osd = sc.querySelector('.osd');
+  if (!tvOn) { tvOn = true; sc.classList.add('on'); sfx('tvOn'); } else { tvCh = (tvCh + 1) % (TV_CH.length + 1); sfx('zap'); }
+  anim(el, 'kick', 400);
+  if (tvCh === TV_CH.length) { tvOn = false; tvCh = 0; sc.classList.remove('on'); v.pause(); sfx('tvOff'); osd.textContent = ''; info(el, 'tv', T('أُطفئ التلفاز. انقر لتشغيله من جديد.', 'TV off. Click to switch it on again.')); return; }
+  tvStatic(380); v.src = TV_CH[tvCh]; v.play().catch(() => {});
+  osd.textContent = 'CH ' + String(tvCh + 1).padStart(2, '0');
+  anim(osd, 'show', 1600);
+  info(el, 'tv', T('القناة ' + (tvCh + 1) + ' من ' + TV_CH.length + '. انقر للقناة التالية.', 'Channel ' + (tvCh + 1) + ' of ' + TV_CH.length + '. Click for the next one.'));
+}
+/* lamp: click to switch, many quick clicks break the bulb, drag to move */
+let lampClicks = [], lampDrag = null;
+function lampClick(el) {
+  if (lampBroken) { sfx('switch'); info(el, 'lamp', T('المصباح محترق. نستبدله الآن…', 'The bulb is gone. Replacing it…')); return; }
+  const now = performance.now(); lampClicks = lampClicks.filter(t => now - t < 2200); lampClicks.push(now);
+  if (lampClicks.length >= 5) { breakBulb(el); lampClicks = []; return; }
+  if (lampOn) { lightIdx = (lightIdx + 1) % (LIGHTS.length + 1); if (lightIdx === LIGHTS.length) { lightIdx = 0; lampOn = false; } }
+  else lampOn = true;
+  sfx('switch'); el.classList.toggle('off', !lampOn); el.style.setProperty('--lc', 'rgb(' + LIGHTS[lightIdx][0] + ')');
+  paintLight();
+  if (lampClicks.length >= 3) info(el, 'lamp', T('بهدوء… المصباح لا يحتمل كل هذا.', 'Easy… the bulb cannot take much more.'));
+  else info(el, 'lamp', lampOn ? T('ضوء ' + ['دافئ', 'نعناعي', 'بارد', 'وردي'][lightIdx] + '. انقر للتالي.', ['Warm', 'Mint', 'Cool', 'Rose'][lightIdx] + ' light. Click for the next.') : T('أُطفئ المصباح.', 'Lamp off.'));
+}
+function breakBulb(el) {
+  lampBroken = true; sfx('break'); el.classList.add('broken'); anim(el, 'shake', 600);
+  const sp = document.createElement('div'); sp.className = 'fxbox'; sp.style.cssText = 'left:0;top:0;width:100%;height:100%'; $('#sparks').appendChild(sp);
+  const sx = beam ? lampPos.x * stage.offsetWidth + el.offsetWidth * .78 : 0, sy = lampPos.y * stage.offsetHeight + el.offsetHeight * .58;
+  for (let i = 0; i < 26; i++) { const s = document.createElement('i'); const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 140;
+    s.style.cssText = `left:${sx}px;top:${sy}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;--d:${.4 + Math.random() * .6}s;${i % 3 ? '' : 'width:7px;height:2px;background:#cfe;'}`; sp.appendChild(s); }
+  let f = 0; const fl = setInterval(() => { lampOn = f % 2 === 0; paintLight(); if (++f > 7) { clearInterval(fl); lampOn = false; paintLight(); } }, 70);
+  bubble(el, T('انكسر المصباح!', 'The bulb broke!'), T('لا بأس، فريقنا يستبدله خلال ثوانٍ.', 'No worries, our crew is replacing it.'));
+  secret('bulb');
+  setTimeout(() => { lampBroken = false; lampOn = true; el.classList.remove('broken'); sp.remove(); sfx('switch'); paintLight(); bubble(el, T('مصباح جديد', 'New bulb'), T('عاد الضوء. هذه هي سرعة الدعم لدينا.', 'Light is back. That is our support speed.')); }, 4200);
+}
+/* other objects */
+let noteI = 0, polN = 0, polImgs = [];
+const ACT = {
+  tv: tvClick, lamp: lampClick,
+  tapes: el => { anim(el, 'shuffle', 900); sfx('clunk'); setTimeout(() => sfx('tape'), 250); info(el, 'tapes'); },
+  mic: el => { el.classList.add('live'); rings(el, '#ff5a6e'); setTimeout(() => rings(el, '#ff5a6e'), 350); setTimeout(() => rings(el, '#ff5a6e'), 700); sfx('mic'); info(el, 'mic', T('على الهواء الآن. 3، 2، 1…', 'You are live. 3, 2, 1…')); setTimeout(() => el.classList.remove('live'), 2600); },
+  radio: el => { el.classList.add('playing'); sfx('radio'); for (let i = 0; i < 6; i++) setTimeout(() => rings(el), 300 + i * 420); info(el, 'radio'); setTimeout(() => el.classList.remove('playing'), 3200); },
+  vhs: el => { anim(el, 'eject', 1500); sfx('rewind'); const on = document.body.classList.toggle('vhs'); $('#tVhs').classList.toggle('on', on); info(el, 'vhs', on ? T('وضع VHS يعمل. انقر مجددًا لإيقافه.', 'VHS mode on. Click again to stop it.') : T('عدنا إلى الصورة النقية.', 'Back to a clean picture.')); },
+  reel: el => { anim(el, 'spin', 2200); sfx('projector'); info(el, 'reel'); },
+  walkman: el => { el.classList.add('beat'); sfx('beat'); for (let i = 0; i < 5; i++) setTimeout(() => { const n = document.createElement('i'); n.className = 'note-f'; n.textContent = i % 2 ? '♪' : '♫'; n.style.left = 30 + Math.random() * 50 + '%'; const fb = fxBox(el); fb.appendChild(n); setTimeout(() => fb.remove(), 1800); }, i * 330); info(el, 'walkman'); setTimeout(() => el.classList.remove('beat'), 2700); },
+  phone: el => { anim(el, 'holo', 1200); sfx('chime'); secret('phone'); openAsk(T('مرحبًا بك. أنا الهاتف الذكي الموجود على المكتب، اسألني عن أي شيء يخص بلانيت.', 'Hello, human. I am the AI phone on the desk. Ask me anything about Planet.')); },
+  notes: el => { const t = (lang === 'ar' ? NOTES_AR : NOTES_EN)[noteI++ % NOTES_AR.length]; const fb = fxBox(el), p = document.createElement('i'); p.className = 'peel'; fb.appendChild(p); setTimeout(() => fb.remove(), 1200); sfx('paper'); info(el, 'notes', '« ' + t + ' »'); },
+  pantone: el => { anim(el, 'fan', 900); sfx('click'); lightIdx = (lightIdx + 1) % LIGHTS.length; lampOn = true; $('.o-lamp').classList.remove('off'); $('.o-lamp').style.setProperty('--lc', 'rgb(' + LIGHTS[lightIdx][0] + ')'); paintLight(); info(el, 'pantone'); },
+  pol: el => { sfx('shutter'); const im = POL_IMGS[polN++ % POL_IMGS.length]; const p = document.createElement('span'); p.className = 'print'; p.style.setProperty('--r', (Math.random() * 24 - 12) + 'deg'); p.style.setProperty('--x', (-40 - Math.random() * 60) + '%'); p.style.setProperty('--y', (-50 - Math.random() * 40) + '%');
+    p.innerHTML = `<img src="a/w/${im}.webp" alt="">`; const fb = fxBox(el); fb.appendChild(p); polImgs.push(fb); if (polImgs.length > 3) { const o = polImgs.shift(); o.classList.add('gone'); setTimeout(() => o.remove(), 600); } info(el, 'pol'); }
+};
+function wireObjs() {
+  $$('.obj', objs).forEach(el => {
+    const k = el.dataset.k;
+    if (k === 'lamp') {
+      el.addEventListener('pointerdown', e => { lampDrag = { x: e.clientX, y: e.clientY, px: lampPos.x, py: lampPos.y, moved: false }; el.setPointerCapture(e.pointerId); });
+      el.addEventListener('pointermove', e => { if (!lampDrag) return; const dx = e.clientX - lampDrag.x, dy = e.clientY - lampDrag.y;
+        if (!lampDrag.moved && Math.hypot(dx, dy) < 6) return; lampDrag.moved = true; el.classList.add('dragging');
+        lampPos.x = Math.max(-.05, Math.min(.85, lampDrag.px + dx / stage.offsetWidth)); lampPos.y = Math.max(0, Math.min(.85, lampDrag.py + dy / stage.offsetHeight));
+        el.style.left = lampPos.x * 100 + '%'; el.style.top = lampPos.y * 100 + '%'; paintLight(); });
+      el.addEventListener('pointerup', () => { const d = lampDrag; lampDrag = null; el.classList.remove('dragging'); if (d && !d.moved) { ac(); lampClick(el); } else if (d) { sfx('click'); $('#heroHint').classList.add('gone'); } });
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); lampClick(el); } });
+      return;
+    }
+    el.addEventListener('click', () => { ac(); $('#heroHint').classList.add('gone'); ACT[k](el); });
+  });
+}
+addEventListener('resize', buildDesk);
+buildDesk();
+document.fonts && document.fonts.ready.then(paintLight);
+$('#deskBase').addEventListener('load', stageFit);
 $('#tVhs').addEventListener('click', e => { const on = document.body.classList.toggle('vhs'); e.currentTarget.classList.toggle('on', on); sfx('zap'); });
 /* AI scan: a scanner bar sweeps the desk and redraws it as a blueprint */
 let scanOn = false, scanAnim = null;
 $('#tScan').addEventListener('click', e => {
-  scanOn = !scanOn; e.currentTarget.classList.toggle('on', scanOn); sfx('zap');
+  scanOn = !scanOn; e.currentTarget.classList.toggle('on', scanOn); sfx('zap'); objs.classList.toggle('scanned', scanOn);
   const sk = $('#deskSk'), bar = $('#scanbar'); cancelAnimationFrame(scanAnim);
   const from = scanOn ? 100 : 0, to = scanOn ? 0 : 100, st = performance.now(), D = reduce ? 1 : 1400;
   bar.style.opacity = 1;
@@ -151,10 +326,6 @@ $('#tScan').addEventListener('click', e => {
     if (k < 1) scanAnim = requestAnimationFrame(f); else bar.style.opacity = 0; };
   scanAnim = requestAnimationFrame(f);
 });
-/* notes jump to the matching section */
-const noteGo = { tv: '#onair', tapes: '#tapes', mic: '#fm', ai: '#onair', reel: '#wall', pol: '#wall' };
-$$('.note').forEach(n => n.addEventListener('click', () => { sfx('click'); if (n.dataset.k === 'ai') setChannel(0); $(noteGo[n.dataset.k]).scrollIntoView({ behavior: 'smooth' }); }));
-$('#phoneHit').addEventListener('click', () => { secret('phone'); openAsk(T('أهلاً يا إنسان 👋 أنا الموبايل الذكي اللي على المكتب. اسألني أي حاجة عن بلانيت.', 'Hello, human. I am the AI phone on the desk. Ask me anything about Planet.')); });
 /* timecode */
 const tc = $('#tc'), start = performance.now();
 setInterval(() => { const s = (performance.now() - start) / 1000, f = Math.floor((s % 1) * 25), p = n => String(n).padStart(2, '0');
@@ -166,7 +337,7 @@ setInterval(() => { if (document.hidden || reduce) return; const h = $('#heroTit
 /* ================= ticker ================= */
 function buildTicker() {
   const items = lang === 'ar'
-    ? ['على الهوا الآن', 'تسويق', 'إدارة منصات السوشيال', 'براندنج وهوية', 'إنتاج فيديو بالذكاء الاصطناعي', 'مواقع وتطبيقات', 'أنظمة ERP و CRM', 'حملات إعلانية', '+370 براند', 'بلانيت كرييتيف ماركتينج']
+    ? ['على الهواء الآن', 'تسويق', 'إدارة منصات التواصل', 'الهوية البصرية', 'إنتاج فيديو بالذكاء الاصطناعي', 'مواقع وتطبيقات', 'أنظمة ERP و CRM', 'حملات إعلانية', '+370 علامة تجارية', 'بلانيت كرييتيف ماركتينج']
     : ['Live now', 'Marketing', 'Social media management', 'Branding & identity', 'AI video production', 'Websites & apps', 'ERP & CRM systems', 'Ad campaigns', '370+ brands', 'Planet Creative Marketing'];
   const html = items.map(t => `<span>${t}</span>`).join('');
   $('#ticker').innerHTML = html + html;
@@ -174,14 +345,14 @@ function buildTicker() {
 
 /* ================= ON AIR: channels ================= */
 const CH = [
-  { v: 'a/v/ai0.mp4', ar: ['إنتاج بالذكاء الاصطناعي', 'فيديوهات وصور إعلانية بالذكاء الاصطناعي بجودة سينما، أسرع وأوفر من التصوير التقليدي، ومن غير ما نتنازل عن الحِرفة.', ['فيديو AI', 'صور منتجات', 'موشن جرافيك', 'فويس أوفر']], en: ['AI production', 'Cinema-grade ad films and visuals made with AI: faster and leaner than a classic shoot, with no shortcut on craft.', ['AI video', 'Product visuals', 'Motion graphics', 'Voice-over']] },
-  { v: 'a/v/ai1.mp4', ar: ['إعلانات بتتشاف', 'نكتب الفكرة، نعمل الستوري بورد، ننتج الإعلان ونطلّعه على كل منصة بالمقاس الصح.', ['فكرة وسكريبت', 'ستوري بورد', 'إنتاج', 'نسخ لكل منصة']], en: ['Ads people watch', 'We write the idea, board it, produce the spot and cut it for every platform.', ['Idea & script', 'Storyboard', 'Production', 'Platform cuts']] },
-  { v: 'a/v/ai2.mp4', ar: ['محتوى وسوشيال ميديا', 'خطة محتوى شهرية، تصميمات وريلز، نشر ومتابعة ورد على الجمهور. حساباتك شغالة كل يوم.', ['خطة شهرية', 'ريلز', 'كاروسيل', 'إدارة الصفحات']], en: ['Content & social', 'A monthly plan, designs and reels, posting, community replies. Your accounts stay alive every day.', ['Monthly plan', 'Reels', 'Carousels', 'Page management']] },
-  { v: 'a/v/ai3.mp4', ar: ['حملات أداء', 'إعلانات ممولة على ميتا وجوجل وتيك توك، بنقيس كل جنيه ونحسّن كل أسبوع لحد ما تجيب نتيجة.', ['ميتا', 'جوجل', 'تيك توك', 'تقارير أسبوعية']], en: ['Performance ads', 'Paid campaigns on Meta, Google and TikTok. We track every pound and optimise weekly until it pays.', ['Meta', 'Google', 'TikTok', 'Weekly reports']] },
-  { v: 'a/v/w05.mp4', ar: ['براندنج وهوية', 'اسم، لوجو، ألوان، خطوط ودليل استخدام. هوية تتعرف من بعيد وتعيش سنين.', ['لوجو', 'دليل الهوية', 'تغليف', 'ستيشنري']], en: ['Branding & identity', 'Name, logo, colours, type and a usage guide. An identity people spot from afar and that lasts for years.', ['Logo', 'Brand guide', 'Packaging', 'Stationery']] },
-  { v: 'a/v/w02.mp4', ar: ['مواقع وتطبيقات', 'مواقع ومتاجر وتطبيقات عربي وإنجليزي، سريعة وجميلة ولوحة تحكم تعدّل منها بنفسك.', ['مواقع', 'متاجر', 'تطبيقات', 'لوحة تحكم']], en: ['Websites & apps', 'Arabic and English sites, stores and apps: fast, beautiful, with a dashboard you edit yourself.', ['Websites', 'Stores', 'Apps', 'Dashboard']] },
-  { v: 'a/v/w07.mp4', ar: ['تصوير وإنتاج', 'تصوير منتجات وأكل وفيديو للبراند، استوديو كامل وفريق من أول الفكرة لحد المونتاج.', ['تصوير منتجات', 'فيديو براند', 'مونتاج', 'تلوين']], en: ['Photo & video shoots', 'Product, food and brand shoots: a full studio crew from idea to final edit.', ['Product shoots', 'Brand film', 'Editing', 'Colour']] },
-  { v: 'a/v/w00.mp4', ar: ['إعلانات خارجية', 'بيلبوردات وشاشات مولات ومحطات. نصمم ونجهز الملفات وننسق مع الأماكن.', ['بيلبورد', 'شاشات ديجيتال', 'مولات', 'مطارات ومحطات']], en: ['Outdoor & DOOH', 'Billboards, mall screens and stations. We design, prep the files and coordinate placements.', ['Billboards', 'Digital screens', 'Malls', 'Airports & stations']] },
+  { v: 'a/v/ai0.mp4', ar: ['إنتاج بالذكاء الاصطناعي', 'فيديوهات وصور إعلانية بالذكاء الاصطناعي بجودة سينمائية، أسرع وأقل تكلفة من التصوير التقليدي، دون التنازل عن الإتقان.', ['فيديو بالذكاء الاصطناعي', 'صور المنتجات', 'الرسوم المتحركة', 'التعليق الصوتي']], en: ['AI production', 'Cinema-grade ad films and visuals made with AI: faster and leaner than a classic shoot, with no shortcut on craft.', ['AI video', 'Product visuals', 'Motion graphics', 'Voice-over']] },
+  { v: 'a/v/ai1.mp4', ar: ['إعلانات تُشاهَد', 'نكتب الفكرة، ونرسم القصة المصورة، وننتج الإعلان ونجهّزه لكل منصة بمقاسها الصحيح.', ['الفكرة والنص', 'القصة المصورة', 'الإنتاج', 'نسخة لكل منصة']], en: ['Ads people watch', 'We write the idea, board it, produce the spot and cut it for every platform.', ['Idea & script', 'Storyboard', 'Production', 'Platform cuts']] },
+  { v: 'a/v/ai2.mp4', ar: ['المحتوى ومنصات التواصل', 'خطة محتوى شهرية، وتصاميم ومقاطع قصيرة، ونشر ومتابعة وتفاعل مع الجمهور. حساباتك نشطة كل يوم.', ['خطة شهرية', 'مقاطع قصيرة', 'منشورات متعددة', 'إدارة الصفحات']], en: ['Content & social', 'A monthly plan, designs and reels, posting, community replies. Your accounts stay alive every day.', ['Monthly plan', 'Reels', 'Carousels', 'Page management']] },
+  { v: 'a/v/ai3.mp4', ar: ['حملات أداء', 'إعلانات ممولة على ميتا وجوجل وتيك توك، نقيس كل جنيه ونحسّن الأداء أسبوعيًا حتى تتحقق النتائج.', ['ميتا', 'جوجل', 'تيك توك', 'تقارير أسبوعية']], en: ['Performance ads', 'Paid campaigns on Meta, Google and TikTok. We track every pound and optimise weekly until it pays.', ['Meta', 'Google', 'TikTok', 'Weekly reports']] },
+  { v: 'a/v/w05.mp4', ar: ['الهوية البصرية', 'اسم، وشعار، وألوان، وخطوط، ودليل استخدام. هوية تُعرَف من بعيد وتدوم سنوات.', ['الشعار', 'دليل الهوية', 'التغليف', 'المطبوعات']], en: ['Branding & identity', 'Name, logo, colours, type and a usage guide. An identity people spot from afar and that lasts for years.', ['Logo', 'Brand guide', 'Packaging', 'Stationery']] },
+  { v: 'a/v/w02.mp4', ar: ['مواقع وتطبيقات', 'مواقع ومتاجر وتطبيقات بالعربية والإنجليزية، سريعة وأنيقة، مع لوحة تحكم تعدّل منها بنفسك.', ['مواقع', 'متاجر', 'تطبيقات', 'لوحة تحكم']], en: ['Websites & apps', 'Arabic and English sites, stores and apps: fast, beautiful, with a dashboard you edit yourself.', ['Websites', 'Stores', 'Apps', 'Dashboard']] },
+  { v: 'a/v/w07.mp4', ar: ['تصوير وإنتاج', 'تصوير المنتجات والأطعمة وأفلام العلامة، باستوديو متكامل وفريق يرافقك من الفكرة حتى المونتاج.', ['تصوير المنتجات', 'فيلم العلامة', 'المونتاج', 'معالجة الألوان']], en: ['Photo & video shoots', 'Product, food and brand shoots: a full studio crew from idea to final edit.', ['Product shoots', 'Brand film', 'Editing', 'Colour']] },
+  { v: 'a/v/w00.mp4', ar: ['إعلانات خارجية', 'لوحات طرقية وشاشات المراكز التجارية والمحطات. نصمم ونجهّز الملفات وننسّق مع مواقع العرض.', ['لوحات طرقية', 'شاشات رقمية', 'مراكز تجارية', 'مطارات ومحطات']], en: ['Outdoor & DOOH', 'Billboards, mall screens and stations. We design, prep the files and coordinate placements.', ['Billboards', 'Digital screens', 'Malls', 'Airports & stations']] },
 ];
 let ch = 0; const seen = new Set(ls.get('chs', []));
 const tvVid = $('#tvVid'), tvScreen = $('#tvScreen'), osd = $('#osd');
@@ -210,7 +381,7 @@ function setChannel(n, quiet) {
 }
 function renderChannel(n, noAnim) {
   const g = $('.guide-now');
-  if (n === -1) { $('#chNo').textContent = 'CH 00 · TEST'; $('#chTitle').textContent = T('إشارة اختبار', 'Test signal'); $('#chText').textContent = T('لقيت القناة المستخبية. مافيش بث هنا… غير إن فريق بلانيت شغال ٢٤ ساعة.', 'You found the hidden channel. Nothing on air here, except a Planet team that never switches off.'); $('#chTags').innerHTML = ''; }
+  if (n === -1) { $('#chNo').textContent = 'CH 00 · TEST'; $('#chTitle').textContent = T('إشارة اختبار', 'Test signal'); $('#chText').textContent = T('وجدتَ القناة المخفية. لا بث هنا… سوى أن فريق بلانيت يعمل على مدار 24 ساعة.', 'You found the hidden channel. Nothing on air here, except a Planet team that never switches off.'); $('#chTags').innerHTML = ''; }
   else { const c = CH[n][lang]; $('#chNo').textContent = 'CH ' + String(n + 1).padStart(2, '0'); $('#chTitle').textContent = c[0]; $('#chText').textContent = c[1]; $('#chTags').innerHTML = c[2].map(t => `<li>${t}</li>`).join(''); }
   if (!noAnim) { g.classList.remove('swap'); void g.offsetWidth; g.classList.add('swap'); }
 }
@@ -235,9 +406,9 @@ const WALL = [ /* x,y,w,h in % of the wall picture, from the keyed screens */
   [11.85, 38.74, 12.86, 17.84], [32.85, 39.39, 12.61, 17.77], [52.65, 37.7, 13.7, 18.82], [73.84, 39.78, 12.9, 18.1],
   [10.32, 66.02, 13.52, 19.01], [32.81, 66.93, 12.79, 18.16], [52.62, 65.82, 14.06, 19.6], [74.45, 66.41, 13.66, 19.01]];
 const WM = [
-  ['v', 'w01', 'إعلان محطة أتوبيس ليلي', 'Night bus-shelter ad'], ['i', 'm03', 'منيو ديجيتال لمطعم', 'Digital restaurant menu'], ['v', 'w03', 'سوشيال لمطعم على السطح', 'Rooftop restaurant social'], ['i', 'm09', 'سوشيال لمشروب طاقة', 'Energy drink social'],
-  ['i', 'm08', 'بوستر في المترو', 'Metro poster'], ['v', 'w04', 'شاشات مول', 'Mall screens'], ['i', 'm05', 'هوية بلانيت', 'Planet identity'], ['v', 'w06', 'عرض موقع ونظام لعميل', 'Website & system pitch'],
-  ['i', 'm13', 'واجهة محل وحملة افتتاح', 'Shopfront launch campaign'], ['v', 'w08', 'شاشة في المطار', 'Airport screen'], ['i', 'm17', 'كاتالوج أكل', 'Food catalogue'], ['v', 'w11', 'استوديو بلانيت', 'Planet studio']];
+  ['v', 'w01', 'إعلان في محطة حافلات ليلًا', 'Night bus-shelter ad'], ['i', 'm03', 'قائمة طعام رقمية لمطعم', 'Digital restaurant menu'], ['v', 'w03', 'محتوى تواصل لمطعم على السطح', 'Rooftop restaurant social'], ['i', 'm09', 'محتوى تواصل لمشروب طاقة', 'Energy drink social'],
+  ['i', 'm08', 'ملصق في المترو', 'Metro poster'], ['v', 'w04', 'شاشات مركز تجاري', 'Mall screens'], ['i', 'm05', 'هوية بلانيت', 'Planet identity'], ['v', 'w06', 'عرض موقع ونظام لعميل', 'Website & system pitch'],
+  ['i', 'm13', 'واجهة متجر وحملة افتتاح', 'Shopfront launch campaign'], ['v', 'w08', 'شاشة في المطار', 'Airport screen'], ['i', 'm17', 'كتالوج أطعمة', 'Food catalogue'], ['v', 'w11', 'استوديو بلانيت', 'Planet studio']];
 const wallS = $('#wallScreens'), cap = $('#wallCap');
 WALL.forEach((r, i) => {
   const [k, f, ar, en] = WM[i], d = document.createElement('div'); d.className = 'scr';
@@ -265,17 +436,17 @@ $('#mX').addEventListener('click', closeModal); $('#modal').addEventListener('cl
 
 /* ================= tapes ================= */
 const TAPES = [
-  { h: 0, c: '#92C5B4', d: '60', ar: ['استراتيجية التسويق', 'نفهم السوق والمنافسين والجمهور، ونطلع بخطة واضحة بأرقام وأهداف.', ['تحليل السوق والمنافسين', 'رسم شخصية العميل', 'الرسالة والتموضع', 'خطة ٩٠ يوم']], en: ['Marketing strategy', 'We read the market, competitors and audience, then hand you a clear plan with numbers and goals.', ['Market & competitor audit', 'Customer personas', 'Message & positioning', '90-day plan']] },
-  { h: 140, c: '#ffb86b', d: '90', ar: ['إدارة السوشيال ميديا', 'محتوى كل يوم بصوت البراند، ونرد على الناس ونبني مجتمع حوالين اسمك.', ['خطة محتوى شهرية', 'تصميمات وريلز', 'نشر وجدولة', 'رد على الرسايل والكومنتات']], en: ['Social media management', 'Daily content in your brand voice; we answer people and grow a community around your name.', ['Monthly content plan', 'Designs & reels', 'Posting & scheduling', 'Replies to DMs & comments']] },
-  { h: 230, c: '#8b7cf6', d: '45', ar: ['براندنج وهوية بصرية', 'هوية كاملة من الاسم للوجو للألوان والخطوط، ودليل استخدام يحميها.', ['اسم وشعار', 'لوجو ونظام ألوان', 'دليل الهوية', 'تغليف ومطبوعات']], en: ['Branding & visual identity', 'A complete identity from name to logo, colours and type, with a guide that protects it.', ['Naming & tagline', 'Logo & colour system', 'Brand guide', 'Packaging & print']] },
-  { h: 300, c: '#ff6f8e', d: '30', ar: ['إنتاج فيديو بالذكاء الاصطناعي', 'إعلانات وريلز بالذكاء الاصطناعي بجودة عالية وتكلفة أقل، ومراجعة إنسانية لكل فريم.', ['فكرة وسكريبت', 'صور وفيديو AI', 'فويس أوفر', 'مونتاج وموسيقى']], en: ['AI video production', 'High-end AI ads and reels at a lower cost, with a human check on every frame.', ['Idea & script', 'AI images & video', 'Voice-over', 'Edit & music']] },
-  { h: 40, c: '#ffe15a', d: '60', ar: ['حملات إعلانية ممولة', 'نطلق ونقيس ونحسّن حملاتك على ميتا وجوجل وتيك توك.', ['اختيار الجمهور', 'كريتيف للحملة', 'متابعة يومية', 'تقرير أسبوعي']], en: ['Paid ad campaigns', 'We launch, measure and optimise your campaigns on Meta, Google and TikTok.', ['Audience targeting', 'Campaign creative', 'Daily monitoring', 'Weekly report']] },
-  { h: 190, c: '#6ec1ff', d: '90', ar: ['مواقع ومتاجر إلكترونية', 'مواقع عربي وإنجليزي بوضع نهار وليل، ومتاجر بلوحة تحكم.', ['تصميم وتطوير', 'متجر وسلة', 'لوحة تحكم', 'سرعة و SEO']], en: ['Websites & online stores', 'Arabic and English sites with day and night modes, and stores with a dashboard.', ['Design & build', 'Store & cart', 'Dashboard', 'Speed & SEO']] },
-  { h: 100, c: '#9be27a', d: '120', ar: ['تطبيقات وأنظمة', 'تطبيقات موبايل وأنظمة ERP و CRM ونقاط بيع مفصلة على شغلك.', ['تطبيقات موبايل', 'ERP و CRM', 'نقاط بيع', 'تقارير وداشبورد']], en: ['Apps & systems', 'Mobile apps, ERP, CRM and POS systems built around how you work.', ['Mobile apps', 'ERP & CRM', 'Point of sale', 'Reports & dashboards']] },
-  { h: 260, c: '#c9b8ff', d: '45', ar: ['تصوير منتجات وأكل', 'تصوير احترافي لمنتجاتك ومنيوك بإضاءة استوديو.', ['تصوير منتجات', 'تصوير أكل', 'تصوير لايف ستايل', 'تعديل وريتاتش']], en: ['Product & food photography', 'Professional studio-lit shoots of your products and menu.', ['Product shots', 'Food shots', 'Lifestyle shots', 'Retouching']] },
+  { h: 0, c: '#92C5B4', d: '60', ar: ['استراتيجية التسويق', 'ندرس السوق والمنافسين والجمهور، ونقدّم خطة واضحة بأرقام وأهداف.', ['تحليل السوق والمنافسين', 'بناء شخصية العميل', 'الرسالة والتموضع', 'خطة 90 يومًا']], en: ['Marketing strategy', 'We read the market, competitors and audience, then hand you a clear plan with numbers and goals.', ['Market & competitor audit', 'Customer personas', 'Message & positioning', '90-day plan']] },
+  { h: 140, c: '#ffb86b', d: '90', ar: ['إدارة منصات التواصل', 'محتوى يومي بصوت علامتك، وتفاعل مع جمهورك، وبناء مجتمع حول اسمك.', ['خطة محتوى شهرية', 'تصاميم ومقاطع قصيرة', 'النشر والجدولة', 'الرد على الرسائل والتعليقات']], en: ['Social media management', 'Daily content in your brand voice; we answer people and grow a community around your name.', ['Monthly content plan', 'Designs & reels', 'Posting & scheduling', 'Replies to DMs & comments']] },
+  { h: 230, c: '#8b7cf6', d: '45', ar: ['الهوية البصرية', 'هوية متكاملة من الاسم إلى الشعار والألوان والخطوط، مع دليل استخدام يحميها.', ['الاسم والعبارة', 'الشعار ونظام الألوان', 'دليل الهوية', 'تغليف ومطبوعات']], en: ['Branding & visual identity', 'A complete identity from name to logo, colours and type, with a guide that protects it.', ['Naming & tagline', 'Logo & colour system', 'Brand guide', 'Packaging & print']] },
+  { h: 300, c: '#ff6f8e', d: '30', ar: ['إنتاج فيديو بالذكاء الاصطناعي', 'إعلانات ومقاطع قصيرة بالذكاء الاصطناعي بجودة عالية وتكلفة أقل، مع مراجعة بشرية لكل إطار.', ['الفكرة والنص', 'صور وفيديو بالذكاء الاصطناعي', 'التعليق الصوتي', 'المونتاج والموسيقى']], en: ['AI video production', 'High-end AI ads and reels at a lower cost, with a human check on every frame.', ['Idea & script', 'AI images & video', 'Voice-over', 'Edit & music']] },
+  { h: 40, c: '#ffe15a', d: '60', ar: ['حملات إعلانية ممولة', 'نطلق حملاتك ونقيسها ونحسّنها على ميتا وجوجل وتيك توك.', ['استهداف الجمهور', 'المحتوى الإبداعي', 'متابعة يومية', 'تقرير أسبوعي']], en: ['Paid ad campaigns', 'We launch, measure and optimise your campaigns on Meta, Google and TikTok.', ['Audience targeting', 'Campaign creative', 'Daily monitoring', 'Weekly report']] },
+  { h: 190, c: '#6ec1ff', d: '90', ar: ['مواقع ومتاجر إلكترونية', 'مواقع بالعربية والإنجليزية بوضعَي النهار والليل، ومتاجر بلوحة تحكم.', ['تصميم وتطوير', 'المتجر والسلة', 'لوحة التحكم', 'السرعة وتحسين الظهور']], en: ['Websites & online stores', 'Arabic and English sites with day and night modes, and stores with a dashboard.', ['Design & build', 'Store & cart', 'Dashboard', 'Speed & SEO']] },
+  { h: 100, c: '#9be27a', d: '120', ar: ['تطبيقات وأنظمة', 'تطبيقات للهاتف وأنظمة ERP وCRM ونقاط بيع مصممة وفق طبيعة عملك.', ['تطبيقات الهاتف', 'ERP وCRM', 'نقاط البيع', 'التقارير ولوحات المؤشرات']], en: ['Apps & systems', 'Mobile apps, ERP, CRM and POS systems built around how you work.', ['Mobile apps', 'ERP & CRM', 'Point of sale', 'Reports & dashboards']] },
+  { h: 260, c: '#c9b8ff', d: '45', ar: ['تصوير المنتجات والأطعمة', 'تصوير احترافي لمنتجاتك وقائمة طعامك بإضاءة الاستوديو.', ['المنتجات', 'الأطعمة', 'نمط الحياة', 'التعديل والتنقيح']], en: ['Product & food photography', 'Professional studio-lit shoots of your products and menu.', ['Product shots', 'Food shots', 'Lifestyle shots', 'Retouching']] },
 ];
 let tape = -1;
-const SHORT = { ar: ['الاستراتيجية', 'السوشيال ميديا', 'البراندنج', 'فيديو AI', 'الإعلانات الممولة', 'المواقع والمتاجر', 'التطبيقات والأنظمة', 'التصوير'], en: ['Strategy', 'Social media', 'Branding', 'AI video', 'Paid ads', 'Web & stores', 'Apps & systems', 'Photography'] };
+const SHORT = { ar: ['الاستراتيجية', 'منصات التواصل', 'الهوية', 'فيديو ذكي', 'الإعلانات الممولة', 'المواقع والمتاجر', 'التطبيقات والأنظمة', 'التصوير'], en: ['Strategy', 'Social media', 'Branding', 'AI video', 'Paid ads', 'Web & stores', 'Apps & systems', 'Photography'] };
 function renderShelf() {
   $('#shelf').innerHTML = TAPES.map((t, i) => `<div class="cas ${i === tape ? 'used' : ''}" data-i="${i}" style="--h:${t.h}deg;--c:${t.c}" tabindex="0" role="button" aria-label="${t[lang][0]}">
     <img src="a/cassette.webp" alt="" draggable="false" loading="lazy"><div class="lbl"><b>${SHORT[lang][i]}</b><small>SIDE A · C-${t.d}</small></div></div>`).join('');
@@ -286,48 +457,147 @@ function renderTape() {
   if (tape < 0) { $('#tiTitle').innerHTML = $('#tiTitle').dataset[lang]; $('#tiText').innerHTML = $('#tiText').dataset[lang]; $('#tiTracks').innerHTML = ''; $('#tiCta').hidden = true; $('#bbLcdTxt').textContent = 'PLANET · INSERT TAPE · '; return; }
   const t = TAPES[tape][lang];
   $('#tiTitle').textContent = t[0]; $('#tiText').textContent = t[1]; $('#tiTracks').innerHTML = t[2].map(x => `<li>${x}</li>`).join('');
-  const cta = $('#tiCta'); cta.hidden = false; cta.href = WA + '?text=' + encodeURIComponent(T('أهلاً بلانيت، مهتم بخدمة: ', 'Hi Planet, I am interested in: ') + t[0]);
-  $('#bbTapeLbl').textContent = TAPES[tape].en[0].toUpperCase();
+  const cta = $('#tiCta'); cta.hidden = false; cta.href = WA + '?text=' + encodeURIComponent(T('مرحبًا بلانيت، أنا مهتم بخدمة: ', 'Hi Planet, I am interested in: ') + t[0]);
   $('#bbLcdTxt').textContent = 'NOW PLAYING · ' + TAPES[tape].en[0].toUpperCase() + ' · PLANET FM STEREO · ';
   info.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'cubic-bezier(.2,.8,.2,1)' });
 }
-const bb = $('#boombox'); let vuT;
-function insertTape(i) {
-  bb.classList.remove('loaded', 'playing'); sfx('clunk');
-  setTimeout(() => { tape = i; renderShelf(); renderTape(); bb.classList.add('loaded'); setTimeout(() => play(true), 450); }, 220);
+/* ================= the cassette deck ================= */
+const deck = $('#deck'), door = $('#dkDoor'), slot = $('#dkSlot');
+const bb = deck; let busy = false, cnt = 0, cntT = 0, needleT = 0;
+const casHTML = i => `<div class="cas-in" style="--h:${TAPES[i].h}deg;--c:${TAPES[i].c}"><img src="a/cassette.webp" alt="" draggable="false"><i class="hub h1"></i><i class="hub h2"></i><i class="spool s1"></i><i class="spool s2"></i><div class="lbl"><b>${SHORT[lang][i]}</b><small>SIDE A · C-${TAPES[i].d}</small></div></div>`;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function doorOpen(on) { door.classList.toggle('open', on); sfx(on ? 'doorOpen' : 'clunk'); return wait(on ? 380 : 320); }
+function flyTape(i, from, to, ms, rot = 0) {
+  const f = document.createElement('div'); f.className = 'fly'; f.innerHTML = casHTML(i);
+  Object.assign(f.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px', transform: `rotate(${rot}deg)` });
+  document.body.appendChild(f);
+  const a = f.animate([{ left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px', transform: `rotate(${rot}deg)` },
+    { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px', transform: 'rotate(0deg)' }], { duration: ms, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' });
+  return a.finished.then(() => f);
 }
+async function insertTape(i, fromEl, rot = 0) {
+  if (busy) return; busy = true; ac();
+  if (tape >= 0) await ejectTape(true);
+  deck.scrollIntoView && deck.getBoundingClientRect().top < 0 && deck.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  await doorOpen(true);
+  const src = (fromEl || $(`.cas[data-i="${i}"]`)).getBoundingClientRect();
+  const sr = slot.getBoundingClientRect();
+  const above = { left: sr.left, top: sr.top - sr.height * .9, width: sr.width, height: sr.height };
+  tape = i; renderShelf();
+  const f = await flyTape(i, src, above, 620, rot);
+  sfx('tape');
+  const dropTo = slot.getBoundingClientRect();
+  await f.animate([{ top: above.top + 'px' }, { top: dropTo.top + 'px' }], { duration: 260, easing: 'cubic-bezier(.6,0,.9,.6)', fill: 'forwards' }).finished;
+  slot.innerHTML = casHTML(i); f.remove(); sfx('clunk');
+  await wait(120); await doorOpen(false);
+  renderTape(); busy = false; play(true);
+}
+async function ejectTape(swap) {
+  if (tape < 0) return; play(false); sfx('eject');
+  await doorOpen(true);
+  const c = slot.querySelector('.cas-in'); c && c.classList.add('popped'); await wait(330);
+  const i = tape, sr = slot.getBoundingClientRect(), home = $(`.cas[data-i="${i}"]`);
+  slot.innerHTML = ''; tape = -1;
+  const target = home ? home.getBoundingClientRect() : { left: sr.left, top: sr.top - 200, width: sr.width, height: sr.height };
+  const f = await flyTape(i, { left: sr.left, top: sr.top - sr.height * .35, width: sr.width, height: sr.height }, target, swap ? 420 : 640);
+  f.remove(); renderShelf();
+  if (!swap) { await doorOpen(false); renderTape(); }
+}
+/* tape music: a small sequencer per service, through a warm "tape" filter */
+let seq = null;
+const SCALES = [[0, 3, 7, 10], [0, 4, 7, 11], [0, 3, 7, 12], [0, 5, 7, 10]];
+function startMusic(i) {
+  const c = ac(); if (!c || !soundOn) return; stopMusic();
+  const out = c.createGain(); out.gain.value = .0001; out.gain.exponentialRampToValueAtTime(.9, c.currentTime + .4);
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
+  const an = c.createAnalyser(); an.fftSize = 256; out.connect(lp).connect(an).connect(c.destination);
+  const wow = c.createOscillator(), wg = c.createGain(); wow.frequency.value = .6; wg.gain.value = 6; wow.connect(wg); wow.start();
+  const bpm = 84 + (i * 7) % 30, step = 60 / bpm / 2, root = 110 * Math.pow(2, ((i * 5) % 12) / 12), sc = SCALES[i % 4];
+  const prog = [0, 5, 3, 4].map(d => [0, 2, 3, 5, 7, 8, 10][d % 7]);
+  const n = (f, t, d, type, v, det) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f; if (det) wg.connect(o.detune);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(out); o.start(t); o.stop(t + d + .05); };
+  const nz = (t, d, v, type, fq) => { const len = c.sampleRate * d, b = c.createBuffer(1, len, c.sampleRate), x = b.getChannelData(0); for (let k = 0; k < len; k++) x[k] = Math.random() * 2 - 1;
+    const s = c.createBufferSource(), g = c.createGain(), fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = fq; s.buffer = b; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(fl).connect(g).connect(out); s.start(t); };
+  let k = 0, next = c.currentTime + .1;
+  const tick = () => {
+    while (next < c.currentTime + .15) {
+      const bar = Math.floor(k / 16) % 4, s16 = k % 16, ch = root * Math.pow(2, prog[bar] / 12);
+      if (s16 % 8 === 0 || s16 === 10) { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(140, next); o.frequency.exponentialRampToValueAtTime(42, next + .14); g.gain.setValueAtTime(.5, next); g.gain.exponentialRampToValueAtTime(.001, next + .2); o.connect(g).connect(out); o.start(next); o.stop(next + .22); }
+      if (s16 === 4 || s16 === 12) nz(next, .16, .22, 'bandpass', 1700);
+      if (s16 % 2 === 0) nz(next, .035, .07, 'highpass', 7500);
+      if (s16 % 4 === 0) n(ch / 2, next, step * 3.5, 'triangle', .22);
+      if (s16 === 0) sc.forEach(iv => n(ch * Math.pow(2, iv / 12), next, step * 14, 'sawtooth', .025, true));
+      if (s16 % 2 === 1 && Math.random() > .35) n(ch * 2 * Math.pow(2, sc[(k * 3 + bar) % 4] / 12), next, step * 1.6, 'square', .035, true);
+      next += step; k++;
+    }
+  };
+  tick(); const iv = setInterval(tick, 25);
+  const hiss = c.createBufferSource(), hb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), hx = hb.getChannelData(0); for (let q = 0; q < hx.length; q++) hx[q] = (Math.random() * 2 - 1) * .012;
+  hiss.buffer = hb; hiss.loop = true; hiss.connect(out); hiss.start();
+  seq = { iv, out, an, wow, hiss };
+}
+function stopMusic() { if (!seq) return; const c = ac(), s = seq; seq = null; clearInterval(s.iv); try { s.out.gain.cancelScheduledValues(c.currentTime); s.out.gain.setValueAtTime(s.out.gain.value, c.currentTime); s.out.gain.exponentialRampToValueAtTime(.0001, c.currentTime + .25); } catch (e) {} setTimeout(() => { try { s.wow.stop(); s.hiss.stop(); s.out.disconnect(); } catch (e) {} }, 400); }
+function setNeedles(v) { $$('.needle', deck).forEach((nd, j) => nd.style.transform = `rotate(${-52 + Math.min(1, v * (j ? .96 : 1) + Math.random() * .04) * 100}deg)`); }
 function play(on) {
-  if (on && tape < 0) return; bb.classList.toggle('playing', on); clearInterval(vuT);
-  const bars = $$('.bb-vu i');
-  if (on) { sfx('click'); vuT = setInterval(() => bars.forEach((b, k) => b.style.height = (15 + Math.random() * (85 - k * 5)) + '%'), 120); }
-  else bars.forEach(b => b.style.height = '15%');
+  if (on && tape < 0) { anim($('#bbPlay'), 'nudge', 400); toast(T('ضع شريطًا أولًا', 'Insert a tape first')); return; }
+  deck.classList.toggle('playing', on); $('#bbPlay').classList.toggle('down', on); $('#indPlay').classList.toggle('on', on);
+  clearInterval(cntT); cancelAnimationFrame(needleT);
+  if (on) {
+    sfx('click'); startMusic(tape);
+    cntT = setInterval(() => { cnt = (cnt + 1) % 1000; $('#dkCnt').textContent = String(cnt).padStart(3, '0'); }, 600);
+    const data = new Uint8Array(128);
+    const f = () => { if (seq) { seq.an.getByteTimeDomainData(data); let m = 0; for (const d of data) m = Math.max(m, Math.abs(d - 128)); setNeedles(m / 70); } else setNeedles(.25 + Math.random() * .35); needleT = requestAnimationFrame(f); };
+    needleT = requestAnimationFrame(f);
+  } else { stopMusic(); setNeedles(0); }
 }
-$('#bbPlay').addEventListener('click', () => play(!bb.classList.contains('playing')));
-$('#bbStop').addEventListener('click', () => { play(false); bb.classList.remove('loaded'); sfx('clunk'); setTimeout(() => { tape = -1; renderShelf(); renderTape(); }, 300); });
+function windTape(dir) {
+  if (tape < 0 || busy) return; const was = deck.classList.contains('playing'); play(false);
+  deck.classList.add(dir > 0 ? 'ff' : 'rew'); sfx('rewind');
+  const t = setInterval(() => { cnt = (cnt + dir * 7 + 1000) % 1000; $('#dkCnt').textContent = String(cnt).padStart(3, '0'); }, 40);
+  setTimeout(() => { clearInterval(t); deck.classList.remove('ff', 'rew'); if (was) play(true); }, 1300);
+}
+$('#bbPlay').addEventListener('click', () => play(!deck.classList.contains('playing')));
+$('#bbStop').addEventListener('click', () => { play(false); sfx('clunk'); });
+$('#kEject').addEventListener('click', () => { if (tape < 0) { doorOpen(true).then(() => wait(500)).then(() => doorOpen(false)); return; } if (!busy) { busy = true; ejectTape(false).then(() => busy = false); } });
+$('#kFf').addEventListener('click', () => windTape(1));
+$('#kRew').addEventListener('click', () => windTape(-1));
+$('#kRec').addEventListener('click', e => { const k = e.currentTarget; k.classList.add('down'); $('#indRec').classList.add('on'); sfx('click');
+  setTimeout(() => { k.classList.remove('down'); $('#indRec').classList.remove('on'); }, 1600);
+  toast(T('سجّل فكرتك معنا: أرسلها عبر واتساب', 'Record your idea with us: send it on WhatsApp')); });
+deck.addEventListener('click', e => { if (e.target.closest('.dk-door') && tape >= 0 && !busy) { anim(door, 'nudge', 400); sfx('click'); } });
+$$('.dk-key').forEach(k => k.addEventListener('pointerdown', () => k.classList.add('press')));
+$$('.dk-key').forEach(k => ['pointerup', 'pointerleave'].forEach(ev => k.addEventListener(ev, () => k.classList.remove('press'))));
+new IntersectionObserver(([en]) => { if (!en.isIntersecting && deck.classList.contains('playing')) play(false); }, { threshold: 0 }).observe(deck);
 function bindTape(el) {
-  const i = +el.dataset.i; let sx, sy, moved = false, down = false;
-  el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); insertTape(i); bb.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
-  el.addEventListener('pointerdown', e => { down = true; moved = false; sx = e.clientX; sy = e.clientY; el.setPointerCapture(e.pointerId); });
+  const i = +el.dataset.i; let sx, sy, moved = false, down = false, over = false;
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); insertTape(i); } });
+  el.addEventListener('pointerdown', e => { if (busy || i === tape) return; down = true; moved = false; sx = e.clientX; sy = e.clientY; el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove', e => {
     if (!down) return; const dx = e.clientX - sx, dy = e.clientY - sy;
-    if (!moved && Math.hypot(dx, dy) > 8) { moved = true; el.classList.add('dragging'); }
-    if (moved) { el.style.transform = `translate(${dx}px,${dy}px) rotate(${dx / 30}deg) scale(1.08)`; const r = bb.getBoundingClientRect(); bb.classList.toggle('drop', e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom); }
+    if (!moved && Math.hypot(dx, dy) > 8) { moved = true; el.classList.add('dragging'); sfx('click'); }
+    if (!moved) return;
+    el.style.transform = `translate(${dx}px,${dy}px) rotate(${Math.max(-14, Math.min(14, dx / 25))}deg) scale(1.06)`;
+    const r = deck.getBoundingClientRect(), now = e.clientX > r.left && e.clientX < r.right && e.clientY > r.top - 40 && e.clientY < r.bottom;
+    if (now !== over) { over = now; deck.classList.toggle('want', over); door.classList.toggle('ajar', over); if (over) sfx('doorOpen'); }
   });
   el.addEventListener('pointerup', e => {
-    if (!down) return; down = false; el.classList.remove('dragging'); el.style.transform = '';
-    if (!moved) { insertTape(i); if (innerWidth < 1020) bb.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-    if (bb.classList.contains('drop')) { bb.classList.remove('drop'); insertTape(i); secret('drag'); }
+    if (!down) return; down = false;
+    if (!moved) { el.classList.remove('dragging'); el.style.transform = ''; insertTape(i); return; }
+    const rot = Math.max(-14, Math.min(14, (e.clientX - sx) / 25));
+    deck.classList.remove('want'); door.classList.remove('ajar');
+    if (over) { over = false; const ghost = el.cloneNode(true); const r = el.getBoundingClientRect(); el.classList.remove('dragging'); el.style.transform = ''; secret('drag'); insertTape(i, { getBoundingClientRect: () => r }, rot); }
+    else { el.classList.remove('dragging'); el.animate([{ transform: el.style.transform }, { transform: 'none' }], { duration: 450, easing: 'cubic-bezier(.2,1.5,.4,1)' }); el.style.transform = ''; }
   });
 }
 
 /* ================= Planet FM (tuner after 21st's FM Radio Tuner) ================= */
 const STATIONS = [
-  { f: 89.5, ar: ['١ · نسمعك', 'أول خطوة: جلسة نفهم فيها البراند والهدف والجمهور. مفيش أي تصميم قبل ما نفهم.'], en: ['1 · We listen', 'Step one: a session to understand the brand, the goal and the audience. No design before we understand.'] },
-  { f: 93.7, ar: ['٢ · نخطط', 'خطة واضحة: رسايل، قنوات، ميزانية، ومواعيد. كل حاجة مكتوبة ومتفق عليها.'], en: ['2 · We plan', 'A clear plan: messages, channels, budget and dates. Everything written down and agreed.'] },
-  { f: 97.3, ar: ['٣ · ننتج بالـAI والحِرفة', 'فريقنا بيصمم ويصور وينتج، والذكاء الاصطناعي بيسرّع الشغل ويوفر في التكلفة.'], en: ['3 · We make it, AI + craft', 'Our team designs, shoots and produces; AI speeds it up and trims the cost.'] },
-  { f: 101.1, ar: ['٤ · نطلع على الهوا', 'نطلق الحملة ونتابعها يوم بيوم على كل منصة.'], en: ['4 · We go on air', 'We launch the campaign and run it day by day on every platform.'] },
-  { f: 104.5, ar: ['٥ · نقيس ونحسّن', 'تقارير بالأرقام، ونعدّل اللي محتاج يتعدل لحد ما النتيجة تبان.'], en: ['5 · We measure & improve', 'Reports with real numbers; we adjust what needs adjusting until results show.'] },
-  { f: 107.7, secret: 1, ar: ['محطة سرية · ستوديو بلانيت', 'إنت لقيت المحطة اللي بنسمعها وإحنا شغالين بالليل. ابعتلنا كلمة "107.7" على واتساب وهنعرف إنك من الناس الفضولية الحلوة.'], en: ['Secret station · Planet studio', 'You found the station we play on late nights. Send "107.7" on WhatsApp and we will know you are one of the curious ones.'] },
+  { f: 89.5, ar: ['1 · نُصغي', 'الخطوة الأولى: جلسة نتعرف فيها على علامتك وهدفك وجمهورك. لا تصميم قبل الفهم.'], en: ['1 · We listen', 'Step one: a session to understand the brand, the goal and the audience. No design before we understand.'] },
+  { f: 93.7, ar: ['2 · نخطط', 'خطة واضحة: الرسائل، والقنوات، والميزانية، والمواعيد. كل شيء موثق ومتفق عليه.'], en: ['2 · We plan', 'A clear plan: messages, channels, budget and dates. Everything written down and agreed.'] },
+  { f: 97.3, ar: ['3 · ننتج بالذكاء الاصطناعي والإتقان', 'يصمم فريقنا ويصوّر وينتج، ويسرّع الذكاء الاصطناعي العمل ويخفض التكلفة.'], en: ['3 · We make it, AI + craft', 'Our team designs, shoots and produces; AI speeds it up and trims the cost.'] },
+  { f: 101.1, ar: ['4 · نُطلق البث', 'نطلق الحملة ونتابعها يومًا بيوم على كل منصة.'], en: ['4 · We go on air', 'We launch the campaign and run it day by day on every platform.'] },
+  { f: 104.5, ar: ['5 · نقيس ونحسّن', 'تقارير بالأرقام، ونعدّل ما يلزم حتى تظهر النتائج.'], en: ['5 · We measure & improve', 'Reports with real numbers; we adjust what needs adjusting until results show.'] },
+  { f: 107.7, secret: 1, ar: ['محطة سرية · ستوديو بلانيت', 'لقد وجدتَ المحطة التي نستمع إليها في ساعات العمل الليلية. أرسل "107.7" عبر واتساب لنعرف أنك من الفضوليين المميزين.'], en: ['Secret station · Planet studio', 'You found the station we play on late nights. Send "107.7" on WhatsApp and we will know you are one of the curious ones.'] },
 ];
 const MIN = 87.5, MAX = 108, UNIT = 120; /* px per MHz */
 let freq = 87.9, vis = freq, vel = 0, tgt = freq, dragging = false, springing = false, lastSt = null;
@@ -360,7 +630,7 @@ function renderStation(force) {
   if (on !== lastSt || force) {
     lastSt = on;
     if (on) { $('#stTitle').textContent = on[lang][0]; $('#stText').textContent = on[lang][1]; if (on.secret) secret('fm'); }
-    else { $('#stTitle').textContent = T('ششششش…', 'Kshhhhh…'); $('#stText').textContent = T('حرّك المؤشر لحد ما تلقط محطة. فيه ٥ محطات بتحكي طريقة شغلنا… وواحدة مستخبية.', 'Move the needle until you catch a station. Five of them tell how we work… and one is hidden.'); }
+    else { $('#stTitle').textContent = T('تشويش…', 'Kshhhhh…'); $('#stText').textContent = T('حرّك المؤشر حتى تلتقط محطة. خمس محطات تروي منهجية عملنا… وواحدة مخفية.', 'Move the needle until you catch a station. Five of them tell how we work… and one is hidden.'); }
     renderPresets();
   }
   drawDigits(freq.toFixed(1)); $('#tuner').setAttribute('aria-valuenow', freq.toFixed(1));
@@ -386,17 +656,17 @@ $('#logoTrack').innerHTML = [...LOGOS, ...LOGOS].map(l => `<img src="a/logos/${l
 
 /* ================= assistant ================= */
 const QA = [
-  [['بتعملوا إيه بالظبط؟', 'What exactly do you do?'], ['إحنا وكالة تسويق متكاملة: استراتيجية، إدارة سوشيال ميديا، براندنج، إنتاج فيديو وصور بالذكاء الاصطناعي وبالتصوير، حملات ممولة، مواقع وتطبيقات وأنظمة.', 'We are a full marketing agency: strategy, social media, branding, AI and on-set video and photo, paid campaigns, websites, apps and systems.']],
-  [['نبدأ إزاي؟', 'How do we start?'], ['ابعتلنا على واتساب نبذة عن البراند وهدفك، ونحدد مكالمة قصيرة نفهم فيها كل حاجة، وبعدها نبعتلك خطة وعرض سعر.', 'Message us on WhatsApp with a short note on your brand and goal. We book a short call, then send you a plan and a quote.']],
-  [['بتستخدموا AI في الشغل؟', 'Do you use AI?'], ['أيوه، في الفيديو والصور والأفكار والتحليل. بيخلّي الشغل أسرع وأوفر، وكل فريم بيعدّي على عين بشرية قبل ما يطلع.', 'Yes, for video, images, ideas and analysis. It makes work faster and leaner, and every frame passes a human eye before it ships.']],
-  [['انتو فين؟', 'Where are you?'], ['مقرنا في القاهرة الجديدة، وبنشتغل مع عملاء في مصر والخليج وأوروبا.', 'We are based in New Cairo and work with clients across Egypt, the Gulf and Europe.']],
-  [['عايز أكلم حد', 'I want to talk to someone'], ['تمام! <a href="' + WA + '" target="_blank" rel="noopener">اضغط هنا وكلّمنا على واتساب</a> أو ابعت على info@theplanetco.com.', 'Sure! <a href="' + WA + '" target="_blank" rel="noopener">Tap here to chat on WhatsApp</a> or email info@theplanetco.com.']],
+  [['ما الذي تقدمونه تحديدًا؟', 'What exactly do you do?'], ['نحن وكالة تسويق متكاملة: استراتيجية، وإدارة منصات التواصل، وهوية بصرية، وإنتاج فيديو وصور بالذكاء الاصطناعي وبالتصوير، وحملات ممولة، ومواقع وتطبيقات وأنظمة.', 'We are a full marketing agency: strategy, social media, branding, AI and on-set video and photo, paid campaigns, websites, apps and systems.']],
+  [['كيف نبدأ؟', 'How do we start?'], ['أرسل إلينا عبر واتساب نبذة عن علامتك وهدفك، ونحدد مكالمة قصيرة لفهم التفاصيل، ثم نرسل إليك خطة وعرض سعر.', 'Message us on WhatsApp with a short note on your brand and goal. We book a short call, then send you a plan and a quote.']],
+  [['هل تستخدمون الذكاء الاصطناعي؟', 'Do you use AI?'], ['نعم، في الفيديو والصور والأفكار والتحليل. يجعل العمل أسرع وأقل تكلفة، ويمر كل إطار على عين بشرية قبل نشره.', 'Yes, for video, images, ideas and analysis. It makes work faster and leaner, and every frame passes a human eye before it ships.']],
+  [['أين مقركم؟', 'Where are you?'], ['مقرنا في القاهرة الجديدة، ونعمل مع عملاء في مصر والخليج وأوروبا.', 'We are based in New Cairo and work with clients across Egypt, the Gulf and Europe.']],
+  [['أريد التحدث إلى أحدكم', 'I want to talk to someone'], ['بكل سرور. <a href="' + WA + '" target="_blank" rel="noopener">انقر هنا لمراسلتنا عبر واتساب</a> أو راسلنا على info@theplanetco.com.', 'Sure! <a href="' + WA + '" target="_blank" rel="noopener">Tap here to chat on WhatsApp</a> or email info@theplanetco.com.']],
 ];
 const askP = $('#askPanel'), apBody = $('#apBody');
 function say(html, me) { const m = document.createElement('div'); m.className = 'msg' + (me ? ' me' : ''); m.innerHTML = html; apBody.appendChild(m); apBody.scrollTop = 1e6; return m; }
 function renderAsk() { $('#apQs').innerHTML = QA.map((q, i) => `<button data-i="${i}">${q[0][lang === 'ar' ? 0 : 1]}</button>`).join(''); $$('#apQs button').forEach(b => b.addEventListener('click', () => {
   const q = QA[+b.dataset.i]; say(q[0][lang === 'ar' ? 0 : 1], true); const t = say('<span class="typing"><i></i><i></i><i></i></span>'); setTimeout(() => { t.innerHTML = q[1][lang === 'ar' ? 0 : 1]; apBody.scrollTop = 1e6; sfx('tick'); }, 700); })); }
-function openAsk(first) { askP.hidden = false; if (!apBody.children.length || first) say(first || T('أهلاً بيك في بث بلانيت! اختار سؤال من تحت.', 'Welcome to the Planet broadcast! Pick a question below.')); }
+function openAsk(first) { askP.hidden = false; if (!apBody.children.length || first) say(first || T('مرحبًا بك في بث بلانيت. اختر سؤالًا من الأسفل.', 'Welcome to the Planet broadcast! Pick a question below.')); }
 $('#askBtn').addEventListener('click', () => { if (askP.hidden) openAsk(); else askP.hidden = true; sfx('click'); });
 $('#askX').addEventListener('click', () => askP.hidden = true);
 
@@ -425,12 +695,108 @@ function stopSaver() { saverOn = false; saver.hidden = true; }
 ['pointermove', 'pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(ev => addEventListener(ev, resetIdle, { passive: true }));
 resetIdle();
 
+/* ================= v2 · PLANET CINEMA (projector) ================= */
+const REELS = [
+  ['ai1', 'إعلان عطر بالذكاء الاصطناعي', 'AI perfume spot'],
+  ['ai3', 'إعلان مطعم برجر', 'Burger restaurant ad'],
+  ['w07', 'كواليس يوم تصوير', 'Behind the scenes: shoot day'],
+  ['w09', 'حملة مشروب طاقة على المنصات', 'Energy drink social campaign'],
+  ['w10', 'شاشة عرض في بهو شركة', 'Lobby screen for a company'],
+  ['w11', 'استوديو بلانيت ليلًا', 'Planet studio at night'],
+  ['ai0', 'بلانيت: الكوكب الذكي', 'Planet: the AI planet'],
+];
+const pj = $('#pj'), silver = $('#silver'), cineV = $('#cineV'), pjBeam = $('#beam'), cineBox = $('#cine'), leaderC = $('#cineLeader'), lctx = leaderC.getContext('2d');
+let cOn = false, cLit = true, cReel = 0, cVol = 1, cTone = 0, motorT = 0, leaderRaf = 0, cVisible = false;
+const cSeen = new Set();
+const pjTip = msg => { $('#pjTip').textContent = msg; };
+function renderCine() {
+  $('#filmstrip').innerHTML = REELS.map((r, i) => `<button class="fs-fr${i === cReel && cOn ? ' on' : ''}" data-i="${i}"><img src="a/cine/${r[0]}.webp" alt="" loading="lazy" draggable="false"><small>REEL ${String(i + 1).padStart(2, '0')}</small><span>${T(r[1], r[2])}</span></button>`).join('');
+  $('#svTitle').textContent = `REEL ${String(cReel + 1).padStart(2, '0')} · ${REELS[cReel][2].toUpperCase()}`;
+  if (!$('#pjTip').textContent) pjTip('POWER · LAMP · REWIND · VOLUME · TONE · FOCUS');
+}
+function placeBeam() {
+  if (innerWidth <= 900) return;
+  const b = cineBox.getBoundingClientRect(), pb = $('.pj-body').getBoundingClientRect(), sv = $('.sv-frame').getBoundingClientRect();
+  const lx = pb.left + pb.width * .875 - b.left, ly = pb.top + pb.height * .61 - b.top;
+  const sx = sv.left - b.left + 10, st = sv.top - b.top + 10, sb = sv.bottom - b.top - 10;
+  pjBeam.style.setProperty('--cone', `polygon(${lx}px ${ly - 6}px, ${sx}px ${st}px, ${sx}px ${sb}px, ${lx}px ${ly + 6}px)`);
+}
+addEventListener('resize', placeBeam);
+function motor(on) {
+  clearInterval(motorT); motorT = 0;
+  if (!on) return;
+  motorT = setInterval(() => { if (!soundOn || !cVisible || !cVol) return; for (let i = 0; i < 6; i++) tone(180 + (i % 2) * 40, .01, 'square', .008 * cVol, i * .045); noise(.25, .004 * cVol); }, 270);
+}
+function drawLeader(n, frac) {
+  const W = leaderC.width, H = leaderC.height, cx = W / 2, cy = H / 2;
+  lctx.fillStyle = '#c9c2ae'; lctx.fillRect(0, 0, W, H);
+  lctx.fillStyle = '#8f8775'; lctx.beginPath(); lctx.moveTo(cx, cy); lctx.arc(cx, cy, 300, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac); lctx.closePath(); lctx.fill();
+  lctx.strokeStyle = '#2b2a26'; lctx.lineWidth = 3; lctx.beginPath(); lctx.moveTo(0, cy); lctx.lineTo(W, cy); lctx.moveTo(cx, 0); lctx.lineTo(cx, H); lctx.stroke();
+  lctx.lineWidth = 4; [92, 110].forEach(r => { lctx.beginPath(); lctx.arc(cx, cy, r, 0, Math.PI * 2); lctx.stroke(); });
+  lctx.fillStyle = '#16150f'; lctx.font = '700 130px Georgia, serif'; lctx.textAlign = 'center'; lctx.textBaseline = 'middle'; lctx.fillText(n, cx, cy + 8);
+  for (let i = 0; i < 40; i++) { lctx.fillStyle = `rgba(0,0,0,${Math.random() * .25})`; lctx.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random() * 2, 1 + Math.random() * 3); }
+}
+function runLeader(done) {
+  cancelAnimationFrame(leaderRaf); silver.classList.add('leader'); silver.classList.remove('play');
+  const t0 = performance.now(), per = 520, total = per * 5;
+  let last = 0;
+  const f = now => {
+    const e = now - t0; if (!cOn) { silver.classList.remove('leader'); return; }
+    if (e >= total) { silver.classList.remove('leader'); done(); return; }
+    const n = 5 - Math.floor(e / per);
+    if (n !== last) { last = n; if (soundOn && cVisible) tone(1000, .05, 'sine', .03); }
+    drawLeader(n, (e % per) / per); leaderRaf = requestAnimationFrame(f);
+  }; leaderRaf = requestAnimationFrame(f);
+}
+function loadReel(i, withLeader = true) {
+  cReel = (i + REELS.length) % REELS.length; renderCine();
+  cineV.src = `a/v/${REELS[cReel][0]}.mp4`; cineV.preload = 'auto';
+  const go = () => { if (!cOn) return; silver.classList.add('play'); cineV.currentTime = 0; cineV.play().catch(() => {});
+    cSeen.add(cReel); if (cSeen.size >= 3) secret('reels'); };
+  withLeader ? runLeader(go) : go();
+  pjTip(`REEL ${String(cReel + 1).padStart(2, '0')} · ${REELS[cReel][2]}`);
+}
+function power(on) {
+  cOn = on; pj.classList.toggle('on', on); $('#pjPwr').classList.toggle('flip', on);
+  silver.classList.toggle('lit', on && cLit); pjBeam.classList.toggle('on', on && cLit); pjBeam.classList.toggle('flick', on);
+  sfx(on ? 'switch' : 'tvOff');
+  if (on) { placeBeam(); motor(true); loadReel(cReel); }
+  else { motor(false); cineV.pause(); silver.classList.remove('play', 'leader'); cancelAnimationFrame(leaderRaf); renderCine(); pjTip(T('الجهاز مطفأ', 'PROJECTOR OFF')); }
+}
+$('#pjPwr').addEventListener('click', () => power(!cOn));
+$('#pjLamp').addEventListener('click', e => { cLit = !cLit; anim(e.currentTarget, 'turn', 500); sfx('switch'); pj.classList.toggle('lit', cLit);
+  silver.classList.toggle('unlit', !cLit); silver.classList.toggle('lit', cOn && cLit); pjBeam.classList.toggle('on', cOn && cLit);
+  pjTip(cLit ? T('المصباح يعمل', 'LAMP ON') : T('المصباح مطفأ: البكرات تدور في الظلام', 'LAMP OFF · REELS RUN IN THE DARK')); });
+$('#pjRew').addEventListener('click', e => { anim(e.currentTarget, 'turn', 500); if (!cOn) { power(true); return; }
+  pj.classList.add('rew'); sfx('rewind'); pjTip(T('إرجاع البكرة', 'REWINDING')); cineV.pause();
+  setTimeout(() => { pj.classList.remove('rew'); loadReel(cReel); }, 1100); });
+$('#pjVol').addEventListener('click', e => { anim(e.currentTarget, 'turn', 500); cVol = (cVol + 1) % 3; sfx('click');
+  pjTip('VOLUME ' + ['0', '|', '||'][cVol] + ' · ' + T(['صامت', 'منخفض', 'مرتفع'][cVol], ['MUTE', 'LOW', 'HIGH'][cVol])); });
+$('#pjTone').addEventListener('click', e => { anim(e.currentTarget, 'turn', 500); cTone = (cTone + 1) % 4; silver.dataset.tone = cTone; sfx('click');
+  pjTip('TONE · ' + T(['ألوان طبيعية', 'بني دافئ', 'أبيض وأسود', 'فيلم قديم'][cTone], ['NATURAL', 'SEPIA', 'NOIR', 'FADED FILM'][cTone])); });
+$('#pjFocus').addEventListener('click', () => { sfx('click'); silver.classList.add('blur'); pjTip(T('ضبط البؤرة', 'RACK FOCUS'));
+  setTimeout(() => silver.classList.remove('blur'), 650); });
+pj.classList.add('lit');
+$('#filmstrip').addEventListener('click', e => { const b = e.target.closest('.fs-fr'); if (!b) return; if (!cOn) { cReel = +b.dataset.i; power(true); } else { sfx('projector'); loadReel(+b.dataset.i); } });
+$('.sv-frame').addEventListener('click', () => { if (!cOn) power(true); else loadReel(cReel + 1); });
+cineV.addEventListener('ended', () => loadReel(cReel + 1));
+new IntersectionObserver(([en]) => { cVisible = en.isIntersecting; if (!cVisible && cOn) cineV.pause(); else if (cVisible && cOn && silver.classList.contains('play')) cineV.play().catch(() => {}); if (cVisible) placeBeam(); }, { threshold: .15 }).observe(cineBox);
+
+/* header: every control reacts */
+$$('#nav a').forEach(a => a.addEventListener('click', () => { anim(a, 'zap', 450); sfx('switch');
+  const h = $(a.getAttribute('href') + ' .sec-head h2'); if (h) setTimeout(() => anim(h, 'tuned', 600), 650); }));
+$('#brand').addEventListener('click', () => anim($('#brand'), 'hop', 600));
+$('.rec').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.toggle('off'); sfx('click'); });
+/* studio ON AIR sign: click to go live */
+$('#onairSign').addEventListener('click', e => { const b = e.currentTarget, on = b.classList.toggle('live'); sfx(on ? 'tvOn' : 'switch');
+  toast(on ? T('أنت الآن على الهواء. راسلنا لنبدأ', 'You are on air. Message us and we start') : T('انتهى البث', 'Off air')); });
+setTimeout(() => new IntersectionObserver(([en], o) => { if (en.isIntersecting) { o.disconnect(); setTimeout(() => $('#onairSign').classList.add('live'), 700); } }, { threshold: .6 }).observe($('#onairSign')), 0);
 /* ================= reveal + nav highlight ================= */
-$$('.sec-head, .onair-grid, .deck-wrap, .fm-grid, .shelf, .end-card').forEach(el => el.classList.add('reveal'));
+$$('.sec-head, .onair-grid, .cine, .filmstrip, .deck-wrap, .fm-grid, .shelf, .end-card').forEach(el => el.classList.add('reveal'));
 const ro = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); ro.unobserve(e.target); } }), { rootMargin: '0px 0px -12% 0px' });
 $$('.reveal').forEach(el => ro.observe(el));
 const navMap = new Map($$('#nav a').map(a => [a.getAttribute('href').slice(1), a]));
-new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { $$('#nav a').forEach(a => a.classList.remove('on')); const a = navMap.get(e.target.id); if (a) a.classList.add('on'); } }), { rootMargin: '-45% 0px -50% 0px' }).observe && ['onair', 'wall', 'tapes', 'fm', 'contact'].forEach(id => new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { $$('#nav a').forEach(a => a.classList.remove('on')); navMap.get(id).classList.add('on'); } }), { rootMargin: '-45% 0px -50% 0px' }).observe($('#' + id)));
+new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { $$('#nav a').forEach(a => a.classList.remove('on')); const a = navMap.get(e.target.id); if (a) a.classList.add('on'); } }), { rootMargin: '-45% 0px -50% 0px' }).observe && ['onair', 'wall', 'cinema', 'tapes', 'fm', 'contact'].forEach(id => new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { $$('#nav a').forEach(a => a.classList.remove('on')); navMap.get(id).classList.add('on'); } }), { rootMargin: '-45% 0px -50% 0px' }).observe($('#' + id)));
 
 /* ================= go ================= */
 applyLang();
