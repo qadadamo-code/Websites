@@ -1046,3 +1046,19 @@ html[data-season=newyear] .hero::after{content:"";position:absolute;inset:0;z-in
 @media (max-width:700px){.season{top:auto;bottom:70px;inset-inline-end:12px}.season span{display:none}.cairo{bottom:52px}.resume{top:76px;font-size:13px}}
 html[data-motion=still] .boot-p{animation:none;clip-path:none}
 @media (max-width:700px){.cairo{display:none}.season{top:76px;bottom:auto;inset-inline-start:12px;inset-inline-end:auto;padding:4px 10px}.sites-btn{transition:opacity .3s,transform .3s}html:not(.past-hero) .sites-btn{opacity:0;pointer-events:none;transform:translateY(20px)}}
+
+/* phase 6 */
+.mk-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}.mk-acts #mkSend{margin-top:0}
+.offer-bar{position:fixed;z-index:65;left:0;right:0;top:0;display:flex;align-items:center;justify-content:center;gap:14px;padding:8px 48px;background:linear-gradient(90deg,#d6453d,#a8282a);color:#fff;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.offer-bar b{font:700 11px var(--mono);letter-spacing:.2em;background:#fff;color:#a8282a;padding:2px 8px}
+.offer-bar .btn.sm{height:34px;padding:0 14px;background:#fff;color:#143659}
+.offer-x{position:absolute;inset-inline-end:10px;color:#fff;width:30px;height:30px}
+body:has(.offer-bar) .hdr{top:52px}
+.reward{position:fixed;z-index:96;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 32px));padding:28px 24px;text-align:center;background:linear-gradient(180deg,#143659,#081626);border:1px solid #ffe15a;color:#fff;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 40px rgba(255,225,90,.25);animation:cureIn .45s both}
+.reward h3{font-family:var(--disp);font-size:26px;margin:6px 0}.reward .rw-t{color:#cfe0da}
+.reward code{display:block;margin:14px auto;font:700 22px var(--mono);color:#ffe15a;letter-spacing:.12em;border:1px dashed #ffe15a;padding:8px;width:max-content}
+.rw-x{position:absolute;top:8px;inset-inline-end:8px;width:32px;height:32px;color:#cfe0da}
+.ap-mic{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 24px);margin:0 12px 12px;padding:10px;border:1px solid rgba(146,197,180,.4);color:#92C5B4;font-size:14px}
+.ap-mic i{width:10px;height:10px;border-radius:50%;background:#92C5B4}
+.ap-mic.on{background:rgba(214,69,61,.15);border-color:#ff6b78;color:#ff6b78}.ap-mic.on i{background:#ff6b78;animation:blink .8s infinite}
+body:has(.offer-bar) .season{top:136px}
