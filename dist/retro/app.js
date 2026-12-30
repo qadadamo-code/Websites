@@ -132,11 +132,11 @@ else {
   const step = () => {
     if (boot.classList.contains('out')) return;
     if (li < lines.length) { log.textContent += lines[li++] + '\n'; }
-    pct = Math.min(100, Math.round(li / lines.length * 100)); bar.style.width = pct + '%';
+    pct = Math.min(100, Math.round(li / lines.length * 100)); bar.style.width = pct + '%'; $$('#bootSig i').forEach((b, k) => b.classList.toggle('on', pct >= (k + 1) * 20));
     if (li < lines.length) setTimeout(step, 180 + Math.random() * 160); else setTimeout(endBoot, 450);
   };
   setTimeout(step, 250);
-  boot.addEventListener('click', endBoot);
+  boot.addEventListener('click', () => { ac(); sfx('power'); endBoot(); });
   setTimeout(endBoot, 6000);
 }
 
@@ -1000,6 +1000,69 @@ drawTicks();
   const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: '600px' });
   io.observe($('#live')); io.observe($('#crew'));
   feedRender = render;
+})();
+
+/* ================= phase 5: Cairo clock, resume, season, section cuts ================= */
+(() => {
+  const fmt = o => new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: 'Africa/Cairo', hour12: false }, o));
+  const fT = fmt({ hour: '2-digit', minute: '2-digit' }), fS = fmt({ second: '2-digit' }), fF = fmt({ hour: '2-digit', minute: '2-digit', second: '2-digit' }), fH = fmt({ hour: 'numeric' }), fD = fmt({ weekday: 'short' });
+  const cairo = $('#cairo');
+  const tick = () => {
+    const d = new Date();
+    $('#cairoT').textContent = fT.format(d); $('#cairoS').textContent = ':' + fS.format(d).padStart(2, '0');
+    const bc = $('#bootClock'); if (bc) bc.textContent = 'CAIRO ' + fF.format(d);
+    const h = +fH.format(d), open = fD.format(d) !== 'Fri' && h >= 10 && h < 19;
+    cairo.classList.toggle('open', open);
+    cairo.dataset.msg = open ? T('الاستوديو في القاهرة مفتوح الآن، والفريق على الهواء', 'The Cairo studio is open now and the team is on air') : T('الاستوديو مغلق الآن. اترك رسالة وسنرد عليك صباحًا', 'The studio is closed now. Leave a message and we reply in the morning');
+  };
+  tick(); setInterval(tick, 1000);
+  cairo.addEventListener('click', () => { sfx('click'); toast(cairo.dataset.msg); });
+
+  /* resume where the visitor left */
+  const SECS = ['onair', 'wall', 'cinema', 'live', 'tapes', 'fm', 'crew', 'contact'];
+  const NAMES = { onair: ['على الهواء', 'On air'], wall: ['غرفة التحكم', 'Control room'], cinema: ['السينما', 'Cinema'], live: ['على الهواء الآن', 'Live now'], tapes: ['الكاسيتات', 'Tapes'], fm: ['بلانيت FM', 'Planet FM'], crew: ['خلف الكواليس', 'Behind the scenes'], contact: ['تواصل', 'Contact'] };
+  const last = ls.get('last', ''), visits = +ls.get('visits', 0) + 1; ls.set('visits', visits);
+  const isNew = !sessionStorage.getItem('pl-sess'); sessionStorage.setItem('pl-sess', 1);
+  if (isNew && visits > 1 && SECS.includes(last) && last !== 'onair') {
+    setTimeout(() => {
+      const r = $('#resume'); $('#resumeTo').textContent = T(NAMES[last][0], NAMES[last][1]); r.hidden = false; sfx('detent');
+      $('#resumeGo').onclick = () => { r.hidden = true; document.getElementById(last).scrollIntoView({ behavior: 'smooth' }); };
+      $('#resumeX').onclick = () => { r.hidden = true; };
+      setTimeout(() => { r.hidden = true; }, 12000);
+    }, 4500);
+  }
+  const so = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) ls.set('last', e.target.id); }), { rootMargin: '-50% 0px -50% 0px' });
+  SECS.forEach(id => { const el = document.getElementById(id); if (el) so.observe(el); });
+
+  /* seasonal skin */
+  const now = new Date(), m = now.getMonth() + 1, dd = now.getDate();
+  if ((m === 12 && dd >= 20) || (m === 1 && dd <= 7)) {
+    root.dataset.season = 'newyear';
+    const yr = m === 12 ? now.getFullYear() + 1 : now.getFullYear();
+    const sEl = $('#season'); sEl.hidden = false;
+    const p = n => String(n).padStart(2, '0');
+    const paint = () => {
+      const left = Date.UTC(yr, 0, 1, -2) - Date.now();
+      if (left > 0) sEl.innerHTML = `<b>${yr}</b><span>${T('بثّ خاص لرأس السنة', 'New Year special')}</span><code>${p(Math.floor(left / 36e5))}:${p(Math.floor(left / 6e4) % 60)}:${p(Math.floor(left / 1e3) % 60)}</code>`;
+      else sEl.innerHTML = `<b>${yr}</b><span>${T('عام سعيد من بلانيت كرييتيف ماركتينج', 'Happy New Year from Planet Creative Marketing')}</span>`;
+    };
+    paint(); setInterval(paint, 1000);
+    sEl.addEventListener('click', () => { sfx('chime'); confetti(); });
+  }
+  function confetti() {
+    if (reduce) return;
+    const cols = ['#92C5B4', '#ffe15a', '#ff6f8e', '#6ec1ff', '#ffffff'];
+    for (let i = 0; i < 70; i++) {
+      const c = document.createElement('i'); c.className = 'conf'; c.style.left = Math.random() * 100 + 'vw'; c.style.background = cols[i % cols.length];
+      document.body.appendChild(c);
+      const a = c.animate([{ transform: 'translateY(-20px) rotate(0deg)' }, { transform: `translateY(${innerHeight + 40}px) rotate(${Math.round(720 * Math.random())}deg)` }], { duration: 1800 + Math.random() * 1600, easing: 'cubic-bezier(.3,.2,.6,1)', delay: Math.random() * 400 });
+      a.onfinish = () => c.parentNode && c.parentNode.removeChild(c);
+    }
+  }
+
+  const ph = () => root.classList.toggle('past-hero', scrollY > innerHeight * .6); addEventListener('scroll', ph, { passive: true }); ph();
+  /* cinematic cut between sections from the menu */
+  $$('#nav a').forEach(a => a.addEventListener('click', () => { if (root.dataset.motion === 'still') return; const z = $('#eraZap'); z.classList.remove('go'); void z.offsetWidth; z.classList.add('go'); }));
 })();
 
 /* ================= control room: visitor settings ================= */
