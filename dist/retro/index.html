@@ -20,7 +20,7 @@
 <link rel="icon" href="a/planet-mark-light.webp">
 <link rel="preload" href="a/desk.webp" as="image" media="(min-width: 761px)">
 <link rel="preload" href="a/desk-m.webp" as="image" media="(max-width: 760px)">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 
@@ -305,7 +305,7 @@
     <h2 data-ar="اضبط الموجة على <em>مشكلتك</em>" data-en="Tune in to <em>your problem</em>"></h2>
     <p data-ar="كل محطة مشكلة يواجهها أصحاب الأعمال. التقطها، واستمع إلى التشخيص، وخذ العلاج." data-en="Every station is a problem business owners face. Catch it, hear the diagnosis, take the cure."></p>
   </div>
-  <div class="band-sw" id="bandSw"><button class="on" data-b="fm"><b>FM</b><span data-ar="مشكلتك" data-en="Your problem"></span></button><button data-b="am"><b>AM</b><span data-ar="طريقتنا" data-en="How we work"></span></button></div>
+  <div class="band-sw" id="bandSw"><button class="on" data-b="fm"><b>FM</b><span data-ar="مشكلتك" data-en="Your problem"></span></button><button data-b="am"><b>AM</b><span data-ar="طريقتنا" data-en="How we work"></span></button><button data-b="res" id="bandRes" hidden><b>LIVE</b><span data-ar="نتائج حقيقية" data-en="Real results"></span></button></div>
   <div class="fm-grid">
     <div class="tuner" id="tuner" role="slider" tabindex="0" aria-label="FM tuner" aria-valuemin="87.5" aria-valuemax="108">
       <div class="lcd">
@@ -321,6 +321,7 @@
       <p class="st-freq" id="stFreq">—</p>
       <h3 id="stTitle"></h3>
       <p id="stText"></p>
+      <img class="st-thumb" id="stThumb" alt="" hidden referrerpolicy="no-referrer">
       <div class="st-cure" id="stCure" hidden>
         <p class="cure-l" data-ar="العلاج المقترح" data-en="Prescribed cure"></p>
         <div class="cure-chips" id="cureChips"></div>
@@ -421,6 +422,6 @@
 <div class="saver" id="saver" hidden><img src="a/planet-lockup-light.webp" alt="" id="saverLogo"></div>
 <div class="modal" id="modal" hidden><div class="m-tv"><video id="mVid" muted playsinline loop></video><img id="mImg" alt=""><div class="crt-fx"></div></div><p id="mCap"></p><button id="mX" aria-label="close">✕</button></div>
 
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
