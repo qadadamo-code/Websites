@@ -11,6 +11,7 @@ import { siteLimit } from '@/lib/plans';
 import '@/components/hub/hub.css';
 import { IncomingHandoffs } from '@/components/IncomingHandoffs';
 import { memberHome } from '@/lib/memberHome';
+import { FeatureGuide } from '@/components/FeatureGuide';
 /** Search text: case and common Arabic letter variants do not matter. */
 const norm = (v: string) => v.toLowerCase().normalize('NFKC').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u0652\u0640]/g, '').trim();
 type P = { id: string; name: string; slug: string | null; published: boolean; html: string | null; updated_at: string; folder?: string | null };
@@ -102,6 +103,7 @@ export default function Dashboard() {
             <button className="btn btn-ghost sm" onClick={logout}>{t('تسجيل الخروج', 'Log out')}</button>
           </div>
         </div>
+        {projects && <FeatureGuide projects={projects} />}
         <h2 style={{ fontSize: 22, margin: '36px 0 16px' }}>{t('مشاريعك', 'Your projects')}</h2>
         {((projects || []).length + shared.length > 1 || q) && (
           <div className="dsh-search">

@@ -46,6 +46,7 @@ type DOwn = { domain: string; status: string; expires_at: string | null };
 type Rep = { id: number; period: string; body: string; created_at: string };
 type Item = { title: string; caption: string; hashtags: string[]; image: string; format: string };
 type Tab = 'orders' | 'pay' | 'stats' | 'seo' | 'domain' | 'members' | 'ask' | 'content' | 'memory' | 'reports' | 'team' | 'wa' | 'integrations' | 'data' | 'flows' | 'store' | 'agents' | 'handoff' | 'files' | 'reqs' | 'inbox';
+const HUB_TABS = ['orders', 'pay', 'stats', 'seo', 'domain', 'members', 'ask', 'content', 'memory', 'reports', 'team', 'wa', 'integrations', 'data', 'flows', 'store', 'agents', 'handoff', 'files', 'reqs', 'inbox'] as const;
 type Wa = { phone: string | null; verified: boolean; addon_until: string | null; msgs_left: number; designs_left: number; alerts: boolean };
 type Msg = { role: 'user' | 'assistant'; content: string };
 
@@ -146,7 +147,7 @@ export default function BusinessHub() {
   }, [id, router]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (new URLSearchParams(window.location.search).get('unpaid') === '1') { setTab('orders'); setFilter('unpaid'); } }, []);
-  useEffect(() => { const q = new URLSearchParams(window.location.search).get('tab'); if (q === 'seo' || q === 'stats' || q === 'members' || q === 'data' || q === 'flows' || q === 'store' || q === 'agents' || q === 'handoff' || q === 'reqs' || q === 'inbox') setTab(q); }, []);
+  useEffect(() => { const q = new URLSearchParams(window.location.search).get('tab'); if (q && (HUB_TABS as readonly string[]).includes(q)) setTab(q as Tab); }, []);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [chat]);
 
   const real = events.filter((e) => e.type !== 'visit');
@@ -248,6 +249,12 @@ export default function BusinessHub() {
   async function toggleReports() { if (!p) return; await sb().from('najm_projects').update({ report_enabled: !p.report_enabled }).eq('id', p.id); load(); }
   const toMe = (text: string) => `https://wa.me/${phone ? '2' + phone.replace(/^\+?2?/, '') : ''}?text=${encodeURIComponent(text)}`;
 
+  const GROUPS: [string, string, Tab[]][] = [
+    ['العملاء والمبيعات', 'Customers and sales', ['orders', 'inbox', 'wa', 'store', 'pay']],
+    ['نجم يعمل لك', 'Najm works for you', ['agents', 'flows', 'content', 'reports', 'ask', 'team']],
+    ['الموقع', 'The site', ['reqs', 'data', 'files', 'seo', 'domain', 'stats', 'memory']],
+    ['الفريق والربط', 'Team and connections', ['members', 'handoff', 'integrations']],
+  ];
   const TABS: [Tab, string, string][] = [['orders', 'الطلبات', 'Orders'], ['inbox', 'المحادثات', 'Conversations'], ['reqs', 'المتطلبات والتصميم', 'Requirements'], ['store', 'المتجر', 'Store'], ['data', 'البيانات', 'Data'], ['flows', 'الأتمتة', 'Automation'], ['agents', 'الوكلاء', 'Agents'], ['pay', 'الدفع الإلكتروني', 'Payments'], ['stats', 'الزوار', 'Visitors'], ['files', 'الملفات والكود', 'Files & code'], ['seo', 'الظهور في البحث', 'SEO'], ['domain', 'النطاق', 'Domain'], ['members', 'الأعضاء', 'Members'], ['handoff', 'التسليم والمعرض', 'Handoff'], ['ask', 'اسأل بياناتك', 'Ask'], ['content', 'المحتوى', 'Content'], ['memory', 'الذاكرة', 'Memory'], ['reports', 'التقارير', 'Reports'], ['team', 'نجم معك', 'Najm'], ['wa', 'واتساب', 'WhatsApp'], ['integrations', 'الربط', 'Integrations']];
 
   return (
@@ -268,7 +275,11 @@ export default function BusinessHub() {
           <div className="card"><span className="muted">{t('حجوزات اليوم', 'Bookings today')}</span><b>{st.bookings}</b></div>
           <div className="card"><span className="muted">{t('زيارات اليوم', 'Visits today')}</span><b>{st.visits}</b></div>
         </div>
-        <div className="hub-tabs">{TABS.map(([k, ar, en]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setErr(''); setSaved(''); }}>{t(ar, en)}</button>)}</div>
+        <nav className="hub-groups" aria-label={t('أقسام إدارة النشاط', 'Business sections')}>
+          {GROUPS.map(([gar, gen, keys]) => (
+            <div key={gen} className="hub-g"><span className="hub-gl">{t(gar, gen)}</span>
+              <div className="hub-tabs">{TABS.filter(([k]) => keys.includes(k)).map(([k, ar, en]) => <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => { setTab(k); setErr(''); setSaved(''); }}>{t(ar, en)}</button>)}</div></div>))}
+        </nav>
         {err && <div className="err" style={{ margin: '10px 0' }}>{err}</div>}
 
         {tab === 'orders' && (

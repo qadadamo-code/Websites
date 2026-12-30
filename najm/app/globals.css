@@ -1871,3 +1871,24 @@ body:has(.nd) .sc-bubble,body:has(.nd) .vc-open{display:none}
 /* test report: its own class (.st is the small status pill), rows keep their height and the modal scrolls */
 .modal>.st-rep,.modal>.st-run,.modal>.st-rep~*,.st-rep>*{flex-shrink:0}
 .st-runs>span{white-space:nowrap}
+/* dashboard: what a subscription unlocks */
+.fg{margin:36px 0 0}
+.fg-head{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+.fg-head h2{font-size:22px;margin:0 0 6px}.fg-head p{margin:0;font-size:14px;max-width:60ch}
+.fg-pick{display:flex;flex-direction:column;gap:4px;font-size:13px;min-width:220px}
+.fg-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.fg-c{display:flex;flex-direction:column;gap:8px;padding:18px;text-decoration:none;color:inherit;transition:border-color .15s,transform .15s}
+a.fg-c:hover,a.fg-c:focus-visible{border-color:var(--mint);transform:translateY(-2px)}
+.fg-c.off{opacity:.6}
+.fg-ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--mint) 16%,transparent);color:var(--text)}
+.fg-c b{font-size:16px}.fg-d{font-size:13.5px;line-height:1.7;color:var(--muted);flex:1}
+.fg-go{font-size:13px;font-weight:700;color:var(--text);text-decoration:underline;text-underline-offset:4px}
+@media(max-width:1000px){.fg-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.fg-grid{grid-template-columns:1fr}.fg-pick{min-width:0;width:100%}}
+@media(prefers-reduced-motion:reduce){.fg-c{transition:none}a.fg-c:hover{transform:none}}
+/* business page: tabs in named groups */
+.hub-groups{display:flex;flex-direction:column;gap:10px;margin:28px 0 16px}
+.hub-g{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.hub-gl{font-size:13px;font-weight:700;color:var(--muted);min-width:128px}
+.hub-groups .hub-tabs{margin:0}
+@media(max-width:700px){.hub-g{flex-direction:column;align-items:stretch;gap:6px}.hub-gl{min-width:0}.hub-groups .hub-tabs{width:100%;flex-wrap:nowrap}}
