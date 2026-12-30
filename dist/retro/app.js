@@ -90,7 +90,7 @@ function sfx(k, n = 0) {
 }
 const tSound = $('#tSound');
 tSound.classList.toggle('on', soundOn);
-tSound.addEventListener('click', () => { soundOn = !soundOn; ls.set('sound', soundOn); tSound.classList.toggle('on', soundOn); if (soundOn) { ac(); sfx('chime'); } });
+tSound.addEventListener('click', () => { soundOn = !soundOn; if (!soundOn) radStop(); ls.set('sound', soundOn); tSound.classList.toggle('on', soundOn); if (soundOn) { ac(); sfx('chime'); } });
 
 /* ================= toast + secrets ================= */
 const toastEl = $('#toast'); let toastT;
@@ -375,9 +375,16 @@ function buildTicker() {
 /* ================= Planet CRM live feed: one fetch for TV, wall, cinema, radio, guide ================= */
 const FEED_URL = 'https://crm.theplanetco.com/api/public/site-feed';
 let feedP = null;
-const planetFeed = () => feedP || (feedP = fetch(FEED_URL, { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject()).catch(() => fetch('a/feed-snap.json').then(r => r.json())).catch(() => null));
+/* light copies of CRM work (the originals are 13-81 MB and stay black on phones): a/cv/<id>.mp4 (first 20 s) + <id>.jpg */
+const CV = new Set(["C0AC6DZ1D4N-1795703616.770739-F0CN2KNE38Q", "hub-ch-mxraq4vtp3u449-sn-mxyl7ufx-9we2cb-0", "hub-ch-mxraq4vtp3u449-sn-my05hh0m-dt22fp-0", "hub-ch-mxraq4vtp3u449-sn-my1mafhf-igwqr0-0", "hub-ch-mxraq4vtp3u449-sn-my5ohw9j-0p2x5l-0", "hub-ch-mxraq4vtp3u449-sn-my5pasgz-bwkwow-0", "hub-sl-C0950DH021Z-sn-mxyqmfw0-jfmhun-0", "hub-sl-C0952EX71HU-sn-mxolib47-7hz3b8-0", "hub-sl-C0952EX71HU-sn-mxopdy9f-ucd72s-0", "hub-sl-C0957JC33B6-sn-mxq2l8og-4l5ucf-0", "hub-sl-C0957JC33B6-sn-mxq4p97f-t33pad-0", "hub-sl-C0957JC33B6-sn-mxvrj0cx-evlrf1-0", "hub-sl-C0957JC33B6-sn-my1c8jjo-z4xmz8-0", "hub-sl-C095U1QBY2U-sn-mxoq0kx7-agzm2t-0", "hub-sl-C095U1QBY2U-sn-mxrfge31-gxaora-0", "hub-sl-C09LH5ASURJ-sn-mxlugokl-wgcn9c-0", "hub-sl-C0A6915DXHN-sn-mxvsxg6u-atabg0-0", "hub-sl-C0A6915DXHN-sn-mxx7iwnh-htxn68-0", "hub-sl-C0A71NC5PU1-sn-mxolbj0s-u0c5so-0", "hub-sl-C0A71NC5PU1-sn-mxomx1tl-bevfko-0", "hub-sl-C0AJFRNU86N-sn-mxwzq3a4-6pqrcu-0", "hub-sl-C0AJFRNU86N-sn-mxxb9pea-vappnh-0", "hub-sl-C0AJFRNU86N-sn-mxxceek9-uwqiop-0", "hub-sl-C0AJFRNU86N-sn-my71veky-vvnuad-0", "hub-sl-C0AK9U5F508-sn-mx62wxu4-mw3t00-0", "hub-sl-C0AK9U5F508-sn-mxon1g0s-xf29uw-0", "hub-sl-C0AK9U5F508-sn-mxq5qrf4-n82jal-0", "hub-sl-C0AK9U5F508-sn-mxvv3npr-j62a02-0", "hub-sl-C0AKNA46318-sn-mxype9p7-zxpnfy-0", "hub-sl-C0AKNA46318-sn-mxzxcadb-tiis00-0", "hub-sl-C0AKNA46318-sn-my5omn97-zcqmp5-0", "hub-sl-C0AKNA46318-sn-my5rf2mi-i7oyvq-0", "hub-sl-C0AKNA46318-sn-my5srm6e-rkvkmj-0", "hub-sl-C0AKNA46318-sn-my9ue58v-h859fp-0", "hub-sl-C0AN9P03P8F-sn-mxvm1cyj-3szwqe-0", "hub-sl-C0AN9P03P8F-sn-my1f26ch-xho2r7-0", "hub-sl-C0BC3JENCV7-sn-mx61vntf-jnluzc-0", "hub-sl-C0BC3JENCV7-sn-mxvxzo0j-gqhs9i-0", "hub-sl-C0BC3JENCV7-sn-mxx8enbx-xpgaym-0", "hub-sl-C0BC3JENCV7-sn-my1d8det-qh1xbb-0", "hub-sl-C0BMDU22K5X-sn-mxls5msz-6jkv3y-0", "hub-sl-C0BMDU22K5X-sn-mxlv64vd-b2g29y-0", "hub-sl-C0BMDU22K5X-sn-mxvnbr5c-l1nvy6-0", "hub-sl-C0BMDU22K5X-sn-my0yzb7k-y9m0p3-0", "hub-sl-C0BMNN051LK-sn-mxyflerp-w1o5bq-0", "hub-sl-C0BMNN051LK-sn-mxygl6em-5699ze-0", "hub-sl-C0BMNN051LK-sn-mxyn5v4q-0xqdq6-0", "hub-sl-C0CGKA9RN91-sn-mxrc8lbx-5q7arw-0", "hub-sl-C0CGKA9RN91-sn-mxygkez1-mzvn2v-0", "hub-sl-C0CGKA9RN91-sn-mxyhn5bb-5z4ol6-0", "hub-sl-C0CGKA9RN91-sn-mxyi1v36-hz4app-0", "hub-sl-C0CHV2BHZ34-sn-mxnbqvyq-nlo4hq-0", "hub-sl-C0CHV2BHZ34-sn-mxnc4e2c-ebxa66-0", "hub-sl-C0CHV2BHZ34-sn-mxrlmq69-7ef05e-0", "hub-sl-C0CHV2BHZ34-sn-mxzzgwzm-fjlcfd-0", "hub-sl-C0CL0PRRWSD-sn-my1qn1ps-gq8t2v-0", "hub-sl-C0CL0PRRWSD-sn-my5p8684-de3mma-0", "hub-sl-C0CL0PRRWSD-sn-my5rhcyu-cw1vq1-0", "hub-sl-C0CL0PRRWSD-sn-my5rhice-8xsws8-0", "hub-sl-C0CL0PRRWSD-sn-my8ekimi-y32mgv-0"]), CVORIG = {};
+const cvLocal = d => { if (d && d.works) d.works.forEach(w => { if (!CV.has(w.id)) return; const k = 'a/cv/' + w.id;
+  if (w.cover) { CVORIG[k + '.jpg'] = w.cover; w.cover = k + '.jpg'; } if (w.kind === 'video' && w.video) { CVORIG[k + '.mp4'] = w.video; w.video = k + '.mp4'; } }); return d; };
+/* a missing light copy falls back to the CRM original */
+document.addEventListener('error', e => { const t = e.target; if (!t || !/^(VIDEO|IMG|SOURCE)$/.test(t.tagName)) return; const src = t.getAttribute('src') || '', m = src.match(/a\/cv\/[^?#]+/); if (m && CVORIG[m[0]]) t.src = CVORIG[m[0]];
+  const po = t.getAttribute && t.getAttribute('poster'), pm = po && po.match(/a\/cv\/[^?#]+/); if (pm && CVORIG[pm[0]] && t.tagName === 'VIDEO' && !m) t.poster = CVORIG[pm[0]]; }, true);
+const planetFeed = () => feedP || (feedP = fetch(FEED_URL, { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject()).catch(() => fetch('a/feed-snap.json').then(r => r.json())).then(cvLocal).catch(() => null));
 const escH = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const safeU = u => /^https:\/\//.test(u || '') ? escH(u) : '';
+const safeU = u => /^(https:\/\/|a\/cv\/)/.test(u || '') ? escH(u) : '';
 const nf = n => n == null ? '' : Math.round(n).toLocaleString('en-US');
 const agoT = d => { const n = Math.round((Date.now() - new Date(d + 'T12:00:00')) / 864e5); return n <= 0 ? T('اليوم', 'today') : n === 1 ? T('أمس', 'yesterday') : n === 2 ? T('قبل يومين', '2 days ago') : n <= 10 ? T(`قبل ${n} أيام`, `${n} days ago`) : T(`قبل ${n} يومًا`, `${n} days ago`); };
 const upT = c => !(c > 0) ? '' : c >= 1000 ? ` (×${Math.round(1 + c / 100)})` : ` (+${Math.round(c * 10) / 10}%)`;
@@ -825,8 +832,9 @@ function renderStation(force) {
   $('#stFreq').textContent = freq.toFixed(1) + ' MHz' + (on ? ' · ON AIR' : ' · ' + T('تشويش…', 'static…'));
   if (on !== lastSt || force) {
     lastSt = on;
-    if (on) { $('#stTitle').textContent = on[lang][0]; $('#stText').textContent = on[lang][1]; if (on.secret) secret('fm'); if (!force) voice(on); }
-    else { $('#stTitle').textContent = T('تشويش…', 'Kshhhhh…'); $('#stText').textContent = band === 'fm' ? T('ما الذي يقلقك في عملك؟ حرّك المؤشر حتى تلتقط محطة مشكلتك، وسنقول لك التشخيص والعلاج.', 'What worries you in your business? Move the needle to the station of your problem and we will give you the diagnosis and the cure.') : band === 'res' ? T('كل محطة عميلٌ حاليّ ونتيجة صفحاته الحقيقية في آخر 28 يومًا، تُحدَّث وحدها من نظامنا. حرّك المؤشر.', 'Every station is a current client and the real results of their pages over the last 28 days, updated by our system. Move the needle.') : T('حرّك المؤشر حتى تلتقط محطة. خمس محطات تروي منهجية عملنا.', 'Move the needle until you catch a station. Five of them tell how we work.'); }
+    renderShow(on);
+    if (on) { $('#stTitle').textContent = on[lang][0]; $('#stText').textContent = on[lang][1]; if (on.secret) secret('fm'); if (!force || soundOn) voice(on); }
+    else { clearTimeout(voT); radStop(); $('#stTitle').textContent = T('تشويش…', 'Kshhhhh…'); $('#stText').textContent = band === 'fm' ? T('ما الذي يقلقك في عملك؟ حرّك المؤشر حتى تلتقط محطة مشكلتك، وسنقول لك التشخيص والعلاج.', 'What worries you in your business? Move the needle to the station of your problem and we will give you the diagnosis and the cure.') : band === 'res' ? T('كل محطة عميلٌ حاليّ ونتيجة صفحاته الحقيقية في آخر 28 يومًا، تُحدَّث وحدها من نظامنا. حرّك المؤشر.', 'Every station is a current client and the real results of their pages over the last 28 days, updated by our system. Move the needle.') : T('حرّك المؤشر حتى تلتقط محطة. خمس محطات تروي منهجية عملنا.', 'Move the needle until you catch a station. Five of them tell how we work.'); }
     renderCure(on);
     renderPresets();
   }
@@ -846,12 +854,61 @@ function renderCure(on) {
   $$('#cureChips [data-ch]').forEach(b => b.addEventListener('click', () => { sfx('switch'); $('#onair').scrollIntoView({ behavior: 'smooth' }); setTimeout(() => setChannel(+b.dataset.ch), 650); }));
   $('#cureCta').href = WA + '?text=' + encodeURIComponent(T('مرحبًا بلانيت، مشكلتي: ', 'Hello Planet, my problem: ') + on[lang][0]);
 }
-const VO = {}; let voT;
-function voice(on) { clearTimeout(voT); if (!soundOn || band !== 'fm' || on.secret || !cVisFm) return;
-  const k = 'vo-' + lang + '-' + String(on.f).replace('.', ''); voT = setTimeout(() => { if (BUF[k]) { if (VO.cur) try { VO.cur.s.stop(); } catch (e) {} VO.cur = playS(k, .9); } else loadS(k); }, 350); }
-let cVisFm = false; new IntersectionObserver(([e]) => { cVisFm = e.isIntersecting; if (cVisFm) PROBLEMS.filter(p => !p.secret).forEach(p => loadS('vo-' + lang + '-' + String(p.f).replace('.', ''))); }, { threshold: .3 }).observe($('#fm'));
+/* every station is its own show: name, host, music style, colour, bed + host voice (ElevenLabs, a/rd/) */
+const SHOW = {
+  88.3: { c: '#ff9f43', ar: ['عيادة المبيعات', 'مذيع الاتصالات المباشرة', 'فانك'], en: ['The Sales Clinic', 'Call-in host', 'Funk'] },
+  91.9: { c: '#c49bff', ar: ['صالون العلامة', 'مذيعة السهرة', 'جاز هادئ'], en: ['The Brand Lounge', 'Late-night host', 'Smooth jazz'] },
+  95.1: { c: '#3ee0ff', ar: ['ساعة الويب', 'مذيع التقنية', 'سينث ويف'], en: ['Web Hour', 'Tech host', 'Synthwave'] },
+  98.7: { c: '#ff5fa2', ar: ['صباح التفاعل', 'مذيعة الصباح', 'بوب'], en: ['Social Buzz', 'Morning host', 'Pop'] },
+  102.3: { c: '#ffd166', ar: ['ليالي السينما', 'صوت الإعلانات السينمائية', 'موسيقى أفلام'], en: ['Cinema Nights', 'Trailer voice', 'Film score'] },
+  105.9: { c: '#92C5B4', ar: ['نشرة الأعمال', 'مذيعة الأخبار', 'نشرة'], en: ['The Business Report', 'News anchor', 'Newsroom'] },
+  107.7: { c: '#ffffff', ar: ['المحطة السرية', 'ستوديو بلانيت', 'ليلي'], en: ['The secret station', 'Planet studio', 'Late night'] },
+  89.5: { c: '#e8b48a', ar: ['حكايات الإصغاء', 'راوية القصص', 'جيتار أكوستيك'], en: ['Listening Stories', 'Storyteller', 'Acoustic'] },
+  93.7: { c: '#b8c6ff', ar: ['غرفة التخطيط', 'المخطط', 'وتريات'], en: ['The Planning Room', 'The planner', 'Strings'] },
+  97.3: { c: '#9be37a', ar: ['من الاستوديو', 'صوت الاستوديو', 'لو فاي'], en: ['Live from the Studio', 'Studio voice', 'Lo-fi'] },
+  101.1: { c: '#ff6b5b', ar: ['على الهواء', 'مذيع الحفلات', 'روك'], en: ['On Air', 'Stadium host', 'Rock'] },
+  104.5: { c: '#7ee0c3', ar: ['شاشة الأرقام', 'محلل السوق', 'مؤشر السوق'], en: ['The Numbers Desk', 'Market analyst', 'Market ticker'] },
+};
+const LIVE_C = ['#92C5B4', '#ffd166', '#ff9f43', '#3ee0ff', '#ff5fa2', '#c49bff', '#9be37a', '#ff6b5b', '#b8c6ff', '#e8b48a'];
+const fKey = f => String(Math.round(f * 10));
+const RB = {}, RAD = { bed: null, vo: null, key: '', liveSaid: false };
+function loadR(n) { if (RB[n] !== undefined) return RB[n]; const c = ac(); if (!c) return Promise.resolve(null);
+  return RB[n] = fetch('a/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).catch(() => null); }
+function radPlay(buf, v, loop) { const c = ac(); if (!c || !buf) return null; const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.loop = loop; g.gain.setValueAtTime(.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(v, c.currentTime + .6); s.connect(g); g.connect(OUT()); s.start(); return { s, g }; }
+function radFade(x, t = .35) { if (!x || !AC) return; try { x.g.gain.cancelScheduledValues(AC.currentTime); x.g.gain.setValueAtTime(Math.max(.0001, x.g.gain.value), AC.currentTime); x.g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + t); x.s.stop(AC.currentTime + t + .05); } catch (e) {} }
+function radStop() { radFade(RAD.bed); radFade(RAD.vo); RAD.bed = RAD.vo = null; RAD.key = ''; $('#station').classList.remove('playing'); }
+let voT;
+function voice(on) { clearTimeout(voT); radStop(); if (!soundOn || !cVisFm || !on || on.secret) return;
+  const k = fKey(on.f), myKey = band + k + lang; RAD.key = myKey;
+  const bedN = on.res ? 'tp/bed-news' : 'rd/bed-' + k, voN = on.res ? (RAD.liveSaid ? '' : 'rd/' + lang + '-live') : 'rd/' + lang + '-' + k;
+  voT = setTimeout(() => {
+    Promise.all([loadR(bedN), voN ? loadR(voN) : null]).then(([bb, vb]) => {
+      if (RAD.key !== myKey || !soundOn || !cVisFm) return;
+      RAD.bed = radPlay(bb, vb ? .22 : .42, true); $('#station').classList.add('playing');
+      if (vb) { if (on.res) RAD.liveSaid = true; RAD.vo = radPlay(vb, .95, false);
+        if (RAD.vo) RAD.vo.s.onended = () => { if (RAD.key === myKey && RAD.bed && AC) RAD.bed.g.gain.linearRampToValueAtTime(.42, AC.currentTime + 1.2); if (fmScanOn) fmScanNext(2600); }; }
+      else if (fmScanOn) fmScanNext(7000);
+    });
+  }, 650);
+}
+let cVisFm = false; new IntersectionObserver(([e]) => { cVisFm = e.isIntersecting; if (!cVisFm) { radStop(); clearTimeout(fmScanT); } else if (lastSt && soundOn) voice(lastSt); }, { threshold: .25 }).observe($('#fm'));
+/* move between stations: previous / next / scan with static in between */
+let fmScanOn = false, fmScanT;
+function hop(dir) { const list = STATIONS.filter(s => !s.secret).map(s => s.f).sort((a, b) => a - b); if (!list.length) return;
+  let i = list.findIndex(f => f > freq + .05); if (dir < 0) { i = -1; for (let j = list.length - 1; j >= 0; j--) if (list[j] < freq - .05) { i = j; break; } if (i < 0) i = list.length - 1; } else if (i < 0) i = 0;
+  radStop(); sfx('tshh'); ac(); tuneTo(list[i]); }
+function fmScanNext(ms) { clearTimeout(fmScanT); fmScanT = setTimeout(() => { if (fmScanOn && cVisFm) hop(1); }, ms); }
+function setScan(v) { fmScanOn = v; $('#fmScan').classList.toggle('on', v); $('#fmScan').setAttribute('aria-pressed', v); if (v) { if (!lastSt) hop(1); else if (!RAD.vo) fmScanNext(5000); } else clearTimeout(fmScanT); }
+$('#fmPrev').addEventListener('click', () => { setScan(false); hop(-1); });
+$('#fmNext').addEventListener('click', () => { setScan(false); hop(1); });
+$('#fmScan').addEventListener('click', () => { ac(); setScan(!fmScanOn); });
+function renderShow(on) { const box = $('#stShow'), st = $('#station');
+  if (!on || on.secret && !SHOW[on.f]) { box.hidden = true; st.style.removeProperty('--st'); return; }
+  let sh = SHOW[on.f]; if (on.res) { const i = RESULTS.indexOf(on); sh = { c: LIVE_C[i % LIVE_C.length], ar: ['نشرة النتائج الحية', 'مذيعة الأخبار', 'أخبار عاجلة'], en: ['Live Results Bulletin', 'News anchor', 'Breaking news'] }; }
+  if (!sh) { box.hidden = true; return; } box.hidden = false; st.style.setProperty('--st', sh.c);
+  $('#shName').textContent = sh[lang][0]; $('#shHost').textContent = sh[lang][1]; $('#shStyle').textContent = sh[lang][2]; }
 $$('#bandSw button').forEach(b => b.addEventListener('click', () => {
-  if (b.dataset.b === band) return; band = b.dataset.b; STATIONS = band === 'fm' ? PROBLEMS : band === 'am' ? METHOD : RESULTS; sfx('tune');
+  if (b.dataset.b === band) return; band = b.dataset.b; STATIONS = band === 'fm' ? PROBLEMS : band === 'am' ? METHOD : RESULTS; sfx('tune'); radStop(); RAD.liveSaid = false;
   $$('#bandSw button').forEach(x => x.classList.toggle('on', x === b)); $('#fm').dataset.band = band; $('#tuner .band').textContent = band.toUpperCase();
   lastSt = undefined; drawTicks(); renderStation(true); tuneTo(STATIONS[0].f);
 }));
@@ -1147,7 +1204,7 @@ const TEAMIMG = new Set(["emp-001", "emp-002", "emp-003", "emp-011", "emp-013", 
   const TITLES_EN = { 'مراقب مالي': 'Financial controller', 'مساعدة إدارية': 'Administrative assistant', 'مخرج إبداعي': 'Creative director' };
   let data = null, guideAll = [];
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const safe = u => /^https:\/\//.test(u || '') ? esc(u) : '';
+  const safe = u => /^(https:\/\/|a\/cv\/)/.test(u || '') ? esc(u) : '';
   const ago = d => { const n = Math.round((Date.now() - new Date(d + 'T12:00:00')) / 864e5); return n <= 0 ? T('اليوم', 'today') : n === 1 ? T('أمس', 'yesterday') : T(`قبل ${n} أيام`, `${n} days ago`); };
   function render() {
     if (!data) return;
