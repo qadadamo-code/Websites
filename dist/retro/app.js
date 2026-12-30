@@ -380,6 +380,7 @@ const escH = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&
 const safeU = u => /^https:\/\//.test(u || '') ? escH(u) : '';
 const nf = n => n == null ? '' : Math.round(n).toLocaleString('en-US');
 const agoT = d => { const n = Math.round((Date.now() - new Date(d + 'T12:00:00')) / 864e5); return n <= 0 ? T('اليوم', 'today') : n === 1 ? T('أمس', 'yesterday') : n === 2 ? T('قبل يومين', '2 days ago') : n <= 10 ? T(`قبل ${n} أيام`, `${n} days ago`) : T(`قبل ${n} يومًا`, `${n} days ago`); };
+const upT = c => !(c > 0) ? '' : c >= 1000 ? ` (×${Math.round(1 + c / 100)})` : ` (+${Math.round(c * 10) / 10}%)`;
 const ckey = x => String(x || '').toLowerCase().replace(/^(al|el)[- ]?/, '').replace(/[^a-z]/g, '').slice(0, 5);
 
 /* ================= ON AIR: channels ================= */
@@ -1052,10 +1053,10 @@ drawTicks();
   const insOf = (d, c) => (d.insights || []).find(x => ckey(x.client) === ckey(c));
   const insLine = (x, short) => {
     if (!x) return '';
-    const ch = x.reachChange > 0 ? T(` (+${x.reachChange}%)`, ` (+${x.reachChange}%)`) : '';
+    const ch = upT(x.reachChange);
     return short ? T(`وصلت صفحاتهم إلى ${nf(x.reach)} شخص خلال ${x.period} يومًا${ch}.`, `Their pages reached ${nf(x.reach)} people in ${x.period} days${ch}.`)
-      : T(`خلال آخر ${x.period} يومًا حتى ${x.until}: وصلت الصفحات إلى ${nf(x.reach)} شخص${ch}${x.views ? `، و${nf(x.views)} مشاهدة` : ''}${x.engagement ? `، و${nf(x.engagement)} تفاعل` : ''}${x.followers ? `، ويتابعها ${nf(x.followers)}${x.followersChange > 0 ? ` (+${x.followersChange}%)` : ''}` : ''}.`,
-          `Last ${x.period} days to ${x.until}: pages reached ${nf(x.reach)} people${ch}${x.views ? `, ${nf(x.views)} views` : ''}${x.engagement ? `, ${nf(x.engagement)} engagements` : ''}${x.followers ? `, ${nf(x.followers)} followers${x.followersChange > 0 ? ` (+${x.followersChange}%)` : ''}` : ''}.`);
+      : T(`خلال آخر ${x.period} يومًا حتى ${x.until}: وصلت الصفحات إلى ${nf(x.reach)} شخص${ch}${x.views ? `، و${nf(x.views)} مشاهدة` : ''}${x.engagement ? `، و${nf(x.engagement)} تفاعل` : ''}${x.followers ? `، ويتابعها ${nf(x.followers)}${upT(x.followersChange)}` : ''}.`,
+          `Last ${x.period} days to ${x.until}: pages reached ${nf(x.reach)} people${ch}${x.views ? `, ${nf(x.views)} views` : ''}${x.engagement ? `, ${nf(x.engagement)} engagements` : ''}${x.followers ? `, ${nf(x.followers)} followers${upT(x.followersChange)}` : ''}.`);
   };
   function apply(d) {
     data = d;
@@ -1072,8 +1073,8 @@ drawTicks();
       const n = w.client, x = insOf(d, n), nmA = (d.clients || []).find(c => ckey(c.name) === ckey(n));
       const brandAr = nmA && nmA.brand ? nmA.brand : n;
       CH.push({ live: 1, key: ckey(n), v: safeU(w.video).replace(/&amp;/g, '&'), poster: safeU(w.cover).replace(/&amp;/g, '&'),
-        ar: [brandAr, `آخر فيديو نشرناه لـ ${brandAr} بتاريخ ${w.date}.${x ? ` وبالأرقام: وصلت صفحاتهم إلى ${nf(x.reach)} شخص خلال ${x.period} يومًا${x.reachChange > 0 ? ` (+${x.reachChange}%)` : ''}.` : ''}`, ['بث مباشر من الاستوديو', w.by ? 'إنتاج ' + w.by.split(' ')[0] : 'فريق بلانيت', w.date]],
-        en: [n, `The latest video we published for ${n}, on ${w.date}.${x ? ` By the numbers: their pages reached ${nf(x.reach)} people in ${x.period} days${x.reachChange > 0 ? ` (+${x.reachChange}%)` : ''}.` : ''}`, ['Live from the studio', 'Planet team', w.date]] });
+        ar: [brandAr, `آخر فيديو نشرناه لـ ${brandAr} بتاريخ ${w.date}.${x ? ` وبالأرقام: وصلت صفحاتهم إلى ${nf(x.reach)} شخص خلال ${x.period} يومًا${upT(x.reachChange)}.` : ''}`, ['بث مباشر من الاستوديو', w.by ? 'إنتاج ' + w.by.split(' ')[0] : 'فريق بلانيت', w.date]],
+        en: [n, `The latest video we published for ${n}, on ${w.date}.${x ? ` By the numbers: their pages reached ${nf(x.reach)} people in ${x.period} days${upT(x.reachChange)}.` : ''}`, ['Live from the studio', 'Planet team', w.date]] });
     });
     if (ch >= CH.length) ch = 0;
     renderRemote(); if (ch >= 0) renderChannel(ch, true);
