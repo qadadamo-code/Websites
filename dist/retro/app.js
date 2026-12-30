@@ -131,11 +131,11 @@ else {
   let li = 0, pct = 0; const log = $('#bootLog'), bar = $('#bootBar');
   const step = () => {
     if (boot.classList.contains('out')) return;
-    if (li < lines.length) { log.textContent += lines[li++] + '\n'; }
+    if (li < lines.length) { log.textContent = lines[li++]; }
     pct = Math.min(100, Math.round(li / lines.length * 100)); bar.style.width = pct + '%'; $$('#bootSig i').forEach((b, k) => b.classList.toggle('on', pct >= (k + 1) * 20));
     if (li < lines.length) setTimeout(step, 180 + Math.random() * 160); else setTimeout(endBoot, 450);
   };
-  setTimeout(step, 250);
+  setTimeout(step, 1100);
   boot.addEventListener('click', () => { ac(); sfx('power'); endBoot(); });
   setTimeout(endBoot, 6000);
 }
@@ -143,14 +143,14 @@ else {
 /* ================= hero: a living desk ================= */
 const hero = $('#hero'), stage = $('#stage'), dark = $('#dark'), glow = $('#glow'), objs = $('#objs');
 const LAYOUT = {
-  d: { img: 'a/desk.webp', sk: 'a/desk-sk.webp', W: 2400, H: 1340, pre: '',
-    o: { tv: [0, 0, 770, 480], tapes: [824, 16, 1444, 276], mic: [1504, 0, 1776, 284], radio: [1806, 0, 2400, 392], vhs: [1936, 384, 2264, 836],
-      reel: [2148, 488, 2400, 904], walkman: [36, 584, 664, 1296], phone: [664, 804, 1096, 1276], notes: [1076, 956, 1484, 1324], pantone: [1496, 964, 1856, 1340], pol: [1876, 924, 2384, 1296] },
-    screen: [[2.9, 20.4], [21.8, 5.7], [23.1, 17.2], [6.4, 30.1]], lamp: [26, 16.5, 16], beam: [.12, .22] },
-  m: { img: 'a/desk-m.webp', sk: 'a/desk-sk-m.webp', W: 670, H: 1200, pre: 'm-',
-    o: { tv: [0, 0, 310, 251], mic: [335, 0, 456, 204], tapes: [449, 7, 670, 298], pol: [7, 757, 228, 992], phone: [409, 750, 650, 992],
-      radio: [0, 961, 171, 1199], vhs: [124, 1002, 322, 1199], walkman: [214, 904, 496, 1199], notes: [489, 1008, 667, 1179] },
-    screen: [[8.8, 14.7], [34.7, 8.2], [35.2, 14.5], [12, 19.5]], lamp: [3, 24, 50], beam: [.06, .19] }
+  d: { img: 'a/studio.webp', sk: 'a/studio-sk.webp', W: 2400, H: 1340, pre: 's-', studio: 1,
+    o: { mic: [456, 566, 776, 870], tv: [28, 744, 568, 1140], mixer: [380, 890, 1800, 1280], deck: [1656, 696, 2068, 1076], tapes: [1500, 984, 1684, 1104],
+      vhs: [1716, 1072, 2004, 1176], reel: [1936, 904, 2112, 1100], radio: [2092, 910, 2396, 1164], phone: [2020, 1130, 2212, 1208], onair: [1872, 76, 2212, 208] },
+    screen: [[5.7, 59.6], [18.7, 59.6], [18.5, 78.8], [5.9, 78.8]], prog: [34.8, 20.9, 65.2, 54.7] },
+  m: { img: 'a/studio-m.webp', sk: 'a/studio-sk-m.webp', W: 840, H: 1505, pre: 'sm-', studio: 1,
+    o: { mic: [252, 833, 406, 1071], tv: [0, 952, 260, 1159], mixer: [0, 1155, 616, 1456], deck: [538, 946, 840, 1232], tapes: [459, 1229, 595, 1323],
+      vhs: [582, 1291, 787, 1375], reel: [731, 1131, 840, 1267], radio: [767, 1176, 840, 1327], phone: [725, 1355, 840, 1418], onair: [259, 63, 581, 171] },
+    screen: [[0, 66.2], [19.7, 66.2], [20.3, 76.4], [0, 76.5]], prog: [10, 27.4, 90, 54.7] }
 };
 const OBJ_TXT = {
   tv: ['التلفاز', 'إعلانات تُشاهَد. انقر لتغيير القناة.', 'Ads people watch. Click to change channel.', '#onair', 'افتح البث', 'Open the broadcast', 'TV'],
@@ -164,6 +164,9 @@ const OBJ_TXT = {
   notes: ['الملاحظات', '', '', '#contact', 'اكتب لنا', 'Write to us', 'Notes'],
   pantone: ['دليل الألوان', 'ألوان الهوية تغيّر ضوء المكتب.', 'Brand colours tint the desk light.', '', '', '', 'Pantone'],
   pol: ['الصور الفورية', 'تصوير وحملات. انقر لتظهر صورة جديدة.', 'Shoots & campaigns. Click for a fresh print.', '#wall', 'كل الأعمال', 'All the work', 'Polaroids'],
+  mixer: ['طاولة الميكسر', 'نوزّع رسالتك على كل قناة بالمقدار الصحيح.', 'We mix your message across every channel.', '#fm', 'اضبط الموجة', 'Tune in', 'Mixer'],
+  deck: ['مسجّل البكرات', 'كل حملة تُسجَّل وتُقاس قبل أن تُذاع.', 'Every campaign is recorded and measured before it airs.', '#tapes', 'مكتبة الأشرطة', 'Tape library', 'Tape deck'],
+  onair: ['لافتة على الهواء', 'انقر لإطفاء أضواء الاستوديو وإضاءتها.', 'Click to switch the studio lights.', '', '', '', 'On air sign'],
   lamp: ['المصباح', 'انقر للإطفاء والإضاءة، واسحبه لتحريك الضوء.', 'Click to switch, drag to move the light.', '', '', '', 'Lamp']
 };
 const NOTES_AR = ['فكرة جيدة + تنفيذ متقن = نتيجة', 'الجمهور أولًا، ثم التصميم', 'قِس كل شيء. حسّن كل أسبوع', 'هوية واحدة على كل الشاشات', 'الذكاء الاصطناعي يسرّع، والإنسان يقرر'];
@@ -177,6 +180,8 @@ function stageFit() {
   let w = r.width, h = w / ar; if (h < r.height) { h = r.height; w = h * ar; }
   stage.style.width = w + 'px'; stage.style.height = h + 'px';
   stage.style.left = (r.width - w) / 2 + 'px'; stage.style.top = (r.height - h) / 2 + 'px';
+  if (L.prog) { const ox = (r.width - w) / 2, oy = (r.height - h) / 2, [a, b2, c, d2] = L.prog;
+    hero.style.setProperty('--pcx', ox + w * (a + c) / 200 + 'px'); hero.style.setProperty('--pcy', oy + h * (b2 + d2) / 200 + 'px'); hero.style.setProperty('--pw', w * (c - a) / 100 + 'px'); hero.style.setProperty('--ph', h * (d2 - b2) / 100 + 'px'); }
   paintLight();
 }
 function buildDesk() {
@@ -197,6 +202,10 @@ function buildDesk() {
   const xs = L.screen.map(p => p[0]), ys = L.screen.map(p => p[1]);
   sc.innerHTML = `<div class="tvin" style="left:${Math.min(...xs)}%;top:${Math.min(...ys)}%;width:${Math.max(...xs) - Math.min(...xs)}%;height:${Math.max(...ys) - Math.min(...ys)}%"><video muted playsinline loop preload="none"></video><canvas></canvas><b class="osd"></b></div>`;
   stage.insertBefore(sc, $('#sparks'));
+  if (L.prog) { const [px0, py0, px1, py1] = L.prog, pm = document.createElement('div'); pm.className = 'progmon'; pm.id = 'progmon';
+    pm.style.cssText = `left:${px0}%;top:${py0}%;width:${px1 - px0}%;height:${py1 - py0}%`; pm.innerHTML = '<video muted playsinline loop preload="none"></video><i></i>';
+    stage.insertBefore(pm, objs); }
+  if (L.studio) { lampPos = null; hero.classList.add('studio'); wireObjs(); stageFit(); return; }
   /* the lamp */
   const lp = document.createElement('button'); lp.className = 'obj o-lamp'; lp.dataset.k = 'lamp'; lp.setAttribute('aria-label', 'Lamp');
   lp.innerHTML = '<img src="a/obj/lamp.webp" alt="" draggable="false"><i class="bulb"></i>';
@@ -208,6 +217,8 @@ function buildDesk() {
 /* light: a pool of light thrown by the lamp shade */
 function paintLight() {
   if (!L) return;
+  if (L.studio) { dark.style.webkitMaskImage = dark.style.maskImage = 'none'; glow.style.opacity = 0; dark.style.opacity = lampOn ? 0 : .78;
+    hero.classList.toggle('lights-off', !lampOn); const s = $('.o-onair'); if (s) s.classList.toggle('lit', lampOn); return; }
   const lp = $('.o-lamp'); if (!lp) return;
   const sw = stage.offsetWidth, sh = stage.offsetHeight;
   const lw = lp.offsetWidth, lh = lp.offsetHeight;
@@ -296,6 +307,9 @@ function breakBulb(el) {
 let noteI = 0, polN = 0, polImgs = [];
 const ACT = {
   tv: tvClick, lamp: lampClick,
+  onair: el => { lampOn = !lampOn; sfx('switch'); paintLight(); info(el, 'onair', lampOn ? T('أضواء الاستوديو تعمل. نحن على الهواء.', 'Studio lights on. We are on air.') : T('أُطفئت الأضواء. الشاشات وحدها تعمل.', 'Lights off. Only the monitors glow.')); },
+  mixer: el => { el.classList.add('mixing'); sfx('detent'); setTimeout(() => sfx('detent'), 160); setTimeout(() => sfx('chime'), 360); for (let i = 0; i < 4; i++) setTimeout(() => rings(el, '#7dffcf'), i * 260); info(el, 'mixer'); setTimeout(() => el.classList.remove('mixing'), 1600); },
+  deck: el => { el.classList.add('rolling'); sfx('tape'); info(el, 'deck'); setTimeout(() => el.classList.remove('rolling'), 2600); },
   tapes: el => { anim(el, 'shuffle', 900); sfx('clunk'); setTimeout(() => sfx('tape'), 250); info(el, 'tapes'); },
   mic: el => { el.classList.add('live'); rings(el, '#ff5a6e'); setTimeout(() => rings(el, '#ff5a6e'), 350); setTimeout(() => rings(el, '#ff5a6e'), 700); sfx('mic'); info(el, 'mic', T('على الهواء الآن. 3، 2، 1…', 'You are live. 3, 2, 1…')); setTimeout(() => el.classList.remove('live'), 2600); },
   radio: el => { el.classList.add('playing'); sfx('radio'); for (let i = 0; i < 6; i++) setTimeout(() => rings(el), 300 + i * 420); info(el, 'radio'); setTimeout(() => el.classList.remove('playing'), 3200); },
@@ -366,6 +380,7 @@ const escH = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&
 const safeU = u => /^https:\/\//.test(u || '') ? escH(u) : '';
 const nf = n => n == null ? '' : Math.round(n).toLocaleString('en-US');
 const agoT = d => { const n = Math.round((Date.now() - new Date(d + 'T12:00:00')) / 864e5); return n <= 0 ? T('اليوم', 'today') : n === 1 ? T('أمس', 'yesterday') : n === 2 ? T('قبل يومين', '2 days ago') : n <= 10 ? T(`قبل ${n} أيام`, `${n} days ago`) : T(`قبل ${n} يومًا`, `${n} days ago`); };
+const upT = c => !(c > 0) ? '' : c >= 1000 ? ` (×${Math.round(1 + c / 100)})` : ` (+${Math.round(c * 10) / 10}%)`;
 const ckey = x => String(x || '').toLowerCase().replace(/^(al|el)[- ]?/, '').replace(/[^a-z]/g, '').slice(0, 5);
 
 /* ================= ON AIR: channels ================= */
@@ -1038,10 +1053,10 @@ drawTicks();
   const insOf = (d, c) => (d.insights || []).find(x => ckey(x.client) === ckey(c));
   const insLine = (x, short) => {
     if (!x) return '';
-    const ch = x.reachChange > 0 ? T(` (+${x.reachChange}%)`, ` (+${x.reachChange}%)`) : '';
+    const ch = upT(x.reachChange);
     return short ? T(`وصلت صفحاتهم إلى ${nf(x.reach)} شخص خلال ${x.period} يومًا${ch}.`, `Their pages reached ${nf(x.reach)} people in ${x.period} days${ch}.`)
-      : T(`خلال آخر ${x.period} يومًا حتى ${x.until}: وصلت الصفحات إلى ${nf(x.reach)} شخص${ch}${x.views ? `، و${nf(x.views)} مشاهدة` : ''}${x.engagement ? `، و${nf(x.engagement)} تفاعل` : ''}${x.followers ? `، ويتابعها ${nf(x.followers)}${x.followersChange > 0 ? ` (+${x.followersChange}%)` : ''}` : ''}.`,
-          `Last ${x.period} days to ${x.until}: pages reached ${nf(x.reach)} people${ch}${x.views ? `, ${nf(x.views)} views` : ''}${x.engagement ? `, ${nf(x.engagement)} engagements` : ''}${x.followers ? `, ${nf(x.followers)} followers${x.followersChange > 0 ? ` (+${x.followersChange}%)` : ''}` : ''}.`);
+      : T(`خلال آخر ${x.period} يومًا حتى ${x.until}: وصلت الصفحات إلى ${nf(x.reach)} شخص${ch}${x.views ? `، و${nf(x.views)} مشاهدة` : ''}${x.engagement ? `، و${nf(x.engagement)} تفاعل` : ''}${x.followers ? `، ويتابعها ${nf(x.followers)}${upT(x.followersChange)}` : ''}.`,
+          `Last ${x.period} days to ${x.until}: pages reached ${nf(x.reach)} people${ch}${x.views ? `, ${nf(x.views)} views` : ''}${x.engagement ? `, ${nf(x.engagement)} engagements` : ''}${x.followers ? `, ${nf(x.followers)} followers${upT(x.followersChange)}` : ''}.`);
   };
   function apply(d) {
     data = d;
@@ -1058,8 +1073,8 @@ drawTicks();
       const n = w.client, x = insOf(d, n), nmA = (d.clients || []).find(c => ckey(c.name) === ckey(n));
       const brandAr = nmA && nmA.brand ? nmA.brand : n;
       CH.push({ live: 1, key: ckey(n), v: safeU(w.video).replace(/&amp;/g, '&'), poster: safeU(w.cover).replace(/&amp;/g, '&'),
-        ar: [brandAr, `آخر فيديو نشرناه لـ ${brandAr} بتاريخ ${w.date}.${x ? ` وبالأرقام: وصلت صفحاتهم إلى ${nf(x.reach)} شخص خلال ${x.period} يومًا${x.reachChange > 0 ? ` (+${x.reachChange}%)` : ''}.` : ''}`, ['بث مباشر من الاستوديو', w.by ? 'إنتاج ' + w.by.split(' ')[0] : 'فريق بلانيت', w.date]],
-        en: [n, `The latest video we published for ${n}, on ${w.date}.${x ? ` By the numbers: their pages reached ${nf(x.reach)} people in ${x.period} days${x.reachChange > 0 ? ` (+${x.reachChange}%)` : ''}.` : ''}`, ['Live from the studio', 'Planet team', w.date]] });
+        ar: [brandAr, `آخر فيديو نشرناه لـ ${brandAr} بتاريخ ${w.date}.${x ? ` وبالأرقام: وصلت صفحاتهم إلى ${nf(x.reach)} شخص خلال ${x.period} يومًا${upT(x.reachChange)}.` : ''}`, ['بث مباشر من الاستوديو', w.by ? 'إنتاج ' + w.by.split(' ')[0] : 'فريق بلانيت', w.date]],
+        en: [n, `The latest video we published for ${n}, on ${w.date}.${x ? ` By the numbers: their pages reached ${nf(x.reach)} people in ${x.period} days${upT(x.reachChange)}.` : ''}`, ['Live from the studio', 'Planet team', w.date]] });
     });
     if (ch >= CH.length) ch = 0;
     renderRemote(); if (ch >= 0) renderChannel(ch, true);
@@ -1334,5 +1349,33 @@ secret = k => { const had = got.has(k); _secret(k); if (!had) { track('secret_fo
   $('#ctlVol').addEventListener('change', () => sfx('detent'));
   function zapPage() { const z = $('#eraZap'); z.classList.remove('go'); void z.offsetWidth; z.classList.add('go'); sfx('tshh'); }
   apply();
+})();
+
+/* ================= v3 · broadcast bar: dial needle + readout ================= */
+(() => {
+  const nav = $('#nav'), needle = $('#needle'), ro = $('#readout');
+  if (!nav || !ro) return;
+  function tune() {
+    const a = $('#nav a.on');
+    if (needle && nav.offsetWidth) { const nr = nav.getBoundingClientRect(); if (a) { const r = a.getBoundingClientRect(); needle.style.left = (r.left - nr.left + r.width / 2) + 'px'; } else needle.style.left = (root.dir === 'rtl' ? nr.width - 8 : 8) + 'px'; needle.classList.toggle('park', !a); }
+    $('#roF').textContent = a ? 'FM ' + a.dataset.f : 'ON AIR'; $('#roN').textContent = a ? a.querySelector('span').textContent : T('الأقسام', 'Sections');
+  }
+  new MutationObserver(tune).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  ro.addEventListener('click', () => { const o = nav.classList.toggle('open'); ro.classList.toggle('open', o); sfx('click'); });
+  $$('#nav a').forEach(a => a.addEventListener('click', () => ro.classList.remove('open')));
+  document.addEventListener('click', e => { if (!nav.contains(e.target) && !ro.contains(e.target)) { nav.classList.remove('open'); ro.classList.remove('open'); } });
+  addEventListener('resize', tune); $('#langBtn').addEventListener('click', () => setTimeout(tune, 30));
+  new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) $$('#nav a.on').forEach(a => a.classList.remove('on')); }), { rootMargin: '-45% 0px -50% 0px' }).observe($('#hero'));
+  setTimeout(tune, 60);
+})();
+
+/* ================= v3 · program monitor: the studio's big screen plays our latest real work ================= */
+(() => {
+  let vids = [], i = 0, t = null;
+  function play() { const pm = $('#progmon'); if (!pm || !vids.length) return; const v = pm.querySelector('video');
+    v.src = vids[i++ % vids.length]; v.play().then(() => pm.classList.add('on')).catch(() => {}); }
+  const io = new IntersectionObserver(es => es.forEach(e => { const v = $('#progmon video'); if (!v) return; if (e.isIntersecting) { if (!v.src) play(); else v.play().catch(() => {}); t = t || setInterval(play, 14000); } else { v.pause(); clearInterval(t); t = null; } }));
+  planetFeed().then(d => { if (!d || !d.works) return; vids = d.works.filter(w => w.kind === 'video' && safeU(w.video)).slice(0, 12).map(w => safeU(w.video).replace(/&amp;/g, '&')); io.observe(hero); });
+  addEventListener('resize', () => setTimeout(() => { const pm = $('#progmon'); if (pm && vids.length && !pm.querySelector('video').src) play(); }, 200));
 })();
 })();

@@ -18,44 +18,59 @@
 <link rel="canonical" href="https://onair.theplanetco.com/">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Planet Creative Marketing","alternateName":"بلانيت كرييتيف ماركتينج","url":"https://theplanetco.com","logo":"https://onair.theplanetco.com/a/planet-mark-light.webp","email":"info@theplanetco.com","telephone":"+201203101104","address":{"@type":"PostalAddress","addressLocality":"New Cairo","addressCountry":"EG"},"sameAs":["https://instagram.com/planet4cm","https://facebook.com/planet4cm","https://linkedin.com/company/planet4cm"]}</script>
 <link rel="icon" href="a/planet-mark-light.webp">
-<link rel="preload" href="a/desk.webp" as="image" media="(min-width: 761px)">
-<link rel="preload" href="a/desk-m.webp" as="image" media="(max-width: 760px)">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="preload" href="a/studio.webp" as="image" media="(min-width: 761px)">
+<link rel="preload" href="a/studio-m.webp" as="image" media="(max-width: 760px)">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 
 <!-- ============ BOOT: the set warms up ============ -->
 <div class="boot" id="boot" aria-hidden="true">
-  <div class="boot-scr">
-    <div class="boot-top"><img class="boot-p" src="a/planet-mark-light.webp" alt=""><div class="boot-sig" id="bootSig"><i></i><i></i><i></i><i></i><i></i></div><span class="boot-clock" id="bootClock">CAIRO --:--:--</span></div>
-    <pre class="boot-log" id="bootLog"></pre>
-    <div class="boot-bar"><i id="bootBar"></i></div>
-    <p class="boot-skip" data-ar="انقر في أي مكان للتخطي" data-en="Tap anywhere to skip"></p>
+  <div class="boot-tv">
+    <div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="bars-low"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="boot-scr ident">
+      <div class="boot-top"><img class="boot-p" src="a/planet-mark-light.webp" alt=""><span class="id-name">PLANET <b>ON AIR</b></span><div class="boot-sig" id="bootSig"><i></i><i></i><i></i><i></i><i></i></div></div>
+      <pre class="boot-log" id="bootLog"></pre>
+      <div class="boot-bar"><i id="bootBar"></i></div>
+      <div class="id-foot"><span class="boot-clock" id="bootClock">CAIRO --:--:--</span><span class="boot-skip" data-ar="انقر في أي مكان للتخطي" data-en="Tap anywhere to skip"></span></div>
+    </div>
   </div>
   <div class="boot-line"></div>
 </div>
 
 <!-- ============ HEADER ============ -->
-<header class="hdr" id="hdr">
+<header class="hdr bar" id="hdr">
+  <div class="bar-in">
   <a class="brand" href="#top" id="brand" aria-label="Planet">
     <img src="a/planet-mark-light.webp" alt="Planet" class="brand-mark">
-    <span class="brand-txt"><b>Planet</b><small>ON AIR</small></span>
-    <span class="rec"><i></i>REC</span>
+    <span class="brand-txt"><b>Planet</b><small>CREATIVE · MARKETING</small></span>
+    <span class="rec onair-lamp"><i></i>ON AIR</span>
   </a>
-  <nav class="nav" id="nav">
-    <a href="#onair" data-ar="على الهواء" data-en="On Air"></a>
-    <a href="#wall" data-ar="غرفة التحكم" data-en="Control room"></a>
-    <a href="#cinema" data-ar="السينما" data-en="Cinema"></a>
-    <a href="#tapes" data-ar="الكاسيتات" data-en="Tapes"></a>
-    <a href="#fm" data-ar="بلانيت FM" data-en="Planet FM"></a>
-    <a href="#contact" data-ar="تواصل" data-en="Contact"></a>
+  <button class="readout" id="readout" aria-controls="nav" aria-label="Sections"><b id="roF">FM 88.1</b><span id="roN"></span><i class="ro-car"></i></button>
+  <nav class="nav fdial" id="nav">
+    <span class="dial-ticks" aria-hidden="true"></span>
+    <a href="#onair" data-f="88.1"><b>88.1</b><span data-ar="على الهواء" data-en="On Air"></span></a>
+    <a href="#wall" data-f="91.4"><b>91.4</b><span data-ar="غرفة التحكم" data-en="Control room"></span></a>
+    <a href="#cinema" data-f="94.7"><b>94.7</b><span data-ar="السينما" data-en="Cinema"></span></a>
+    <a href="#tapes" data-f="98.2"><b>98.2</b><span data-ar="الكاسيتات" data-en="Tapes"></span></a>
+    <a href="#fm" data-f="101.5"><b>101.5</b><span data-ar="بلانيت FM" data-en="Planet FM"></span></a>
+    <a href="#contact" data-f="104.9"><b>104.9</b><span data-ar="تواصل" data-en="Contact"></span></a>
+    <i class="needle" id="needle" aria-hidden="true"></i>
   </nav>
-  <div class="hdr-tools">
-    <button class="pill-btn" id="langBtn" aria-label="Language">EN</button>
-    <button class="pill-btn icon" id="themeBtn" aria-label="Day / night"><span class="i-moon"></span></button>
-    <a class="pill-btn cta" href="https://wa.me/201203101104" target="_blank" rel="noopener" data-ar="ابدأ مشروعك" data-en="Start a project"></a>
-    <button class="pill-btn icon set-btn" id="setBtn" aria-label="Settings" aria-controls="ctl"><span class="i-dial"></span></button>
-    <button class="pill-btn icon burger" id="burger" aria-label="Menu"><span></span></button>
+  <div class="hdr-tools mixer">
+    <div class="faders" role="toolbar">
+      <button class="fader on" id="tSound" aria-label="Sound"><i class="slot"><em></em></i><small data-ar="صوت" data-en="SND"></small></button>
+      <button class="fader" id="tVhs" aria-label="VHS"><i class="slot"><em></em></i><small>VHS</small></button>
+      <button class="fader" id="tScan" aria-label="AI scan"><i class="slot"><em></em></i><small data-ar="مسح" data-en="SCAN"></small></button>
+    </div>
+    <span class="mx-sep" aria-hidden="true"></span>
+    <button class="key" id="langBtn" aria-label="Language">EN</button>
+    <button class="key icon" id="themeBtn" aria-label="Day / night"><span class="i-moon"></span></button>
+    <button class="key icon set-btn" id="setBtn" aria-label="Settings" aria-controls="ctl"><span class="i-dial"></span></button>
+    <a class="key cta" href="https://wa.me/201203101104" target="_blank" rel="noopener" data-ar="ابدأ مشروعك" data-en="Start a project"></a>
+    <button class="key icon burger" id="burger" aria-label="Menu"><span></span></button>
+  </div>
   </div>
 </header>
 
@@ -89,8 +104,8 @@
 <!-- ============ HERO: the desk ============ -->
 <section class="hero" id="hero">
   <div class="stage" id="stage">
-    <img class="base" id="deskBase" src="a/desk.webp" alt="" draggable="false">
-    <img class="base sk" id="deskSk" src="a/desk-sk.webp" alt="" draggable="false" loading="lazy">
+    <img class="base" id="deskBase" src="a/studio.webp" alt="" draggable="false">
+    <img class="base sk" id="deskSk" src="a/studio-sk.webp" alt="" draggable="false" loading="lazy">
     <div class="scanbar" id="scanbar"></div>
     <div class="objs" id="objs"></div>
     <div class="glow" id="glow"></div>
@@ -107,13 +122,7 @@
   </div>
 
   <div class="bubble" id="bubble" hidden><b></b><span></span><a href="#"></a></div>
-
-  <div class="hero-tools" role="toolbar">
-    <button class="chip on" id="tSound"><i class="led"></i><span data-ar="الصوت" data-en="Sound"></span></button>
-    <button class="chip" id="tVhs"><i class="led"></i>VHS</button>
-    <button class="chip" id="tScan"><i class="led"></i><span data-ar="مسح ذكي" data-en="AI scan"></span></button>
-  </div>
-  <p class="hero-hint" id="heroHint" data-ar="كل ما على المكتب يعمل. انقر وجرّب" data-en="Everything on the desk works. Click around"></p>
+  <p class="hero-hint" id="heroHint" hidden></p>
   <div class="timecode" id="tc">REC ● 00:00:00:00</div>
   <button class="cairo" id="cairo"><i></i><span>CAIRO</span><b id="cairoT">--:--</b><small id="cairoS"></small></button>
 </section>
@@ -124,7 +133,7 @@
 <!-- ============ ON AIR: one TV, many channels ============ -->
 <section class="sec onair" id="onair">
   <div class="sec-head">
-    <p class="eyebrow">02 · ON AIR</p>
+    <p class="eyebrow slate"><span class="led7">CH 02</span><span data-ar="على الهواء" data-en="On air"></span></p>
     <h2 data-ar="كل خدمة <em>قناة.</em> تنقّل بينها كما تشاء." data-en="Every service is a <em>channel.</em> Flip through."></h2>
   </div>
   <div class="onair-grid">
@@ -158,7 +167,7 @@
 <!-- ============ TV WALL ============ -->
 <section class="sec wall" id="wall">
   <div class="sec-head">
-    <p class="eyebrow">03 · CONTROL ROOM</p>
+    <p class="eyebrow slate"><span class="led7">CH 03</span><span data-ar="غرفة التحكم" data-en="Control room"></span></p>
     <h2 data-ar="غرفة التحكم: <em>أعمالنا</em> على كل الشاشات" data-en="Control room: <em>our work</em> on every screen"></h2>
     <p class="sub" data-ar="لوحات طرقية، ومنصات تواصل، وفيديو، ومواقع وأنظمة. مرّر المؤشر على أي شاشة." data-en="Billboards, social, video, websites and systems. Hover any screen."></p>
   </div>
@@ -178,7 +187,7 @@
 <!-- ============ CINEMA / PROJECTOR ============ -->
 <section class="sec cinema" id="cinema">
   <div class="sec-head">
-    <p class="eyebrow">04 · PLANET CINEMA</p>
+    <p class="eyebrow slate"><span class="led7">CH 04</span><span data-ar="سينما بلانيت" data-en="Planet cinema"></span></p>
     <h2 data-ar="قاعة العرض: <em>أفلامنا</em> على الشاشة الكبيرة" data-en="The screening room: <em>our films</em> on the big screen"></h2>
     <p class="sub" data-ar="اختر بكرة من الشريط، أو شغّل الجهاز من مفتاح التشغيل. كل زر في جهاز العرض يعمل." data-en="Pick a reel from the strip, or flip the power switch. Every control on the projector works."></p>
   </div>
@@ -216,7 +225,7 @@
 <!-- ============ TAPES + BOOMBOX ============ -->
 <section class="sec studio-live" id="live">
   <div class="sec-head">
-    <p class="eyebrow">05 · LIVE FROM THE STUDIO</p>
+    <p class="eyebrow slate"><span class="led7">CH 05</span><span data-ar="مباشر من الاستوديو" data-en="Live from the studio"></span></p>
     <h2 data-ar="على الهواء الآن: <em>آخر ما سلّمناه</em> لعملائنا" data-en="On air now: <em>the latest work</em> we delivered"></h2>
     <p class="sub" data-ar="هذه الشاشات تُحدَّث تلقائيًا من نظام بلانيت الداخلي كلما سلّم الفريق عملًا جديدًا. اضغط أي شاشة لتشاهدها." data-en="These screens update straight from Planet's internal system every time the team delivers new work. Tap any screen to watch it."></p>
   </div>
@@ -229,7 +238,7 @@
 
 <section class="sec tapes" id="tapes">
   <div class="sec-head">
-    <p class="eyebrow">06 · MIXTAPES</p>
+    <p class="eyebrow slate"><span class="led7">CH 06</span><span data-ar="أشرطة الخدمات" data-en="Mixtapes"></span></p>
     <h2 data-ar="مكتبة <em>الأشرطة</em>: اختر خدمتك وشغّلها" data-en="The <em>tape</em> library: pick a service and press play"></h2>
   </div>
   <div class="deck-wrap">
@@ -273,7 +282,7 @@
   <!-- make your tape: the order builder -->
   <div class="mk" id="mkTape">
     <div class="mk-head">
-      <p class="eyebrow">REC · SIDE A + B</p>
+      <p class="eyebrow slate"><span class="led7 rec7">REC</span><span data-ar="الوجهان A و B" data-en="Side A + B"></span></p>
       <h3 data-ar="سجّل <em>شريطك</em> الخاص" data-en="Record <em>your own</em> tape"></h3>
       <p data-ar="اختر الخدمات التي تحتاجها كأنها أغانٍ على شريط، واكتب اسم مشروعك على الملصق، ثم أرسل الشريط إلينا جاهزًا." data-en="Pick the services you need like songs on a tape, write your project on the label, and send us the tape ready to play."></p>
     </div>
@@ -301,7 +310,7 @@
 <!-- ============ PLANET FM ============ -->
 <section class="sec fm" id="fm" data-band="fm">
   <div class="sec-head">
-    <p class="eyebrow">07 · PLANET FM</p>
+    <p class="eyebrow slate"><span class="led7">CH 07</span><span data-ar="بلانيت FM" data-en="Planet FM"></span></p>
     <h2 data-ar="اضبط الموجة على <em>مشكلتك</em>" data-en="Tune in to <em>your problem</em>"></h2>
     <p data-ar="كل محطة مشكلة يواجهها أصحاب الأعمال. التقطها، واستمع إلى التشخيص، وخذ العلاج." data-en="Every station is a problem business owners face. Catch it, hear the diagnosis, take the cure."></p>
   </div>
@@ -339,7 +348,7 @@
 <!-- ============ CONTACT / END OF BROADCAST ============ -->
 <section class="sec crew" id="crew">
   <div class="sec-head">
-    <p class="eyebrow">08 · BEHIND THE SCENES</p>
+    <p class="eyebrow slate"><span class="led7">CH 08</span><span data-ar="خلف الكواليس" data-en="Behind the scenes"></span></p>
     <h2 data-ar="خلف الكواليس: <em>طاقم البث</em>" data-en="Behind the scenes: <em>the crew</em>"></h2>
     <p class="sub" data-ar="الفريق الذي يكتب ويصمّم ويصوّر ويبرمج ويحاسب. القائمة تُحدَّث من نظامنا الداخلي." data-en="The people who write, design, shoot, build and keep the books. The list updates from our internal system."></p>
   </div>
@@ -350,7 +359,7 @@
   <div class="smpte" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="end-card">
     <button class="onair-sign" id="onairSign" aria-label="ON AIR"><span>ON AIR</span><i></i></button>
-    <p class="eyebrow">09 · END OF BROADCAST</p>
+    <p class="eyebrow slate"><span class="led7">CH 09</span><span data-ar="نهاية البث" data-en="End of broadcast"></span></p>
     <h2 data-ar="البث جاهز.<br><em>حان دورك على الهواء.</em>" data-en="The studio is ready.<br><em>Your turn to go on air.</em>"></h2>
     <p class="lead" data-ar="راسلنا عبر واتساب أو البريد الإلكتروني، وحدّثنا عن علامتك التجارية، وسنعود إليك بخطة واضحة." data-en="Message us on WhatsApp or send an email and tell us about your brand. We'll come back with a clear plan."></p>
     <div class="end-cta">
@@ -422,6 +431,6 @@
 <div class="saver" id="saver" hidden><img src="a/planet-lockup-light.webp" alt="" id="saverLogo"></div>
 <div class="modal" id="modal" hidden><div class="m-tv"><video id="mVid" muted playsinline loop></video><img id="mImg" alt=""><div class="crt-fx"></div></div><p id="mCap"></p><button id="mX" aria-label="close">✕</button></div>
 
-<script src="app.js?v=15"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
