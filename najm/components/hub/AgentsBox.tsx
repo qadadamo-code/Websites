@@ -1,8 +1,8 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Bot, Plus, Play, Trash2, Check, X, Pause } from 'lucide-react';
+import { Bot, Plus, Play, Trash2, Check, X, Pause, Users } from 'lucide-react';
 import { useUI } from '@/components/providers';
-import { AGENT_ROLES, ROLE_INFO, type AgentRole, type Cadence } from '@/lib/agentsCore';
+import { AGENT_ROLES, ROLE_INFO, latestReports, type AgentRole, type Cadence } from '@/lib/agentsCore';
 import './hub.css';
 
 // AI agents: each has a role, instructions, a schedule and a monthly star budget. A run reads the project's recent
@@ -18,7 +18,10 @@ const KIND: Record<Task['kind'], [string, string]> = { note: ['اقتراح', 'S
 
 export function AgentsBox({ projectId }: { projectId: string }) {
   const { t } = useUI();
-  const [d, setD] = useState<{ agents: Agent[]; runs: Run[]; tasks: Task[]; cost: number } | null>(null);
+  const [d, setD] = useState<{ agents: Agent[]; runs: Run[]; tasks: Task[]; cost: number; meetCost?: number } | null>(null);
+  const [agenda, setAgenda] = useState('');
+  const [meet, setMeet] = useState<{ text: string; at: string } | null>(null);
+  useEffect(() => { try { const v = localStorage.getItem('najm-meet-' + projectId); if (v) setMeet(JSON.parse(v)); } catch { /* nothing saved */ } }, [projectId]);
   const [off, setOff] = useState(false);
   const [ed, setEd] = useState<Draft | null>(null);
   const [busy, setBusy] = useState<string>('');
@@ -60,6 +63,28 @@ export function AgentsBox({ projectId }: { projectId: string }) {
     setMsg(r.j.status === 'skipped' ? String(r.j.summary || '') : t(`انتهى التشغيل${Number(r.j.tasks) ? `، و${r.j.tasks} مهمة بانتظار موافقتك` : ''}.`, `Run finished${Number(r.j.tasks) ? `, ${r.j.tasks} task(s) waiting for you` : ''}.`));
     setOpen(a.id); load();
   }
+  async function holdMeeting() {
+    setBusy('meet'); setErr(''); setMsg('');
+    const r = await post({ action: 'meet', agenda });
+    setBusy('');
+    if (!r.ok) {
+      setErr(r.j.error === 'NO_REPORTS' ? t('لا توجد تقارير بعد. شغّل دوراً واحداً على الأقل ثم اعقد الاجتماع.', 'No reports yet. Run at least one role, then hold the meeting.')
+        : r.j.error === 'AI_FAILED' ? t('تعذّر عقد الاجتماع هذه المرة، وأُعيدت النجوم إلى رصيدك.', 'The meeting could not be held this time. The stars were returned.')
+        : r.status === 402 ? t('رصيد النجوم لا يكفي لعقد الاجتماع.', 'Not enough stars to hold the meeting.')
+        : r.j.error === 'RATE' ? t('عقدت اجتماعات كثيرة في الساعة الأخيرة. حاول لاحقاً.', 'Many meetings in the last hour. Try later.') : errText(r.j.error, r.status));
+      return;
+    }
+    const m = { text: String(r.j.text || ''), at: new Date().toISOString() };
+    setMeet(m); try { localStorage.setItem('najm-meet-' + projectId, JSON.stringify(m)); } catch { /* storage full or off */ }
+  }
+  async function addBasics() {
+    setBusy('basics'); setErr(''); setMsg('');
+    for (const role of ['insights', 'finance', 'orders'] as AgentRole[]) {
+      const r = await post({ action: 'save', name: t(ROLE_INFO[role].ar, ROLE_INFO[role].en), role, instructions: '', cadence: 'weekly', weekday: 0, budget: 1000, enabled: true });
+      if (!r.ok) { setErr(errText(r.j.error, r.status)); break; }
+    }
+    setBusy(''); load();
+  }
   async function toggle(a: Agent) { await post({ action: 'toggle', id: a.id, enabled: !a.enabled }); load(); }
   async function remove(a: Agent) {
     if (!window.confirm(t(`حذف الوكيل «${a.name}» وسجله؟`, `Delete the agent "${a.name}" and its history?`))) return;
@@ -75,6 +100,8 @@ export function AgentsBox({ projectId }: { projectId: string }) {
   }
   const blank = (): Draft => ({ name: t(ROLE_INFO.insights.ar, ROLE_INFO.insights.en), role: 'insights', instructions: '', cadence: 'weekly', weekday: 0, budget: 1000, enabled: true });
   const pending = (d?.tasks || []).filter((x) => x.status === 'pending');
+  const reports = d ? latestReports(d.agents, d.runs) : [];
+  const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
   return (
     <div className="card db ag">
@@ -85,6 +112,21 @@ export function AgentsBox({ projectId }: { projectId: string }) {
       <p className="muted">{t('وكيل ذكي يعمل على بيانات موقعك وفق جدول: يقرأ الطلبات والحجوزات والتقييمات والرسائل، ويكتب لك ملخصاً واقتراحات. لا يرسل لأي عميل ولا يغيّر بياناتك قبل موافقتك.', 'An AI agent that works on your site data on a schedule: it reads orders, bookings, reviews and messages, and writes you a summary and suggestions. It never contacts a customer or changes your data before you approve.')}{d ? ' ' + t(`كل تشغيل يكلّف ${d.cost} نجمة.`, `Each run costs ${d.cost} stars.`) : ''}</p>
       {off && <p className="muted">{t('الوكلاء لم يُفعَّلوا بعد.', 'Agents are not switched on yet.')}</p>}
       {msg && <div className="ok">{msg}</div>}{err && <div className="err">{err}</div>}
+
+      {d && d.agents.length > 0 && !ed && (
+        <section className="ag-meet" aria-labelledby="ag-meet-h">
+          <h4 id="ag-meet-h"><Users size={16} /> {t('اجتماع نجم', 'Najm meeting')}</h4>
+          <p className="muted">{t('نجم واحد يعمل لك بعدة أدوار. في الاجتماع يقرأ آخر تقرير لكل دور ويجيبك إجابة واحدة مع قرارات مقترحة. لا ينفّذ شيئاً قبل موافقتك.', 'One Najm works for you in several roles. In a meeting it reads each role\'s latest report and gives you one answer with proposed decisions. Nothing is carried out before you approve.')}</p>
+          {reports.length === 0
+            ? <p className="muted">{t('لا توجد تقارير بعد. شغّل دوراً من القائمة أدناه ثم عد إلى هنا.', 'No reports yet. Run a role from the list below, then come back.')}</p>
+            : <>
+              <ul className="ag-meet-roles">{reports.map((r) => <li key={r.name + r.at}><details><summary><b>{r.name}</b><small className="muted">{t(ROLE_INFO[r.role].ar, ROLE_INFO[r.role].en)} · {when(r.at)}</small></summary><p dir="auto">{r.summary}</p></details></li>)}</ul>
+              <label>{t('موضوع الاجتماع (اختياري)', 'Meeting agenda (optional)')}<textarea className="input" dir="auto" rows={2} maxLength={1000} value={agenda} onChange={(e) => setAgenda(e.target.value)} placeholder={t('مثلاً: أين أركّز هذا الأسبوع؟ وهل المصروفات معقولة مقارنة بالمبيعات؟', 'For example: where should I focus this week? Are expenses reasonable against sales?')} /></label>
+              <button className="btn btn-primary sm" disabled={busy === 'meet'} onClick={holdMeeting}>{busy === 'meet' ? t('الاجتماع منعقد…', 'Meeting in progress…') : t(`اعقد الاجتماع (${d.meetCost ?? 35} نجمة)`, `Hold the meeting (${d.meetCost ?? 35} stars)`)}</button>
+            </>}
+          {meet && <div className="ag-meet-out" role="status"><small className="muted">{t('محضر آخر اجتماع', 'Last meeting notes')} · {when(meet.at)}</small><p dir="auto">{meet.text}</p></div>}
+        </section>
+      )}
 
       {ed && (
         <div className="ag-ed">
@@ -109,7 +151,7 @@ export function AgentsBox({ projectId }: { projectId: string }) {
         </div>
       )}
 
-      {d && d.agents.length === 0 && !ed && <p className="muted">{t('لا يوجد وكلاء بعد. ابدأ بمحلل الأداء ليرسل لك ملخصاً أسبوعياً.', 'No agents yet. Start with the performance analyst for a weekly summary.')}</p>}
+      {d && d.agents.length === 0 && !ed && <div className="ag-empty"><p className="muted">{t('لا توجد أدوار بعد. أضف الأدوار الأساسية الثلاثة (محلل الأداء، المالية، متابع الطلبات) بضغطة، أو أنشئ دوراً بنفسك. الإضافة لا تخصم نجوماً، والخصم عند التشغيل فقط.', 'No roles yet. Add the three basic roles (performance analyst, finance, orders follow-up) in one tap, or create one yourself. Adding costs no stars; only running does.')}</p><button className="btn btn-mint sm" disabled={busy === 'basics'} onClick={addBasics}>{t('أضف الأدوار الأساسية', 'Add the basic roles')}</button></div>}
       <div className="ag-list">
         {d?.agents.map((a) => {
           const runs = d.runs.filter((r) => r.agent_id === a.id), last = runs[0];

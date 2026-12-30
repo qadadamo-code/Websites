@@ -1,6 +1,9 @@
 import { sbServer } from '@/lib/supabase/server';
-import { cleanAgentInput } from '@/lib/agentsCore';
-import { AGENT_COST, executeTask, runAgent } from '@/lib/agents';
+import { cleanAgentInput, packRole, unpackRole, needsExtra, latestReports, type AgentRole } from '@/lib/agentsCore';
+import { AGENT_COST, executeTask, runAgent, holdMeeting } from '@/lib/agents';
+import { ACTION_CREDITS } from '@/lib/models';
+import { creditGuard } from '@/lib/credits';
+import { charge, chargeKey, refund } from '@/lib/charge';
 import { allowStrict } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -33,7 +36,7 @@ export async function GET(req: Request) {
   ]);
   if (error) return Response.json({ error: 'NOT_READY' }, { status: 503 }); // before schema v40
   const spent = await Promise.all((agents || []).map((a) => c.s.rpc('najm_agent_spent', { p_agent: a.id }).then((r) => Number(r.data) || 0)));
-  return Response.json({ agents: (agents || []).map((a, i) => ({ ...a, spent: spent[i] })), runs: runs || [], tasks: tasks || [], tables: (colls || []).filter((x) => !x.name.startsWith('my_')), cost: AGENT_COST });
+  return Response.json({ agents: (agents || []).map((a, i) => ({ ...a, ...unpackRole(a.role, a.instructions), spent: spent[i] })), meetCost: ACTION_CREDITS.ask, runs: runs || [], tasks: tasks || [], tables: (colls || []).filter((x) => !x.name.startsWith('my_')), cost: AGENT_COST });
 }
 
 /** POST {project, action}: save, remove, toggle, run (now, by hand) or decide (approve / reject a task). */
@@ -50,7 +53,8 @@ export async function POST(req: Request) {
   };
 
   if (b.action === 'save') {
-    const a = cleanAgentInput(b);
+    const a0 = cleanAgentInput(b);
+    const a = { ...a0, ...packRole(a0.role, a0.instructions) };
     const { data, error } = await s.rpc('najm_agent_save', { p_project: p.id, p_id: b.id == null ? null : Number(b.id), p_name: a.name, p_role: a.role, p_instructions: a.instructions, p_cadence: a.cadence, p_weekday: a.weekday, p_budget: a.budget, p_enabled: a.enabled });
     return error ? Response.json({ error: ERR(error.message) }, { status: 400 }) : Response.json({ id: data });
   }
@@ -70,8 +74,27 @@ export async function POST(req: Request) {
     const { data: payer } = await s.rpc('najm_payer', { p_project: p.id });
     if (((payer as { credits?: number } | null)?.credits ?? 0) < AGENT_COST) return Response.json({ error: 'NO_CREDITS' }, { status: 402 });
     if (!(await allowStrict('agentrun:' + a.id, 3600, 6))) return Response.json({ error: 'RATE' }, { status: 429 });
-    const r = await runAgent(a.id, 'manual', uid);
+    const role = unpackRole(a.role, a.instructions).role;
+    const r = await runAgent(a.id, 'manual', uid, needsExtra(role) ? await ownExtra(s, p.id, a.cadence === 'daily' ? 1 : 7) : undefined);
     return Response.json(r, { status: r.status === 'error' ? 502 : 200 });
+  }
+  if (b.action === 'meet') {
+    const agenda = typeof b.agenda === 'string' ? b.agenda.trim().slice(0, 1000) : '';
+    const [{ data: agents }, { data: runs }, { count }] = await Promise.all([
+      s.from('najm_agents').select('id,name,role,instructions').eq('project_id', p.id).order('id'),
+      s.from('najm_agent_runs').select('agent_id,at,status,summary').eq('project_id', p.id).eq('status', 'ok').order('id', { ascending: false }).limit(60),
+      s.from('najm_agent_tasks').select('id', { count: 'exact', head: true }).eq('project_id', p.id).eq('status', 'pending'),
+    ]);
+    const reports = latestReports((agents || []).map((x) => ({ id: x.id, name: x.name, role: unpackRole(x.role, x.instructions).role as AgentRole })), runs || []);
+    if (!reports.length) return Response.json({ error: 'NO_REPORTS' }, { status: 409 });
+    if (!(await allowStrict('agentmeet:' + p.id, 3600, 12))) return Response.json({ error: 'RATE' }, { status: 429 });
+    const blocked = await creditGuard(s, uid, ACTION_CREDITS.ask);
+    if (blocked) return blocked;
+    const key = chargeKey('meet');
+    await charge(s, p.id, ACTION_CREDITS.ask, 'meeting ' + p.id, key);
+    const m = await holdMeeting(p.name, reports, agenda, count || 0);
+    if (!m || !m.whole) { await refund(uid, key, 'meeting failed'); return Response.json({ error: 'AI_FAILED' }, { status: 502 }); }
+    return Response.json({ text: m.text, roles: reports.map((r) => ({ name: r.name, role: r.role, at: r.at })), stars: ACTION_CREDITS.ask });
   }
   if (b.action === 'decide') {
     const { data, error } = await s.rpc('najm_agent_decide', { p_task: Number(b.task), p_approve: b.approve === true });
@@ -82,4 +105,22 @@ export async function POST(req: Request) {
     return Response.json({ ok: r.ok, status: r.ok ? 'done' : 'failed', result: r.result });
   }
   return Response.json({ error: 'BAD_INPUT' }, { status: 400 });
+}
+
+/** What the finance and team roles read beyond site events, through the signed-in person's own access. */
+async function ownExtra(s: Ctx['s'], projectId: string, days: number) {
+  const since = new Date(Date.now() - days * 864e5).toISOString();
+  const [ex, rt, mb] = await Promise.all([
+    s.from('najm_store_expenses').select('spent_on,category,amount').eq('project_id', projectId).gte('spent_on', since.slice(0, 10)).limit(500),
+    s.from('najm_returns').select('status,amount,created_at').eq('project_id', projectId).gte('created_at', since).limit(200),
+    s.from('najm_members').select('email,role,perms,created_at').eq('project_id', projectId).order('id').limit(50),
+  ]);
+  const byCat: Record<string, { total: number; n: number }> = {};
+  for (const e of ex.data || []) { const c = byCat[e.category] || (byCat[e.category] = { total: 0, n: 0 }); c.total = Math.round((c.total + Number(e.amount)) * 100) / 100; c.n++; }
+  return {
+    days,
+    expenses: ex.error ? 'not available' : Object.entries(byCat).map(([category, v]) => ({ category, ...v })),
+    returns: rt.error ? 'not available' : (rt.data || []).map((r) => ({ status: r.status, amount: r.amount, at: String(r.created_at).slice(0, 10) })),
+    members: mb.error ? 'not available' : (mb.data || []).map((m) => ({ email: m.email, role: m.role, perms: m.perms, since: String(m.created_at).slice(0, 10) })),
+  };
 }
