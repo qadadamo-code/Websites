@@ -33,7 +33,8 @@ $$('#nav a').forEach(a => a.addEventListener('click', () => $('#nav').classList.
 let AC = null, soundOn = ls.get('sound', true);
 let MG = null, vol = +ls.get('vol', .8);
 function OUT() { const c = ac(); if (!MG) { MG = c.createGain(); MG.gain.value = vol; MG.connect(c.destination); } return MG; }
-function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+function ac() { try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
 function tone(f, d = .08, type = 'square', v = .04, when = 0) {
   const c = ac(); if (!c) return; const t = c.currentTime + when;
   const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
@@ -58,7 +59,7 @@ function loadS(n) { if (n in BUF) return; BUF[n] = null; const c = ac(); if (!c)
   fetch('a/sfx/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).then(d => BUF[n] = d).catch(() => {}); }
 function playS(n, v = .6, loop = false) { const c = ac(), b = BUF[n]; if (!c || !b) return null;
   const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = loop; g.gain.value = v; s.connect(g); g.connect(OUT()); s.start(); return { s, g }; }
-addEventListener('pointerdown', () => { if (soundOn) [...new Set(Object.values(SFX)), 'projector'].forEach(loadS); }, { once: true, capture: true });
+addEventListener('pointerdown', () => { if (soundOn) { [...new Set(Object.values(SFX)), 'projector'].forEach(loadS); ac(); setTimeout(() => { try { tvAudio(); } catch (e) {} }, 60); } }, { once: true, capture: true });
 function sfx(k, n = 0) {
   if (!soundOn) return;
   const sm = SFX[k]; if (sm) { if (BUF[sm]) { playS(sm, SVOL[k] || .6); return; } loadS(sm); }
@@ -90,7 +91,7 @@ function sfx(k, n = 0) {
 }
 const tSound = $('#tSound');
 tSound.classList.toggle('on', soundOn);
-tSound.addEventListener('click', () => { soundOn = !soundOn; if (!soundOn) radStop(); ls.set('sound', soundOn); tSound.classList.toggle('on', soundOn); if (soundOn) { ac(); sfx('chime'); } });
+tSound.addEventListener('click', () => { soundOn = !soundOn; if (!soundOn) { radStop(); tvAudioStop(); tvVid.muted = true; } else setTimeout(() => tvAudio(), 50); ls.set('sound', soundOn); tSound.classList.toggle('on', soundOn); if (soundOn) { ac(); sfx('chime'); } });
 
 /* ================= toast + secrets ================= */
 const toastEl = $('#toast'); let toastT;
@@ -427,12 +428,12 @@ let osdT, swapT;
 function setChannel(n, quiet) {
   const N = CH.length;
   if (n === -1) { /* channel zero: test card */
-    ch = -1; zap(); $('#testcard').hidden = false; tvVid.pause(); osd.textContent = 'CH 00'; osd.classList.add('show');
+    ch = -1; zap(); tvAudioStop(); $('#testcard').hidden = false; tvVid.pause(); osd.textContent = 'CH 00'; osd.classList.add('show');
     renderChannel(-1); secret('test'); return;
   }
   ch = ((n % N) + N) % N; $('#testcard').hidden = true;
-  if (!quiet) { zap(1000); sfx('tshh'); tvVid.pause(); }
-  clearTimeout(swapT); swapT = setTimeout(() => { tvVid.poster = CH[ch].poster || ''; tvVid.classList.toggle('logo', !!CH[ch].logo); if (CH[ch].v) { tvVid.src = CH[ch].v; tvVid.play().catch(() => {}); } else { tvVid.removeAttribute('src'); tvVid.load(); } }, quiet ? 0 : 900);
+  tvAudioStop(); if (!quiet) { zap(1000); sfx('tshh'); tvVid.pause(); }
+  clearTimeout(swapT); swapT = setTimeout(() => { tvVid.poster = CH[ch].poster || ''; tvVid.classList.toggle('logo', !!CH[ch].logo); if (CH[ch].v) { tvVid.src = CH[ch].v; tvVid.play().catch(() => {}); } else { tvVid.removeAttribute('src'); tvVid.load(); } tvAudio(); }, quiet ? 0 : 900);
   osd.textContent = 'CH ' + String(ch + 1).padStart(2, '0') + (CH[ch].live ? ' · LIVE' : ''); osd.classList.add('show'); clearTimeout(osdT); osdT = setTimeout(() => osd.classList.remove('show'), 2200);
   seen.add(ch); ls.set('chs', [...seen]); $('#fCh').textContent = seen.size;
   renderChannel(ch); renderRemote();
@@ -457,10 +458,19 @@ $('#knobCh').addEventListener('click', e => { knobRot += 45; e.currentTarget.sty
   setChannel(ch + 1); });
 $('#knobPrev').addEventListener('click', e => { knobRot -= 45; e.currentTarget.style.transform = `rotate(${knobRot}deg)`; sfx('detent'); lastTouch = Date.now(); setChannel(ch <= 0 ? -1 : ch - 1); });
 let tvVisible = false;
+/* sound on the TV: client videos keep their own audio; the silent service clips get a presenter and a bed */
+const TV_BED = ['1023', '883', '987', '1059', '919', '951', '973', '1011'], TVA = { bed: null, vo: null, key: '', talking: false, at: 0 };
+function tvAudioStop() { radFade(TVA.bed); radFade(TVA.vo); TVA.bed = TVA.vo = null; TVA.key = ''; TVA.talking = false; }
+function tvAudio() { tvAudioStop(); TVA.at = Date.now(); const n = ch; if (n < 0 || !soundOn || !tvVisible || !CH[n]) { tvVid.muted = true; return; }
+  if (CH[n].live) { tvVid.muted = false; tvVid.volume = 1; tvVid.play().catch(() => { tvVid.muted = true; tvVid.play().catch(() => {}); }); return; }
+  tvVid.muted = true; if (n >= TV_BED.length) return; const key = n + lang; TVA.key = key;
+  Promise.all([loadR('rd/bed-' + TV_BED[n]), loadR('rd/tv-' + lang + '-' + n)]).then(([bb, vb]) => { if (TVA.key !== key || ch !== n || !soundOn || !tvVisible) return;
+    TVA.bed = radPlay(bb, vb ? .18 : .35, true); if (vb) { TVA.vo = radPlay(vb, .95, false); if (TVA.vo) { TVA.talking = true; TVA.vo.s.onended = () => { if (TVA.key !== key) return; TVA.talking = false; if (TVA.bed && AC) TVA.bed.g.gain.linearRampToValueAtTime(.35, AC.currentTime + 1); }; } } }); }
 /* the dial turns by itself every few seconds: detent clicks, one second of static, next channel */
 setInterval(() => { if (!tvVisible || document.hidden || Date.now() - lastTouch < 15000 || ch < 0 || root.dataset.motion === 'still') return;
+  if (TVA.talking || (soundOn && !tvVid.muted && Date.now() - TVA.at < 19000)) return;
   knobRot += 45; $('#knobCh').style.transform = `rotate(${knobRot}deg)`; sfx('detent'); setChannel(ch + 1); }, 9000);
-new IntersectionObserver(([en]) => { tvVisible = en.isIntersecting; if (tvVisible) { if (!tvVid.src) setChannel(0, true); else if (ch >= 0) tvVid.play().catch(() => {}); } else tvVid.pause(); }, { threshold: .25 }).observe($('#tvset'));
+new IntersectionObserver(([en]) => { tvVisible = en.isIntersecting; if (tvVisible) { if (!tvVid.src) setChannel(0, true); else if (ch >= 0) { tvVid.play().catch(() => {}); tvAudio(); } } else { tvVid.pause(); tvAudioStop(); } }, { threshold: .25 }).observe($('#tvset'));
 $('#fCh').textContent = seen.size;
 
 /* ================= TV wall ================= */
