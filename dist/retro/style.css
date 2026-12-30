@@ -1243,3 +1243,51 @@ html[dir=rtl] .eyebrow.slate{padding:5px 5px 5px 12px}
 .led7.rec7{color:#ff6b7c;text-shadow:0 0 6px #ff4d63}
 [data-theme=day] .eyebrow.slate{background:linear-gradient(180deg,#fffdf7,#ece5d2);border-color:rgba(20,54,89,.18);color:var(--navy);box-shadow:inset 0 1px 0 #fff,0 2px 0 #cfc5ac}
 .sec-head .eyebrow.slate,.eyebrow.slate{margin-bottom:16px}
+
+/* ===== Najm on air: voice call bar, cursor, highlight ===== */
+.nj{position:fixed;z-index:90;left:50%;bottom:22px;transform:translateX(-50%);width:min(620px,calc(100vw - 24px));display:grid;grid-template-columns:auto auto 1fr auto auto auto;align-items:center;gap:12px;padding:10px 12px 10px 14px;
+  background:linear-gradient(180deg,rgba(20,54,89,.96),rgba(9,24,40,.97));border:1px solid rgba(146,197,180,.35);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06);color:#e9f3ef;animation:njIn .45s cubic-bezier(.2,.9,.3,1.2)}
+.nj[hidden]{display:none}
+@keyframes njIn{from{opacity:0;transform:translate(-50%,24px)}}
+.nj-lamp{display:inline-flex;align-items:center;gap:6px;font:700 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.12em;padding:6px 8px;border-radius:6px;color:#5a2b31;background:#2a1418;border:1px solid #4a2228}
+.nj-lamp i{width:7px;height:7px;border-radius:50%;background:#5a2b31}
+.nj.live .nj-lamp{color:#fff;background:#d11f35;border-color:#ff5a6e;box-shadow:0 0 18px rgba(255,60,80,.55)}
+.nj.live .nj-lamp i{background:#fff;animation:njBlink 1.2s infinite}
+@keyframes njBlink{50%{opacity:.25}}
+.nj-vu{display:flex;align-items:flex-end;gap:3px;height:26px}
+.nj-vu i{width:4px;height:5px;border-radius:2px;background:#92C5B4;opacity:.55;transition:height .12s}
+.nj.speak .nj-vu i{opacity:1;animation:njVu .5s ease-in-out infinite alternate}
+.nj.speak .nj-vu i:nth-child(2n){animation-duration:.37s}.nj.speak .nj-vu i:nth-child(3n){animation-duration:.61s}.nj.speak .nj-vu i:nth-child(5){background:#ffcf6b}
+@keyframes njVu{from{height:4px}to{height:24px}}
+.nj-mid{min-width:0}
+.nj-name{display:block;font-weight:700;font-size:14px}
+.nj-st{display:block;font-size:12px;color:#92C5B4}
+.nj-cap{margin:3px 0 0;font-size:13px;line-height:1.45;color:#cfe0da;max-height:2.9em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.nj-cap:empty{display:none}
+.nj-clock{font:600 13px/1 ui-monospace,Menlo,monospace;font-style:normal;color:#ffcf6b;direction:ltr}
+.nj-btn{appearance:none;border:1px solid rgba(146,197,180,.4);background:rgba(146,197,180,.08);color:#e9f3ef;font:600 12px/1 inherit;padding:9px 12px;border-radius:9px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nj-btn:hover{background:rgba(146,197,180,.18)}
+.nj-end{background:#d11f35;border-color:#ff5a6e;color:#fff}.nj-end:hover{background:#e8283f}
+.nj-cur{position:fixed;left:0;top:0;z-index:95;pointer-events:none;opacity:0;transition:transform .6s cubic-bezier(.4,.1,.2,1),opacity .3s;display:flex;align-items:flex-start;gap:2px}
+.nj-cur.on{opacity:1}
+.nj-cur b{font:700 11px/1 inherit;background:#92C5B4;color:#0c1a2b;padding:4px 7px;border-radius:6px;margin-top:14px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.nj-cur.tap svg{transform:scale(.8);transition:transform .12s}
+.nj-ring{position:fixed;z-index:94;pointer-events:none;border:2px solid #92C5B4;border-radius:10px;box-shadow:0 0 0 4px rgba(146,197,180,.18),0 0 24px rgba(146,197,180,.45);animation:njRing 1.4s ease-in-out infinite}
+.nj-ring[hidden]{display:none}
+@keyframes njRing{50%{box-shadow:0 0 0 8px rgba(146,197,180,.08),0 0 30px rgba(146,197,180,.6)}}
+.ap-mic.nj-call{background:#d11f35;color:#fff;border-color:#ff5a6e}
+.ap-mic.nj-call i{background:#fff}
+body.nj-on .ask{opacity:0;pointer-events:none}
+[data-theme=day] .nj{background:linear-gradient(180deg,#fff,#f1f7f5);color:#143659;border-color:rgba(20,54,89,.2)}
+[data-theme=day] .nj-st{color:#2c7a64}[data-theme=day] .nj-cap{color:#33506b}[data-theme=day] .nj-btn{color:#143659;border-color:rgba(20,54,89,.25)}[data-theme=day] .nj-end{color:#fff}
+@media (max-width:760px){
+  .nj{bottom:76px;grid-template-columns:auto 1fr auto auto;gap:8px;padding:9px 10px}
+  .nj-vu{display:none}.nj-clock{display:none}
+  .nj-mute{grid-column:3}.nj-end{grid-column:4}
+}
+@media (prefers-reduced-motion:reduce){.nj,.nj-ring,.nj.speak .nj-vu i{animation:none}.nj-cur{transition:none}}
+.nj,.nj-cur b{font-family:Alexandria,Plex,system-ui,sans-serif;letter-spacing:0}
+.nj-cap,.nj-st{font-family:Plex,Alexandria,system-ui,sans-serif;letter-spacing:0}
+.nj-btn{font:600 12px/1 Alexandria,Plex,system-ui,sans-serif}
+.nj-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.nj-on .sites-btn{opacity:0;pointer-events:none}
