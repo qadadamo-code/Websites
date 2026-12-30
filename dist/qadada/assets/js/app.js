@@ -203,9 +203,16 @@
     if (reduced || !hasGsap) {
       $$('[pathLength]').forEach(p => (p.style.strokeDashoffset = 0));
       $$('.tl__item').forEach(i => i.classList.add('is-on'));
+      $$('.reveal').forEach(r => r.classList.add('is-in'));
       return;
     }
-    $$('.reveal').forEach(r => gsap.to(r, { opacity: 1, y: 0, duration: 1, ease: 'power3.out', scrollTrigger: { trigger: r, start: 'top 88%' } }));
+    const showBatch = batch => {
+      batch = batch.filter(el => !el.classList.contains('is-in'));
+      if (!batch.length) return;
+      batch.forEach(el => el.classList.add('is-in'));
+      gsap.to(batch, { opacity: 1, y: 0, scale: 1, duration: 1.1, ease: 'expo.out', stagger: .09, overwrite: true });
+    };
+    ScrollTrigger.batch('.reveal', { start: 'top 90%', end: 'bottom top', onEnter: showBatch, onEnterBack: showBatch, onLeave: showBatch, onLeaveBack: () => {} });
     gsap.to('#spinePath', { strokeDashoffset: 0, ease: 'none', scrollTrigger: { trigger: '#roots', start: 'top 70%', end: 'bottom 60%', scrub: true } });
     $$('[data-count]').forEach(b => {
       const end = +b.dataset.count, pre = b.dataset.prefix || '', o = { v: 0 };
