@@ -329,6 +329,7 @@
       dots = ctx.createPattern(p, 'repeat');
     }
     function resize() {
+      labels.forEach(l => (l._w = l._h = 0));
       DPR = Math.min(2, devicePixelRatio || 1);
       W = canvas.clientWidth; H = canvas.clientHeight;
       canvas.width = W * DPR; canvas.height = H * DPR;
@@ -336,18 +337,38 @@
       draw(performance.now());
     }
     const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    // camera: each stage frames the places shown so far, inside the free area
+    // between the title (top) and the story card (bottom), so nothing is cut or covered
+    const stepsBox = $('#mapSteps');
+    const STAGE_SPAN = [3, 0, 0, 0]; // stage 0 = a close look at Palestine (degrees of longitude)
+    function frame(stage) {
+      const top = Math.min(H * .3, (innerWidth < 700 ? 120 : 150)) + 34;
+      const cardH = stepsBox ? stepsBox.offsetHeight + 28 : 120;
+      const bottom = H - cardH - 14;
+      const left = 26, right = W - 26;
+      const aw = Math.max(80, right - left), ah = Math.max(80, bottom - top);
+      let scale, c;
+      if (stage === 0) {
+        scale = Math.min(aw, ah * 1.4) / toRad(STAGE_SPAN[0]);
+        c = origin.m;
+      } else {
+        const pts = cityM.filter(q => q.stage <= stage).map(q => q.m);
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        pts.forEach(m => { x0 = Math.min(x0, m[0]); x1 = Math.max(x1, m[0]); y0 = Math.min(y0, m[1]); y1 = Math.max(y1, m[1]); });
+        const minSpan = toRad(stage === 1 ? 16 : 24);
+        const bw = Math.max(x1 - x0, minSpan), bh = Math.max(y1 - y0, minSpan * .5);
+        scale = Math.min(aw * .86 / bw, ah * .84 / bh);
+        c = [(x0 + x1) / 2, (y0 + y1) / 2];
+      }
+      return { scale, c, cx: (left + right) / 2, cy: (top + bottom) / 2 };
+    }
     function camera(s) {
       const i = Math.min(2, Math.floor(s)), t = ease(Math.min(1, Math.max(0, s - i)));
-      const cams = W < 760 ? CAMS_M : CAMS;
-      const a = cams[i], b = cams[i + 1];
-      const lon = a[0] + (b[0] - a[0]) * t, lat = a[1] + (b[1] - a[1]) * t;
-      const span = Math.exp(Math.log(a[2]) + (Math.log(b[2]) - Math.log(a[2])) * t);
-      const mobile = W < 760;
-      const usableW = mobile ? W : W * .62;
-      const scale = usableW / toRad(span);
-      const c = merc(lon, lat);
-      const cx = mobile ? W / 2 : W * .33, cy = mobile ? H * .5 : H * .5;
-      return { scale, c, cx, cy };
+      const a = frame(i), b = frame(i + 1);
+      const scale = Math.exp(Math.log(a.scale) + (Math.log(b.scale) - Math.log(a.scale)) * t);
+      // move the point that sits at the frame centre smoothly
+      const c = [a.c[0] + (b.c[0] - a.c[0]) * t, a.c[1] + (b.c[1] - a.c[1]) * t];
+      return { scale, c, cx: a.cx + (b.cx - a.cx) * t, cy: a.cy + (b.cy - a.cy) * t };
     }
     function pathRings(rings, cam) {
       ctx.beginPath();
@@ -437,13 +458,30 @@
       }
       ctx.fillStyle = '#fff8e6'; ctx.beginPath(); ctx.arc(o[0], o[1], 9, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#c8102e'; ctx.beginPath(); ctx.arc(o[0], o[1], 4.5, 0, Math.PI * 2); ctx.fill();
-      // labels
-      cityM.forEach((c, i) => {
+      // labels: keep them inside the map and never on top of each other
+      const placed = [];
+      const hit = r => placed.some(q => r.x < q.x + q.w + 4 && r.x + r.w + 4 > q.x && r.y < q.y + q.h + 3 && r.y + r.h + 3 > q.y);
+      const order = cityM.map((c, i) => i).sort((a, b) => (cityM[b].origin ? 1 : 0) - (cityM[a].origin ? 1 : 0));
+      order.forEach(i => {
+        const c = cityM[i], el = labels[i];
         const p = c.origin ? o : c._p;
         const hideAt = W < 760 && c.hideM ? c.hideM : c.hideAt;
-        const on = c.origin || (c._t >= 1 && !(hideAt && s > hideAt));
-        labels[i].classList.toggle('is-on', !!on);
-        labels[i].style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-140%)`;
+        let on = c.origin || (c._t >= 1 && !(hideAt && s > hideAt));
+        const w = el._w || (el._w = el.offsetWidth), h = el._h || (el._h = el.offsetHeight);
+        let pos = null;
+        if (on) {
+          const tries = [[-w / 2, -h - 12], [-w / 2, 12], [10, -h / 2], [-w - 10, -h / 2], [6, -h - 8], [-w - 6, -h - 8]];
+          for (const [dx, dy] of tries) {
+            let x = p[0] + dx, y = p[1] + dy;
+            x = Math.max(8, Math.min(W - w - 8, x));
+            if (y < 70 || y + h > H - 8) continue;
+            const r = { x, y, w, h };
+            if (c.origin || !hit(r)) { pos = r; break; }
+          }
+          if (!pos) on = false;
+        }
+        el.classList.toggle('is-on', !!on);
+        if (pos) { placed.push(pos); el.style.transform = `translate(${pos.x}px,${pos.y}px)`; }
       });
       // steps
       const step = Math.min(3, Math.floor(s + .35));
