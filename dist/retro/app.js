@@ -311,7 +311,7 @@ const ACT = {
   mixer: el => { el.classList.add('mixing'); sfx('detent'); setTimeout(() => sfx('detent'), 160); setTimeout(() => sfx('chime'), 360); for (let i = 0; i < 4; i++) setTimeout(() => rings(el, '#7dffcf'), i * 260); info(el, 'mixer'); setTimeout(() => el.classList.remove('mixing'), 1600); },
   deck: el => { el.classList.add('rolling'); sfx('tape'); info(el, 'deck'); setTimeout(() => el.classList.remove('rolling'), 2600); },
   tapes: el => { anim(el, 'shuffle', 900); sfx('clunk'); setTimeout(() => sfx('tape'), 250); info(el, 'tapes'); },
-  mic: el => { el.classList.add('live'); rings(el, '#ff5a6e'); setTimeout(() => rings(el, '#ff5a6e'), 350); setTimeout(() => rings(el, '#ff5a6e'), 700); sfx('mic'); info(el, 'mic', T('على الهواء الآن. 3، 2، 1…', 'You are live. 3, 2, 1…')); setTimeout(() => el.classList.remove('live'), 2600); },
+  mic: el => { el.classList.add('live'); rings(el, '#ff5a6e'); setTimeout(() => rings(el, '#ff5a6e'), 350); sfx('mic'); if (window.najmCall) window.najmCall(); else info(el, 'mic'); setTimeout(() => el.classList.remove('live'), 2400); },
   radio: el => { el.classList.add('playing'); sfx('radio'); for (let i = 0; i < 6; i++) setTimeout(() => rings(el), 300 + i * 420); info(el, 'radio'); setTimeout(() => el.classList.remove('playing'), 3200); },
   vhs: el => { anim(el, 'eject', 1500); sfx('rewind'); const on = document.body.classList.toggle('vhs'); $('#tVhs').classList.toggle('on', on); info(el, 'vhs', on ? T('وضع VHS يعمل. انقر مجددًا لإيقافه.', 'VHS mode on. Click again to stop it.') : T('عدنا إلى الصورة النقية.', 'Back to a clean picture.')); },
   reel: el => { anim(el, 'spin', 2200); sfx('projector'); info(el, 'reel'); },
@@ -1378,4 +1378,127 @@ secret = k => { const had = got.has(k); _secret(k); if (!had) { track('secret_fo
   planetFeed().then(d => { if (!d || !d.works) return; vids = d.works.filter(w => w.kind === 'video' && safeU(w.video)).slice(0, 12).map(w => safeU(w.video).replace(/&amp;/g, '&')); io.observe(hero); });
   addEventListener('resize', () => setTimeout(() => { const pm = $('#progmon'); if (pm && vids.length && !pm.querySelector('video').src) play(); }, 200));
 })();
+
+/* ================= Najm on air: voice call that drives the studio ================= */
+(() => {
+  const AGENT = 'agent_6601mb48a1qhehjte2np350tbmz3', MAXS = 240;
+  const SECS = ['top', 'onair', 'wall', 'cinema', 'tapes', 'fm', 'contact'];
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const clean = t => String(t || '').replace(/\s+/g, ' ').trim();
+  const vis = el => { const r = el.getBoundingClientRect(); if (!(r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth)) return false;
+    if (el.closest('[hidden],[aria-hidden="true"]')) return false;
+    return el.checkVisibility ? el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : getComputedStyle(el).visibility !== 'hidden'; };
+  const settle = async () => { let last = -1; for (let i = 0; i < 40; i++) { await wait(100); if (Math.abs(scrollY - last) < 1) break; last = scrollY; } await wait(150); };
+  const goSec = async id => { if (id === 'top') scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); else { const el = document.getElementById(id); el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); await settle(); if (Math.abs(el.getBoundingClientRect().top) > 80) { el.scrollIntoView({ behavior: 'auto' }); await settle(); } } await settle(); };
+  const nowSec = () => { if ($('#hero').getBoundingClientRect().bottom > innerHeight * .4) return 'top'; let best = 'top', bd = 1e9; SECS.forEach(id => { const el = id !== 'top' && document.getElementById(id); if (!el) return; const r = el.getBoundingClientRect(); const d = r.top <= innerHeight * .4 && r.bottom > innerHeight * .4 ? 0 : Math.abs(r.top); if (d < bd) { bd = d; best = id; } }); return best; };
+  const bar = document.createElement('div'); bar.className = 'nj'; bar.hidden = true; bar.setAttribute('role', 'dialog');
+  bar.innerHTML = '<span class="nj-lamp"><i></i>ON AIR</span><span class="nj-vu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><div class="nj-mid"><b class="nj-name"></b><small class="nj-st"></small><p class="nj-cap" dir="auto"></p></div><em class="nj-clock">04:00</em><button class="nj-btn nj-mute" type="button"></button><button class="nj-btn nj-end" type="button"></button>';
+  const cur = document.createElement('span'); cur.className = 'nj-cur'; cur.setAttribute('aria-hidden', 'true');
+  cur.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 3l15 8-6.4 1.9L9.7 20z" fill="#92C5B4" stroke="#0c1a2b" stroke-width="1.6" stroke-linejoin="round"/></svg><b></b>';
+  const ring = document.createElement('span'); ring.className = 'nj-ring'; ring.hidden = true;
+  document.body.append(bar, cur, ring);
+  const st = bar.querySelector('.nj-st'), cap = bar.querySelector('.nj-cap'), clk = bar.querySelector('.nj-clock'), mute = bar.querySelector('.nj-mute'), end = bar.querySelector('.nj-end');
+  let conv = null, stage = 'idle', left = MAXS, iv = 0, muted = false, ringT = 0;
+  const label = () => { bar.querySelector('.nj-name').textContent = T('نجم · على الهواء', 'Najm · on air'); cur.querySelector('b').textContent = T('نجم', 'Najm');
+    mute.textContent = muted ? T('شغّل الميكروفون', 'Unmute') : T('كتم', 'Mute'); end.textContent = T('إنهاء', 'End');
+    bar.setAttribute('aria-label', T('مكالمة صوتية مع نجم', 'Voice call with Najm')); };
+  const status = t => { st.textContent = t; };
+  async function moveTo(el, tap) {
+    el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); await wait(reduce ? 60 : 650);
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = Math.min(r.bottom - 6, innerHeight - 30);
+    if (!cur.classList.contains('on')) { cur.style.transform = `translate(${innerWidth / 2}px,${innerHeight * .7}px)`; cur.classList.add('on'); await wait(40); }
+    cur.style.transform = `translate(${x}px,${y}px)`; await wait(reduce ? 60 : 600);
+    ring.hidden = false; Object.assign(ring.style, { left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' });
+    clearTimeout(ringT); ringT = setTimeout(() => { ring.hidden = true; }, 4200);
+    if (tap) { cur.classList.add('tap'); await wait(240); cur.classList.remove('tap'); }
+  }
+  addEventListener('scroll', () => { ring.hidden = true; }, { passive: true });
+  const clickables = () => $$('a[href],button,[role=button],.obj,.tape,[data-f]').filter(el => !bar.contains(el) && vis(el) && clean(el.innerText || el.getAttribute('aria-label')));
+  const find = (text, act) => { const q = clean(text).toLowerCase(); if (!q) return null;
+    const pool = act ? clickables() : $$('h1,h2,h3,p,li,a,button,b,span,figcaption,.obj').filter(el => !bar.contains(el) && vis(el));
+    const name = el => clean(el.innerText || el.getAttribute('aria-label')).toLowerCase();
+    return pool.find(el => name(el) === q) || pool.find(el => name(el).startsWith(q)) || pool.filter(el => name(el).includes(q)).sort((a, b) => name(a).length - name(b).length)[0] || null; };
+  const blocked = el => { const h = (el.getAttribute && el.getAttribute('href')) || ''; return /^(tel:|mailto:)|wa\.me|whatsapp/i.test(h) || el.type === 'submit' || !!el.closest('form') && el.tagName === 'BUTTON'; };
+  let feed = null; planetFeed().then(d => { feed = d; });
+  function screen() {
+    const sec = nowSec(), out = ['Section: ' + sec + '. Language: ' + lang + '. Theme: ' + (root.dataset.theme === 'day' ? 'day' : 'night') + '. Studio lights: ' + (lampOn ? 'on' : 'off') + '.'];
+    const el = sec === 'top' ? $('#hero') : document.getElementById(sec);
+    if (el) { const hs = $$('h1,h2,h3,.sub,.eyebrow', el).filter(vis).map(h => clean(h.innerText)).filter(Boolean).slice(0, 8); if (hs.length) out.push('Headings: ' + hs.join(' | ')); }
+    const txt = $$('p,li,figcaption,.st-text,#stTitle,#stText', el || document.body).filter(vis).map(x => clean(x.innerText)).filter(t => t.length > 12).slice(0, 10);
+    if (txt.length) out.push('Visible text: ' + txt.join(' | ').slice(0, 1400));
+    const bs = [...new Set(clickables().map(b => clean(b.innerText || b.getAttribute('aria-label')).slice(0, 50)))].slice(0, 30);
+    if (bs.length) out.push('Buttons and links: ' + bs.join(' | '));
+    if (feed) {
+      const nm = c => { const cl = (feed.clients || []).find(x => x.name === c || x.id === c); return cl ? (lang === 'ar' && cl.nameAr ? cl.nameAr : cl.name) : c; };
+      const w = (feed.works || []).slice(0, 6).map(x => nm(x.client) + (x.date ? ' (' + x.date + ')' : '') + (x.kind ? ' ' + x.kind : ''));
+      if (w.length) out.push('Latest real works from the CRM: ' + w.join('; '));
+      const ins = (feed.insights || []).filter(x => x.reach > 0 && !/^planet$/i.test(x.client)).slice(0, 5).map(x => nm(x.client) + ': reached ' + x.reach + ' people in ' + x.period + ' days' + (x.reachChange > 0 ? ' (up ' + x.reachChange + '%)' : ''));
+      if (ins.length) out.push('Real results (most successful first): ' + ins.join('; '));
+      if (feed.clients) out.push('Clients on air: ' + feed.clients.length + '.');
+    }
+    return out.join('\n');
+  }
+  const hit = sel => { const o = $(sel); if (o) o.click(); return !!o; };
+  const tools = {
+    onair_read_screen: async () => screen(),
+    onair_tune: async ({ section }) => { const id = SECS.includes(section) ? section : null; if (!id) return 'Unknown section. Allowed: ' + SECS.join(', ');
+      const a = $(`#nav a[href="#${id}"]`); if (a) { await moveTo(a, true); }
+      sfx('detent'); await goSec(id); return 'Tuned. ' + screen(); },
+    onair_point_at: async ({ text }) => { const el = find(text, false); if (!el) return 'Not found on screen. Call onair_read_screen and use the exact visible text.'; await moveTo(el); return 'Pointing at: ' + clean(el.innerText || el.getAttribute('aria-label')).slice(0, 80); },
+    onair_click: async ({ text }) => { const el = find(text, true); if (!el) return 'No such button is visible. Call onair_read_screen and use the exact visible text.';
+      if (blocked(el)) { await moveTo(el); return 'Refused: the visitor presses this one. It is highlighted for them now.'; }
+      await moveTo(el, true); el.click(); await wait(700); return 'Clicked. ' + screen(); },
+    onair_studio: async ({ action }) => {
+      const hero = () => nowSec() !== 'top' ? goSec('top') : wait(0);
+      const obj = async k => { await hero(); const o = $('.obj.o-' + k); if (!o) return false; await moveTo(o, true); o.click(); return true; };
+      let ok = false;
+      if (action === 'lights') ok = await obj('onair');
+      else if (action === 'tv_next') ok = await obj('tv');
+      else if (action === 'tape_deck') ok = await obj('deck');
+      else if (action === 'blueprint') { await hero(); const b = $('#tScan'); if (b) { await moveTo(b, true); b.click(); ok = true; } }
+      else if (action === 'cinema_next') { await goSec('cinema'); const fs = $$('#filmstrip .fs-fr'); const on = fs.findIndex(x => x.classList.contains('on')); const nx = fs[(on + 1) % Math.max(1, fs.length)]; if (nx) { nx.scrollIntoView({ block: 'nearest', inline: 'center' }); await moveTo(nx, true); nx.click(); ok = true; } }
+      else if (action === 'language_ar' || action === 'language_en') { const want = action.slice(-2); if (lang !== want) hit('#langBtn'); ok = true; label(); }
+      else if (action === 'theme_toggle') ok = hit('#themeBtn');
+      await wait(500); return ok ? 'Done. ' + screen() : 'That control is not on this layout.'; },
+    onair_scroll: async ({ direction }) => { const top = direction === 'top' ? 0 : direction === 'bottom' ? document.documentElement.scrollHeight : scrollY + (direction === 'up' ? -1 : 1) * innerHeight * .8; scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' }); await settle(); return 'Scrolled. ' + screen(); },
+  };
+  const clock = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  function finish(note) { clearInterval(iv); conv = null; stage = 'idle'; bar.classList.remove('live', 'speak'); cur.classList.remove('on'); ring.hidden = true;
+    if (note) { status(note); cap.textContent = ''; setTimeout(() => { if (stage === 'idle') bar.hidden = true; }, 5000); } else bar.hidden = true;
+    document.body.classList.remove('nj-on'); }
+  async function hang(note) { const c = conv; conv = null; try { if (c) await c.endSession(); } catch (e) {} finish(note); }
+  async function call() {
+    if (stage !== 'idle') { hang(); return; }
+    stage = 'connecting'; muted = false; label(); bar.hidden = false; cap.textContent = ''; status(T('جارٍ الاتصال بالاستوديو…', 'Connecting to the studio…')); document.body.classList.add('nj-on'); sfx('click');
+    if (askP && !askP.hidden) askP.hidden = true;
+    try {
+      const { Conversation } = await import('./a/najm-sdk.js');
+      const clientTools = {}; Object.keys(tools).forEach(k => { clientTools[k] = async p => { try { return await tools[k](p || {}); } catch (e) { return 'The action failed on the page.'; } }; });
+      let failed = false;
+      const c = await Conversation.startSession({ agentId: AGENT, connectionType: 'websocket', clientTools,
+        onConnect: () => { stage = 'live'; left = MAXS; bar.classList.add('live'); status(T('يستمع إليك', 'Listening')); clk.textContent = clock(left); clearInterval(iv);
+          iv = setInterval(() => { left--; clk.textContent = clock(Math.max(0, left)); if (left <= 0) hang(T('انتهى وقت البث. يمكنك الاتصال مرة أخرى.', 'Air time is up. You can call again.')); }, 1000); track('najm_call', {}); },
+        onDisconnect: () => { if (conv) { conv = null; finish(); } },
+        onModeChange: m => { const sp = m && m.mode === 'speaking'; bar.classList.toggle('speak', sp); if (stage === 'live') status(sp ? T('يتحدث', 'Speaking') : muted ? T('الميكروفون مغلق', 'Microphone off') : T('يستمع إليك', 'Listening')); },
+        onMessage: m => { if (m && m.message && (m.role === 'agent' || m.source === 'ai')) cap.textContent = m.message; },
+        onError: msg => { failed = true; hang(/not authorized|access denied|3000|origin/i.test(String(msg || '')) ? T('تعذّر الوصول إلى نجم من هذا العنوان.', 'Najm could not be reached from this address.') : T('انقطع البث. حاول مرة أخرى.', 'The line dropped. Try again.')); } });
+      if (failed || stage === 'idle') { try { await c.endSession(); } catch (e) {} return; }
+      conv = c;
+    } catch (e) {
+      const t = e && (e.name + ' ' + e.message) || '';
+      finish(/NotAllowed|Permission|denied/i.test(t) ? T('اسمح باستخدام الميكروفون من إعدادات المتصفح ثم حاول مجددًا.', 'Allow the microphone in your browser settings and try again.')
+        : /NotFound|DevicesNotFound|NotReadable/i.test(t) ? T('لم نجد ميكروفونًا على هذا الجهاز.', 'No microphone was found on this device.')
+        : T('الاستوديو مشغول الآن. حاول بعد قليل أو راسلنا على واتساب.', 'The studio is busy right now. Try again shortly or message us on WhatsApp.'));
+    }
+  }
+  mute.addEventListener('click', () => { muted = !muted; if (conv) conv.setMicMuted(muted); label(); status(muted ? T('الميكروفون مغلق', 'Microphone off') : T('يستمع إليك', 'Listening')); });
+  end.addEventListener('click', () => hang());
+  addEventListener('pagehide', () => { if (conv) try { conv.endSession(); } catch (e) {} });
+  $('#langBtn').addEventListener('click', () => setTimeout(label, 30));
+  window.najmCall = call;
+  const mic = $('#askMic'); if (mic) { const nm = mic.cloneNode(true); mic.replaceWith(nm); nm.hidden = false; nm.classList.add('nj-call'); nm.addEventListener('click', call); }
+  const nb = $('#najmBtn'); if (nb) nb.addEventListener('click', call);
+  label();
+})();
+
 })();
