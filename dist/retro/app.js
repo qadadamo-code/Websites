@@ -31,22 +31,24 @@ $$('#nav a').forEach(a => a.addEventListener('click', () => $('#nav').classList.
 
 /* ================= sound (synthesized, off by default) ================= */
 let AC = null, soundOn = ls.get('sound', true);
+let MG = null, vol = +ls.get('vol', .8);
+function OUT() { const c = ac(); if (!MG) { MG = c.createGain(); MG.gain.value = vol; MG.connect(c.destination); } return MG; }
 function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
 function tone(f, d = .08, type = 'square', v = .04, when = 0) {
   const c = ac(); if (!c) return; const t = c.currentTime + when;
   const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
-  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + .02);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(OUT()); o.start(t); o.stop(t + d + .02);
 }
 function noise(d = .25, v = .05) {
   const c = ac(); if (!c) return; const n = c.sampleRate * d, b = c.createBuffer(1, n, c.sampleRate), x = b.getChannelData(0);
   for (let i = 0; i < n; i++) x[i] = Math.random() * 2 - 1;
   const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2400;
   s.buffer = b; g.gain.setValueAtTime(v, c.currentTime); g.gain.exponentialRampToValueAtTime(.0001, c.currentTime + d);
-  s.connect(f).connect(g).connect(c.destination); s.start();
+  s.connect(f).connect(g).connect(OUT()); s.start();
 }
-function kick(w) { const c = ac(); if (!c) return; const t = c.currentTime + w, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + .15); g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g).connect(c.destination); o.start(t); o.stop(t + .22); }
+function kick(w) { const c = ac(); if (!c) return; const t = c.currentTime + w, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + .15); g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g).connect(OUT()); o.start(t); o.stop(t + .22); }
 function burst(w, d, v, type, fq) { const c = ac(); if (!c) return; const t = c.currentTime + w, n = c.sampleRate * d, b = c.createBuffer(1, n, c.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = Math.random() * 2 - 1;
-  const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); f.type = type; f.frequency.value = fq; s.buffer = b; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(f).connect(g).connect(c.destination); s.start(t); }
+  const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); f.type = type; f.frequency.value = fq; s.buffer = b; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(f).connect(g).connect(OUT()); s.start(t); }
 const snare = w => burst(w, .14, .08, 'bandpass', 1800), hat = w => burst(w, .04, .03, 'highpass', 7000);
 /* recorded sound effects (ElevenLabs), with the synth as fallback until they load */
 const SFX = { tvOn: 'tvon', tvOff: 'tvoff', detent: 'knob', tshh: 'static', doorOpen: 'deckopen', tape: 'deckin', radio: 'tune', projector: 'power', power: 'power', phone: 'phone' };
@@ -55,7 +57,7 @@ const BUF = {};
 function loadS(n) { if (n in BUF) return; BUF[n] = null; const c = ac(); if (!c) { delete BUF[n]; return; }
   fetch('a/sfx/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).then(d => BUF[n] = d).catch(() => {}); }
 function playS(n, v = .6, loop = false) { const c = ac(), b = BUF[n]; if (!c || !b) return null;
-  const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = loop; g.gain.value = v; s.connect(g); g.connect(c.destination); s.start(); return { s, g }; }
+  const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = loop; g.gain.value = v; s.connect(g); g.connect(OUT()); s.start(); return { s, g }; }
 addEventListener('pointerdown', () => { if (soundOn) [...new Set(Object.values(SFX)), 'projector'].forEach(loadS); }, { once: true, capture: true });
 function sfx(k, n = 0) {
   if (!soundOn) return;
@@ -410,7 +412,7 @@ $('#knobCh').addEventListener('click', e => { knobRot += 45; e.currentTarget.sty
 $('#knobPrev').addEventListener('click', e => { knobRot -= 45; e.currentTarget.style.transform = `rotate(${knobRot}deg)`; sfx('detent'); lastTouch = Date.now(); setChannel(ch <= 0 ? -1 : ch - 1); });
 let tvVisible = false;
 /* the dial turns by itself every few seconds: detent clicks, one second of static, next channel */
-setInterval(() => { if (!tvVisible || document.hidden || Date.now() - lastTouch < 15000 || ch < 0) return;
+setInterval(() => { if (!tvVisible || document.hidden || Date.now() - lastTouch < 15000 || ch < 0 || root.dataset.motion === 'still') return;
   knobRot += 45; $('#knobCh').style.transform = `rotate(${knobRot}deg)`; sfx('detent'); setChannel(ch + 1); }, 9000);
 new IntersectionObserver(([en]) => { tvVisible = en.isIntersecting; if (tvVisible) { if (!tvVid.src) setChannel(0, true); else if (ch >= 0) tvVid.play().catch(() => {}); } else tvVid.pause(); }, { threshold: .25 }).observe($('#tvset'));
 $('#fCh').textContent = seen.size;
@@ -525,7 +527,7 @@ function startMusic(i) {
   const c = ac(); if (!c || !soundOn) return; stopMusic();
   const out = c.createGain(); out.gain.value = .0001; out.gain.exponentialRampToValueAtTime(.9, c.currentTime + .4);
   const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
-  const an = c.createAnalyser(); an.fftSize = 256; out.connect(lp).connect(an).connect(c.destination);
+  const an = c.createAnalyser(); an.fftSize = 256; out.connect(lp).connect(an).connect(OUT());
   const wow = c.createOscillator(), wg = c.createGain(); wow.frequency.value = .6; wg.gain.value = 6; wow.connect(wg); wow.start();
   const bpm = 84 + (i * 7) % 30, step = 60 / bpm / 2, root = 110 * Math.pow(2, ((i * 5) % 12) / 12), sc = SCALES[i % 4];
   const prog = [0, 5, 3, 4].map(d => [0, 2, 3, 5, 7, 8, 10][d % 7]);
@@ -819,4 +821,30 @@ new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { $$('#na
 /* ================= go ================= */
 applyLang();
 drawTicks();
+/* ================= control room: visitor settings ================= */
+(() => {
+  const panel = $('#ctl'), btn = $('#setBtn'); if (!panel) return;
+  const st = { era: ls.get('era', 'now'), motion: ls.get('motion', reduce ? 'still' : 'full'), size: ls.get('size', 'n') };
+  const apply = () => { root.dataset.era = st.era; root.dataset.motion = st.motion; root.dataset.size = st.size;
+    $$('#ctl [data-k]').forEach(b => b.classList.toggle('on', st[b.dataset.k] === b.dataset.v));
+    $('#ctlSound').classList.toggle('on', soundOn); $('#ctlVol').value = Math.round(vol * 100);
+    $('#ctlTheme').classList.toggle('on', root.dataset.theme !== 'day'); $('#ctlLang').classList.toggle('on', lang === 'en'); };
+  const open = o => { panel.classList.toggle('open', o); panel.setAttribute('aria-hidden', !o); btn.classList.toggle('on', o); if (o) apply(); };
+  btn.addEventListener('click', () => { sfx('switch'); open(!panel.classList.contains('open')); });
+  $('#ctlX').addEventListener('click', () => { sfx('click'); open(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
+  panel.addEventListener('click', e => {
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    st[b.dataset.k] = b.dataset.v; ls.set(b.dataset.k, b.dataset.v);
+    if (b.dataset.k === 'era') { zapPage(); sfx('detent'); } else sfx('click');
+    apply();
+  });
+  $('#ctlSound').addEventListener('click', () => { $('#tSound').click(); apply(); });
+  $('#ctlTheme').addEventListener('click', () => { $('#themeBtn').click(); apply(); });
+  $('#ctlLang').addEventListener('click', () => { $('#langBtn').click(); apply(); });
+  $('#ctlVol').addEventListener('input', e => { vol = e.target.value / 100; ls.set('vol', vol); if (MG) MG.gain.value = vol; });
+  $('#ctlVol').addEventListener('change', () => sfx('detent'));
+  function zapPage() { const z = $('#eraZap'); z.classList.remove('go'); void z.offsetWidth; z.classList.add('go'); sfx('tshh'); }
+  apply();
+})();
 })();
