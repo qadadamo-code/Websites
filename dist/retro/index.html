@@ -20,7 +20,7 @@
 <link rel="icon" href="a/planet-mark-light.webp">
 <link rel="preload" href="a/studio.webp" as="image" media="(min-width: 761px)">
 <link rel="preload" href="a/studio-m.webp" as="image" media="(max-width: 760px)">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 
@@ -338,9 +338,11 @@
       </div>
       <div class="dial" id="dial"><div class="ticks" id="ticks"></div><div class="needle"></div></div>
       <p class="mini-hint" data-ar="حرّك المؤشر يمينًا ويسارًا" data-en="Drag the band left and right"></p>
+      <div class="fm-ctl"><button class="chip" id="fmPrev" aria-label="previous station">◀ <span data-ar="السابقة" data-en="Prev"></span></button><button class="chip scan" id="fmScan" aria-pressed="false"><i></i><span data-ar="مسح تلقائي" data-en="Auto scan"></span></button><button class="chip" id="fmNext" aria-label="next station"><span data-ar="التالية" data-en="Next"></span> ▶</button></div>
     </div>
     <div class="station" id="station">
       <p class="st-freq" id="stFreq">—</p>
+      <div class="st-show" id="stShow" hidden><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b id="shName"></b><span class="sh-meta"><span id="shHost"></span> · <span id="shStyle"></span></span></div>
       <h3 id="stTitle"></h3>
       <p id="stText"></p>
       <img class="st-thumb" id="stThumb" alt="" hidden referrerpolicy="no-referrer">
@@ -444,6 +446,6 @@
 <div class="saver" id="saver" hidden><img src="a/planet-lockup-light.webp" alt="" id="saverLogo"></div>
 <div class="modal" id="modal" hidden><div class="m-tv"><video id="mVid" muted playsinline loop></video><img id="mImg" alt=""><div class="crt-fx"></div></div><p id="mCap"></p><button id="mX" aria-label="close">✕</button></div>
 
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
