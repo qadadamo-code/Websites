@@ -599,3 +599,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .martyrs.is-in li:nth-child(3) .martyr__ph{transition-delay:.24s}
 .no-js .martyr__ph,.reduced .martyr__ph,.no-js .elder .elder__ph img,.reduced .elder .elder__ph img{transform:none;opacity:1}
 @media (prefers-reduced-motion:reduce){.elder .elder__ph img,.martyr__ph{transform:none;opacity:1;transition:none}.sec-head::after{transform:none}}
+
+/* iPhone intro fix (2026-12-30): logo clear of the floating header, calmer letter text */
+@media (max-width:680px){
+  .intro{padding:150px 0 52px}
+  .intro__logo{width:104px;margin-top:-100px}
+  .intro__basmala{font-size:17px}
+  .intro .h2{font-size:clamp(21px,6vw,25px);line-height:1.5}
+  .intro__text{margin-top:18px}
+  .intro__text p{font-size:14.5px;line-height:1.85;margin-bottom:14px}
+  .intro__dua{font-size:14.5px!important;line-height:1.85}
+  .intro__credits b{font-size:15px}
+  .intro__tag{font-size:15px}
+}
