@@ -40,6 +40,12 @@ export function scanHtml(html: string): Finding[] {
   const inner = (code.match(/\.innerHTML\s*=\s*[^;]*(location\.|URLSearchParams|\.search\b|\.hash\b|document\.referrer)/g) || []).length;
   add({ id: 'xss', level: 'high', count: inner, ar: 'نص من رابط الصفحة يُكتب مباشرة داخل المحتوى', en: 'Text from the page address is written straight into the content', fixAr: 'يسمح بحقن كود عبر رابط مُعدّ. اطلب من نجم عرضه كنص فقط.', fixEn: 'It allows code injection through a crafted link. Ask Najm to show it as plain text.' });
 
+  // Data written as HTML with no escaping helper anywhere in the page: a visitor or a record could carry markup.
+  const rawWrites = (code.match(/(?:\.innerHTML\s*\+?=|\.outerHTML\s*=|insertAdjacentHTML\s*\(\s*['"][a-z]+['"]\s*,)\s*[^;]*?(?:\$\{|['"`]\s*\+\s*[A-Za-z_$]|[A-Za-z_$\])]\s*\+\s*['"`])/g) || []).length;
+  const hasEsc = /\b(?:function\s+|const\s+|let\s+|var\s+)(?:esc|escape|escapeHtml|escapeHTML|escHtml|safe|sanitize|h)\b\s*(?:=|\()/.test(code) && /&lt;/.test(code);
+  const takesInput = /najm\.db\.|<input\b|<textarea\b|fetch\s*\(|FormData|localStorage/.test(html);
+  add({ id: 'rawhtml', level: 'mid', count: rawWrites && takesInput && !hasEsc ? rawWrites : 0, ar: 'بيانات تُكتب داخل الصفحة كـ HTML بلا تنظيف', en: 'Data is written into the page as HTML with no escaping', fixAr: 'لو كتب زائر أو موظف نصاً فيه كود فقد يُنفَّذ عند من يفتح الصفحة. اطلب من نجم: «اعرض كل نص يأتي من الزوار أو السجلات كنص عادي».', fixEn: 'If a visitor or staff member types code, it may run for whoever opens the page. Ask Najm: "show every text that comes from visitors or records as plain text".' });
+
   const forms = Array.from(html.matchAll(/<form\b[^>]*\baction\s*=\s*["'](https?:\/\/[^"']+)["']/gi)).map((m) => host(m[1])).filter((h) => h && !SAFE_HOSTS.test(h));
   add({ id: 'form', level: 'mid', count: forms.length, sample: Array.from(new Set(forms)).slice(0, 3).join(', '), ar: 'نموذج يرسل بيانات الزوار إلى موقع خارجي', en: 'A form sends visitor data to an outside site', fixAr: 'تأكد أن هذه الجهة هي التي تريدها فعلاً.', fixEn: 'Make sure this is the destination you intend.' });
 

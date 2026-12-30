@@ -75,7 +75,10 @@ function AccountInner() {
 
   async function uploadAvatar(f: File) {
     if (!p) return;
-    const path = `${p.id}/avatar-${Date.now()}.${(f.name.split('.').pop() || 'jpg').toLowerCase()}`;
+    // photos only: a profile picture is shown to admins and teammates, so no SVG or other document types
+    const ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
+    if (!/^(png|jpe?g|webp|gif|avif|heic|heif)$/.test(ext) || !/^image\/(png|jpeg|webp|gif|avif|heic|heif)$/.test(f.type || '')) { setNote(t('ارفع صورة بصيغة PNG أو JPG أو WebP.', 'Upload a PNG, JPG or WebP photo.')); return; }
+    const path = `${p.id}/avatar-${Date.now()}.${ext}`;
     const { error } = await sb().storage.from('najm-uploads').upload(path, f, { contentType: f.type, upsert: false });
     if (error) { setNote(t('تعذّر رفع الصورة', 'Upload failed')); return; }
     setForm((x) => ({ ...x, avatar: sb().storage.from('najm-uploads').getPublicUrl(path).data.publicUrl }));
@@ -138,7 +141,7 @@ function AccountInner() {
             <h2>{t('بياناتك', 'Your details')}</h2>
             <div className="acc-avatar">
               <span className="ab-av xl">{form.avatar ? <img src={form.avatar} alt="" /> : <span>{initials}</span>}</span>
-              <label className="btn btn-ghost sm">{t('تغيير الصورة', 'Change photo')}<input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && uploadAvatar(e.target.files[0])} /></label>
+              <label className="btn btn-ghost sm">{t('تغيير الصورة', 'Change photo')}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/heic,image/heif" hidden onChange={(e) => e.target.files?.[0] && uploadAvatar(e.target.files[0])} /></label>
             </div>
             <div className="acc-grid">
               <label>{t('الاسم', 'Name')}<input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
@@ -195,7 +198,7 @@ function AccountInner() {
           <div className="card acc-card">
             <span className="eyebrow">{t('الدعوات', 'Affiliate program')}</span>
             <h2>{t('ادعُ أصدقاءك واحصل على 1,000 نجمة عن كل دعوة', 'Invite friends, earn 1,000 stars each')}</h2>
-            <p className="muted">{t('يسجّل صديقك عبر رابطك، وعندما يبني أول موقع تُضاف إليك 1,000 نجمة تلقائياً.', 'Your friend signs up with your link; when they build their first site you get 1,000 stars automatically.')}</p>
+            <p className="muted">{t('يسجّل صديقك عبر رابطك بحساب مؤكَّد، وعندما يبني أول موقع تُضاف إليك 1,000 نجمة تلقائياً. الحد 10 دعوات مدفوعة كل 30 يوماً.', 'Your friend signs up with your link using a confirmed account; when they build their first site you get 1,000 stars automatically. Up to 10 paid invitations every 30 days.')}</p>
             {refLink ? (
               <div className="acc-ref"><input className="input" dir="ltr" readOnly value={refLink} /><button className="btn btn-mint" onClick={() => { navigator.clipboard.writeText(refLink); setNote(t('نسخ الرابط', 'Copied')); }}>{t('نسخ', 'Copy')}</button>
                 <a className="btn btn-ghost" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(t('ابنِ موقعك بالذكاء الاصطناعي مع نجم: ', 'Build your website with AI on Najm: ') + refLink)}`}>WhatsApp</a></div>

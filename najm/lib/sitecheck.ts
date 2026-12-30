@@ -56,6 +56,7 @@ export function serverChecks(html: string): CheckItem[] {
   if (local.length) items.push({ id: 'localstore', level: 'warn', count: local.length, sample: local.slice(0, 3).join(' | '), ar: 'الطلبات أو المخزون أو الكوبونات محفوظة في متصفح الزائر فقط، فلا تصل إلى لوحتك', en: 'Orders, stock or coupons are kept only in the visitor\'s browser and never reach your panel' });
   for (const f of scanHtml(html)) {
     if (f.level === 'high') items.push({ id: 'safety-' + f.id, level: 'critical', count: f.count, sample: f.sample, ar: f.ar, en: f.en });
+    else if (f.id === 'rawhtml') items.push({ id: 'safety-rawhtml', level: 'warn', count: f.count, ar: f.ar, en: f.en });
   }
   return items;
 }
