@@ -1911,12 +1911,17 @@ secret = k => { const had = got.has(k); _secret(k); if (!had) { track('secret_fo
     if (note) { status(note); cap.textContent = ''; setTimeout(() => { if (stage === 'idle') bar.hidden = true; }, 5000); } else bar.hidden = true;
     document.body.classList.remove('nj-on'); }
   async function hang(note) { const c = conv; conv = null; try { if (c) await c.endSession(); } catch (e) {} finish(note); }
+  setTimeout(() => { try { window.__najmSdk = import('./a/najm-sdk.js'); } catch (e) {} }, 4000);
   async function call() {
     if (stage !== 'idle') { hang(); return; }
     stage = 'connecting'; muted = false; label(); bar.hidden = false; cap.textContent = ''; status(T('جارٍ الاتصال بالاستوديو…', 'Connecting to the studio…')); document.body.classList.add('nj-on'); sfx('click');
     if (askP && !askP.hidden) askP.hidden = true;
+    let pre = null;
     try {
-      const { Conversation } = await import('./a/najm-sdk.js');
+      /* ask for the microphone first, while the tap still counts as the user's gesture (iOS needs this) */
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) pre = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      if (AC && AC.state === 'suspended') try { AC.resume(); } catch (e) {}
+      const { Conversation } = await (window.__najmSdk || import('./a/najm-sdk.js'));
       const clientTools = {}; Object.keys(tools).forEach(k => { clientTools[k] = async p => { try { return await tools[k](p || {}); } catch (e) { return 'The action failed on the page.'; } }; });
       let failed = false;
       const c = await Conversation.startSession({ agentId: AGENT, connectionType: 'websocket', clientTools,
@@ -1927,9 +1932,10 @@ secret = k => { const had = got.has(k); _secret(k); if (!had) { track('secret_fo
         onMessage: m => { if (m && m.message && (m.role === 'agent' || m.source === 'ai')) cap.textContent = m.message; },
         onError: msg => { failed = true; hang(/not authorized|access denied|3000|origin/i.test(String(msg || '')) ? T('تعذّر الوصول إلى نجم من هذا العنوان.', 'Najm could not be reached from this address.') : T('انقطع البث. حاول مرة أخرى.', 'The line dropped. Try again.')); } });
       if (failed || stage === 'idle') { try { await c.endSession(); } catch (e) {} return; }
-      conv = c;
+      conv = c; if (pre) setTimeout(() => pre.getTracks().forEach(t => t.stop()), 1500);
     } catch (e) {
-      const t = e && (e.name + ' ' + e.message) || '';
+      if (pre) pre.getTracks().forEach(t => t.stop());
+      const t = e && (e.name + ' ' + e.message) || ''; try { console.warn('najm call failed', t); track('najm_fail', { e: t.slice(0, 80) }); } catch (er) {}
       finish(/NotAllowed|Permission|denied/i.test(t) ? T('اسمح باستخدام الميكروفون من إعدادات المتصفح ثم حاول مجددًا.', 'Allow the microphone in your browser settings and try again.')
         : /NotFound|DevicesNotFound|NotReadable/i.test(t) ? T('لم نجد ميكروفونًا على هذا الجهاز.', 'No microphone was found on this device.')
         : T('الاستوديو مشغول الآن. حاول بعد قليل أو راسلنا على واتساب.', 'The studio is busy right now. Try again shortly or message us on WhatsApp.'));
