@@ -1856,3 +1856,46 @@ html{touch-action:manipulation}
 .bk-core b{font:700 22px/1 monospace;text-shadow:0 0 10px #6ef}
 @media (max-width:640px){.book{grid-template-columns:1fr;justify-items:center}}
 .bk-set,.bk-pad,.bk-slots,.bk-ring{direction:ltr}
+/* mic boom arm: a fixed layer under the head, it turns and shortens as the head moves */
+.mic-boom{position:absolute;display:block;pointer-events:none;z-index:0;will-change:transform}
+.mic-boom img{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 6px rgba(0,0,0,.35))}
+.hero.studio .obj.o-mic{z-index:2}
+.mic-rod{position:absolute;display:block;transform:translateX(-50%);border-radius:4px;pointer-events:none;z-index:-1;background:linear-gradient(90deg,#24292d,#b9c3c7 45%,#4b555a);box-shadow:0 2px 4px rgba(0,0,0,.4)}
+[data-scene="50s"] .mic-rod,[data-scene="70s"] .mic-rod{background:linear-gradient(90deg,#5a3d1c,#e6c48a 45%,#7a5428)}
+/* wall logos: always the middle of the screen, same margin on every side */
+.wscr .ws-logo{position:absolute;inset:0;width:100%;height:100%;padding:15% 18%;object-fit:contain;object-position:50% 50%;background-origin:border-box}
+/* media labels sit where the real print goes: the record's centre label, the CD's printed band under the hub */
+[data-era="50s"] .cas .lbl,[data-era="50s"] .cas-in .lbl,[data-era="50s"] .mk-label{left:33%;right:40.5%;top:50.5%;transform:translateY(-50%);gap:1px}
+[data-era="50s"] .cas .lbl b,[data-era="50s"] .cas-in .lbl b{white-space:normal;line-height:1.05;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+[data-era="50s"] .cas .lbl::after,[data-era="50s"] .cas-in .lbl::after{width:40%;height:2px}
+[data-era="2000s"] .cas .lbl,[data-era="2000s"] .cas-in .lbl,[data-era="2000s"] .mk-label{left:21%;right:36.5%;top:64%;padding:2px 4px;border-radius:999px;background:rgba(255,255,255,.88);color:#16324a;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+[data-era="2000s"] .cas .lbl::after,[data-era="2000s"] .cas-in .lbl::after{display:none}
+[data-era="2000s"] .cas .lbl b,[data-era="2000s"] .cas-in .lbl b{white-space:normal;line-height:1.05;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+[data-era="2000s"] .shelf .cas .lbl small,[data-era="50s"] .shelf .cas .lbl small{display:none}
+.deck-wrap>.shelf .cas .lbl b{white-space:normal;text-overflow:clip;line-height:1.05;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+[data-era="50s"] .mk-label input,[data-era="2000s"] .mk-label input{font-size:clamp(10px,1.1vw,14px)}
+[data-era="50s"] .mk-label small,[data-era="2000s"] .mk-label small{font-size:7px}
+[data-era="2000s"] .mk-label,[data-era="50s"] .mk-label{border-bottom:0;padding:2px 6px}
+/* on the shelf the record, the CD and the crystal stay clean; the name sits under each one like a shop tag */
+:is([data-era="50s"],[data-era="2000s"],[data-era="future"]) .shelf .cas{margin-bottom:16px}
+:is([data-era="50s"],[data-era="2000s"],[data-era="future"]) .shelf .cas .lbl{left:-6%;right:-6%;top:auto;bottom:-17px;transform:none;padding:0;background:none;box-shadow:none;border-radius:0;color:var(--paper,#f3efe6)}
+:is([data-era="50s"],[data-era="2000s"],[data-era="future"]) .shelf .cas .lbl b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9.5px;line-height:1.2;-webkit-line-clamp:unset}
+:is([data-era="50s"],[data-era="2000s"],[data-era="future"]) .shelf .cas .lbl small,:is([data-era="50s"],[data-era="2000s"],[data-era="future"]) .shelf .cas .lbl::after{display:none}
+@media (max-width:1020px){
+  :is([data-era="70s"],[data-era="80s"]) .shelf .cas{margin-bottom:16px}
+  :is([data-era="70s"],[data-era="80s"]) .shelf .cas .lbl{left:-6%;right:-6%;top:auto;bottom:-17px;transform:none;padding:0;background:none;color:var(--paper,#f3efe6)}
+  :is([data-era="70s"],[data-era="80s"]) .shelf .cas .lbl b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9.5px;line-height:1.2;-webkit-line-clamp:unset}
+  :is([data-era="70s"],[data-era="80s"]) .shelf .cas .lbl small,:is([data-era="70s"],[data-era="80s"]) .shelf .cas .lbl::after{display:none}
+  .deck-wrap>.shelf{padding-bottom:18px}
+}
+:is([data-era="50s"],[data-era="2000s"],[data-era="future"]) .shelf .cas{margin-bottom:24px}
+:is([data-era="50s"],[data-era="2000s"],[data-era="future"]) .shelf .cas .lbl{left:0;right:0;top:calc(100% + 3px);bottom:auto}
+:is([data-era="50s"],[data-era="2000s"],[data-era="future"]) .shelf .cas .lbl b{white-space:normal;font-size:9px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+@media (max-width:1020px){
+  :is([data-era="70s"],[data-era="80s"]) .shelf .cas{margin-bottom:24px}
+  :is([data-era="70s"],[data-era="80s"]) .shelf .cas .lbl{left:0;right:0;top:calc(100% + 3px);bottom:auto}
+  :is([data-era="70s"],[data-era="80s"]) .shelf .cas .lbl b{white-space:normal;font-size:9px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+}
+[data-era="50s"] .shelf .cas img{filter:sepia(.4) contrast(1.05) brightness(.88)}
+/* phone: the last lines of the page clear the floating Najm button, the sites switcher and the remote bar */
+@media (max-width:760px){.foot{padding-bottom:calc(170px + env(safe-area-inset-bottom))}.crew-grid{padding:0 4px}.pass{transform:rotate(calc((var(--i) - 3) * .35deg))}}
