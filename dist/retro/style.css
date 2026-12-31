@@ -1965,3 +1965,81 @@ html.scrolling .ask,html.scrolling .sites-btn{opacity:0;transform:translateY(14p
 .hero .tvscreen.in-tv{position:absolute;inset:0;z-index:2;-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;clip-path:none}
 .hero .tvscreen.in-tv .tvin{transform:none!important;border-radius:0!important;box-shadow:none!important}
 .hero .tvscreen.in-tv .tvglass{position:absolute;inset:0;background:radial-gradient(120% 90% at 30% 20%,rgba(255,255,255,.16),transparent 45%),radial-gradient(140% 120% at 50% 50%,transparent 60%,rgba(0,0,0,.45));pointer-events:none}
+
+/* v42: channel guide keeps whole rows (12 = 6x2 / 4x3 / 2x6); free channels fill the last row */
+.g-wall{grid-template-columns:repeat(6,1fr)!important}
+@media (max-width:1000px){.g-wall{grid-template-columns:repeat(4,1fr)!important}}
+@media (max-width:560px){.g-wall{grid-template-columns:repeat(2,1fr)!important}}
+.g-open{cursor:pointer;opacity:.85}
+.g-open .g-free{display:grid;place-items:center;width:62px;height:62px;border:1.5px dashed currentColor;border-radius:10px;font:300 30px/1 var(--mono);opacity:.6}
+.g-open:hover .g-free{opacity:1}
+/* v42: works wall blends into the page (no hard box edges); film strip runs edge to edge */
+html,body{overflow-x:clip}
+.wallbox{border-radius:0!important;-webkit-mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent),linear-gradient(180deg,transparent,#000 7%,#000 93%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent),linear-gradient(180deg,transparent,#000 7%,#000 93%,transparent);mask-composite:intersect;max-width:1600px}
+.filmstrip{max-width:none!important;width:100vw;margin-inline:calc(50% - 50vw)!important;border-radius:0!important;-webkit-mask:none!important;mask:none!important}
+.filmstrip::before,.filmstrip::after{width:max(100%,4000px)}
+/* v42: calm, readable disabled buttons (no washed-out colour) + even spacing */
+.btn:disabled,.btn[aria-disabled=true],#bookGo[aria-disabled=true]{opacity:1!important;background:transparent!important;color:inherit!important;border:1.5px dashed currentColor!important;box-shadow:none!important;filter:none!important;cursor:not-allowed}
+.btn:disabled span,.btn[aria-disabled=true] span{opacity:.7}
+.mk-acts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:26px;max-width:520px}
+.mk-acts .btn{width:100%;min-height:50px;justify-content:center;text-align:center;margin:0!important}
+@media (max-width:560px){.mk-acts{grid-template-columns:1fr;max-width:none}}
+.book #bookGo{display:flex;width:100%;max-width:360px;min-height:52px;justify-content:center;margin-top:18px}
+/* radio problem desk: one centred, balanced column */
+.station{display:flex;flex-direction:column;gap:14px}
+.station .st-cure{display:grid;gap:14px;justify-items:center;text-align:center;padding:20px}
+.station .cure-chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.station .st-cure .btn{min-width:240px;justify-content:center}
+.station .st-presets{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.station .st-presets .chip{margin:0}
+/* v42: wall pictures sit inside the glass of each frame, never over the bezel */
+.wscr{container-type:size}
+.wscr .ws-in{inset:7% 6%;border-radius:9%/12%}
+.ws-ad{font-size:clamp(7px,15cqmin,22px)!important;padding:4%!important;overflow-wrap:anywhere}
+.ws-num{font-size:clamp(9px,22cqmin,26px)!important}.ws-num small{font-size:clamp(6px,9cqmin,11px)!important}
+
+/* v42: mixer parts move, the console stays */
+.obj .mxp{position:absolute;display:block;background-repeat:no-repeat;pointer-events:none;z-index:2;font-style:normal}
+.obj .mx-fad{transition:transform .38s cubic-bezier(.3,.9,.3,1)}
+.obj .mx-key{transition:transform .08s,filter .08s}.obj .mx-key.down{transform:translateY(14%);filter:brightness(.78)}
+.obj .mx-sw{transition:filter .15s,transform .15s}.obj .mx-sw.off{filter:brightness(.42) saturate(.4)}
+
+/* v42: device doors */
+.obj .dv-cav,.obj .dv-door{position:absolute;display:block;pointer-events:none;font-style:normal}
+.obj .dv-cav{z-index:2;background:radial-gradient(closest-side,#1a1d22,#07080a);box-shadow:inset 0 2px 6px rgba(0,0,0,.9);border-radius:3px}
+.obj .dv-door{z-index:3;background-repeat:no-repeat;transition:transform .45s cubic-bezier(.3,1.3,.5,1);backface-visibility:hidden}
+.obj .dv-door.h-b{transform-origin:50% 100%}.obj .dv-door.h-t{transform-origin:50% 0}.obj .dv-door.h-r{transform-origin:100% 50%}
+.obj .dv-door.h-b.open{transform:perspective(500px) rotateX(-58deg)}
+.obj .dv-door.h-t.open{transform:perspective(500px) rotateX(62deg)}
+.obj .dv-door.h-r.open{transform:perspective(400px) rotateY(-70deg)}
+
+.obj .mxp,.obj .dv-door{filter:var(--bf,none)}
+.obj .mx-key.down{filter:var(--bf,none) brightness(.78)}
+.obj .mx-sw.off{filter:var(--bf,none) brightness(.42) saturate(.4)}
+.hp-chip{bottom:auto!important;top:calc(64px + env(safe-area-inset-top))}
+@media (max-width:760px){.hp-chip{top:auto!important;bottom:calc(150px + env(safe-area-inset-bottom))!important}}
+
+/* v42: mic arm hub */
+.mic-hub{position:absolute;display:block;pointer-events:none;z-index:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e9eef0,#8a969b 45%,#2c3236 80%);box-shadow:0 2px 4px rgba(0,0,0,.5),inset 0 0 0 1.5px rgba(0,0,0,.35)}
+[data-scene="50s"] .mic-hub,[data-scene="70s"] .mic-hub{background:radial-gradient(circle at 35% 30%,#fff1cf,#c99a52 45%,#5c3d17 80%)}
+
+/* v42: studio phone, cleaner: real line icons; rotary eras get a directory card instead of a crowded dial */
+.ph-ic{display:grid!important;place-items:center}.ph-ic::after{content:none!important}
+.ph-ic svg{width:56%;height:56%;fill:none;stroke:#0b1a2a;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ph-no,.ph-go,.ph-card{display:none}
+.ph-apps button span{font-weight:600}
+.phone-scr[data-era="50s"] .ph-body,.phone-scr[data-era="70s"] .ph-body{width:min(330px,88vw);padding:18px 16px 20px}
+.phone-scr[data-era="50s"] .ph-scr,.phone-scr[data-era="70s"] .ph-scr{border-radius:14px!important;aspect-ratio:auto!important;display:block!important;padding:16px 14px 10px!important;background:repeating-linear-gradient(180deg,#f6ead0 0 37px,#e2cfa6 37px 38px)!important;box-shadow:inset 0 0 0 1px rgba(58,32,22,.25)}
+.phone-scr[data-era="50s"] .ph-card,.phone-scr[data-era="70s"] .ph-card{display:block;margin:0 0 6px;font:700 12px var(--body);letter-spacing:0;text-align:center;color:#a3402a}
+.phone-scr[data-era="50s"] .ph-msg,.phone-scr[data-era="70s"] .ph-msg{position:static!important;inset:auto!important;display:block!important;background:none!important;border-radius:0!important;font-size:13px!important;color:#3a2016!important;margin:0 0 8px!important;padding:0!important;min-height:18px}
+.phone-scr[data-era="50s"] .ph-apps,.phone-scr[data-era="70s"] .ph-apps{position:static!important;display:grid!important;grid-template-columns:1fr!important;gap:0!important}
+.phone-scr[data-era="50s"] .ph-apps button,.phone-scr[data-era="70s"] .ph-apps button{position:static!important;width:auto!important;margin:0!important;transform:none!important;flex-direction:row!important;align-items:center;gap:12px!important;height:38px;padding:0 4px;font-size:14px!important;color:#2a160d!important;text-align:start}
+.phone-scr[data-era="50s"] .ph-apps button:hover,.phone-scr[data-era="70s"] .ph-apps button:hover{background:rgba(201,164,106,.25)}
+.phone-scr[data-era="50s"] .ph-ic,.phone-scr[data-era="70s"] .ph-ic{display:none!important}
+.phone-scr[data-era="50s"] .ph-no,.phone-scr[data-era="70s"] .ph-no{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#170c08;color:#f1e3c2;font:700 13px var(--mono);box-shadow:inset 0 2px 3px #000;flex:none}
+.phone-scr[data-era="50s"] .ph-apps span,.phone-scr[data-era="70s"] .ph-apps span{flex:1}
+.phone-scr[data-era="50s"] .ph-go,.phone-scr[data-era="70s"] .ph-go{display:block;font-style:normal;font-size:20px;opacity:.5}
+[dir=rtl] .ph-go{transform:scaleX(-1)}
+.phone-scr[data-era="50s"] .ph-dial,.phone-scr[data-era="70s"] .ph-dial{width:74px;height:74px;border:0;background:radial-gradient(circle,#c9a46a 0 22%,transparent 23%),repeating-conic-gradient(from 10deg,#170c08 0 22deg,#c9a46a 22deg 36deg);-webkit-mask:radial-gradient(circle,#000 0 70%,transparent 71%);mask:radial-gradient(circle,#000 0 70%,transparent 71%)}
+.phone-scr[data-era="80s"] .ph-ic svg,.phone-scr[data-era="80s"] .ph-no{display:none}
+.phone-scr[data-era="future"] .ph-ic svg{stroke:#bff}
