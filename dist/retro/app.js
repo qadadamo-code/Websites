@@ -196,7 +196,7 @@ function buildDesk() {
   const want = innerWidth / innerHeight < .9 ? 'm' : 'd', era = eraCur(), key = want + era; if (key === deskKey) { stageFit(); return; }
   deskKey = key; lay = want; L = LAYOUT[lay]; tvOn = false; tvCh = 0;
   const EL = ERA_LAY[era] && ERA_LAY[era][lay];
-  if (EL) L = Object.assign({}, L, { img: `a/era/${era}/${lay}.webp?v=43`, sk: `a/era/${era}/${lay}-sk.webp?v=43`, o: EL.o, screen: EL.screen, era });
+  if (EL) L = Object.assign({}, L, { img: `a/era/${era}/${lay}.webp?v=44`, sk: `a/era/${era}/${lay}-sk.webp?v=44`, o: EL.o, screen: EL.screen, era });
   hero.dataset.scene = EL ? era : '';
   $('#deskBase').src = L.img; $('#deskSk').src = L.sk;
   objs.innerHTML = ''; $$('.tvscreen', stage).forEach(e => e.remove()); $('#progmon') && $('#progmon').remove(); $('#sparks').innerHTML = '';
@@ -204,13 +204,13 @@ function buildDesk() {
     const k = act || n, b = document.createElement('button'), et = L.era && ERA_TXT[L.era][n];
     b.className = 'obj o-' + k + (n !== k ? ' o-' + n : ''); b.dataset.k = k; b.dataset.n = n; b.setAttribute('aria-label', et ? et[1] : OBJ_TXT[k][6]);
     b.style.cssText = `left:${x0 / L.W * 100}%;top:${y0 / L.H * 100}%;width:${(x1 - x0) / L.W * 100}%;height:${(y1 - y0) / L.H * 100}%`;
-    b.innerHTML = `<img src="${L.era ? `a/era/${L.era}/${lay}-${n}.webp?v=43` : `a/obj/${L.pre}${k}.webp`}" alt="" draggable="false">`;
+    b.innerHTML = `<img src="${L.era ? `a/era/${L.era}/${lay}-${n}.webp?v=44` : `a/obj/${L.pre}${k}.webp`}" alt="" draggable="false">`;
     objs.appendChild(b);
   }
   /* TV screen: lives inside the TV itself and is cut by the real shape of its glass (a mask made from the TV picture) */
   const sc = document.createElement('div'); sc.className = 'tvscreen'; sc.id = 'heroTv';
   const tvO = $('.o-tv', objs), TB = L.era && TVSCR[L.era] && TVSCR[L.era][lay];
-  if (tvO && TB) { const mk = `url(a/era/${L.era}/${lay}-tvmask.png?v=43)`; sc.classList.add('in-tv'); sc.style.webkitMaskImage = sc.style.maskImage = mk;
+  if (tvO && TB) { const mk = `url(a/era/${L.era}/${lay}-tvmask.png?v=44)`; sc.classList.add('in-tv'); sc.style.webkitMaskImage = sc.style.maskImage = mk;
     sc.innerHTML = `<div class="tvin" style="left:${TB[0]}%;top:${TB[1]}%;width:${TB[2] - TB[0]}%;height:${TB[3] - TB[1]}%"><video muted playsinline loop preload="none"></video><canvas></canvas><b class="osd"></b></div><i class="tvglass"></i>`;
     tvO.appendChild(sc); }
   else { sc.style.clipPath = 'polygon(' + L.screen.map(p => p[0] + '% ' + p[1] + '%').join(',') + ')';
@@ -393,12 +393,12 @@ const SPINR = {"70s":{"d":{"reels":[[33.1,26.8,20.1],[77.2,26.1,20.0]]},"m":{"re
 const REELF = {"50s":{"d":[56.39,48.61,43.93]},"70s":{"d":[58.81,48.54,45.24],"m":[50.94,48.54,39.58]},"future":{"d":[51.23,49.14,39.79]}}; /* film reel face: hub x,y and radius in % of the reel picture; a/era/<e>/<lay>-reelface.webp spins on it */
 function addReels() { const F = L.era && REELF[L.era] && REELF[L.era][lay], fe = $('.obj[data-n="reel"]', objs), fb = L.o && L.o.reel;
   if (F && fe && fb) { const bw = fb[2] - fb[0], bh = fb[3] - fb[1], [x, y, r] = F, rp = r / 100 * bw, yp = y / 100 * bh, sp = document.createElement('i'); sp.className = 'reel-spin rf';
-    sp.style.cssText = `left:${x - r}%;top:${(yp - rp) / bh * 100}%;width:${2 * r}%`; sp.innerHTML = `<img src="a/era/${L.era}/${lay}-reelface.webp?v=43" alt="" draggable="false">`; fe.appendChild(sp); fe.classList.add('has-reels'); }
+    sp.style.cssText = `left:${x - r}%;top:${(yp - rp) / bh * 100}%;width:${2 * r}%`; sp.innerHTML = `<img src="a/era/${L.era}/${lay}-reelface.webp?v=44" alt="" draggable="false">`; fe.appendChild(sp); fe.classList.add('has-reels'); }
   const R = L.era && SPINR[L.era] && SPINR[L.era][lay]; if (!R) return;
   for (const [n, cs] of Object.entries(R)) { const el = $(`.obj[data-n="${n}"]`, objs); const box = L.o[n]; if (!el || !box) continue; const bw = box[2] - box[0], bh = box[3] - box[1];
     cs.forEach(([x, y, r], i) => { const rp = r / 100 * bw, yp = y / 100 * bh, sp = document.createElement('i'); sp.className = 'reel-spin'; sp.style.setProperty('--d', (i % 2 ? 1.1 : .9) + 's');
       sp.style.cssText += `left:${x - r}%;top:${(yp - rp) / bh * 100}%;width:${2 * r}%`;
-      sp.innerHTML = `<img src="a/era/${L.era}/${lay}-${n}.webp?v=43" alt="" draggable="false" style="width:${100 / (2 * r) * 100}%;left:${-(x - r) / (2 * r) * 100}%;top:${-(yp - rp) / (2 * rp) * 100}%">`;
+      sp.innerHTML = `<img src="a/era/${L.era}/${lay}-${n}.webp?v=44" alt="" draggable="false" style="width:${100 / (2 * r) * 100}%;left:${-(x - r) / (2 * r) * 100}%;top:${-(yp - rp) / (2 * rp) * 100}%">`;
       el.appendChild(sp); }); el.classList.add('has-reels'); } }
 function spinReels(el, ms) { if (!el || !el.classList.contains('has-reels')) return; el.classList.add('reeling'); clearTimeout(el._rt); el._rt = setTimeout(() => el.classList.remove('reeling'), ms || 4000);
   if (el._spin) return; const sp = $$('.reel-spin', el); if (!sp.length) return; el._spin = 1; let v = 0, a = el._ang || 0, last = performance.now();
@@ -473,7 +473,7 @@ const MIC_BOOM = {"50s":{"d":[[418,567,747,779],[451,573],[734,683],[727,754]],"
 
 /* mixer parts: the faders slide, the keys press, the switches flip; the console itself never moves */
 function mixParts() { const m = $('.o-mixer', objs), P = L.era && MXP[L.era] && MXP[L.era][lay]; if (!m || !P) return;
-  const src = `a/era/${L.era}/${lay}-mxparts.webp?v=43`;
+  const src = `a/era/${L.era}/${lay}-mxparts.webp?v=44`;
   const part = (b, cls) => { const d = document.createElement('i'); d.className = 'mxp ' + cls;
     d.style.cssText = `left:${b[0]}%;top:${b[1]}%;width:${b[2]}%;height:${b[3]}%;background-image:url(${src});background-size:${100 / b[5] * 100}% ${100 / b[6] * 100}%;background-position:${b[5] >= 100 ? 0 : b[4] / (100 - b[5]) * 100}% 0`;
     m.appendChild(d); return d; };
@@ -498,11 +498,11 @@ function micBoom() { const m = $('.o-mic', objs), B = L.era && MIC_BOOM[L.era] &
   { const rd = document.createElement('i'); rd.className = 'mic-rod'; rd.style.cssText = `left:${(tx - hb[0]) / hw * 100}%;top:${(ty - hb[1] - 4) / hh * 100}%;height:${(hy - ty + 10) / hh * 100 + 14}%;width:${(lay === 'd' ? 9 : 6) / hw * 100}%`; m.appendChild(rd); } /* the rod always reaches into the head's mount: no gap between arm and head */
   const bm = document.createElement('i'); bm.className = 'mic-boom'; bm.setAttribute('aria-hidden', 'true');
   bm.style.cssText = `left:${x0 / W * 100}%;top:${y0 / H * 100}%;width:${(x1 - x0) / W * 100}%;height:${(y1 - y0) / H * 100}%;transform-origin:${(jx - x0) / (x1 - x0) * 100}% ${(jy - y0) / (y1 - y0) * 100}%`;
-  bm.innerHTML = `<img src="a/era/${L.era}/${lay}-boom.webp?v=43" alt="" draggable="false">`; objs.insertBefore(bm, m);
+  bm.innerHTML = `<img src="a/era/${L.era}/${lay}-boom.webp?v=44" alt="" draggable="false">`; objs.insertBefore(bm, m);
   /* the upright post stays where it is; only the arm and the head move */
   const pst = document.createElement('i'); pst.className = 'mic-boom mic-post'; pst.setAttribute('aria-hidden', 'true');
   pst.style.cssText = `left:${x0 / W * 100}%;top:${y0 / H * 100}%;width:${(x1 - x0) / W * 100}%;height:${(y1 - y0) / H * 100}%`;
-  pst.innerHTML = `<img src="a/era/${L.era}/${lay}-post.webp?v=43" alt="" draggable="false">`; objs.insertBefore(pst, bm);
+  pst.innerHTML = `<img src="a/era/${L.era}/${lay}-post.webp?v=44" alt="" draggable="false">`; objs.insertBefore(pst, bm);
   /* a hub where the arm meets the upright post, so the post never looks cut at the top */
   const hub = document.createElement('i'); hub.className = 'mic-hub'; const hr = lay === 'd' ? 11 : 9; hub.style.cssText = `left:${(jx - hr) / W * 100}%;top:${(jy - hr) / H * 100}%;width:${2 * hr / W * 100}%;height:${2 * hr / H * 100}%`; objs.insertBefore(hub, m);
   const L0 = Math.hypot(tx - jx, ty - jy), a0 = Math.atan2(ty - jy, tx - jx), ox = tx - hb[0], oy = ty - hb[1];
@@ -1525,6 +1525,7 @@ drawTicks();
     { k: 'web', u: 'https://web.theplanetco.com', n: ['استوديو المواقع', 'Web studio'], d: ['web.theplanetco.com', 'web.theplanetco.com'], f: [['أكثر من 40 موقعًا منفّذًا', 'عربي وإنجليزي بوضع ليلي', 'باقات وأسعار واضحة'], ['40+ live sites', 'Arabic, English, day and night', 'Clear packages']] },
     { k: 'erp', u: 'https://erp.theplanetco.com', n: ['نظام ERP', 'ERP system'], d: ['erp.theplanetco.com', 'erp.theplanetco.com'], f: [['العملاء والمهام', 'المالية والرواتب', 'المحتوى والتقارير'], ['Clients & tasks', 'Finance & payroll', 'Content & reports']] },
     { k: 'game', u: 'https://game.theplanetco.com', n: ['لعبة بلانيت', 'Planet game'], d: ['game.theplanetco.com', 'game.theplanetco.com'], f: [['تجوّل في كوكب صغير', 'أوصل الملفات للاستوديوهات', 'تعرّف علينا وأنت تلعب'], ['Walk a tiny planet', 'Deliver briefs to studios', 'Meet us as you play']] },
+    { k: 'games', u: 'https://games.theplanetco.com', n: ['فسحة: ألعاب مع الأصحاب', 'Fos7a: games with friends'], d: ['games.theplanetco.com', 'games.theplanetco.com'], f: [['أكثر من 40 لعبة مصرية', 'افتح غرفة وابعت الكود', 'بدون أي تحميل'], ['40+ Egyptian browser games', 'Open a room, share the code', 'Nothing to install']] },
     { k: 'v2', u: 'https://v2.theplanetco.com', n: ['بلانيت ثلاثي الأبعاد', 'Planet 3D'], d: ['v2.theplanetco.com', 'v2.theplanetco.com'], f: [['رحلة دخول المدار', 'مشاهد ثلاثية الأبعاد', 'تمرير سينمائي'], ['Entering orbit', '3D scenes', 'Cinematic scroll']] },
   ];
   const panel = $('#sites'), btn = $('#sitesBtn');
