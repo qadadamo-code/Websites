@@ -1715,15 +1715,10 @@ html[data-era]:not([data-era="now"])[data-theme=day] .fader.on small{color:#fff}
 html[lang="ar"] .g-tv .g-meta em{font-family:inherit;font-size:11px;letter-spacing:0}
 /* ===== v34: era devices (TV, projector, medium, deck) ===== */
 [data-era="50s"] .tvset{aspect-ratio:1024/1021}[data-era="50s"] .tv-screen{left:8.79%;top:27.33%;width:67.19%;height:52.6%;border-radius:12% / 16%}
-[data-era="50s"] .knob{background:none!important}[data-era="50s"] .knob.k1{left:82%;top:30%;width:9%}[data-era="50s"] .knob.k2{left:82.5%;top:45%;width:8%}
 [data-era="80s"] .tvset{aspect-ratio:945/741}[data-era="80s"] .tv-screen{left:8.36%;top:18.22%;width:67.41%;height:68.56%;border-radius:6% / 8%}
-[data-era="80s"] .knob{background:none!important}[data-era="80s"] .knob.k1{left:89%;top:20%;width:7%}[data-era="80s"] .knob.k2{left:89%;top:40%;width:7%}
 [data-era="2000s"] .tvset{aspect-ratio:904/881}[data-era="2000s"] .tv-screen{left:7.63%;top:20.2%;width:65.49%;height:59.02%;border-radius:10% / 12%}
-[data-era="2000s"] .knob{background:none!important}[data-era="2000s"] .knob.k1{left:78%;top:25%;width:9%}[data-era="2000s"] .knob.k2{left:80%;top:49%;width:7%}
 [data-era="now"] .tvset{aspect-ratio:823/650}[data-era="now"] .tv-screen{left:5.47%;top:6.0%;width:77.76%;height:75.85%;border-radius:1%}
-[data-era="now"] .knob{background:none!important}[data-era="now"] .knob.k1{left:88%;top:39%;width:8%}[data-era="now"] .knob.k2{left:88%;top:55%;width:7%}
 [data-era="future"] .tvset{aspect-ratio:935/715}[data-era="future"] .tv-screen{left:14.97%;top:14.13%;width:60.96%;height:68.67%;border-radius:7% / 9%}
-[data-era="future"] .knob{background:none!important}[data-era="future"] .knob.k1{left:87%;top:20%;width:10%}[data-era="future"] .knob.k2{left:88%;top:45%;width:7%}
 .knob:active{box-shadow:0 0 0 3px rgba(146,197,180,.55),0 0 22px rgba(146,197,180,.5)}
 [data-era="70s"] .pj-body{aspect-ratio:991/940}[data-era="70s"] .pj-reel{display:none}
 [data-era="70s"] .pj-hot.hp-pwr{left:20%;top:67%;width:5%;height:8%}
@@ -1940,3 +1935,18 @@ html.scrolling .ask,html.scrolling .sites-btn{opacity:0;transform:translateY(14p
 /* 2000s guide sits on a pale panel: dark text */
 [data-era="2000s"] .guide-now h3{color:#0f2d63!important;text-shadow:none!important}
 [data-era="2000s"] .guide-now p,[data-era="2000s"] .guide .remote,[data-era="2000s"] .guide .mini-hint{color:#2a3d5c!important}
+
+/* v39: each era's own TV controls are real cut-outs that turn (dials) or press in (push buttons) */
+[data-era="50s"] .knob.k1{left:83.01%;top:31.54%;width:9.18%;height:9.21%;aspect-ratio:auto;background:url(a/era/50s/knob1.webp?v=39) center/100% 100% no-repeat!important;border-radius:50%}
+[data-era="50s"] .knob.k2{left:83.11%;top:46.62%;width:8.79%;height:8.81%;aspect-ratio:auto;background:url(a/era/50s/knob2.webp?v=39) center/100% 100% no-repeat!important;border-radius:50%}
+[data-era="80s"] .knob.k1{left:89.74%;top:46.56%;width:5.71%;height:3.64%;aspect-ratio:auto;background:url(a/era/80s/knob1.webp?v=39) center/100% 100% no-repeat!important;border-radius:3px}
+[data-era="80s"] .knob.k2{left:89.74%;top:51.55%;width:5.71%;height:3.78%;aspect-ratio:auto;background:url(a/era/80s/knob2.webp?v=39) center/100% 100% no-repeat!important;border-radius:3px}
+[data-era="2000s"] .knob.k1{left:84.4%;top:30.87%;width:2.88%;height:2.95%;aspect-ratio:auto;background:url(a/era/2000s/knob1.webp?v=39) center/100% 100% no-repeat!important;border-radius:50%}
+[data-era="2000s"] .knob.k2{left:84.62%;top:36.1%;width:2.88%;height:2.95%;aspect-ratio:auto;background:url(a/era/2000s/knob2.webp?v=39) center/100% 100% no-repeat!important;border-radius:50%}
+[data-era="now"] .knob.k1{left:89.79%;top:39.08%;width:6.8%;height:8.62%;aspect-ratio:auto;background:url(a/era/now/knob1.webp?v=39) center/100% 100% no-repeat!important;border-radius:50%}
+[data-era="now"] .knob.k2{display:none}
+[data-era="future"] .knob.k1{left:83.53%;top:17.9%;width:15.83%;height:20.7%;aspect-ratio:auto;background:url(a/era/future/knob1.webp?v=39) center/100% 100% no-repeat!important;border-radius:50%}
+[data-era="future"] .knob.k2{display:none}
+[data-era="80s"] .knob,[data-era="2000s"] .knob{transform:none!important;transition:translate .12s,filter .12s}
+.knob.hit{translate:0 2px;filter:brightness(.72) contrast(1.1)!important}
+[data-era="50s"] .knob{filter:grayscale(1) contrast(1.25) brightness(1.02)}
