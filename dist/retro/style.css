@@ -1179,7 +1179,7 @@ body:has(.offer-bar) .hdr.bar{top:38px}
 }
 
 /* ================= v3 · hero: broadcast control room ================= */
-.hero.studio .obj img{-webkit-mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent),linear-gradient(180deg,transparent,#000 9%,#000 91%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent),linear-gradient(180deg,transparent,#000 9%,#000 91%,transparent);mask-composite:intersect}
+.hero.studio .obj img{-webkit-mask:none;mask:none}
 @media (hover:hover){.hero.studio .obj:hover{transform:scale(1.035);z-index:4}}
 .hero.studio .obj:hover img,.hero.studio .obj:focus-visible img{filter:brightness(1.18) saturate(1.1) drop-shadow(0 14px 18px rgba(0,0,0,.5))}
 .hero.studio .obj::after{content:"";position:absolute;inset:6%;pointer-events:none;opacity:0;transition:opacity .25s;background:linear-gradient(#7dffcf,#7dffcf) 0 0/14px 1.5px,linear-gradient(#7dffcf,#7dffcf) 0 0/1.5px 14px,linear-gradient(#7dffcf,#7dffcf) 100% 0/14px 1.5px,linear-gradient(#7dffcf,#7dffcf) 100% 0/1.5px 14px,linear-gradient(#7dffcf,#7dffcf) 0 100%/14px 1.5px,linear-gradient(#7dffcf,#7dffcf) 0 100%/1.5px 14px,linear-gradient(#7dffcf,#7dffcf) 100% 100%/14px 1.5px,linear-gradient(#7dffcf,#7dffcf) 100% 100%/1.5px 14px;background-repeat:no-repeat;filter:drop-shadow(0 0 4px rgba(125,255,207,.8))}
@@ -1950,3 +1950,18 @@ html.scrolling .ask,html.scrolling .sites-btn{opacity:0;transform:translateY(14p
 [data-era="80s"] .knob,[data-era="2000s"] .knob{transform:none!important;transition:translate .12s,filter .12s}
 .knob.hit{translate:0 2px;filter:brightness(.72) contrast(1.1)!important}
 [data-era="50s"] .knob{filter:grayscale(1) contrast(1.25) brightness(1.02)}
+
+/* v41: devices stand still on the desk with solid edges and a contact shadow; they react in place, they never dance or wander */
+.hero.studio .obj{transition:filter .25s}
+.hero.studio .obj.kick,.hero.studio .obj.shake,.hero.studio .obj.shuffle,.hero.studio .obj.eject,.hero.studio .obj.fan,.hero.studio .obj.playing,.hero.studio .obj.beat,.hero.studio .obj.mixing{animation:none!important}
+.hero.studio .obj.holo img,.hero.studio .obj.spin img{animation:none!important}
+@media (hover:hover){.hero.studio .obj:hover{transform:none}}
+.hero.studio .obj:not(.o-onair):not(.o-mic):not(.o-ring)::before{content:"";position:absolute;left:6%;right:6%;bottom:-2.2%;height:9%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),rgba(0,0,0,.28) 55%,transparent);filter:blur(3px);z-index:-1;pointer-events:none}
+.hero.studio .obj img{filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}
+.hero.studio .obj.pressed img{filter:brightness(.86) drop-shadow(0 1px 1px rgba(0,0,0,.45))}
+.hero.studio .obj.o-phone.ringing{animation:ring .09s linear 10!important}
+@keyframes ring{0%,100%{translate:0 0}25%{translate:-1.2px 0}75%{translate:1.2px 0}}
+/* v41: the TV picture sits inside the TV and is cut by the real shape of its glass */
+.hero .tvscreen.in-tv{position:absolute;inset:0;z-index:2;-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;clip-path:none}
+.hero .tvscreen.in-tv .tvin{transform:none!important;border-radius:0!important;box-shadow:none!important}
+.hero .tvscreen.in-tv .tvglass{position:absolute;inset:0;background:radial-gradient(120% 90% at 30% 20%,rgba(255,255,255,.16),transparent 45%),radial-gradient(140% 120% at 50% 50%,transparent 60%,rgba(0,0,0,.45));pointer-events:none}
