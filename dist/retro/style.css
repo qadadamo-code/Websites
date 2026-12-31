@@ -1899,3 +1899,44 @@ html{touch-action:manipulation}
 [data-era="50s"] .shelf .cas img{filter:sepia(.4) contrast(1.05) brightness(.88)}
 /* phone: the last lines of the page clear the floating Najm button, the sites switcher and the remote bar */
 @media (max-width:760px){.foot{padding-bottom:calc(170px + env(safe-area-inset-bottom))}.crew-grid{padding:0 4px}.pass{transform:rotate(calc((var(--i) - 3) * .35deg))}}
+
+/* ===== v38 · remote: services and client channels in two labelled groups, text always readable ===== */
+.remote .rm-h{grid-column:1/-1;font:600 12.5px/1.2 var(--body);letter-spacing:0;opacity:.8;margin:12px 0 0;padding-inline-start:2px}
+.remote .rm-h:first-child{margin-top:0}
+.guide .remote button:not(.on){color:inherit!important}
+.guide .remote button small{opacity:.85}
+#remote button.live small{color:inherit}
+
+/* ===== v38 · 1950s keys: ivory Bakelite push-keys like a valve radio, not pills ===== */
+[data-era="50s"] .btn,[data-era="50s"] .chip,[data-era="50s"] .pill-btn,[data-era="50s"] .st-presets button,[data-era="50s"] .ap-qs button,[data-era="50s"] .remote button{
+  --on:#2b1a10;border-radius:5px 5px 3px 3px!important;overflow:visible;
+  background:linear-gradient(180deg,#fbf3df 0%,#eedfbd 55%,#dcc79c 100%)!important;color:#2b1a10!important;
+  box-shadow:inset 0 1px 0 #fffaf0,inset 0 -2px 0 rgba(120,84,40,.25),0 3px 0 #8a6a3e,0 5px 6px rgba(0,0,0,.35)!important;
+  transition:transform .08s,box-shadow .08s!important}
+[data-era="50s"] .btn::before,[data-era="50s"] .chip::before,[data-era="50s"] .pill-btn::before,[data-era="50s"] .st-presets button::before,[data-era="50s"] .ap-qs button::before,[data-era="50s"] .remote button::before{
+  display:block;background:none;box-shadow:none;border-radius:0;inset:auto 18% 5px;height:2px;top:auto;background:rgba(120,84,40,.28)}
+[data-era="50s"] .btn::after,[data-era="50s"] .chip::after,[data-era="50s"] .pill-btn::after,[data-era="50s"] .st-presets button::after,[data-era="50s"] .ap-qs button::after,[data-era="50s"] .remote button::after{display:none}
+[data-era="50s"] .btn:active,[data-era="50s"] .chip:active,[data-era="50s"] .pill-btn:active,[data-era="50s"] .remote button:active,[data-era="50s"] .ap-qs button:active{transform:translateY(3px)!important;box-shadow:inset 0 1px 0 #fffaf0,0 0 0 #8a6a3e,0 1px 2px rgba(0,0,0,.3)!important}
+/* the key that is pressed in / the main action: oxblood Bakelite */
+[data-era="50s"] .btn.mint,[data-era="50s"] .pill-btn.cta,[data-era="50s"] .chip.on,[data-era="50s"] .st-presets button.on,[data-era="50s"] .remote button.on,[data-era="50s"] .btn.primary{
+  background:linear-gradient(180deg,#b3412f 0%,#8f2a1d 60%,#74200f 100%)!important;color:#fbefd8!important;
+  box-shadow:inset 0 1px 0 rgba(255,220,190,.45),inset 0 -2px 0 rgba(0,0,0,.25),0 3px 0 #4a140a,0 5px 6px rgba(0,0,0,.35)!important}
+[data-era="50s"] .btn.mint::before,[data-era="50s"] .pill-btn.cta::before,[data-era="50s"] .chip.on::before,[data-era="50s"] .remote button.on::before{background:rgba(255,230,200,.3)}
+[data-era="50s"] .btn.mint i{background:#fbefd8!important;color:#8f2a1d!important;border-radius:50%!important}
+@media (hover:hover){[data-era="50s"] .btn:hover,[data-era="50s"] .chip:hover,[data-era="50s"] .pill-btn:hover,[data-era="50s"] .remote button:hover{filter:brightness(1.05);color:inherit}}
+#season{transition:opacity .3s,transform .3s}
+#season.away{opacity:0;transform:translateY(-12px);pointer-events:none}
+.remote{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.remote button small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+@media (max-width:760px){.remote{max-height:236px}}
+/* touch screens: no focus frames or corner marks after a tap */
+@media (hover:none){:focus-visible{outline:none!important}.obj:focus-visible,.knob:focus-visible{box-shadow:none!important}}
+.ask::before{display:none!important}
+/* floating buttons step aside while the page is scrolling, so they never sit on text */
+.ask,.sites-btn{transition:opacity .25s,transform .25s}
+html.scrolling .ask,html.scrolling .sites-btn{opacity:0;transform:translateY(14px);pointer-events:none}
+/* the programme monitor behind the headline: mood only, never readable words */
+.hero .progmon.on video{opacity:.12!important;filter:blur(3px) saturate(.8)!important}
+/* 2000s guide sits on a pale panel: dark text */
+[data-era="2000s"] .guide-now h3{color:#0f2d63!important;text-shadow:none!important}
+[data-era="2000s"] .guide-now p,[data-era="2000s"] .guide .remote,[data-era="2000s"] .guide .mini-hint{color:#2a3d5c!important}
