@@ -15,6 +15,7 @@ header('Cache-Control: no-cache');
 <title>محطة الميزان · كاچو و بن</title>
 <link rel="icon" href="../assets/brand/favicon.svg">
 <link rel="stylesheet" href="../assets/fonts.css">
+<script src="../assets/js/i18n.js?v=<?= KJ_VERSION ?>"></script>
 <link rel="stylesheet" href="../pos/pos.css?v=<?= KJ_VERSION ?>">
 <link rel="stylesheet" href="scale.css?v=<?= KJ_VERSION ?>">
 <script>try{if(localStorage.kjTheme==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>

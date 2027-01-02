@@ -23,6 +23,7 @@ header('Cache-Control: no-cache');
 <title>شاشة الزبون · <?= e((string)$cfg['name']) ?></title>
 <link rel="icon" href="../assets/brand/favicon.svg">
 <link rel="stylesheet" href="../assets/fonts.css">
+<script src="../assets/js/i18n.js?v=<?= KJ_VERSION ?>"></script>
 <style>
 :root{--brown:#2B1D16;--cream:#F4ECDD;--honey:#C8892E;--olive:#6E7B4F;--paper:#FBF8F2;--f-head:'Alexandria','IBM Plex Sans Arabic',system-ui,sans-serif;--f-body:'IBM Plex Sans Arabic',system-ui,sans-serif}
 [hidden]{display:none!important}*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:var(--brown);color:var(--cream);font-family:var(--f-body);font-variant-numeric:tabular-nums}
