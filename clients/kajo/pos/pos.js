@@ -403,9 +403,18 @@
       (o.coupon ? '<div class="' + (t.couponErr ? 'cerr' : 'disc') + '"><span>كود ' + esc(o.coupon) + (t.couponErr ? ': ' + esc(t.couponErr) : '') + '</span><span><button class="mini" data-act="nocoupon">×</button></span></div>' : '') +
       '<div class="total"><span>المطلوب</span><span>' + money(t.total) + '</span></div>';
     $('#payAmt').textContent = money(t.total);
+    pushDisplay(o, t);
     $('#btnPay').disabled = !o.lines.length;
     $('#btnVoid').disabled = !o.lines.length;
     $('#btnHold').disabled = !o.lines.length;
+  }
+  /** Customer display (pos/display.php on a second screen, same browser): live ticket over BroadcastChannel + localStorage fallback. */
+  var dispBC = null; try { dispBC = new BroadcastChannel('kj-display'); dispBC.onmessage = function (e) { if (e.data && e.data.type === 'hello') renderCart(); }; } catch (e) { }
+  function sendDisplay(m) { try { if (dispBC) dispBC.postMessage(m); localStorage.setItem('kjDisplay', JSON.stringify(m)); } catch (e) { } }
+  function pushDisplay(o, t) {
+    var c = o.customer;
+    sendDisplay({ type: 'cart', lines: o.lines.map(function (l) { var g = Math.round(l.price * l.qty), d = lineDisc(l, g); return { name: l.name, qty: qtyFmt(l.qty, l.unit), total: g - d, disc: d }; }),
+      totals: { gross: t.gross, disc: t.disc + t.lineDisc, total: t.total }, customer: c ? { name: c.name || '', points: c.points != null ? c.points : null, tier: c.tier || '' } : null });
   }
   function renderShift() {
     $('#shiftInfo').textContent = S.shift ? 'وردية من ' + S.shift.opened_at.slice(11, 16) : 'الوردية مقفولة';
@@ -724,6 +733,7 @@
       S.orders.splice(S.cur, 1); if (!S.orders.length) newOrder(); else S.cur = S.orders.length - 1;
       persist(); closeModal(); renderAll(); renderQueue();
       printReceipt(view);
+      sendDisplay({ type: 'paid', total: t.total, change: view.change, points: view.points_line && view.points_line.earned ? view.points_line : null });
       if (view.change > 0) toast('الفكة: ' + money(view.change), 'ok'); else toast('اتسجلت الفاتورة ' + rec.code, 'ok');
       sync();
     }
@@ -1598,6 +1608,7 @@
       '<button data-m="refresh">تحديث الأصناف والأسعار</button>' +
       '<button data-m="theme">الوضع النهاري / الليلي</button>' +
       ((S.boot.settings.warehouses || []).length > 1 ? '<button data-m="wh">البيع من: ' + esc(((S.boot.settings.warehouses || []).filter(function (x) { return x.id === curWh(); })[0] || {}).name || '') + '</button>' : '') +
+      '<button data-m="display">فتح شاشة الزبون (شاشة تانية)</button>' +
       '<button data-m="test">طباعة إيصال تجربة</button>' +
       ((can('reports.view') || can('products.edit') || can('stock.manage')) ? '<a href="../admin/">لوحة الإدارة</a>' : '') +
       '<a href="../admin/logout.php" id="lo">تسجيل خروج</a></div>');
@@ -1620,6 +1631,7 @@
       if (m === 'scale') { closeModal(); connectScale(); }
       if (m === 'refresh') { closeModal(); api('boot').then(function (b2) { if (b2.ok) { S.boot = b2; save(LS.boot, b2); renderAll(); toast('اتحدثت الأصناف', 'ok'); } }).catch(function () { toast('مفيش نت', 'err'); }); }
       if (m === 'theme') { var d = document.documentElement; d.dataset.theme = d.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.kjPosTheme = d.dataset.theme; } catch (x) { } }
+      if (m === 'display') { var w = window.open('display.php', 'kjdisplay', 'popup,width=1280,height=800'); if (!w) toast('المتصفح منع فتح الشاشة، اسمح بالنوافذ المنبثقة للموقع ده', 'err'); else toast('اسحب الشاشة للشاشة التانية ودوس F11 عشان تملا الشاشة', 'ok'); return; }
       if (m === 'test') printReceipt({ code: 'TEST', created_at: stamp(), cashier: S.boot.user.name, lines: [{ name: 'برازيلي وسط', unit: 'kg', qty: 0.25, price: 82000, discount: 0 }], totals: { gross: 20500, lineDisc: 0, sub: 20500, disc: 0, total: 20500 }, payments: [{ method: 'cash', amount: 20500 }], change: 0 });
     });
   }
