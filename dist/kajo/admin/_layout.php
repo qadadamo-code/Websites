@@ -21,6 +21,7 @@ function nav_groups(): array
             ['media.php', 'فيديو الموقع', 'products.edit', 'M3 6h13v12H3zM16 10l5-3v10l-5-3'],
         ],
         'المخزون' => [
+            ['purchases.php', 'أوامر الشراء من الموردين', 'stock.manage', 'M4 4h12l4 4v12H4zM8 10h8M8 14h8M8 18h5'],
             ['stock.php', 'المخازن والمخزون', 'stock.manage', 'M3 9l9-6 9 6v12H3zM8 21v-7h8v7'],
             ['roast.php', 'التحميص والتعبئة', 'roast.manage', 'M12 3c4 3 4 15 0 18M12 3c-4 3-4 15 0 18M6 8c3 2 9 2 12 0'],
             ['../scale/', 'محطة الميزان', 'scale.use', 'M5 20h14l-2-11H7zM12 9V5M9 5h6'],
