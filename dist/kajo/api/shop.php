@@ -106,6 +106,7 @@ try {
             $d = q1('SELECT name, phone, last_lat, last_lng, last_seen FROM employees WHERE id=?', [(int)$o['driver_id']]);
             if ($d) $o['driver'] = ['name' => explode(' ', trim((string)$d['name']))[0], 'phone' => (setting('delivery', [])['show_driver_phone'] ?? false) ? $d['phone'] : null,
                 'lat' => $d['last_seen'] && strtotime($d['last_seen']) > time() - 600 ? (float)$d['last_lat'] : null, 'lng' => $d['last_seen'] && strtotime($d['last_seen']) > time() - 600 ? (float)$d['last_lng'] : null];
+            if (!KJ_LIVE_TRACKING && isset($o['driver'])) { $o['driver']['lat'] = null; $o['driver']['lng'] = null; }
         }
         unset($o['id'], $o['driver_id']);
         json_out(['ok' => true, 'order' => $o]);

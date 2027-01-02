@@ -110,20 +110,20 @@ $tabs = ['board' => 'لوحة التوصيل', 'partners' => 'شركات الط�
 <?php if ($done): ?><div class="card"><h3>اتقفلت النهارده</h3><table class="t"><tr><th>الطلب</th><th>المندوب</th><th>الحالة</th><th>الوقت</th><th>المبلغ</th></tr>
 <?php foreach ($done as $o): ?><tr><td><a href="orders.php?id=<?= $o['id'] ?>"><?= e($o['code']) ?></a></td><td><?= e((string)($o['driver_name'] ?: $o['courier_name'])) ?></td><td><?= $dbadge($o['dlv_status']) ?></td><td class="small"><?= e(substr((string)$o['delivered_at'], 11, 5)) ?></td><td class="n"><?= money((int)$o['total']) ?></td></tr><?php endforeach; ?></table></div><?php endif; ?>
 </div>
-<div class="card" style="position:sticky;top:12px"><div class="bar-actions" style="margin:0 0 8px"><h3 style="margin:0">مكان السائقين</h3><span class="grow"></span><span class="small muted" id="liveAt"></span></div>
-  <div id="map" style="height:460px;border-radius:12px;border:1px solid var(--line)"></div>
+<div class="card" style="position:sticky;top:12px"><div class="bar-actions" style="margin:0 0 8px"><h3 style="margin:0"><?= KJ_LIVE_TRACKING ? 'مكان السائقين' : 'السائقين' ?></h3><span class="grow"></span><span class="small muted" id="liveAt"></span></div>
+<?php if (KJ_LIVE_TRACKING): ?>  <div id="map" style="height:460px;border-radius:12px;border:1px solid var(--line)"></div><?php endif; ?>
   <div id="drvList" class="small" style="margin-top:10px"></div>
-  <p class="help">السائق بيفتح لينك الموبايل بتاعه ويدوس «ابدأ الشغل»، ومكانه بيتحدث كل <?= (int)($cfg['ping_sec'] ?? 20) ?> ثانية طول ما الصفحة مفتوحة. الطلبات اللي فيها موقع على الخريطة بتظهر كنقطة عسلي.</p></div>
+<?php if (KJ_LIVE_TRACKING): ?>  <p class="help">السائق بيفتح لينك الموبايل بتاعه ويدوس «ابدأ الشغل»، ومكانه بيتحدث كل <?= (int)($cfg['ping_sec'] ?? 20) ?> ثانية طول ما الصفحة مفتوحة. الطلبات اللي فيها موقع على الخريطة بتظهر كنقطة عسلي.</p><?php else: ?>  <p class="help">السائق بيفتح لينك الموبايل بتاعه ويدوس «ابدأ الشغل»، ويغيّر حالة كل طلب من هناك.</p><?php endif; ?></div>
 </div>
-<link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css"><script src="../assets/vendor/leaflet/leaflet.js"></script>
+<?php if (KJ_LIVE_TRACKING): ?><link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css"><script src="../assets/vendor/leaflet/leaflet.js"></script><?php endif; ?>
 <script>
 (function () {
-  var map = null, layer = null, first = true;
+  var map = null, layer = null, first = true, LIVE = <?= KJ_LIVE_TRACKING ? 'true' : 'false' ?>;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function draw(j) {
     document.getElementById('liveAt').textContent = 'آخر تحديث ' + j.at.slice(11, 16);
     document.getElementById('drvList').innerHTML = j.drivers.map(function (d) {
-      return '<div style="display:flex;gap:8px;align-items:center;padding:4px 0"><span class="badge ' + (d.on ? (d.fresh ? 'ok' : 'warn') : 'mute') + '">' + (d.on ? (d.fresh ? 'شغال' : 'مفيش إشارة') : 'واقف') + '</span><b>' + esc(d.name) + '</b><span class="muted">' + (d.busy ? d.busy + ' طلب' : 'فاضي') + (d.seen ? ' · آخر ظهور ' + esc(d.seen.slice(11, 16)) : '') + '</span></div>';
+      return '<div style="display:flex;gap:8px;align-items:center;padding:4px 0"><span class="badge ' + (d.on ? (d.fresh || !LIVE ? 'ok' : 'warn') : 'mute') + '">' + (d.on ? (d.fresh || !LIVE ? 'شغال' : 'مفيش إشارة') : 'واقف') + '</span><b>' + esc(d.name) + '</b><span class="muted">' + (d.busy ? d.busy + ' طلب' : 'فاضي') + (d.seen ? ' · آخر ظهور ' + esc(d.seen.slice(11, 16)) : '') + '</span></div>';
     }).join('') || '<span class="muted">مفيش سائقين متسجلين</span>';
     if (!window.L) return;
     if (!map) { map = L.map('map').setView([30.0444, 31.2357], 11); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map); layer = L.layerGroup().addTo(map); }
@@ -185,8 +185,8 @@ $tabs = ['board' => 'لوحة التوصيل', 'partners' => 'شركات الط�
   <td><a class="btn sm" href="hr.php?tab=emps&id=<?= $d['id'] ?>">بياناته</a> <?php if ($cash): ?><a class="btn sm" href="?tab=settle&d=<?= $d['id'] ?>">توريد</a><?php endif; ?></td></tr><?php endforeach; ?>
 <?php if (!drivers(false)): ?><tr><td colspan="7" class="muted">لسه مفيش سائقين. السائق بيتسجل كموظف عادي (مرتب، حضور، سلف) وتعلّم عليه «سائق توصيل»، وعمولة التوصيلات بتنزل في مرتبه لوحدها.</td></tr><?php endif; ?></table></div>
 <form method="post" class="card"><?= csrf_field() ?><input type="hidden" name="act" value="settings"><h3>إعدادات التتبع</h3>
-  <div class="row"><div><label>تحديث مكان السائق كل (ثانية)</label><input name="ping_sec" inputmode="numeric" value="<?= (int)($cfg['ping_sec'] ?? 20) ?>"></div></div>
-  <label class="chk"><input type="checkbox" name="show_driver" value="1"<?= ($cfg['show_driver'] ?? true) ? ' checked' : '' ?>> العميل يشوف اسم المندوب ومكانه في صفحة تتبع الطلب على الموقع وهو في الطريق</label>
+  <?php if (KJ_LIVE_TRACKING): ?><div class="row"><div><label>تحديث مكان السائق كل (ثانية)</label><input name="ping_sec" inputmode="numeric" value="<?= (int)($cfg['ping_sec'] ?? 20) ?>"></div></div><?php else: ?><input type="hidden" name="ping_sec" value="<?= (int)($cfg['ping_sec'] ?? 20) ?>"><?php endif; ?>
+  <label class="chk"><input type="checkbox" name="show_driver" value="1"<?= ($cfg['show_driver'] ?? true) ? ' checked' : '' ?>> العميل يشوف اسم المندوب<?= KJ_LIVE_TRACKING ? ' ومكانه' : '' ?> في صفحة تتبع الطلب على الموقع وهو في الطريق</label>
   <label class="chk"><input type="checkbox" name="show_driver_phone" value="1"<?= !empty($cfg['show_driver_phone']) ? ' checked' : '' ?>> ويشوف رقم المندوب كمان</label>
   <div class="bar-actions" style="margin-top:12px"><button class="btn primary">حفظ</button></div></form>
 
