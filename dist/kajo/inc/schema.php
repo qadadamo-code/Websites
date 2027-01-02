@@ -172,6 +172,21 @@ function kj_schema_steps(): array
             $pdo->exec("INSERT INTO settings(key,value) VALUES('order_eta_delivery','60') ON CONFLICT(key) DO NOTHING");
             $pdo->exec("INSERT INTO settings(key,value) VALUES('order_eta_pickup','20') ON CONFLICT(key) DO NOTHING");
         },
+        // 14: purchase orders to suppliers (draft -> approved -> partial/received), receiving goes through receipts_in + stock lots + journal
+        function (PDO $pdo) {
+            $pdo->exec(<<<SQL
+            CREATE TABLE IF NOT EXISTS purchase_orders (
+                id INTEGER PRIMARY KEY, code TEXT NOT NULL, supplier_id INTEGER REFERENCES suppliers(id), status TEXT NOT NULL DEFAULT 'draft',
+                wh_id INTEGER, expected_on TEXT, note TEXT, total INTEGER NOT NULL DEFAULT 0, user_id INTEGER, approved_by INTEGER,
+                approved_at TEXT, created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS po_lines (
+                id INTEGER PRIMARY KEY, po_id INTEGER NOT NULL REFERENCES purchase_orders(id), product_id INTEGER NOT NULL REFERENCES products(id),
+                qty REAL NOT NULL, received REAL NOT NULL DEFAULT 0, unit_cost INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE INDEX IF NOT EXISTS po_lines_po ON po_lines(po_id);
+            SQL);
+        },
     ];
 }
 
