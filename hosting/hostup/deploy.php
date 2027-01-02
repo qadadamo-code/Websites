@@ -18,6 +18,7 @@ $SITES  = [
     // 'tablia' => tabliacatering.rest is switched off (see $DISABLED below).
     'alashi-se' => $HOME . '/alashi.se',
     'barcode' => $HOME . '/barcodecafe.rest',
+    'kajo' => $HOME . '/kajoandbon.shop',
     'gmsakerhet-com' => $HOME . '/gmsakerhet.com',
     'norraid' => $HOME . '/norraid.com',
     'qadada' => $HOME . '/qadada.net',
