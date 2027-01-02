@@ -3,3 +3,10 @@ Options -Indexes
 <FilesMatch "\.(sqlite|sqlite-journal|sqlite-wal|db|log|md)$">
   Require all denied
 </FilesMatch>
+# The system moved to its own domain: the old web.theplanetco.com/kajo/ address forwards there (same path)
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP_HOST} ^web\.theplanetco\.com$ [NC]
+  RewriteCond %{REQUEST_URI} ^/kajo(/.*)?$
+  RewriteRule ^ https://kajoandbon.shop%1 [R=301,L,NE]
+</IfModule>
