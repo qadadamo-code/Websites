@@ -16,6 +16,7 @@ header('Cache-Control: no-cache');
 <link rel="icon" href="../assets/brand/favicon.svg">
 <link rel="apple-touch-icon" href="../assets/brand/icon-192.png">
 <link rel="stylesheet" href="../assets/fonts.css">
+<script src="../assets/js/i18n.js?v=<?= KJ_VERSION ?>"></script>
 <link rel="stylesheet" href="pos.css?v=<?= KJ_VERSION ?>">
 <script>try{if(localStorage.kjPosTheme==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
 </head>

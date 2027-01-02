@@ -61,6 +61,7 @@ function layout_head(string $title, string $active = ''): void
 <title><?= e($title) ?> · كاچو و بن</title>
 <link rel="icon" href="<?= $base ?>assets/brand/favicon.svg">
 <link rel="stylesheet" href="<?= $base ?>assets/fonts.css">
+<script src="<?= $base ?>assets/js/i18n.js?v=<?= KJ_VERSION ?>"></script>
 <link rel="stylesheet" href="<?= $base ?>admin/admin.css?v=<?= KJ_VERSION ?>">
 <script>try{if(localStorage.kjTheme==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
 </head>
@@ -81,12 +82,14 @@ function layout_head(string $title, string $active = ''): void
 </aside>
 <?php endif; ?>
 <main class="<?= $u ? 'main' : 'main solo' ?>">
+<?php if (!$u): ?><button class="lang-solo" type="button" onclick="kjLang()" data-no-tr><b>EN</b></button><?php endif; ?>
 <?php if ($u): ?><header class="top">
   <button class="menu-t" onclick="document.body.classList.toggle('nav-open')" aria-label="القائمة"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <div class="crumb"><?php if ($group): ?><small><?= e($group) ?></small><?php endif; ?><h1><?= e($title) ?></h1></div>
   <div class="top-act">
     <a class="ico" href="../pos/" title="الكاشير"><svg viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg></a>
     <a class="ico" href="../" target="_blank" title="الموقع"><svg viewBox="0 0 24 24"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></a>
+    <button class="ico lang" type="button" onclick="kjLang()" title="English / عربي" data-no-tr><b>EN</b></button>
     <button class="ico" type="button" onclick="kjTheme()" title="نهاري / ليلي"><svg viewBox="0 0 24 24"><path d="M20 14A8 8 0 0110 4a8 8 0 1010 10z"/></svg></button>
     <details class="me"><summary><i><?= e(mb_substr($u['name'], 0, 1)) ?></i><span><b><?= e($u['name']) ?></b><small><?= e(KJ_ROLES[$u['role']][0] ?? $u['role']) ?></small></span></summary>
       <div><a href="account.php">حسابي وكلمة السر</a><a href="logout.php">خروج</a></div></details>
@@ -106,6 +109,7 @@ function layout_foot(): void
 <script>
 function kjTheme(){var d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'light':'dark';try{localStorage.kjTheme=d.dataset.theme}catch(e){}}
 document.querySelectorAll('form[data-confirm]').forEach(function(f){f.addEventListener('submit',function(ev){if(!confirm(f.dataset.confirm))ev.preventDefault()})});
+document.querySelectorAll('.lang b,.lang-solo b').forEach(function(b){b.textContent=window.kjIsEn?'ع':'EN'});
 </script>
 </body></html>
 <?php }

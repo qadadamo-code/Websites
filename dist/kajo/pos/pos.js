@@ -1607,6 +1607,7 @@
       '<button data-m="scale">' + (S.scale.port ? 'الميزان متوصل ✓' : 'توصيل الميزان') + '</button>' +
       '<button data-m="refresh">تحديث الأصناف والأسعار</button>' +
       '<button data-m="theme">الوضع النهاري / الليلي</button>' +
+      '<button data-m="lang" data-no-tr>' + (window.kjIsEn ? 'عربي' : 'English') + '</button>' +
       ((S.boot.settings.warehouses || []).length > 1 ? '<button data-m="wh">البيع من: ' + esc(((S.boot.settings.warehouses || []).filter(function (x) { return x.id === curWh(); })[0] || {}).name || '') + '</button>' : '') +
       '<button data-m="display">فتح شاشة الزبون (شاشة تانية)</button>' +
       '<button data-m="test">طباعة إيصال تجربة</button>' +
@@ -1630,6 +1631,7 @@
       if (m === 'open') openShiftModal();
       if (m === 'scale') { closeModal(); connectScale(); }
       if (m === 'refresh') { closeModal(); api('boot').then(function (b2) { if (b2.ok) { S.boot = b2; save(LS.boot, b2); renderAll(); toast('اتحدثت الأصناف', 'ok'); } }).catch(function () { toast('مفيش نت', 'err'); }); }
+      if (m === 'lang') { window.kjLang && window.kjLang(); return; }
       if (m === 'theme') { var d = document.documentElement; d.dataset.theme = d.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.kjPosTheme = d.dataset.theme; } catch (x) { } }
       if (m === 'display') { var w = window.open('display.php', 'kjdisplay', 'popup,width=1280,height=800'); if (!w) toast('المتصفح منع فتح الشاشة، اسمح بالنوافذ المنبثقة للموقع ده', 'err'); else toast('اسحب الشاشة للشاشة التانية ودوس F11 عشان تملا الشاشة', 'ok'); return; }
       if (m === 'test') printReceipt({ code: 'TEST', created_at: stamp(), cashier: S.boot.user.name, lines: [{ name: 'برازيلي وسط', unit: 'kg', qty: 0.25, price: 82000, discount: 0 }], totals: { gross: 20500, lineDisc: 0, sub: 20500, disc: 0, total: 20500 }, payments: [{ method: 'cash', amount: 20500 }], change: 0 });
