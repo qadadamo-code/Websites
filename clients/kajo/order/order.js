@@ -176,6 +176,7 @@
     if ((m = h.match(/^p\/(\d+)/))) { if (curView !== 'home' && curView !== 'cat') showHome(); return openProduct(+m[1]); }
     if (h === 'cart') return showCart();
     if (h === 'checkout') return cart.length ? showCheckout() : (location.hash = 'cart');
+    if ((m = h.match(/^track=([\w-]+)\.([a-f0-9]+)$/))) { var lo = store('kjLastOrder'); if (!lo || lo.code !== m[1]) { store('kjLastOrder', { code: m[1], k: m[2], at: Date.now() }); lastStatus = 'pending'; lastDriver = null; } history.replaceState(null, '', '#track'); return showTrack(); }
     if (h === 'track') return showTrack();
     if (h === 'account') return ME ? showAccount() : (showHome(), openAuth());
     showHome();

@@ -190,6 +190,10 @@ function dlv_set(int $oid, string $status, array $x = []): void
         throw $e;
     }
     audit('delivery.' . $status, 'order', $oid);
+    if ($o['source'] === 'online' && function_exists('wa_order_event')) {
+        if ($status === 'picked' && ($set['status'] ?? '') === 'out') wa_order_event($oid, 'out');
+        if ($status === 'delivered') wa_order_event($oid, 'paid');
+    }
 }
 
 /** Money between us and a partner. dir in = they paid us, out = we paid them. */

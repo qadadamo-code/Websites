@@ -1314,7 +1314,7 @@
     el.innerHTML = list.length ? list.map(function (o) {
       var next = { pending: ['accept', 'قبول'], accepted: ['ready', 'جاهز'], ready: [o.fulfil === 'delivery' ? 'out' : 'complete', o.fulfil === 'delivery' ? 'خرج مع المندوب' : 'تم التسليم والدفع'], out: ['complete', 'تم التسليم والدفع'] }[o.status];
       return '<div class="ord"><b>' + esc(o.code) + '</b><span>' + esc(o.customer_name || '') + ' · ' + esc(o.customer_phone || '') + ' · ' + (o.fulfil === 'delivery' ? 'توصيل' : 'استلام من المحل') + ' · ' + esc(pm[o.pay_method] || o.pay_method || '') + (o.has_proof ? ' (إيصال مرفوع)' : '') + '</span>' +
-        '<span class="st ' + o.status + '">' + statusAr(o.status) + '</span><span class="acts"><b>' + money(+o.total) + '</b><button data-oa="print" data-id="' + o.id + '">طباعة</button>' +
+        '<span class="st ' + o.status + '">' + statusAr(o.status) + '</span><span class="acts"><b>' + money(+o.total) + '</b><button data-oa="print" data-id="' + o.id + '">طباعة</button>' + (o.wa ? '<a class="wa" target="_blank" rel="noopener" href="' + esc(o.wa) + '" title="ابعت حالة الطلب للزبون على واتساب">واتساب للزبون</a>' : '') +
         (next ? '<button class="go" data-oa="' + next[0] + '" data-id="' + o.id + '">' + next[1] + '</button>' : '') + (['pending', 'accepted', 'ready'].indexOf(o.status) >= 0 ? '<button data-oa="cancel" data-id="' + o.id + '">إلغاء</button>' : '') + '</span>' +
         '<div class="ord-detail">' + o.lines.map(function (l) { return esc(l.name) + ' ' + esc(qtyFmt(+l.qty, l.unit)); }).join(' · ') + (o.address ? '<br>العنوان: ' + esc(o.address) : '') + (o.note ? '<br>ملاحظة: ' + esc(o.note) : '') + '</div></div>';
     }).join('') : '<div class="sub">مفيش طلبات دلوقتي</div>';

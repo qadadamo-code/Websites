@@ -187,6 +187,11 @@ function kj_schema_steps(): array
             CREATE INDEX IF NOT EXISTS po_lines_po ON po_lines(po_id);
             SQL);
         },
+        // 15: WhatsApp notifications log (Cloud API when connected, otherwise 'off' = cashier sends with the wa.me button)
+        function (PDO $pdo) {
+            $pdo->exec("CREATE TABLE IF NOT EXISTS wa_log (id INTEGER PRIMARY KEY, order_id INTEGER, to_phone TEXT NOT NULL, event TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL, error TEXT, at TEXT NOT NULL, sent_at TEXT)");
+            $pdo->exec("CREATE INDEX IF NOT EXISTS wa_log_at ON wa_log(at)");
+        },
     ];
 }
 
