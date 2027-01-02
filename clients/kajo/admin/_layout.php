@@ -40,6 +40,7 @@ function nav_groups(): array
             ['accounting.php', 'إعداد الحسابات والفروع', 'finance.setup', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6'],
             ['hr.php', 'الموظفين والرواتب', 'hr.manage', 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11h5M19.5 8.5v5'],
             ['users.php', 'المستخدمين والصلاحيات', 'users.manage', 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z'],
+            ['eta.php', 'الفاتورة الإلكترونية (الضرائب)', 'settings.manage', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3'],
             ['settings.php', 'الإعدادات', 'settings.manage', 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-2-4-2 1-2-2V4h-4v2L9 8 7 7 5 11l2 1v0l-2 1 2 4 2-1 2 2v2h4v-2l2-2 2 1 2-4z'],
             ['audit.php', 'سجل الحركات', 'audit.view', 'M4 6h16M4 12h16M4 18h10'],
         ],

@@ -10,6 +10,7 @@ require_once __DIR__ . '/delivery.php';
 require_once __DIR__ . '/posctl.php';
 require_once __DIR__ . '/vouchers.php';
 require_once __DIR__ . '/wa.php';
+require_once __DIR__ . '/eta.php';
 
 const KJ_MOVE_TYPES = [
     'sale' => 'بيع', 'refund' => 'مرتجع', 'purchase' => 'استلام', 'roast_in' => 'ناتج تحميص', 'roast_out' => 'خامة تحميص',

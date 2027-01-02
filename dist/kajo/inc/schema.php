@@ -192,6 +192,12 @@ function kj_schema_steps(): array
             $pdo->exec("CREATE TABLE IF NOT EXISTS wa_log (id INTEGER PRIMARY KEY, order_id INTEGER, to_phone TEXT NOT NULL, event TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL, error TEXT, at TEXT NOT NULL, sent_at TEXT)");
             $pdo->exec("CREATE INDEX IF NOT EXISTS wa_log_at ON wa_log(at)");
         },
+        // 16: ETA e-receipts (one row per paid sale, chained by previousUUID per POS serial) + EGS item code per product
+        function (PDO $pdo) {
+            $pdo->exec("CREATE TABLE IF NOT EXISTS eta_receipts (id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL UNIQUE, pos_serial TEXT NOT NULL, receipt_number TEXT NOT NULL, uuid TEXT NOT NULL, prev_uuid TEXT, json TEXT NOT NULL, status TEXT NOT NULL, submission_uuid TEXT, long_id TEXT, error TEXT, at TEXT NOT NULL, sent_at TEXT)");
+            $cols = array_column($pdo->query('PRAGMA table_info(products)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+            if (!in_array('eta_code', $cols, true)) $pdo->exec("ALTER TABLE products ADD COLUMN eta_code TEXT NOT NULL DEFAULT ''");
+        },
     ];
 }
 

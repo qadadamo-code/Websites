@@ -172,6 +172,7 @@ try {
                 $res['closed'][] = $s['uuid'];
                 $res['summaries'][$s['uuid']] = pos_summary((int)$s['id'], $u);
             }
+            eta_tick();
             json_out($res);
         }
 
