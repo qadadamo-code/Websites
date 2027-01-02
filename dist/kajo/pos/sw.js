@@ -1,6 +1,6 @@
 /* Kajo & Bon POS service worker: keeps the cashier working without internet. API calls are never cached. */
-var V = 'kajo-pos-3.5.3';
-var SHELL = ['./', 'pos.css?v=3.5.3', 'pos.js?v=3.5.3', 'print.js?v=3.5.3', '../assets/js/promo.js?v=3.5.3', '../assets/vendor/qrcode.js?v=3.5.3', 'manifest.webmanifest', '../assets/fonts.css', '../assets/brand/logo.svg', '../assets/brand/icon.svg', '../assets/brand/icon-on-dark.svg', '../assets/brand/favicon.svg',
+var V = 'kajo-pos-3.5.4';
+var SHELL = ['./', 'pos.css?v=3.5.4', 'pos.js?v=3.5.4', 'print.js?v=3.5.4', '../assets/js/promo.js?v=3.5.4', '../assets/vendor/qrcode.js?v=3.5.4', 'manifest.webmanifest', '../assets/fonts.css', '../assets/brand/logo.svg', '../assets/brand/icon.svg', '../assets/brand/icon-on-dark.svg', '../assets/brand/favicon.svg',
   '../assets/fonts/Alexandria-arabic.woff2', '../assets/fonts/Alexandria-latin.woff2', '../assets/fonts/IBMPlexSansArabic-400-arabic.woff2', '../assets/fonts/IBMPlexSansArabic-600-arabic.woff2', '../assets/fonts/IBMPlexSansArabic-700-arabic.woff2', '../assets/fonts/IBMPlexSansArabic-400-latin.woff2', '../assets/fonts/IBMPlexSansArabic-700-latin.woff2'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(V).then(function (c) { return Promise.all(SHELL.map(function (u) { return c.add(u).catch(function () { }); })); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== V; }).map(function (k) { return caches.delete(k); })); })); self.clients.claim(); });

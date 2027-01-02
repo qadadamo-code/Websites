@@ -192,6 +192,7 @@ try {
         }
         $pdo->commit();
         audit('online.new', 'order', $oid, ['total' => $total]);
+        wa_order_event($oid, 'new');
         json_out(['ok' => true, 'code' => $code, 'k' => $key, 'total' => $total, 'earn' => $q['earn']]);
     }
     json_out(['ok' => false, 'error' => 'unknown'], 400);

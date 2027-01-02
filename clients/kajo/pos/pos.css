@@ -195,6 +195,7 @@ kbd{font-family:inherit;font-size:11px;padding:1px 6px;border-radius:6px;backgro
 .ord .st.paid,.ord .st.accepted,.ord .st.ready,.ord .st.out{background:#34401f;color:#dfe8c6}.ord .st.void{opacity:.6}.ord .st.refunded,.ord .st.refund{background:#4a3218;color:#f3d0a0}.ord .st.pending{background:var(--honey);color:#2B1D16}
 .ord .acts{display:flex;gap:6px}
 .ord .acts button{height:38px;padding:0 12px;border-radius:10px;background:var(--soft);font-weight:700;font-size:13px}
+.ord .acts a.wa{height:38px;padding:0 12px;border-radius:10px;background:#1f7a4d;color:#fff;font-weight:700;font-size:13px;display:inline-flex;align-items:center;text-decoration:none}
 .ord .acts button.go{background:var(--honey);color:#2B1D16}
 .ord-detail{grid-column:1/-1;font-size:13px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px}
 .menu-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}

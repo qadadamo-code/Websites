@@ -215,6 +215,7 @@ try {
                 if ($act === 'complete') {
                     $sid = (int)qv('SELECT id FROM shifts WHERE uuid=?', [$in['shift_uuid'] ?? '']) ?: null;
                     complete_online_order($id, (string)($in['method'] ?? ($o['pay_method'] ?: 'cash')), $sid);
+                    wa_order_event($id, 'paid');
                     if ($o['fulfil'] === 'delivery' && !in_array($o['dlv_status'], ['delivered', 'cancelled'], true)) { q("UPDATE orders SET dlv_status='delivered', delivered_at=? WHERE id=?", [now(), $id]); dlv_log($id, 'delivered', ['note' => 'من الكاشير']); }
                 } elseif (isset($flow[$act])) {
                     if ($o['status'] === 'paid') json_out(['ok' => false, 'error' => 'الطلب اتسلم خلاص'], 409);
@@ -227,14 +228,17 @@ try {
                         dlv_log($id, $act === 'out' ? 'picked' : 'cancelled', ['note' => 'من الكاشير']);
                     }
                     audit('online.' . $act, 'order', $id);
+                    if ($o['status'] !== $flow[$act]) wa_order_event($id, $flow[$act]);
                 }
             }
             $rows = qall("SELECT * FROM orders WHERE source='online' AND (status IN ('pending','accepted','ready','out') OR (updated_at>=? AND status IN ('paid','cancelled'))) ORDER BY id DESC LIMIT 60", [date('Y-m-d H:i:s', time() - 6 * 3600)]);
             $ids = array_column($rows, 'id');
             $lines = [];
             if ($ids) foreach (qall('SELECT * FROM order_lines WHERE order_id IN (' . implode(',', array_map('intval', $ids)) . ')') as $l) $lines[(int)$l['order_id']][] = $l;
-            foreach ($rows as &$r) { $r['lines'] = $lines[(int)$r['id']] ?? []; $r['has_proof'] = $r['pay_proof'] ? 1 : 0; unset($r['pay_proof'], $r['track_key']); }
-            json_out(['ok' => true, 'orders' => $rows, 'pending' => (int)qv("SELECT COUNT(*) FROM orders WHERE source='online' AND status='pending'")]);
+            $waAuto = wa_ready();
+            foreach ($rows as &$r) { $r['lines'] = $lines[(int)$r['id']] ?? []; $r['has_proof'] = $r['pay_proof'] ? 1 : 0; $ev = $r['status'] === 'pending' ? 'new' : $r['status']; $r['wa'] = !$waAuto && $r['customer_phone'] && isset(KJ_WA_EVENTS[$ev]) ? wa_link((string)$r['customer_phone'], wa_order_text($r, $ev)) : null; unset($r['pay_proof'], $r['track_key']); }
+            unset($r);
+            json_out(['ok' => true, 'wa_auto' => $waAuto, 'orders' => $rows, 'pending' => (int)qv("SELECT COUNT(*) FROM orders WHERE source='online' AND status='pending'")]);
         }
 
         case 'orders': {

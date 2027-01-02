@@ -29,6 +29,29 @@ $fields = [
     'scale_label_size' => ['مقاس ستيكر الميزان الافتراضي', ['30x20' => '30 × 20 مم', '40x30' => '40 × 30 مم', '50x30' => '50 × 30 مم', '58x40' => '58 × 40 مم', '60x40' => '60 × 40 مم', '70x50' => '70 × 50 مم', '100x50' => '100 × 50 مم', '100x70' => '100 × 70 مم']],
     'denoms' => ['فئات العملة لعدّ الدرج (مفصولة بفاصلة)', 'list'],
 ];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('act') === 'wa') {
+    $c = wa_cfg();
+    $c['on'] = !empty($_POST['wa_on']);
+    $c['phone_id'] = preg_replace('/\D+/', '', (string)post('wa_phone_id'));
+    if (trim((string)post('wa_token')) !== '') $c['token'] = trim((string)post('wa_token'));
+    if (post('wa_clear')) { $c['token'] = ''; $c['on'] = false; }
+    $c['notify_to'] = implode(',', array_filter(array_map('wa_norm', explode(',', (string)post('wa_notify_to')))));
+    $c['owner_new'] = !empty($_POST['wa_owner_new']);
+    $c['events'] = array_values(array_intersect(array_keys(KJ_WA_EVENTS), (array)($_POST['wa_events'] ?? [])));
+    $c['tpl'] = preg_replace('/[^a-z0-9_]/', '', strtolower((string)post('wa_tpl')));
+    $c['tpl_lang'] = preg_replace('/[^a-zA-Z_]/', '', (string)post('wa_tpl_lang')) ?: 'ar';
+    set_setting('wa_cfg', $c);
+    audit('settings.wa', 'settings');
+    if (post('wa_test') && ($to = wa_norm((string)post('wa_test_to'))) !== '') {
+        if (!wa_ready()) flash('اتحفظ، بس الإرسال التلقائي مش شغال لسه (لازم التوكن ورقم الـ Phone number ID والتفعيل)', 'err');
+        else {
+            $id = insert('wa_log', ['to_phone' => $to, 'event' => 'test', 'body' => 'رسالة تجربة من سستم كاچو و بن. لو وصلتك يبقى إشعارات الطلبات شغالة.', 'status' => 'queued', 'at' => now()]);
+            $ok = wa_deliver($id);
+            flash($ok ? 'اتبعتت رسالة التجربة' : 'الإرسال فشل: ' . (string)qv('SELECT error FROM wa_log WHERE id=?', [$id]), $ok ? 'ok' : 'err');
+        }
+    } else flash('اتحفظت إعدادات واتساب');
+    redirect('settings.php#wa');
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach ($fields as $k => [$l, $type]) {
         $v = $_POST[$k] ?? null;
@@ -52,6 +75,24 @@ layout_head('الإعدادات', 'settings.php');
   <?php else: ?><input name="<?= $k ?>" value="<?= e($type === 'money' ? (int)$v / 100 : ($type === 'list' ? implode(',', (array)$v) : $v)) ?>"<?= in_array($type, ['money', 'num'], true) ? ' inputmode="decimal"' : '' ?>><?php endif; ?></div>
 <?php endforeach; ?>
 </div><div class="bar-actions" style="margin-top:18px"><button class="btn primary">حفظ</button></div></form>
+<?php $wa = wa_cfg(); $waLog = qall('SELECT * FROM wa_log ORDER BY id DESC LIMIT 15'); ?>
+<form method="post" class="card" id="wa"><?= csrf_field() ?><input type="hidden" name="act" value="wa">
+  <h3>إشعارات الطلبات على واتساب <span class="badge <?= wa_ready() ? 'ok' : 'mute' ?>"><?= wa_ready() ? 'شغالة تلقائي' : 'يدوي (زرار واتساب عند الكاشير)' ?></span></h3>
+  <p class="help">الزبون بيوصله رسالة لما طلبه يتأكد، يجهز، يخرج مع السواق أو يتلغى، فيها رابط يتابع منه الطلب. وإنت بيوصلك إشعار بكل طلب جديد من الموقع.
+  الإرسال التلقائي محتاج حساب <b>WhatsApp Business Platform (Cloud API)</b> من Meta على رقم المحل: من business.facebook.com ← WhatsApp ← API Setup خد «Phone number ID» واعمل «System user token» دائم بصلاحية whatsapp_business_messaging.
+  لحد ما يتوصل، شاشة الكاشير بتطلع زرار «واتساب للزبون» جنب كل طلب، بيفتح المحادثة والرسالة جاهزة.</p>
+  <div class="grid2">
+    <div><label>تشغيل الإرسال التلقائي</label><label class="chk"><input type="checkbox" name="wa_on" value="1"<?= !empty($wa['on']) ? ' checked' : '' ?>> مفعّل</label></div>
+    <div><label>Phone number ID</label><input name="wa_phone_id" dir="ltr" inputmode="numeric" value="<?= e($wa['phone_id']) ?>"></div>
+    <div><label>Access token <?= $wa['token'] !== '' ? '(محفوظ، اكتب جديد عشان تغيّره)' : '' ?></label><input name="wa_token" dir="ltr" type="password" autocomplete="off" placeholder="<?= $wa['token'] !== '' ? '••••••••' . e(substr($wa['token'], -4)) : 'EAAG…' ?>"><?php if ($wa['token'] !== ''): ?><label class="chk"><input type="checkbox" name="wa_clear" value="1"> امسح التوكن</label><?php endif; ?></div>
+    <div><label>أرقام توصلها إشعارات الطلبات الجديدة (مفصولة بفاصلة)</label><input name="wa_notify_to" dir="ltr" value="<?= e($wa['notify_to']) ?>" placeholder="2010xxxxxxxx"><label class="chk"><input type="checkbox" name="wa_owner_new" value="1"<?= !empty($wa['owner_new']) ? ' checked' : '' ?>> ابعت لي كل طلب جديد</label></div>
+    <div><label>رسائل الزبون</label><?php foreach (KJ_WA_EVENTS as $k => $l): ?><label class="chk"><input type="checkbox" name="wa_events[]" value="<?= $k ?>"<?= in_array($k, (array)$wa['events'], true) ? ' checked' : '' ?>> <?= e($l) ?></label><?php endforeach; ?></div>
+    <div><label>اسم القالب المعتمد من Meta (اختياري)</label><input name="wa_tpl" dir="ltr" value="<?= e($wa['tpl']) ?>" placeholder="order_update"><label>لغة القالب</label><input name="wa_tpl_lang" dir="ltr" value="<?= e($wa['tpl_lang']) ?>">
+      <p class="help">واتساب بيسمح برسالة حرة لو الزبون كتبلك خلال آخر 24 ساعة. غير كده لازم قالب معتمد فيه متغير واحد {{1}} في النص، والسستم بيحط فيه الرسالة.</p></div>
+  </div>
+  <div class="bar-actions" style="margin-top:14px"><button class="btn primary">حفظ</button><span class="grow"></span><input name="wa_test_to" dir="ltr" placeholder="رقم للتجربة" style="max-width:180px"><button class="btn" name="wa_test" value="1">حفظ وابعت تجربة</button></div>
+  <?php if ($waLog): ?><table class="t" style="margin-top:14px"><tr><th>الوقت</th><th>الرقم</th><th>النوع</th><th>الحالة</th></tr><?php foreach ($waLog as $w) echo '<tr><td>' . e(substr($w['at'], 5, 11)) . '</td><td dir="ltr">' . e($w['to_phone']) . '</td><td>' . e(KJ_WA_EVENTS[$w['event']] ?? ($w['event'] === 'owner_new' ? 'إشعار طلب جديد ليك' : $w['event'])) . '</td><td>' . ['sent' => '<span class="badge ok">اتبعتت</span>', 'failed' => '<span class="badge warn" title="' . e((string)$w['error']) . '">فشلت</span>', 'queued' => '<span class="badge info">في الطابور</span>', 'off' => '<span class="badge mute">يدوي</span>'][$w['status']] . '</td></tr>'; ?></table><?php endif; ?>
+</form>
 <div class="card"><h3>نسخة احتياطية</h3><p class="help">نزّل نسخة كاملة من قاعدة البيانات (أصناف، فواتير، مخزون، عملاء). احتفظ بيها في مكان آمن.</p><a class="btn" href="?backup=1">تنزيل نسخة احتياطية</a></div>
 <div class="card"><h3>تشغيل الكاشير على الجهاز</h3><ol class="small">
   <li>افتح <b>Chrome</b> أو <b>Edge</b> على جهاز الكاشير وادخل على شاشة الكاشير، واختار «تثبيت التطبيق» من شريط العنوان عشان تفتح ملء الشاشة وتشتغل بدون نت.</li>
