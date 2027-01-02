@@ -11,6 +11,7 @@ $eid = (int)$d['id'];
 $num = fn($v, $min, $max) => is_numeric($v) && (float)$v >= $min && (float)$v <= $max ? (float)$v : null;
 
 try {
+    if ($a === 'ping' && !KJ_LIVE_TRACKING) json_out(['ok' => true, 'off' => true]);
     if ($a === 'ping' && $in) {
         $lat = $num($in['lat'] ?? null, -90, 90); $lng = $num($in['lng'] ?? null, -180, 180);
         if ($lat === null || $lng === null) json_out(['ok' => false, 'error' => 'location'], 422);
@@ -49,7 +50,7 @@ try {
     $today = q1("SELECT COUNT(*) n, COALESCE(SUM(driver_fee),0) fee FROM orders WHERE driver_id=? AND dlv_status='delivered' AND delivered_at>=?", [$eid, today() . ' 00:00:00']);
     json_out(['ok' => true, 'me' => ['name' => $d['name'], 'on' => (int)$d['driver_on']], 'orders' => $orders,
         'today' => ['n' => (int)$today['n'], 'fee' => (int)$today['fee']], 'cash' => driver_cash($eid),
-        'ping_sec' => (int)((setting('delivery', [])['ping_sec'] ?? 20)), 'store' => ['name' => setting('store_name_ar'), 'phone' => setting('phone')]]);
+        'ping_sec' => (int)((setting('delivery', [])['ping_sec'] ?? 20)), 'live' => KJ_LIVE_TRACKING, 'store' => ['name' => setting('store_name_ar'), 'phone' => setting('phone')]]);
 } catch (Throwable $e) {
     json_out(['ok' => false, 'error' => $e->getMessage()], 400);
 }

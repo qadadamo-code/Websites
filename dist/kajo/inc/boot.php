@@ -2,7 +2,9 @@
 // Kajo & Bon «كاچو و بن» — core bootstrap: DB (SQLite via PDO), sessions, auth, permissions, audit, helpers.
 declare(strict_types=1);
 
-const KJ_VERSION = '3.5.2';
+const KJ_VERSION = '3.5.3';
+/** Live GPS tracking of drivers (map, customer sees the driver's spot). Off by owner's request: it only works while the driver's page stays open. */
+const KJ_LIVE_TRACKING = false;
 define('KJ_ROOT', dirname(__DIR__));
 define('KJ_STORAGE', KJ_ROOT . '/storage');
 

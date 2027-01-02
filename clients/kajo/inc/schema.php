@@ -162,6 +162,16 @@ function kj_schema_steps(): array
             $st->execute([json_encode('يوميًا من 10 صباحًا لـ 12 منتصف الليل', JSON_UNESCAPED_UNICODE), 'hours_ar', json_encode('يوميًا 10 ص – 12 م', JSON_UNESCAPED_UNICODE)]);
             $st->execute([json_encode('Daily 10 AM – 12 midnight', JSON_UNESCAPED_UNICODE), 'hours_en', json_encode('Daily 10 AM – 12 AM', JSON_UNESCAPED_UNICODE)]);
         },
+        // 13: handover: the shop owner's own account (temporary password, must change it on first login); live driver tracking is off
+        function (PDO $pdo) {
+            $st = $pdo->prepare('SELECT COUNT(*) FROM users WHERE username=?'); $st->execute(['saqr']);
+            if (!(int)$st->fetchColumn()) {
+                $pdo->prepare("INSERT INTO users(name,username,pass_hash,role,must_change,max_discount,created_at) VALUES(?,?,?,?,1,100,?)")
+                    ->execute(['محمد صقر', 'saqr', '$2y$10$62ke49ucgLlsh1nzD//1iO88lMXh1sYKQyCgr6Nw3VJ4ZnCaryy2.', 'owner', date('Y-m-d H:i:s')]);
+            }
+            $pdo->exec("INSERT INTO settings(key,value) VALUES('order_eta_delivery','60') ON CONFLICT(key) DO NOTHING");
+            $pdo->exec("INSERT INTO settings(key,value) VALUES('order_eta_pickup','20') ON CONFLICT(key) DO NOTHING");
+        },
     ];
 }
 

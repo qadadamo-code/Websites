@@ -47,11 +47,11 @@ select,textarea{width:100%;font:inherit;border:1px solid var(--line);border-radi
 <header>
   <div class="top"><img src="../assets/brand/icon-on-dark.svg" alt=""><div><h1>أهلاً <?= e(explode(' ', trim($d['name']))[0]) ?></h1><small>توصيل كاچو و بن</small></div></div>
   <button class="onb off" id="onb">ابدأ الشغل</button>
-  <div class="gps" id="gps"><i></i><span>الموقع مش شغال</span></div>
+<?php if (KJ_LIVE_TRACKING): ?>  <div class="gps" id="gps"><i></i><span>الموقع مش شغال</span></div><?php endif; ?>
 </header>
 <div class="stats"><div class="stat"><small>توصيلات النهارده</small><b id="sN">0</b></div><div class="stat"><small>كاش معاك للمحل</small><b id="sC">0</b></div></div>
 <div class="list" id="list"><div class="empty">بيحمّل...</div></div>
-<p class="note">سيب الصفحة دي مفتوحة والشاشة منوّرة وانت شغال عشان المحل يشوف مكانك. لما تخلص دوس «وقف الشغل».</p>
+<p class="note"><?= KJ_LIVE_TRACKING ? 'سيب الصفحة دي مفتوحة والشاشة منوّرة وانت شغال عشان المحل يشوف مكانك. لما تخلص دوس «وقف الشغل».' : 'غيّر حالة كل طلب من هنا أول بأول (استلمت، اتسلم للعميل). لما تخلص دوس «وقف الشغل».' ?></p>
 <div class="toast" id="toast"></div>
 <script>
 (function () {
@@ -99,8 +99,9 @@ select,textarea{width:100%;font:inherit;border:1px solid var(--line);border-radi
       .catch(function () { b.disabled = false; toast('مفيش نت، جرب تاني'); });
   });
   $('#onb').onclick = function () { api('on', { on: S.on ? 0 : 1 }).then(function (j) { render(j); toast(S.on ? 'بدأت الشغل' : 'وقفت الشغل'); }); };
-  function gps(ok, msg) { var g = $('#gps'); g.className = 'gps ' + (ok ? 'ok' : 'bad'); g.lastChild.textContent = msg; }
+  function gps(ok, msg) { var g = $('#gps'); if (!g) return; g.className = 'gps ' + (ok ? 'ok' : 'bad'); g.lastChild.textContent = msg; }
   function track() {
+    if (!<?= KJ_LIVE_TRACKING ? 'true' : 'false' ?>) return;
     var want = S.on || S.orders.some(function (o) { return o.st === 'picked'; });
     if (want && S.watch == null) {
       if (!navigator.geolocation) { gps(false, 'الموبايل مش بيدعم تحديد الموقع'); return; }
